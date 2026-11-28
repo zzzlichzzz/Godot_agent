@@ -11,6 +11,7 @@ from python.kernel.paths import normalize_rel
 from python.modules.code_intel.shared import symbol_index
 
 from .domain import core
+from .context_view import bounded
 from .domain.lookup import infer_locator
 
 TOOL = "usages"
@@ -24,6 +25,9 @@ def call(tool, args, ctx):
     if tool not in (TOOL, RENAME):
         raise AppError("unknown_tool", "модуль code_intel.usages не владеет %r" % (tool,),
                        hint="Список инструментов даёт tools/list")
+    with_context = args.get('function_context',False)
+    if with_context and args['kind']!='function':
+        raise AppError('invalid_input','function_context применим только к функциям.')
     index = None
     if 'declaration' in args:
         if 'declaration_path' in args:
@@ -49,7 +53,8 @@ def call(tool, args, ctx):
         index = symbol_index.build(ctx.port("fs"), ctx.path_policy, scenes=query.kind in ('function','signal'))
     if tool == RENAME:
         return core.analyze(index, query)
-    return core.find(index, query)
+    result = core.find(index, query, with_context=with_context)
+    return bounded(result) if with_context else result
 
 
 def _check_policy(path, ctx):

@@ -14,7 +14,7 @@ def actions():
     reads=dict(list_files={}, read_file=dict(path='res://hero.gd'), read_function=dict(path='res://hero.gd',names=['hit']),
                list_scene=dict(path='res://level.tscn'),lint_scene=dict(path='res://level.tscn'),search_project=dict(query='MAX_HEALTH'),
                ask_librarian=dict(query='hero hit'), gather_context=dict(sections=['project']),
-               find_symbol_usages=dict(kind='function',old_name='hit'),
+               find_symbol_usages=dict(kind='function',old_name='hit'), inspect_function=dict(name='hit',path='res://hero.gd'),
                analyze_rename=dict(kind='function',old_name='hit',new_name='hurt'))
     files={c['id']:c['action'] for c in DATA['cases']};create=files['create']
     writes=[files[k] for k in ('create','patch','move','transaction','rename-node','reparent-node','delete-node')]+[

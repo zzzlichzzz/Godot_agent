@@ -50,7 +50,7 @@ def test_ai_studio_instructions_survive_list_and_provider_error(client,cold_tf6,
     assert chat_store.find_chat(str(state),cid)['prompt_hash']==hashlib.sha256(system.encode()).hexdigest()
     assert current()['primed'] and not current()['prompt_stale']
     assert post('/chat',chat_id=cid,prompt='три').json['answer']=='Цитата: '+notice and calls[2]=='три'
-    chat_store.update_chat(str(state),cid,prompt_hash='different-delivered-instructions')
+    chat_store.update_chat(str(state),cid,prompt_hash=hashlib.sha256(b'different-delivered-instructions').hexdigest())
     assert current()['prompt_stale']
 
 

@@ -9,6 +9,7 @@ READ_ACTIONS = {
     'list_files': ('tree', 'subdir', 'max_depth', 'max_entries', 'only_exts'),
     'read_file': ('read', 'path', 'max_chars', 'start_line', 'end_line', 'offset'),
     'read_function': ('functions', 'path', 'names'),
+    'inspect_function': ('usages', 'name', 'path', 'declaration'),
     'search_project': ('search', 'query', 'max_results', 'context_lines', 'case_insensitive',
                        'include_rel_prefixes', 'exclude_rel_prefixes', 'only_exts', 'offset', 'snippet_chars'),
     'ask_librarian': ('ask', 'query', 'budget_chars'),
@@ -56,6 +57,11 @@ def read_requests(action, budget):
             raise AppError('invalid_input', 'укажи только одно: '+alias+' или '+target)
         args[target] = [action[alias]] if kind == 'read_function' else action[alias]
     if kind == 'list_files' and args.get('subdir') == '.': args['subdir'] = 'res://'
+    if kind == 'inspect_function':
+        query = dict(kind='function', old_name=args.get('name'), function_context=True)
+        if 'path' in args: query['declaration_path'] = args['path']
+        if 'declaration' in args: query['declaration'] = args['declaration']
+        return [(tool, query)]
     if kind == 'lint_scene':
         path = args.get('path')
         if not isinstance(path,str) or not path.startswith('res://') or not path.lower().endswith('.tscn'):

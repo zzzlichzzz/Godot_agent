@@ -34,7 +34,7 @@ def call(args,ctx):
     consent=getattr(gateway,'approved_read',None)
     prompt=system_prompt(ctx,preview=True,on_demand=consent is not None)
     previous_read=consent.get() if consent is not None else None
-    repeated_read=False;refused=None
+    repeated_read=False;refused=None;asked_for_shape=False
     if previous_read is not None:
         text=read_feedback(ctx,previous_read,getattr(gateway,'report_read',None))
     for number in range(1,args.get('max_turns',8)+1):
@@ -45,10 +45,15 @@ def call(args,ctx):
             raise AppError('unavailable',str(packet.get('text') or 'ошибка шлюза чата'))
         if packet.get('finish_reason') in ('length','interrupted') or packet.get('parse_error'):
             text='Ответ оборвался или не разобран. Повтори ответ полностью.';continue
-        action=packet.get('action') or {}
-        if not isinstance(action,dict):raise AppError('invalid_input','действие модели должно быть объектом')
-        kind=action.get('action')
-        if action and not isinstance(kind,str):raise AppError('invalid_input','имя действия должно быть строкой')
+        action=packet.get('action')
+        kind=action.get('action') if isinstance(action,dict) else None
+        if action is not None and (not isinstance(kind,str) or not kind.strip()):
+            if asked_for_shape or number==args.get('max_turns',8):
+                return dict(state='final',text='Модель не указала имя действия строкой. Это действие не выполнено.',action=None,plan=None,turns_used=number)
+            parts=[];asked_for_shape=True
+            text=('Укажи одно действие в agent_action: поле "action" должно содержать строку с именем, '
+                  'аргументы — отдельные поля того же объекта. Для обычного ответа не добавляй блок действия.')
+            continue
         raw=packet.get('raw') or packet.get('text') or ''
         if packet.get('literal_report') and not action and packet.get('done'):
             return dict(state='final',text=packet['text'],action=None,plan=None,turns_used=number)

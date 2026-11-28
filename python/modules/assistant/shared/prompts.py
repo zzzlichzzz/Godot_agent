@@ -10,6 +10,7 @@ READ_GUIDE = {
     'list_files': 'subdir (alias dir), max_depth, max_entries, only_exts',
     'read_file': 'path or paths (1–5; exact repeats returned once); max_chars; start_line/end_line (1-based); for disjoint lines of ONE path use ranges:[[2,5],[90,100]] (up to 5, no offset); pass next_offset as offset for one selection; past EOF yields an empty page',
     'read_function': 'path; names (or single name); omit names to list functions',
+    'inspect_function': 'name; optional path or exact declaration. For a function and its context use this ONE read: body, project call sites (with confidence), referenced script members, constants and methods',
     'search_project': 'query (literal); max_results, context_lines, snippet_chars, case_insensitive, include_rel_prefixes, exclude_rel_prefixes, only_exts; pass next_offset as offset',
     'ask_librarian': 'query (code terms), budget_chars',
     'list_scene': 'path (alias scene), max_chars',

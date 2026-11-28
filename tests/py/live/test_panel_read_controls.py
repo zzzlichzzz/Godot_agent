@@ -84,6 +84,9 @@ func journey():
     _current_chat_id = "chat-B"
     offer("switched")
     assert(http_request.calls.size() == 6 and not _view.is_auto_approve())
+    Consent.offer(self, {"chat_id":"chat-B", "id":"card", "action":{"action":"inspect_function","name":"hit","path":"res://hero.gd"}})
+    var card = _view._chat_container.get_child(-1)
+    assert(card.find_child("ReadTarget", true, false).text == "hit · res://hero.gd" and http_request.calls.size() == 6)
     print("READ_CONTROLS_OK")
     quit()
 ''', 'utf8')

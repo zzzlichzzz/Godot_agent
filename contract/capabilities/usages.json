@@ -34,6 +34,10 @@
         "maxLength": 1024,
         "description": "Ограничить поиск объявления одним res:// скриптом вместо точного locator."
       },
+      "function_context": {
+        "type": "boolean",
+        "description": "Для kind=function: тело, используемые члены скрипта и ограниченный список мест. Счётчики учитывают все найденные ссылки."
+      },
       "new_name": {
         "type": "string",
         "description": "Необязательное новое имя: эталон принимает его и возвращает эхом, поиск от него не зависит."
@@ -117,6 +121,66 @@
       },
       "dynamic_count": {
         "type": "integer"
+      },
+      "function_context": {
+        "type": "object",
+        "properties": {
+          "start_line": {
+            "type": "integer"
+          },
+          "end_line": {
+            "type": "integer"
+          },
+          "body": {
+            "type": "string"
+          },
+          "body_truncated": {
+            "type": "boolean"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer"
+                },
+                "definition": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "line",
+                "definition"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "omitted_members": {
+            "type": "integer"
+          },
+          "omitted_usages": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start_line",
+          "end_line",
+          "body",
+          "body_truncated",
+          "members",
+          "omitted_members",
+          "omitted_usages"
+        ],
+        "additionalProperties": false
       }
     },
     "required": [

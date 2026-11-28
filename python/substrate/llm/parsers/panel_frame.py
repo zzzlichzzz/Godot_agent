@@ -1,6 +1,8 @@
 """Distinguish a terminal protocol block from an example in the delivered answer."""
 import re
 
+from .panel_action_shape import bad_shape
+
 
 _FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)$')
 _DONE = {'===DONE===', *(f'[{tag}]===DONE===[/{tag}]' for tag in ('code','b','i'))}
@@ -35,7 +37,12 @@ def contains_example(raw):
 def judgment_text(raw):
     # The legacy judge scans examples for JSON. A finished explanation is ranked
     # as prose; its original text is still used for selection and presentation.
-    if contains_example(raw) and terminal_block(raw) is None:
+    block = terminal_block(raw)
+    if block and bad_shape(block[1]):
+        # Rank as a rejected schema without passing unhashable names or scavenged
+        # nested commands to the frozen judge. Selection keeps the original text.
+        return '```agent_action\n{"action":null}\n```\n===DONE==='
+    if contains_example(raw) and block is None:
         return 'Пояснение.\n===DONE===' if raw.rstrip().endswith(tuple(_DONE)) else 'Пояснение.'
     return raw
 
@@ -65,7 +72,7 @@ def classify(site, adapter, raw, text, action, parser):
     """Return raw, visible text, action, parse error, literal-report flag."""
     frame = getattr(adapter, 'accepted_frame', None)
     chosen = getattr(adapter, 'choices', None)
-    error = (action or {}).get('error') if (action or {}).get('action') == 'parse_error' else None
+    error = action.get('error') if isinstance(action,dict) and action.get('action') == 'parse_error' else None
     if chosen and chosen.frame:
         raw = chosen.text
         if not raw: return raw, text, action, error, False
@@ -78,6 +85,7 @@ def classify(site, adapter, raw, text, action, parser):
     block = terminal_block(raw)
     if block:
         start, body = block
+        if bad_shape(body): return raw, raw[:start].rstrip(), {}, None, False
         actual, invalid = parser.parse_action_json(body) if body is not None else (None, 'incomplete action')
         if invalid or not actual or actual != action:
             return raw, text, None, invalid or 'action differs from terminal block', False
@@ -89,6 +97,7 @@ def classify(site, adapter, raw, text, action, parser):
     if frame and frame.get('actionRaw') and site in ('deepseek','aistudio'):
         mark = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
         if mark in raw and raw.count(mark)==1 and raw.split(mark)[1].strip() in _DONE | {''}:
+            if bad_shape(frame['actionRaw']): return raw, text, {}, None, False
             return raw, text, action, error, False
         if mark in raw:
             from ..api.md_to_bbcode import escape

@@ -124,11 +124,12 @@ def build_http_agent(project,state,session,refs=None):
     from python.modules.assistant.shared.read_actions import valid_read_proposal
     gateway.valid_read_proposal=lambda action: valid_read_proposal(agent._registry,action)
     if refs is not None:
-        from hashlib import sha256
+        from python.substrate.assistant.browser_instructions import PanelChatStore, digest
         from python.modules.assistant.shared.prompts import panel_prompt
         from .write_feedback import install
         system=panel_prompt(agent._registry)
-        refs.routes.PROMPT_HASH=sha256(system.encode()).hexdigest()
+        refs.routes.PROMPT_HASH=digest(system)
+        refs.routes.chat_store=PanelChatStore(chat_store)
         install(session,gateway,selected,system)
         refs.bind_browser(gateway);session.transcript_writer=refs.save_transcript
     return agent

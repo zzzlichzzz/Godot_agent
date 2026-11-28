@@ -226,7 +226,7 @@ def classify_string_reference(tokens, start):
     return DYNAMIC_STRING_CALLS.get(call["value"])
 
 
-def find(index, query):
+def find(index, query, *, with_context=False):
     """Места использования символа: список, счётчики и эхо запроса."""
     declarations = [item for entry in index["files"] for item in entry["declarations"]]
     declaration = locate(declarations, query)
@@ -301,12 +301,16 @@ def find(index, query):
     by_link = {}
     for place in usages:
         by_link[place["link"]] = by_link.get(place["link"], 0) + 1
-    return {"kind": query.kind, "old_name": query.old_name,
+    result = {"kind": query.kind, "old_name": query.old_name,
             "new_name": query.new_name, "declaration": query.declaration,
             "usages": usages, "by_link": by_link,
             "proven_count": sum(1 for item in usages if item["confidence"] == "proven"),
             "probable_count": sum(1 for item in usages if item["confidence"] == "probable"),
-            "dynamic_count": sum(1 for item in usages if item["confidence"] == "dynamic")}
+             "dynamic_count": sum(1 for item in usages if item["confidence"] == "dynamic")}
+    if with_context:
+        from .function_context import attach
+        return attach(result, target_entry, declaration)
+    return result
 
 
 def analyze(index, query):

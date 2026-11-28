@@ -60,7 +60,8 @@ def test_args_schema_is_the_documented_surface():
     schema = SPEC.args
     assert schema["required"] == ["kind", "old_name"]
     assert schema["additionalProperties"] is False
-    assert set(schema["properties"]) == {"kind", "old_name", "declaration", "declaration_path", "new_name"}
+    assert set(schema["properties"]) == {"kind", "old_name", "declaration", "declaration_path", "new_name", "function_context"}
+    assert schema['properties']['function_context']['type']=='boolean'
     assert schema["properties"]["kind"]["enum"] == KINDS_IN_SCHEMA
 
 
@@ -147,6 +148,24 @@ def test_usages_call_does_not_touch_files():
                                       "declaration": "res://src/lab_entity.gd:12"})
     assert answer["ok"] is True
     assert _digest_tree() == before
+
+
+def test_function_card_uses_the_exact_owner_and_reports_omissions(tmp_path):
+    (tmp_path/'project.godot').write_text('config_version=5\n', encoding='utf8')
+    script = ('class A:\n\tvar field_a = 1\n\tfunc probe():\n\t\treturn field_a\n'
+              'class B:\n\tvar field_b = 2\n\tfunc probe():\n\t\treturn field_b\n'
+              '\tfunc inspect(other):\n'+'\t\tother.probe()\n'*75)
+    (tmp_path/'pair.gd').write_text(script, encoding='utf8')
+    agent = build_agent(project_root=str(tmp_path), profile='test')
+    args = dict(kind='function', old_name='probe', function_context=True)
+    ambiguous = agent.call('usages', dict(args, declaration_path='res://pair.gd'))
+    assert not ambiguous['ok'] and ambiguous['kind']=='invalid_input'
+    answer = agent.call('usages', dict(args, declaration='res://pair.gd:7'))
+    assert answer['ok'],answer
+    result = answer['result']; card = result['function_context']
+    assert 'return field_b' in card['body'] and [m['name'] for m in card['members']]==['field_b']
+    assert result['probable_count']==75
+    assert card['omitted_usages'] > 0 and card['omitted_usages'] + len(result['usages']) == 76
 
 
 def test_tools_register_without_conflicts():

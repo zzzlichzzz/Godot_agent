@@ -12,6 +12,7 @@ static func _operation(kind: String) -> String:
 	match kind:
 		"read_file": return _words("Содержимое файлов", "File contents")
 		"read_function": return _words("Функции скрипта", "Script functions")
+		"inspect_function": return _words("Функция, её связи и места вызова в проекте", "Function, members and project call sites")
 		"list_scene": return _words("Структура сцены", "Scene structure")
 		"lint_scene": return _words("Проверка сцены без изменений", "Check scene without editing")
 		"list_files": return _words("Дерево файлов", "File tree")
@@ -21,6 +22,8 @@ static func _operation(kind: String) -> String:
 
 static func _summary(action: Dictionary) -> String:
 	# Display only: the server keeps the exact ticket, including scopes and limits.
+	if action.get("action") == "inspect_function":
+		return "%s · %s" % [action.get("name", ""), action.get("declaration", action.get("path", "res://"))]
 	for key in ["paths", "path", "scene", "subdir", "dir", "query", "sections", "old_name"]:
 		if action.has(key):
 			var value = action[key]

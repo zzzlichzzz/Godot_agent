@@ -1,6 +1,7 @@
 """Read-only usage and rename-analysis contracts (source for gen_contract.py)."""
 
 from python.kernel.tool_spec import ToolSpec
+from .context_schema import FUNCTION_CONTEXT
 
 KIND_ARG = {
     "type": "string",
@@ -62,6 +63,7 @@ USAGES = ToolSpec(
             "old_name": OLD_NAME_ARG,
             "declaration": DECLARATION_ARG,
             "declaration_path": DECLARATION_PATH_ARG,
+            "function_context": {"type":"boolean", "description":"Для kind=function: тело, используемые члены скрипта и ограниченный список мест. Счётчики учитывают все найденные ссылки."},
             "new_name": {
                 "type": "string",
                 "description": ("Необязательное новое имя: эталон принимает его и "
@@ -71,7 +73,7 @@ USAGES = ToolSpec(
         "required": ["kind", "old_name"],
         "additionalProperties": False,
     },
-    result={"type": "object", "properties": USAGE_FIELDS,
+    result={"type": "object", "properties": dict(USAGE_FIELDS,function_context=FUNCTION_CONTEXT),
             "required": USAGE_REQUIRED, "additionalProperties": False},
     effects="read",
     idempotent=True,
