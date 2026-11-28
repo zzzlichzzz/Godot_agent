@@ -2,14 +2,15 @@
 from flask import Blueprint,jsonify,request
 from python.kernel.errors import AppError
 from .routes_panel import confirm_pending,panel_chat_reply
+from .http_contract import status
 
 def register_project_routes(app,agent,session,services):
     bp=Blueprint('rebuild_project',__name__)
     @bp.errorhandler(AppError)
     def service_error(exc):
-        return jsonify(ok=False,error=exc.message,kind=exc.kind),403 if exc.kind=='denied' else 409 if exc.kind=='conflict' else 400
+        return jsonify(ok=False,error=exc.message,kind=exc.kind),status(exc.payload())
     def failure(answer):
-        return jsonify(dict(answer,error=answer.get('message','Request refused'))),409 if answer['kind'] in ('conflict','stale_plan') else 400
+        return jsonify(dict(answer,error=answer.get('message','Request refused'))),status(answer)
     def action(data,kind):
         if kind=='rename_file':
             return dict(action=kind,old_path=data.get('old_path'),new_path=data.get('new_path') or data.get('dest'),
@@ -25,7 +26,7 @@ def register_project_routes(app,agent,session,services):
         with session.lock:
             if session.pending is not None:return jsonify(ok=False,error='Resolve pending preview first',kind='conflict'),409
             try:requested=action(data,kind);prepared=services.describe(requested)
-            except AppError as exc:return jsonify(ok=False,error=exc.message,kind=exc.kind),400
+            except AppError as exc:return service_error(exc)
             except Exception:return jsonify(ok=False,error='Native refactor preparation refused',kind='invalid_input'),400
             answer=agent.call('assistant_plan',dict(action=requested))
             if not answer['ok']:return failure(answer)
@@ -40,7 +41,7 @@ def register_project_routes(app,agent,session,services):
             if session.pending is None or any(session.pending.get(key)!=bound[key] for key in ('plan_id','digest')):
                 return jsonify(ok=False,error='Bound refactor preview is no longer pending',kind='stale_plan'),409
             try:requested=action(request.get_json(),kind)
-            except AppError as exc:return jsonify(ok=False,error=exc.message,kind=exc.kind),400
+            except AppError as exc:return service_error(exc)
             if requested!=bound['action']:return jsonify(ok=False,error='Refactor options changed; preview again',kind='stale_plan'),409
             data=request.get_json()
             confirmation={key:data[key] for key in ('plan_id','digest','exclude','editor_semantic_hash','dependency_fingerprint') if key in data}

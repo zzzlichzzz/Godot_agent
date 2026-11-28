@@ -6,6 +6,7 @@ import re
 
 
 class TurnControl:
+    format_hint='Invalid turn_id: omit it or use 32 lowercase hexadecimal characters.'
     def __init__(self):
         self.lock = Lock()
         self.active = None

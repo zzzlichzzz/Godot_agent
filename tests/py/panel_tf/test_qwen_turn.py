@@ -49,7 +49,7 @@ def test_conflicting_wrapper_never_issues_a_read_ticket(client, cold_tf6, monkey
     app, cid, post = setup(client, cold_tf6, monkeypatch)
     monkeypatch.setattr(BrowserBackend, 'send', lambda *a,**kw: {'action':action, 'text':'read?'})
     r = post('/chat', chat_id=cid, prompt='read')
-    assert r.status_code==400 and r.json['kind']=='invalid_input'
+    assert r.status_code==422 and r.json['kind']=='invalid_input' and r.json['details']['source']=='model'
     session = app.extensions['godot_session']
     assert session.ticket is None and session.pending is None
 

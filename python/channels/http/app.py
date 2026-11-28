@@ -1,9 +1,11 @@
 """Authenticated loopback HTTP transport over one rebuild Agent."""
 from pathlib import Path
-from flask import Flask,jsonify,request,g
+from flask import Flask,jsonify,request
 from python.runtime.chrome_paths import configure_chrome_env
 from python.runtime.http_services import NativeServerReferences,build_http_agent
 from .auth import ProjectAuth
+from .wire_json import WireJSON
+from . import http_contract, native_fields
 from .routes_chat import register_chat_routes
 from .routes_panel import register_panel_routes;from .routes_project import register_project_routes
 from python.runtime.panel_services import PanelServices
@@ -12,21 +14,12 @@ from .session import HttpSession
 
 def create_app(project_root,state_dir,agent=None,native_routes=True):
     configure_chrome_env();project=Path(project_root).resolve();state=Path(state_dir).resolve()
-    auth=ProjectAuth(project,state);app=Flask(__name__);auth.install(app)
+    auth=ProjectAuth(project,state);app=Flask(__name__);app.json=WireJSON(app);auth.install(app)
     session=HttpSession()
     refs=NativeServerReferences(project,state).activate() if native_routes else None
     if agent is None:agent=build_http_agent(project,state,session,refs)
     app.extensions.update(godot_agent=agent,godot_session=session)
-    if refs:
-        @app.before_request
-        def enter_native_scope():
-            if request.blueprint!=refs.routes.chats_bp.name and request.endpoint not in ('dashboard_data','log_errors','rebuild'):
-                return
-            scope=refs.scope();scope.__enter__();g.godot_native_scope=scope
-        @app.teardown_request
-        def leave_native_scope(error):
-            scope=g.pop('godot_native_scope',None)
-            if scope:scope.__exit__(None,None,None)
+    if refs:native_fields.bind(app,refs)
     services=PanelServices(project,state)
     register_chat_routes(app,agent,session,services.preview_diffs)
     register_panel_routes(app,agent,session,services);register_project_routes(app,agent,session,services)
@@ -43,6 +36,7 @@ def create_app(project_root,state_dir,agent=None,native_routes=True):
         refs.auth.install(app,jsonify)
         from .routes_panel import present_history
         refs.routes.chats_bp.after_request(present_history)
+        refs.routes.chats_bp.after_request(native_fields.present_capabilities)
         app.register_blueprint(refs.routes.chats_bp)
         @app.get('/dashboard')
         def dashboard_page():return app.response_class(refs.dashboard.DASHBOARD_HTML,mimetype='text/html')
@@ -61,8 +55,7 @@ def create_app(project_root,state_dir,agent=None,native_routes=True):
         def log_errors():return jsonify(services.log_report())
         @app.post('/librarian/index/rebuild')
         def rebuild():return jsonify(ok=True,result=services.index(rebuild=True))
-    @app.errorhandler(Exception)
-    def unexpected(_error):return jsonify(ok=False,kind='internal',message='HTTP request failed; details redacted'),500
+    http_contract.install(app)
     return app
 def serve(project_root,state_dir,port=0):
     from .listener import serve as listen;configure_chrome_env()

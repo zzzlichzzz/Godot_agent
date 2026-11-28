@@ -1,6 +1,7 @@
 """HTTP adapter: all planning, confirmation and effects belong to Agent."""
 from flask import Blueprint,jsonify,request
 from .read_consent import register_turns
+from .http_contract import status,invalid
 from . import write_report
 from .routes_panel import receipt as describe_receipt
 
@@ -9,7 +10,7 @@ def register_chat_routes(app,agent,session,preview_diffs):
     def invoke(name,args):
         answer=agent.call(name,args)
         if not answer['ok']:
-            return jsonify(dict(answer,error=answer.get('message','Request failed'))),409 if answer['kind'] in ('conflict','stale_plan') else 400
+            return jsonify(dict(answer,error=answer.get('message','Request failed'))),status(answer)
         return answer['result']
     register_turns(bp,session,invoke,preview_diffs)
     write_report.register(bp,session)
@@ -74,14 +75,18 @@ def register_chat_routes(app,agent,session,preview_diffs):
         body=request.get_json()
         if 'turn_id' in body:
             key=body['turn_id']
-            if not session.turns.valid(key):return jsonify(error='Invalid turn_id'),400
+            if not session.turns.valid(key):return invalid(session.turns.format_hint)
             return jsonify(ok=session.turns.stop(key))
         gateway=getattr(session,'gateway',None)
         stopped=gateway.stop() if hasattr(gateway,'stop') else False
         return jsonify(ok=bool(stopped),message='Stop requested' if stopped else 'No cancellable browser turn; API requests have bounded timeouts')
     @bp.post('/tools/call')
     def tools_call():
-        body=request.get_json();return jsonify(agent.call(body.get('name'),body.get('args',{})))
+        body=request.get_json();name=body.get('name');args=body.get('args',{})
+        if not isinstance(name,str) or not name.strip() or not isinstance(args,dict):
+            return invalid('Expected a tool name and an arguments object (args).')
+        answer=agent.call(name,args)
+        return jsonify(answer),200 if answer['ok'] else status(answer)
     @bp.get('/tools/list')
     def tools_list():return jsonify(ok=True,tools=agent.tools())
     app.register_blueprint(bp)

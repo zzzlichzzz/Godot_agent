@@ -108,7 +108,7 @@ def test_browser_delivery_error_fails_fast_instead_of_eight_turn_loop(client, co
     body = panel_body(app, state, prompt='привет')
     body.update(allow_addons=False, allow_self_edit=False)
     resp = http.post('/chat', json=body, headers=headers)
-    assert resp.status_code == 400
+    assert resp.status_code == 503 and resp.json['kind']=='unavailable'
     assert 'исчерпан лимит шагов диалога' not in resp.json['error']
     assert 'Не удалось подтвердить доставку' in resp.json['error']
     assert len(calls) == 1
@@ -193,7 +193,7 @@ def test_explicit_chat_does_not_override_next_request_or_fall_back_if_missing(cl
     assert http.post('/chat', json=dict(base, chat_id=other), headers=headers).status_code == 409
     assert not calls  # An explicit id cannot authorize typing into another browser conversation.
     missing = http.post('/chat', json=dict(base, chat_id='unknown-chat-id'), headers=headers)
-    assert missing.status_code == 400 and missing.json['kind'] == 'not_found' and not calls
+    assert missing.status_code == 404 and missing.json['kind'] == 'not_found' and not calls
     assert http.post('/chat', json=base, headers=headers).status_code == 200
     assert calls and not any(url.endswith('/other') for url in calls)
     assert app.extensions['native_references'].state.STATE['current_chat_id'] == current

@@ -2,9 +2,10 @@
 import json
 from python.kernel.errors import AppError
 from ...shared.prompts import system_prompt
-from ...shared.read_actions import READ_ACTIONS, execute_read, read_requests, unwrap_read
+from ...shared.read_actions import READ_ACTIONS, execute_read, read_requests, unwrap_read, valid_read_proposal
 from ...shared.read_outcomes import read_outcomes
 from .prepare import call as prepare_call
+from .proposal import Correction, model_error, plan_error
 
 WRITE={'create_file','patch_file','move_file','transaction','plan','project_command','rename_file','rename_symbol','rename_node',
        'reparent_node','delete_node','edit_scene','create_scene','edit_resource','edit_project_settings'}
@@ -30,7 +31,7 @@ def call(args,ctx):
     except AppError as error:
         if error.kind!='unavailable':raise
         gateway=ctx.port('chat_gateway')
-    text=args['text'];parts=[];last_rejected=None
+    text=args['text'];parts=[];repair=Correction(args.get('max_turns',8))
     consent=getattr(gateway,'approved_read',None)
     prompt=system_prompt(ctx,preview=True,on_demand=consent is not None)
     previous_read=consent.get() if consent is not None else None
@@ -39,12 +40,13 @@ def call(args,ctx):
         text=read_feedback(ctx,previous_read,getattr(gateway,'report_read',None))
     for number in range(1,args.get('max_turns',8)+1):
         packet=gateway.send(text,system_text=prompt)
-        if not isinstance(packet,dict) or len(str(packet.get('raw','')))>200000:
-            raise AppError('invalid_input','ответ модели превышает контракт')
+        if not isinstance(packet,dict) or any(not isinstance(packet.get(k,''),str) or len(packet.get(k,''))>200000 for k in ('raw','text')):
+            raise model_error('Ответ модели не соответствует формату или превышает лимит.')
         if packet.get('finish_reason')=='error':
             raise AppError('unavailable',str(packet.get('text') or 'ошибка шлюза чата'))
-        if packet.get('finish_reason') in ('length','interrupted') or packet.get('parse_error'):
-            text='Ответ оборвался или не разобран. Повтори ответ полностью.';continue
+        if packet.get('finish_reason')=='interrupted':raise AppError('unavailable','Связь прервалась. Проверьте чат перед повторной отправкой.')
+        if packet.get('finish_reason')=='length' or packet.get('parse_error'):
+            parts=[];text=repair.request(number,'Ответ модели обрезан или не разобран.');continue
         action=packet.get('action')
         kind=action.get('action') if isinstance(action,dict) else None
         if action is not None and (not isinstance(kind,str) or not kind.strip()):
@@ -55,15 +57,22 @@ def call(args,ctx):
                   'аргументы — отдельные поля того же объекта. Для обычного ответа не добавляй блок действия.')
             continue
         raw=packet.get('raw') or packet.get('text') or ''
+        problem=plan_error(action,parts)
+        if problem:
+            parts=[];text=repair.request(number,problem);continue
         if packet.get('literal_report') and not action and packet.get('done'):
             return dict(state='final',text=packet['text'],action=None,plan=None,turns_used=number)
         if kind in READ_ACTIONS:
-            action=unwrap_read(action)
+            try:action=unwrap_read(action)
+            except AppError as error:
+                text=repair.request(number,error.message);continue
             if consent is not None and kind in ('list_scene','lint_scene') and not ('path' in action or 'scene' in action):
                 path=gateway.active_scene_path()
                 if not path:
                     return dict(state='final',text='Нет сохранённой активной сцены. Укажите путь res:// к сцене или сохраните её и повторите запрос.',action=None,plan=None,turns_used=number)
                 action=dict(action,path=path)
+            if consent is not None and not valid_read_proposal(ctx.registry,action):
+                text=repair.request(number,'Параметры чтения не соответствуют схеме '+kind+'.');continue
             if same_read(action,previous_read):
                 if repeated_read:
                     return dict(state='final',text='Модель повторно запросила те же данные. Чтение остановлено; изменений нет.',action=None,plan=None,turns_used=number)
@@ -74,28 +83,25 @@ def call(args,ctx):
                 return dict(state='pending_read',text=packet.get('text',''),action=action,plan=None,turns_used=number)
             previous_read=action;repeated_read=False;text=read_feedback(ctx,action);continue
         if kind=='plan' and action.get('continues'):
-            steps=action.get('steps')
-            if not isinstance(steps,list) or len(parts)+len(steps)>100:
-                raise AppError('invalid_input','слишком много частей плана')
-            parts.extend(steps);text='Продолжи план; ни один шаг ещё не применён.';continue
+            parts.extend(action['steps']);text='Продолжи план; ни один шаг ещё не применён.';continue
         if parts:
-            if kind!='plan': raise AppError('invalid_input','ожидалась заключительная часть плана')
             checked=ctx.call_tool('judge',{'full_text':raw})
             if checked.get('action')!=action:
-                raise AppError('invalid_input','заключительная часть плана не совпадает с ответом')
+                parts=[];text=repair.request(number,'Заключительная часть плана не совпадает с ответом.');continue
             action=dict(action,steps=parts+(action.get('steps') or []))
+            parts=[]
             raw='```agent_action\n'+json.dumps(action,ensure_ascii=False)+'\n```'
         if kind in WRITE:
             if refused and action==refused[0]:
                 return dict(state='final',text=refused[1],action=None,plan=None,turns_used=number)
             checked=ctx.call_tool('judge',{'full_text':raw})
             if not checked['acceptable'] or checked.get('action')!=action:
-                if action==last_rejected: raise AppError('invalid_input','Повторено то же отклонённое действие. Изменений нет.')
-                last_rejected=action
-                text='Исправь действие по проверке:\n'+json.dumps(checked,ensure_ascii=False)[:12000];continue
+                text=repair.request(number,'Действие не прошло проверку схемы или не совпало с предложением.');continue
             try:preview=prepare_call({'action':action},ctx)
             except AppError as error:
-                if error.kind!='invalid_input' or not error.details.get('structural_action'):raise
+                if error.kind!='invalid_input':raise
+                if not error.details.get('structural_action'):
+                    text=repair.request(number,'Не удалось подготовить действие: проверь обязательные поля и их типы.');continue
                 code=error.details['native_code']
                 if getattr(gateway,'report_refusal',None):gateway.report_refusal(error.details['structural_action'],code)
                 if not refused and number<args.get('max_turns',8) and code in ('invalid_parent','invalid_node_type','invalid_root_type',
@@ -115,4 +121,4 @@ def call(args,ctx):
             return {'state':'final','text':packet.get('text',''),'action':None,'plan':None,'turns_used':number}
         text='Исправь ответ; заверши маркером DONE. '+json.dumps(checked,ensure_ascii=False)[:12000]
     if refused:return dict(state='final',text=refused[1],action=None,plan=None,turns_used=number)
-    raise AppError('unavailable','исчерпан лимит шагов диалога')
+    raise model_error('Модель не завершила ответ за отведённое число шагов.')

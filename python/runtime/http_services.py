@@ -73,6 +73,10 @@ class NativeServerReferences:
                 if old_env is None:os.environ.pop(env,None)
                 else:os.environ[env]=old_env
 
+    def validate_settings(self,data):
+        from python.substrate.llm.api.settings_check import validate
+        validate(data)
+
     def bind_browser(self,gateway):
         gateway.selected_page=self.routes.selected_page
         self.state.get_driver=gateway.current_driver

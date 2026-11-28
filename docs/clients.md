@@ -50,3 +50,5 @@ Invoke-RestMethod "http://127.0.0.1:$($endpoint.port)/init" -Method Post -Header
 ```
 
 Ожидается `ok: true` и корень вашей игры в `project_root`. Для вызова инструмента маршрут — `POST /tools/call`, тело — `{"name":"read","args":{"path":"res://project.godot","start_line":1,"end_line":3}}`, заголовки те же.
+
+Если вызов отклонён, смотрите [коды HTTP, правила ввода и восстановление чата](http-resilience.md).

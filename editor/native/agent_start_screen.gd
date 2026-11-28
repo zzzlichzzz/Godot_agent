@@ -838,6 +838,7 @@ func _build_api_view(root: Node) -> void:
 	# ---- DNS over HTTPS ----
 	var dns_box := _api_section(form, "api_dns")
 	_api_dns_on = CheckBox.new()
+	_api_dns_on.disabled = true
 	_api_dns_on.text = _t("api_dns_enable")
 	# Флажок с длинной подписью тоже держал форму широкой: у CheckBox наименьшая
 	# ширина равна ширине текста (378 px), а перенос сводит её к 28. Включать
@@ -849,6 +850,7 @@ func _build_api_view(root: Node) -> void:
 	_api_dns_on.toggled.connect(func(_v): _on_api_save_dns())
 	dns_box.add_child(_api_dns_on)
 	_api_dns_url = LineEdit.new()
+	_api_dns_url.editable = false
 	_api_dns_url.placeholder_text = _t("api_dns_placeholder")
 	_api_dns_url.size_flags_horizontal = SIZE_EXPAND_FILL
 	_api_dns_url.text_submitted.connect(func(_s): _on_api_save_dns())
@@ -1279,15 +1281,18 @@ func set_api_settings(json: Dictionary) -> void:
 	if _api_cfg_path:
 		_api_cfg_path.text = _t("api_cfg_path") % str(_api_data.get("config_path", "?"))
 	var dns: Dictionary = _api_data.get("dns", {})
+	var dns_available := bool(dns.get("available", false))
 	if _api_dns_on:
-		_api_dns_on.button_pressed = bool(dns.get("enabled", false))
+		_api_dns_on.disabled = not dns_available
+		_api_dns_on.set_pressed_no_signal(dns_available and bool(dns.get("enabled", false)))
 	if _api_dns_url:
+		_api_dns_url.editable = dns_available
 		_api_dns_url.text = str(dns.get("url", ""))
 	if _api_proxy_error:
 		# Сервер отклонил адрес прокси — показываем ЕГО объяснение, а не общий текст.
 		_api_proxy_error.text = str(json.get("proxy_error", ""))
 	if _api_dns_error:
-		_api_dns_error.text = str(json.get("dns_error", ""))
+		_api_dns_error.text = str(json.get("dns_error", "")) if dns_available else _t("api_dns_unavailable")
 	if _api_base_error:
 		_api_base_error.text = str(json.get("base_url_error", ""))
 	_api_filling = false
@@ -1407,7 +1412,7 @@ func _on_api_save_proxy() -> void:
 
 
 func _on_api_save_dns() -> void:
-	if _api_filling:
+	if _api_filling or not _api_dns_on or _api_dns_on.disabled:
 		return
 	var enabled := _api_dns_on.button_pressed if _api_dns_on else false
 	var url := _api_dns_url.text.strip_edges() if _api_dns_url else ""

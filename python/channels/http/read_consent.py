@@ -5,6 +5,7 @@ import time
 from flask import jsonify, request
 
 from .routes_panel import panel_chat_reply, rename_label
+from .http_contract import invalid
 
 
 def register_turns(bp, session, invoke, preview_diffs):
@@ -52,8 +53,12 @@ def register_turns(bp, session, invoke, preview_diffs):
     @bp.post('/chat')
     def chat():
         body=request.get_json()
-        if 'turn_id' in body and not session.turns.valid(body['turn_id']):return jsonify(error='Invalid turn_id'),400
+        if 'turn_id' in body and not session.turns.valid(body['turn_id']):return invalid(session.turns.format_hint)
         text=next((body[k] for k in ('message','prompt','text') if k in body and body[k] is not None),'')
+        if not isinstance(text,str) or not text.strip() or len(text)>200000:
+            return invalid('Нужен непустой текст сообщения длиной до 200000 символов.')
+        limit=body.get('max_turns',8)
+        if type(limit) is not int or not 1<=limit<=8:return invalid('max_turns: ожидается целое число от 1 до 8.')
         with session.lock:
             if session.pending is not None:return jsonify(error='Resolve the pending preview first',kind='conflict'),409
             cid=body.get('chat_id')
@@ -62,12 +67,12 @@ def register_turns(bp, session, invoke, preview_diffs):
             snap=normalize_editor_snapshot(body.get('editor_context',session.editor_snapshot))
             # Only the local path is necessary to bind scene reads to the editor selection.
             session.ticket=session.report_ticket=None
-            return run(text,(cid or '').strip() or None,{'scene':snap.get('scene',{})},body.get('max_turns',8))
+            return run(text,(cid or '').strip() or None,{'scene':snap.get('scene',{})},limit)
 
     @bp.post('/chat/read/decision')
     def read_decision():
         body=request.get_json()
-        if 'turn_id' in body and not session.turns.valid(body['turn_id']):return jsonify(error='Invalid turn_id'),400
+        if 'turn_id' in body and not session.turns.valid(body['turn_id']):return invalid(session.turns.format_hint)
         envelope={'project_root','user_data_dir','addon_dir','allow_addons','allow_self_edit','rename_mode','rename_unverified'}
         if type(body.get('approved')) is not bool or body.keys()-envelope-{'chat_id','request_id','approved','turn_id'}:
             return jsonify(error='Expected a decision for the existing read request'),400

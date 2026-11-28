@@ -103,7 +103,7 @@ def test_native_navigation_is_released_after_failed_request(cold_tf6, failure):
 
     app.view_functions['chats.chats_new'] = fail_after_admission
     response = http.post('/chats/new', json=panel_body(app, state), headers=headers)
-    assert response.status_code == 500  # The existing catch-all redacts both errors.
+    assert response.status_code == (400 if failure=='http' else 500)
     assert refs.state.try_begin_navigation() is True
     refs.state.clear_request_activity()
 

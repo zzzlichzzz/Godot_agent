@@ -3,6 +3,7 @@ import re
 from flask import Blueprint,current_app,jsonify,request
 from python.kernel.errors import AppError
 from .write_report import offer
+from .http_contract import status
 
 def present_history(response):
     if request.path!='/chats/open' or response.status_code!=200: return response
@@ -52,7 +53,7 @@ def confirm_pending(agent,session,body):
         return dict(ok=False,error='Explicit boolean approval required',kind='invalid_input'),400
     answer=agent.call('assistant_confirm',dict(plan_id=plan['plan_id'],digest=plan['digest'],approved=body['approved']))
     if not answer['ok']:
-        return dict(answer,error=answer.get('message','Confirmation refused')),409 if answer['kind'] in ('conflict','stale_plan') else 400
+        return dict(answer,error=answer.get('message','Confirmation refused')),status(answer)
     result=answer['result'];session.pending=None;session.panel_preview=None
     if result['state']=='COMMITTED':session.last_receipt=result
     text,paths=receipt(plan,result)
