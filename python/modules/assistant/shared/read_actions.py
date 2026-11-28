@@ -13,12 +13,13 @@ READ_ACTIONS = {
                        'include_rel_prefixes', 'exclude_rel_prefixes', 'only_exts', 'offset', 'snippet_chars'),
     'ask_librarian': ('ask', 'query', 'budget_chars'),
     'list_scene': ('scene', 'path', 'max_chars'),
+    'lint_scene': ('verify', 'path', 'content'),
     'gather_context': ('context', 'sections', 'path'),
     'find_symbol_usages': ('usages', 'kind', 'old_name', 'declaration', 'declaration_path', 'new_name'),
     'analyze_rename': ('analyze_rename', 'kind', 'old_name', 'new_name', 'declaration',
                         'declaration_path', 'mode', 'allow_unverified'),
 }
-ALIASES = {'list_files': ('dir', 'subdir'), 'list_scene': ('scene', 'path'),
+ALIASES = {'list_files': ('dir', 'subdir'), 'list_scene': ('scene', 'path'), 'lint_scene': ('scene', 'path'),
            'read_function': ('name', 'names')}
 
 
@@ -55,6 +56,11 @@ def read_requests(action, budget):
             raise AppError('invalid_input', 'укажи только одно: '+alias+' или '+target)
         args[target] = [action[alias]] if kind == 'read_function' else action[alias]
     if kind == 'list_files' and args.get('subdir') == '.': args['subdir'] = 'res://'
+    if kind == 'lint_scene':
+        path = args.get('path')
+        if not isinstance(path,str) or not path.startswith('res://') or not path.lower().endswith('.tscn'):
+            raise AppError('invalid_input','Для проверки нужна сохранённая сцена res://*.tscn или путь для образца .tscn.')
+        return [('check',args)] if 'content' in args else [('verify',dict(path=path,kinds=['tscn']))]
     if 'paths' in action and 'path' in args and action['paths'] != [args['path']]:
         # Native parser retains `path` when it synthesizes `paths: [path]`.
         raise AppError('invalid_input', 'path и paths указывают на разные файлы')
@@ -97,6 +103,10 @@ def valid_read_proposal(registry, action):
     """Validate a judge candidate against enabled READ schemas without reading the project."""
     from python.kernel.schema import validate
     try:
+        action = unwrap_read(action)
+        if action.get('action') == 'lint_scene' and not ('path' in action or 'scene' in action):
+            # The turn binds the captured editor scene before offering the read.
+            action = dict(action, path='res://active.tscn')
         requests = read_requests(action, 30000)
     except AppError:
         return False
@@ -124,6 +134,8 @@ def execute_read(ctx, action, budget):
                 value['error'].update(target_type='directory', hint='Use list_files with subdir.')
         if name=='read' and 'ranges' in action:
             value=dict(value,start_line=args['start_line'],end_line=args['end_line'])
+        if name=='check' and 'fixed' in value:
+            value=dict(path=args['path'],problems=value['problems'],auto_fixable=value['changed'])
         encoded = json.dumps(value, ensure_ascii=False, separators=(',', ':'))
         if len(encoded) > remaining:
             encoded = '{"error":"Result exceeds chat budget; narrow the request."}'

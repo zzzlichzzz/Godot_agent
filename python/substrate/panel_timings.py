@@ -35,10 +35,15 @@ def _valid(row):
         fields.update(('read_tool','read_results'))
         results = row.get('read_results')
         if (row.get('kind') != 'read' or row['read_tool'] not in ('read','tree','functions','scene','ask',
-                'search','usages','context','analyze_rename') or not isinstance(results,list) or len(results)>5
+                'search','usages','context','analyze_rename','verify','check') or not isinstance(results,list) or len(results)>5
                 or any(label not in ('ok','truncated','empty','missing_names','budget','error','directory',
                     'not_found','denied','invalid_input','unavailable') for label in results)):
             return False
+    if 'structural_action' in row:
+        from .engine.native_refusals import KNOWN
+        fields.update(('structural_action','native_code'))
+        if (row['structural_action'] not in ('create_scene','edit_scene','edit_resource','edit_project_settings')
+                or not isinstance(row.get('native_code'),str) or row['native_code'] not in KNOWN):return False
     return (row.keys() == fields
             and row['kind'] in ('read','message','rename_report','write_report')
             and row['outcome'] in ('error','stopped','final','pending_read','pending_confirmation')

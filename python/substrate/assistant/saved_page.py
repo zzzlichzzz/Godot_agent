@@ -48,17 +48,16 @@ class SavedPage:
                 pass
             return ('Открыта только история: не сохранена ссылка на сам диалог. Откройте исходный чат '
                     'в истории сайта во вкладке агента и повторите выбор в панели.')
-        if studio and history:
+        def recover_studio(driver):
+            candidate = matching_open_chat(driver, rec) if driver is not None else None
+            if candidate and save_url and save_url(candidate):
+                self.select(cid, driver, restored=True)
+                return True
+        if studio and (not target or (history and is_new_prompt(url))):
             try:
-                driver = current_driver() if current_driver else None
-                candidate = (matching_open_chat(driver, rec) if driver is not None and
-                             studio_route(driver.current_url) != target else None)
-                if candidate and save_url and save_url(candidate):
-                    self.select(cid, driver, restored=True)
-                    return ''
+                if history and current_driver and recover_studio(current_driver()): return ''
             except Exception:
                 pass
-        if studio and (not target or (history and is_new_prompt(url))):
             return ('Открыта только история: нет подтверждённой ссылки. Откройте исходный диалог '
                     'из библиотеки AI Studio во вкладке агента и повторно выберите этот чат.')
         try:
@@ -71,10 +70,19 @@ class SavedPage:
             return 'Открыта только история. ' + str(exc)
         window, previous = None, None
         try:
+            restored = None
+            if permanent(site, url) and route(site, driver.current_url) != target and (
+                    driver is not bound_driver or driver.current_window_handle != bound_window):
+                from .chat_navigation import restored_window
+                restored = restored_window(driver, site, target)
             window = driver.current_window_handle
             previous = driver.current_url
+            if restored and (window != restored or route(site, previous) != target):
+                raise AppError('conflict','Вкладка изменилась во время открытия. Повторно выберите чат.')
+            if studio and history and studio_route(previous) != target and recover_studio(driver): return ''
             same_document = (not studio and route(site, previous) == target and
-                             (permanent(site, previous) or (driver is bound_driver and window == bound_window and window)))
+                              (permanent(site, previous) or (driver is bound_driver and window == bound_window and window)))
+            if same_document and hasattr(driver,'switch_to'):driver.switch_to.window(window)
             if same_document or navigate(driver, target):
                 window = window or driver.current_window_handle
                 end = time.monotonic() + timeout
@@ -95,6 +103,8 @@ class SavedPage:
                             return ''
                     if time.monotonic() >= end: break
                     time.sleep(.2)
+        except AppError as error:
+            return 'Открыта только история. ' + error.message
         except Exception:
             pass  # A dead tab or provider redirect doesn't invalidate a local transcript.
         if studio and studio_route(previous) != target:

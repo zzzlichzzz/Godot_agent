@@ -44,6 +44,7 @@ def test_bounded_history_and_untrusted_prior_rows(tmp_path):
     before=path.read_bytes()
     event=dict(variants=1,decision='single',mode='direct')
     for extra in (dict(stream='PRIVATE'), dict(read_tool='PRIVATE', read_results=['ok']),
+                  dict(structural_action='edit_scene',native_code='private'),dict(structural_action='edit_scene',native_code=[]),
                   dict(arena=[dict(event,answer='private')], arena_posts=[1]),
                   dict(arena=[dict(event,decision='private')], arena_posts=[1]),
                   dict(arena=[event],arena_posts=['private']),

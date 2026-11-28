@@ -114,6 +114,8 @@ def build_http_agent(project,state,session,refs=None):
         return render(text) if render else text
     session.present_answer=present_answer
     gateway.report_read=session.report_read
+    gateway.active_scene_path=lambda: (session.turn_context.get()[1] or {}).get('scene',{}).get('active')
+    gateway.report_refusal=session.report_refusal
     gateway.report_arena=session.report_arena
     gateway.judge=ports['librarian']
     gateway.turn_cancelled=session.turns.cancelled

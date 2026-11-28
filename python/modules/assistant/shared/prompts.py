@@ -13,6 +13,7 @@ READ_GUIDE = {
     'search_project': 'query (literal); max_results, context_lines, snippet_chars, case_insensitive, include_rel_prefixes, exclude_rel_prefixes, only_exts; pass next_offset as offset',
     'ask_librarian': 'query (code terms), budget_chars',
     'list_scene': 'path (alias scene), max_chars',
+    'lint_scene': 'check a saved .tscn by path (omit for active scene); to test the linter on an example use path and content with candidate .tscn text. Reports problems without editing or creating a scene',
     'gather_context': 'sections, path; project/tools metadata or available editor/runtime/architecture sections',
     'find_symbol_usages': 'kind (function, signal, variable, const, enum, enum_member, class_name), old_name; optional exact declaration or declaration_path',
     'analyze_rename': 'kind, old_name, new_name; optional declaration or declaration_path, mode, allow_unverified',

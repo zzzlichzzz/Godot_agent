@@ -11,6 +11,7 @@ from pathlib import Path
 from python.kernel.errors import AppError
 from python.kernel.paths import PathPolicy, normalize_rel
 from .overlay_plugins import OverlaySettings
+from .native_refusals import explanation
 
 SKIP = {'.godot', '.git', 'addons', '.agent_history', 'node_modules', '__pycache__', '_t1_overlay'}
 CODES = ('.gd', '.gdc', '.cs', '.res', '.scn', '.gdextension', '.pck')
@@ -162,9 +163,9 @@ class EngineOverlay:
                 if name != rel and (not (project / name).is_file() or (project / name).read_bytes() != raw):
                     raise AppError('conflict', 'неожиданный structural asset effect')
             if preview.get('ok') is not True or result.get('ok') is not True:
-                code = str((preview if preview.get('ok') is not True else result).get('code', 'native_refusal'))
-                if re.fullmatch(r'[a-z_]{1,64}', code) is None: code = 'native_refusal'
-                raise AppError('invalid_input', 'native structural preparation отказала', details={'native_code': code})
+                failure = preview if preview.get('ok') is not True else result
+                code, message = explanation(action['action'],failure.get('code'))
+                raise AppError('invalid_input', message, details={'native_code': code,'structural_action':action['action']})
             output = project / rel; plain(output)
             if not output.is_file() or output.stat().st_size > MAX_BYTES: raise AppError('unavailable', 'нет ограниченного native target')
             after = output.read_bytes(); digest = hashlib.sha256(after).hexdigest()

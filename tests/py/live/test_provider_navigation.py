@@ -16,6 +16,33 @@ PAGES={'https://'+host+'/*':PAGE for host in ['aistudio.google.com','chat.deepse
 
 @pytest.mark.needs_live
 @pytest.mark.parametrize('local_studio',[PAGES],indirect=True)
+def test_cold_open_finds_exact_restored_tab(local_studio,cold_tf6,monkeypatch):
+    from .test_browser_composers import bind
+    d=local_studio;post=bind(d,cold_tf6,monkeypatch)
+    _,_,state,_,(_,_,app)=cold_tf6;refs=app.extensions['native_references'];store=refs.routes.chat_store
+    url='https://arena.ai/c/persisted';cid=store.create_chat(str(state),url=url,primed=True)['id']
+    store.update_chat(str(state),cid,site_id='arena'); original,other=d.window_handles
+    for handle,target in [(original,url),(other,url+'-other')]:
+        d.switch_to.window(handle);d.get(target);d.execute_script('document.querySelector("textarea").value=arguments[0]',handle)
+    d.switch_to.new_window('tab');blank=d.current_window_handle
+    opened=post('/chats/open',id=cid)
+    assert not opened['history_only'],opened.get('warning')
+    assert d.current_window_handle==original and d.execute_script('return document.querySelector("textarea").value')==original
+    refs.routes.selected_page.require(store.find_chat(str(state),cid),d)
+    d.switch_to.window(other);assert d.current_url==url+'-other' and d.execute_script('return document.querySelector("textarea").value')==other
+    d.switch_to.window(blank);assert d.current_url=='about:blank'
+    # The current window is unrelated, and two identical restored routes are now ambiguous.
+    d.switch_to.window(other);d.get(url);d.switch_to.window(blank)
+    ambiguous=post('/chats/open',id=cid)
+    assert ambiguous['history_only'] and 'несколько копий' in ambiguous['warning'] and d.current_window_handle==blank
+    assert refs.routes.selected_page.driver is None
+    d.switch_to.window(other);d.close();d.switch_to.window(blank)
+    assert not post('/chats/open',id=cid)['history_only'] and d.current_window_handle==original
+    assert d.execute_script('return document.querySelector("textarea").value')==original
+
+
+@pytest.mark.needs_live
+@pytest.mark.parametrize('local_studio',[PAGES],indirect=True)
 def test_reopen_warm_arena_conversation_without_a_second_get(local_studio,cold_tf6,monkeypatch):
     from .test_browser_composers import bind
     browser=local_studio; post=bind(browser,cold_tf6,monkeypatch)

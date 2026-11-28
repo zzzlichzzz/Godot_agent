@@ -12,7 +12,7 @@ from tests.py.transfer_t1.test_write import DATA, client, physical
 
 def actions():
     reads=dict(list_files={}, read_file=dict(path='res://hero.gd'), read_function=dict(path='res://hero.gd',names=['hit']),
-               list_scene=dict(path='res://level.tscn'), search_project=dict(query='MAX_HEALTH'),
+               list_scene=dict(path='res://level.tscn'),lint_scene=dict(path='res://level.tscn'),search_project=dict(query='MAX_HEALTH'),
                ask_librarian=dict(query='hero hit'), gather_context=dict(sections=['project']),
                find_symbol_usages=dict(kind='function',old_name='hit'),
                analyze_rename=dict(kind='function',old_name='hit',new_name='hurt'))

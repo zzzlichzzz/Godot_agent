@@ -13,6 +13,7 @@ static func _operation(kind: String) -> String:
 		"read_file": return _words("Содержимое файлов", "File contents")
 		"read_function": return _words("Функции скрипта", "Script functions")
 		"list_scene": return _words("Структура сцены", "Scene structure")
+		"lint_scene": return _words("Проверка сцены без изменений", "Check scene without editing")
 		"list_files": return _words("Дерево файлов", "File tree")
 		"search_project", "ask_librarian": return _words("Поиск по проекту", "Project search")
 		"gather_context": return _words("Контекст проекта", "Project context")

@@ -29,10 +29,6 @@ def register_turns(bp, session, invoke, preview_diffs):
             # An implicit first chat becomes an explicit destination before we offer data.
             if not owner:return jsonify(error='Выберите чат для чтения'),409
             action=result['action'].copy()
-            if action.get('action')=='list_scene' and not ('path' in action or 'scene' in action):
-                path=snap.get('scene',{}).get('active')
-                if not path:return jsonify(error='Нет сохранённой активной сцены. Укажите путь к сцене.'),400
-                action['path']=path
             ticket=dict(id=secrets.token_urlsafe(24),chat_id=owner,action=action,pause=step%8==0)
             session.ticket=(ticket,text,snap,limit,step,time.monotonic()+600)
             extra['read_request']=ticket
@@ -64,7 +60,7 @@ def register_turns(bp, session, invoke, preview_diffs):
             if cid is not None and not isinstance(cid,str):return jsonify(error='Invalid chat_id',kind='invalid_input'),400
             from python.runtime.http_services import normalize_editor_snapshot
             snap=normalize_editor_snapshot(body.get('editor_context',session.editor_snapshot))
-            # Only the local path is necessary to resolve list_scene without a path.
+            # Only the local path is necessary to bind scene reads to the editor selection.
             session.ticket=session.report_ticket=None
             return run(text,(cid or '').strip() or None,{'scene':snap.get('scene',{})},body.get('max_turns',8))
 

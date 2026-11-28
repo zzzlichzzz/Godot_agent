@@ -1,6 +1,5 @@
 """Opt-in native browser/API write-loop gateway; accepted K1 gateway unchanged."""
 import contextlib
-import hashlib
 from importlib import import_module
 import io
 import json
@@ -11,6 +10,8 @@ import threading
 from python.kernel.errors import AppError
 from python.substrate.assistant.chat_gateway import ChatGateway
 from python.substrate.assistant.native_bindings import NativeBindings
+from . import browser_instructions
+from python.substrate.llm.browser.page_origin import permanent
 from python.substrate.context.librarian_read import _LOCK
 
 _WRAPPED_DONE=re.compile(r'\[(code|b|i)\]\s*={2,}\s*DONE\s*={2,}\s*\[/\1\]\s*\Z',re.IGNORECASE)
@@ -141,11 +142,12 @@ class InteractiveGateway(ChatGateway):
             self._record=chat_store.create_chat(str(self.storage_base),url=url,title='Browser agent',primed=False)
             self._record=chat_store.update_chat(str(self.storage_base),self._record['id'],kind='site',site_id=site['id']) or self._record
         chat_id=self._record['id']
-        digest=hashlib.sha256(system.encode()).hexdigest()
-        include_context=self._browser_context.get(chat_id)!=(url,digest)
-        if include_context:
+        digest=browser_instructions.digest(system)
+        prefix=browser_instructions.prefix(system,rec,permanent(site,url),getattr(self,'selected_page',None) is not None,
+                                           self._browser_context.get(chat_id))
+        if prefix:
             self._browser_context.pop(chat_id,None)
-        prompt=(system+'\n\n=== CURRENT REQUEST (answer it directly) ===\n'+text if include_context else text)
+        prompt=(prefix+'\n\n=== CURRENT REQUEST (answer it directly) ===\n'+text if prefix else text)
         delivery=None
         studio=None
         if site['id']=='deepseek':
@@ -229,9 +231,9 @@ class InteractiveGateway(ChatGateway):
             if len(raw)>max_chars:reply.update(action=None,done=False,finish_reason='length')
             elif action is None and not parse_error and clean_text:
                 reply=self._finish_plain(reply,raw,max_chars,parser_base)
-            if include_context and not reply['parse_error'] and reply['finish_reason']!='length' and (reply['done'] or action):
+            if prefix and not reply['parse_error'] and reply['finish_reason']!='length' and (reply['done'] or action):
                 self._browser_context[chat_id]=(url,digest)
-                chat_store.update_chat(str(self.storage_base),chat_id,primed=True,prompt_hash=digest)
+                chat_store.update_chat(str(self.storage_base),chat_id,primed=True,prompt_hash=digest,prompt_url=permanent(site,url))
             return self._redact(reply,api_keys.redact)
         except parser_base.ParserCancelled as error:raise AppError('unavailable','Browser turn stopped') from error
         finally:

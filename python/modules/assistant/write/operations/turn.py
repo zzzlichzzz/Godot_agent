@@ -11,11 +11,12 @@ WRITE={'create_file','patch_file','move_file','transaction','plan','project_comm
 
 def read_feedback(ctx,action,report=None):
     try:
-        _,feedback=execute_read(ctx,action,30000)
+        tools,feedback=execute_read(ctx,action,30000)
     except AppError as error:
+        tools=[]
         feedback=json.dumps({'error':{'kind':error.kind,'message':error.message}},ensure_ascii=False)
     if report:
-        tool=READ_ACTIONS[action['action']][0];report(tool,read_outcomes(tool,feedback))
+        tool=tools[0] if tools else READ_ACTIONS[action['action']][0];report(tool,read_outcomes(tool,feedback))
     return 'Результат чтения:\n'+feedback
 
 def same_read(current, previous):
@@ -33,7 +34,7 @@ def call(args,ctx):
     consent=getattr(gateway,'approved_read',None)
     prompt=system_prompt(ctx,preview=True,on_demand=consent is not None)
     previous_read=consent.get() if consent is not None else None
-    repeated_read=False
+    repeated_read=False;refused=None
     if previous_read is not None:
         text=read_feedback(ctx,previous_read,getattr(gateway,'report_read',None))
     for number in range(1,args.get('max_turns',8)+1):
@@ -53,6 +54,11 @@ def call(args,ctx):
             return dict(state='final',text=packet['text'],action=None,plan=None,turns_used=number)
         if kind in READ_ACTIONS:
             action=unwrap_read(action)
+            if consent is not None and kind in ('list_scene','lint_scene') and not ('path' in action or 'scene' in action):
+                path=gateway.active_scene_path()
+                if not path:
+                    return dict(state='final',text='Нет сохранённой активной сцены. Укажите путь res:// к сцене или сохраните её и повторите запрос.',action=None,plan=None,turns_used=number)
+                action=dict(action,path=path)
             if same_read(action,previous_read):
                 if repeated_read:
                     return dict(state='final',text='Модель повторно запросила те же данные. Чтение остановлено; изменений нет.',action=None,plan=None,turns_used=number)
@@ -75,12 +81,25 @@ def call(args,ctx):
             action=dict(action,steps=parts+(action.get('steps') or []))
             raw='```agent_action\n'+json.dumps(action,ensure_ascii=False)+'\n```'
         if kind in WRITE:
+            if refused and action==refused[0]:
+                return dict(state='final',text=refused[1],action=None,plan=None,turns_used=number)
             checked=ctx.call_tool('judge',{'full_text':raw})
             if not checked['acceptable'] or checked.get('action')!=action:
                 if action==last_rejected: raise AppError('invalid_input','Повторено то же отклонённое действие. Изменений нет.')
                 last_rejected=action
                 text='Исправь действие по проверке:\n'+json.dumps(checked,ensure_ascii=False)[:12000];continue
-            preview=prepare_call({'action':action},ctx)
+            try:preview=prepare_call({'action':action},ctx)
+            except AppError as error:
+                if error.kind!='invalid_input' or not error.details.get('structural_action'):raise
+                code=error.details['native_code']
+                if getattr(gateway,'report_refusal',None):gateway.report_refusal(error.details['structural_action'],code)
+                if not refused and number<args.get('max_turns',8) and code in ('invalid_parent','invalid_node_type','invalid_root_type',
+                        'node_not_local','property_missing','property_type','type_mismatch','value_schema','unknown_operation'):
+                    refused=(action,error.message)
+                    parts=[]
+                    text=error.message+' Исправь предложение или объясни отказ. Если нужна только проверка сцены, используй lint_scene.'
+                    continue
+                return dict(state='final',text=error.message,action=None,plan=None,turns_used=number)
             if preview['state']=='ALREADY_SATISFIED':
                 return {'state':'final','text':packet.get('text',''),'action':None,'plan':None,'turns_used':number}
             return {'state':'pending_confirmation','text':packet.get('text',''),'action':action,'plan':preview,'turns_used':number}
@@ -90,4 +109,5 @@ def call(args,ctx):
         if checked['acceptable'] and packet.get('done'):
             return {'state':'final','text':packet.get('text',''),'action':None,'plan':None,'turns_used':number}
         text='Исправь ответ; заверши маркером DONE. '+json.dumps(checked,ensure_ascii=False)[:12000]
+    if refused:return dict(state='final',text=refused[1],action=None,plan=None,turns_used=number)
     raise AppError('unavailable','исчерпан лимит шагов диалога')

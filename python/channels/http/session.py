@@ -42,6 +42,9 @@ class HttpSession:
     def report_read(self,tool,outcomes):
         if self.clock:self.clock.data.update(read_tool=tool,read_results=outcomes)
 
+    def report_refusal(self,action,code):
+        if self.clock:self.clock.data.update(structural_action=action,native_code=code)
+
     def report_arena(self, events, observed_posts):
         if self.clock:
             self.clock.data.setdefault('arena', []).extend(events)

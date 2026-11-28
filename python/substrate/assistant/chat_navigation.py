@@ -6,6 +6,25 @@ from urllib3.exceptions import HTTPError
 from python.kernel.errors import AppError
 from python.substrate.llm.parsers import studio_navigation
 from python.substrate.llm.parsers.studio_draft import studio_route
+from python.substrate.llm.browser.page_origin import permanent
+
+
+def restored_window(driver, site, target):
+    """Look up a unique permanent page among this ChromeDriver's own restored tabs."""
+    handles = set(getattr(driver, 'window_handles', ()) or ())
+    if len(handles) < 2: return
+    current = driver.current_window_handle
+    targets = driver.execute_cdp_cmd('Target.getTargets', {})['targetInfos']
+    matches = [t['targetId'] for t in targets if t['type'] == 'page' and t['targetId'] in handles
+               and permanent(site, t.get('url')) == target]
+    if not matches: return  # Normal navigation will verify the destination.
+    if len(matches) != 1:
+        raise AppError('conflict', 'Открыто несколько копий этого диалога. Оставьте одну и снова выберите чат.')
+    driver.switch_to.window(matches[0])
+    if driver.current_window_handle != matches[0] or permanent(site, driver.current_url) != target:
+        driver.switch_to.window(current)
+        raise AppError('conflict', 'Вкладка изменилась во время открытия. Повторно выберите чат.')
+    return matches[0]
 
 
 def prepare_window(owner, driver, bound):

@@ -9,6 +9,27 @@ from tests.py.panel_tf.tf6_fixture import cold_tf6
 from tests.py.transfer_t1.test_write import client, physical
 
 
+def test_reopened_permanent_chat_uses_delivered_instructions(client,cold_tf6,monkeypatch):
+    http,headers,state,_,app=_setup_browser_chat(client,cold_tf6,monkeypatch,'arena')
+    refs=app.extensions['native_references'];gw=app.extensions['godot_session'].gateway;store=refs.routes.chat_store
+    cid=refs.state.STATE['current_chat_id'];url='https://arena.ai/c/confirmed';d=gw.current_driver();d.current_url=url
+    store.update_chat(str(state),cid,url=url);calls=[]
+    def post(route,**kw):return http.post(route,headers=headers,json=dict(panel_body(app,state,**kw),allow_addons=False,allow_self_edit=False)).json
+    def send(_,prompt,**kw):calls.append(prompt);return dict(text='Ответ.',action=None)
+    monkeypatch.setattr(import_module('python.substrate.llm.browser.backends.browser_backend').BrowserBackend,'send',send)
+    assert post('/chat',chat_id=cid,prompt='один')['ok'] and 'CURRENT REQUEST' in calls[0]
+    gw.close();refs.routes.selected_page.select(None)
+    assert not post('/chats/open',id=cid)['history_only']
+    assert post('/chat',chat_id=cid,prompt='два')['ok'] and calls[-1]=='два'
+    full=calls[0].split('\n\n=== CURRENT REQUEST')[0]
+    previous=''.join(line for line in full.splitlines(keepends=True) if not line.startswith('- lint_scene:'))
+    assert previous!=full
+    store.update_chat(str(state),cid,prompt_hash=hashlib.sha256(previous.encode()).hexdigest());gw.close()
+    assert post('/chat',chat_id=cid,prompt='обновление')['ok'] and 'lint_scene:' in calls[-1] and 'You are an assistant' not in calls[-1]
+    store.update_chat(str(state),cid,prompt_hash='outdated');gw.close()
+    assert post('/chat',chat_id=cid,prompt='три')['ok'] and 'CURRENT REQUEST' in calls[-1]
+
+
 def test_ai_studio_instructions_survive_list_and_provider_error(client,cold_tf6,monkeypatch):
     http,headers,state,_,app=_setup_browser_chat(client,cold_tf6,monkeypatch,'aistudio')
     from python.substrate.llm.api import chat_store
