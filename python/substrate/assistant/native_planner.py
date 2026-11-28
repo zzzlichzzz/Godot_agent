@@ -7,6 +7,7 @@ from python.kernel.errors import AppError
 from python.kernel.paths import normalize_rel
 from python.substrate.context.librarian_read import LibrarianRead, _LOCK
 from .native_bindings import NativeBindings
+from .native_actions import nodes, NODE_REFACTORS
 from python.substrate.fs.project_view import view_addon
 
 class NativePlanner(LibrarianRead):
@@ -76,13 +77,7 @@ class NativePlanner(LibrarianRead):
                     else: request={'action':'transaction','operations':[action]}
                     prepared=import_module('python.substrate.editing.transaction_actions').prepare(root,request,**kwargs)
                     return {'files':prepared.get('files',[]),'warnings':[]}
-                if kind in ('rename_node','reparent_node','delete_node'):
-                    module=import_module('python.substrate.editing.node_refactor')
-                    base=[root,action['scene'],action.get('target_node_path') or action.get('node')]
-                    if kind=='rename_node': prepared=module.prepare_node_rename(*base,action['new_name'],**kwargs)
-                    elif kind=='reparent_node': prepared=module.prepare_node_reparent(*base,action['new_parent'],**kwargs)
-                    else: prepared=module.prepare_node_deletion(*base,**kwargs)
-                    return {'files':prepared['files'],'warnings':prepared.get('warnings',[])}
+                if kind in NODE_REFACTORS:return nodes(root,action,kwargs)
                 if kind in ('edit_scene','create_scene','edit_resource','edit_project_settings'):
                     if self._engine_overlay is None: raise AppError('unavailable','структурный исполнитель Godot не подключён')
                     area={'edit_scene':'editing.scene_actions','create_scene':'editing.scene_actions',

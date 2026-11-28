@@ -3,6 +3,20 @@ import os
 
 from python.kernel.errors import AppError
 from python.substrate.context.librarian_read import LibrarianRead, _LOCK
+from .native_actions import nodes, refactor, NODE_REFACTORS
+
+
+def _refactor_judgment(result, root, policy):
+    action=result.get('action') or {}; kind=action.get('action')
+    if kind not in (*NODE_REFACTORS,'rename_file'):return result
+    issues=result['blocking']
+    if len(issues)!=1 or issues[0]['category']!='schema' or issues[0]['message']!='unknown action: '+kind:return result
+    try:
+        prepared=(nodes if kind in NODE_REFACTORS else refactor)(root,action,policy)
+    except Exception as exc:
+        return dict(result,blocking=[dict(issues[0],category='refactor',message=str(exc))])
+    if not prepared['files']:return result
+    return dict(result,acceptable=True,blocking=[],score=88,evidence=['Project refactor prepared without applying changes'])
 
 
 class JudgeRead(LibrarianRead):
@@ -53,12 +67,18 @@ class JudgeRead(LibrarianRead):
                 with self.view(allow_addons=allow_addons,allow_self_edit=allow_self_edit) as root:
                     from python.substrate.fs.project_view import view_addon
                     evaluate=answer_judge.select_best_project_answer if multiple else answer_judge.judge_answer
-                    result=evaluate(root, value, addon_dir=view_addon(root,self._project,self.addon_dir),
-                                    allow_addons=allow_addons, allow_self_edit=allow_self_edit)
+                    policy=dict(addon_dir=view_addon(root,self._project,self.addon_dir),
+                                allow_addons=allow_addons, allow_self_edit=allow_self_edit)
+                    from python.substrate.llm.parsers.panel_frame import judgment_text
+                    evidence=[(k,judgment_text(t)) for k,t in value] if multiple else judgment_text(value)
+                    result=evaluate(root, evidence, **policy)
                     if multiple:
                         key,text,best,all_results=result
+                        all_results=[(k,_refactor_judgment(r,root,policy)) for k,r in all_results]
+                        index,(key,best)=max(enumerate(all_results),key=lambda row:row[1][1]['score'])
+                        text=value[index][1]
                         return key,text,self._public_value(best,root),self._public_value(all_results,root)
-                    return self._public_value(result,root)
+                    return self._public_value(_refactor_judgment(result,root,policy),root)
             finally:
                 ml_data._BASE_OVERRIDE = previous
                 history_manager._STORAGE_OVERRIDE = previous_history

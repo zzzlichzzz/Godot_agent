@@ -2,7 +2,7 @@
 import re
 from flask import Blueprint,current_app,jsonify,request
 from python.kernel.errors import AppError
-from .rename_report import offer
+from .write_report import offer
 
 def present_history(response):
     if request.path!='/chats/open' or response.status_code!=200: return response

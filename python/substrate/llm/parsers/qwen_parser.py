@@ -570,7 +570,7 @@ class QwenParser(BaseSiteParser):
             if net:
                 text, action_raw = split_net_text_and_action(net)
                 print("[qwen_parser] план В: ответ взят из сетевого захвата (%d симв.)" % len(net))
-                return {"text": text, "actionRaw": action_raw}
+                return {"text": text, "actionRaw": action_raw, "source": net}
         return None
 
     def find_input(self, driver):

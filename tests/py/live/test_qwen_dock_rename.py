@@ -42,17 +42,20 @@ func run():
 
 
 @pytest.mark.needs_live
-@pytest.mark.parametrize('reply',['summary','provider-error','repeated-action'])
+@pytest.mark.parametrize('reply',['summary','provider-error','repeated-action','transaction-summary'])
 def test_commit_precedes_readonly_followup(dock_http,monkeypatch,reply):
     app,project,state,driver,run_probe=dock_http; before=write_sources(project)
     with app.extensions['native_references'].scope():
         from python.substrate.llm.browser.backends.browser_backend import BrowserBackend
-    calls=[]; events=[]
+    calls=[]; events=[]; ordinary=reply=='transaction-summary'
+    route='/chat/report' if ordinary else '/chat/rename/report'
+    path=project/'receipt_probe.gd';content='extends Node\n'
+    proposal=dict(action='transaction',operations=[dict(action='create_file',path='res://'+path.name,content=content)]) if ordinary else ACTION
     def send(self,prompt,**kw):
         calls.append(prompt)
         if len(calls)==1:
             driver.current_url='https://chat.qwen.ai/c/dock-rename'
-            return dict(text='Предлагаю переименование.',action=ACTION)
+            return dict(text='Предлагаю изменение.',action=proposal)
         deadline=time.monotonic()+5
         while not (state/'receipt-visible').exists() and time.monotonic()<deadline: time.sleep(.03)
         if reply=='provider-error': raise RuntimeError('Synthetic provider error')
@@ -61,13 +64,14 @@ def test_commit_precedes_readonly_followup(dock_http,monkeypatch,reply):
     monkeypatch.setattr(BrowserBackend,'send',send)
     @app.after_request
     def observe(response):
-        if request.path in ('/chat','/chat/confirm_action','/chat/rename/report'):
+        if request.path in ('/chat','/chat/confirm_action',route):
             events.append((request.path,response.json))
         return response
-    run_probe(PROBE)
-    assert [p for p,_ in events]==['/chat','/chat/confirm_action','/chat/rename/report']
+    run_probe(PROBE.replace('=="rename_report"','=="write_report"') if ordinary else PROBE)
+    assert [p for p,_ in events]==['/chat','/chat/confirm_action',route]
     assert len(calls)==2 and json.loads(calls[1].splitlines()[-1])['state']=='COMMITTED'
     assert events[1][1]['state']=='COMMITTED' and events[1][1]['history_entry_id']
     result=events[2][1]
-    assert (result.get('answer')=='Dock summary' if reply=='summary' else bool(result.get('report_warning')))
-    assert all(p.read_bytes()==data.replace(b'add_coin',b'gain_coin') for p,data in before.items())
+    assert (result.get('answer')=='Dock summary' if ordinary or reply=='summary' else bool(result.get('report_warning')))
+    if ordinary: assert path.read_bytes()==content.encode() and all(p.read_bytes()==data for p,data in before.items())
+    else: assert all(p.read_bytes()==data.replace(b'add_coin',b'gain_coin') for p,data in before.items())

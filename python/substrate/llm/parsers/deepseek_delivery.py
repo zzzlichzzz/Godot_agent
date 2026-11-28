@@ -6,6 +6,7 @@ from selenium.webdriver.common.keys import Keys
 
 from parser_base import ParserCancelled
 from .deepseek_completion import PLACEHOLDER, complete
+from .panel_frame import PanelFrame
 from . import deepseek_parser as native
 from .deepseek_parser import DeepSeekParser, _DeliveryUncertainError
 
@@ -43,7 +44,7 @@ def chat_url(url):
     return None
 
 
-class DeepSeekDelivery(DeepSeekParser):
+class DeepSeekDelivery(PanelFrame, DeepSeekParser):
     REGENERATE_RETRIES = 0
 
     def __init__(self, driver):

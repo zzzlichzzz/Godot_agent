@@ -1,6 +1,7 @@
 """Pin AI Studio writes to the selected tab; adopt a prompt URL only on proven delivery."""
 from .ai_parser import AiStudioParser, _DeliveryUncertainError
 from .studio_draft import _COMPOSER, is_new_prompt, studio_route
+from .panel_frame import PanelFrame
 from selenium.common.exceptions import StaleElementReferenceException, WebDriverException
 
 _FIELD = _COMPOSER + 'return location.href === arguments[0] ? el : null;'
@@ -14,7 +15,7 @@ return [turn, ...turn.querySelectorAll('ms-text-chunk, [mssnapshotlink], .turn-c
 '''
 
 
-class StudioDelivery(AiStudioParser):
+class StudioDelivery(PanelFrame, AiStudioParser):
     def __init__(self, driver, url):
         self.driver, self.target = driver, studio_route(url)
         self.window = driver.current_window_handle

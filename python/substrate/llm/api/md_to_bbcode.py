@@ -116,7 +116,7 @@ def _code_block(lang, lines):
     return u"\n" + header + (CODE_BODY % escape(body)) + u"\n"
 
 
-def to_bbcode(text):
+def to_bbcode(text, *, show_examples=False):
     """Markdown ответа модели -> BBCode для панели."""
     src = (text or u"").replace(u"\r\n", u"\n").replace(u"\r", u"\n")
     lines = src.split(u"\n")
@@ -138,7 +138,7 @@ def to_bbcode(text):
                     break
                 body.append(lines[i])
                 i += 1
-            if (lang or "").lower() == "agent_action":
+            if (lang or "").lower() == "agent_action" and not show_examples:
                 # Обычно блок действия вырезан раньше (api_backend), но если
                 # он всё-таки дошёл сюда — показываем ту же заглушку, а не
                 # служебный JSON: пользователю он ничего не говорит.

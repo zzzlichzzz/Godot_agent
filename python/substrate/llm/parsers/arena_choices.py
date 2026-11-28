@@ -2,9 +2,10 @@
 from python.kernel.errors import AppError
 from .arena_parser import ArenaParser
 from .panel_read_judgment import panel_read_judgment
+from .panel_frame import PanelFrame
 
 
-class ArenaChoices(ArenaParser):
+class ArenaChoices(PanelFrame, ArenaParser):
     def _is_battle_mode(self):
         return self.site['id'] == 'arena_battle'
 
@@ -70,8 +71,9 @@ class ArenaChoices(ArenaParser):
             raise AppError('unavailable', 'Arena не подтвердила выбор ветки. Действие не выполнено.')
         if not frame.get('error'):
             # Reading the same response again (including Plan C) must use the voted branch.
-            self._frame = dict(frame)
             self._stream = '' if self._decision.startswith('reject:') else mon.current_text()
+            if self._stream: frame['source'] = self._stream
+            self._frame = dict(frame)
         return frame
 
     def answer_stream(self, driver):

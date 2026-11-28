@@ -6,9 +6,10 @@ from python.kernel.errors import AppError
 from python.substrate.llm.browser import cdp_ws
 from python.substrate.llm.browser.page_origin import matches_saved_origin, route
 from .kimi_parser import KimiChatMonitor, KimiParser
+from .panel_frame import PanelFrame
 
 
-class KimiDelivery(KimiParser):
+class KimiDelivery(PanelFrame, KimiParser):
     def __init__(self, site, driver, *, request=''):
         self.site = site
         self.window = driver.current_window_handle

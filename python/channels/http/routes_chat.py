@@ -1,7 +1,7 @@
 """HTTP adapter: all planning, confirmation and effects belong to Agent."""
 from flask import Blueprint,jsonify,request
 from .read_consent import register_turns
-from . import rename_report
+from . import write_report
 from .routes_panel import receipt as describe_receipt
 
 def register_chat_routes(app,agent,session,preview_diffs):
@@ -12,7 +12,7 @@ def register_chat_routes(app,agent,session,preview_diffs):
             return jsonify(dict(answer,error=answer.get('message','Request failed'))),409 if answer['kind'] in ('conflict','stale_plan') else 400
         return answer['result']
     register_turns(bp,session,invoke,preview_diffs)
-    rename_report.register(bp,session)
+    write_report.register(bp,session)
     @bp.post('/chat/confirm')
     def confirm():
         body=request.get_json()
@@ -29,7 +29,7 @@ def register_chat_routes(app,agent,session,preview_diffs):
             session.pending=None
             if result['state']=='COMMITTED':session.last_receipt=result
             text,paths=describe_receipt(plan,result)
-            offered=rename_report.offer(session,plan,result,paths)
+            offered=write_report.offer(session,plan,result,paths)
             return jsonify(dict(result,ok=True,message=text,changed_paths=paths,**offered,**session.finish_preview_note(text),
                                 plan_started=False,plan_finished=result['state']=='COMMITTED'))
     @bp.post('/chat/rollback')

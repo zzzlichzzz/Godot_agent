@@ -323,14 +323,15 @@ static func _export_api_to_server(panel, silent: bool) -> void:
 		panel._log_error(panel._t("api_export_err"))
 		panel._set_ui_busy(false)
 
-static func _request_rename_report(panel, ticket: Dictionary) -> void:
+static func _request_write_report(panel, ticket: Dictionary, legacy_rename: bool) -> void:
 	if ticket.get("chat_id") != panel._current_chat_id: return
 	panel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()
-	panel._pending_request_kind = "rename_report"
+	panel._pending_request_kind = "rename_report" if legacy_rename else "write_report"
 	panel._set_ui_busy(true)
 	var payload := ticket.duplicate()
 	payload["turn_id"] = panel._active_chat_turn
-	var error = panel.http_request.request(AgentServer.URL_CHAT + "/rename/report", panel._json_headers(),
+	var route := "/rename/report" if legacy_rename else "/report"
+	var error = panel.http_request.request(AgentServer.URL_CHAT + route, panel._json_headers(),
 		HTTPClient.METHOD_POST, panel._policy_json(payload))
 	if error != OK:
 		panel._active_chat_turn = ""
@@ -350,7 +351,7 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 	var json = null
 	if result == OK and not response_str.is_empty():
 		json = JSON.parse_string(response_str)
-	if kind in ["chat", "read_decision", "rename_report"]:
+	if kind in ["chat", "read_decision", "rename_report", "write_report"]:
 		panel._active_chat_turn = ""
 		if panel._new_after_turn:
 			panel._new_after_turn = false
@@ -364,7 +365,7 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 			panel._view.add_warning(panel._t("resolve_action_first"))
 	if kind == "read_decision" and panel._view:
 		preload("agent_read_consent.gd").finish(panel, response_code == 200 and json is Dictionary)
-	if kind == "rename_report":
+	if kind in ["rename_report", "write_report"]:
 		if response_code == 200 and json is Dictionary and json.get("answer", "") != "":
 			panel._view.add_agent_message(str(json.answer))
 		else:
@@ -953,8 +954,8 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 			if not has_answer and (kind == "chat" or kind == "confirm"):
 				panel._view.add_system(panel._t("empty_response"))
 
-		if kind == "confirm" and json.get("rename_report_request") is Dictionary:
-			_request_rename_report(panel, json.rename_report_request)
+		if kind == "confirm" and json.get("report_request", json.get("rename_report_request")) is Dictionary:
+			_request_write_report(panel, json.get("report_request", json.get("rename_report_request")), json.has("rename_report_request"))
 		await panel.get_tree().process_frame
 	else:
 		if kind in ["chat", "read_decision"]:

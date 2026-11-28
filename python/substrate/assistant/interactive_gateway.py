@@ -45,14 +45,16 @@ class InteractiveGateway(ChatGateway):
                 if self._record and self._record.get('kind')!='api':
                     updated=chat_store.update_chat(str(self.storage_base),self._record['id'],kind='api')
                     self._record=updated or dict(self._record,kind='api')
-                if (reply.get('finish_reason')=='stop' and not reply.get('parse_error')
-                        and reply.get('action') is None and str(reply.get('text','')).strip()):
+                if reply.get('finish_reason')=='stop' and reply.get('raw'):
                     import parser_base
-                    raw=str(reply.get('raw') or reply.get('text') or '').rstrip()
-                    reply=self._finish_plain(reply,raw,max_chars,parser_base)
+                    from python.substrate.llm.parsers.panel_frame import classify
+                    raw,visible,action,error,literal=classify('api',None,reply['raw'],reply['text'],reply['action'],parser_base)
+                    reply=dict(reply,text=parser_base._strip_done_marker(visible).strip(),action=action,parse_error=error,literal_report=literal)
+                    if not error and action is None and reply['text']:
+                        reply=self._finish_plain(reply,raw,max_chars,parser_base)
                 if self._bind_chat and not reply.get('parse_error') and reply.get('finish_reason')=='stop':
                     from python.substrate.llm.api.md_to_bbcode import to_bbcode
-                    reply=dict(reply,text=to_bbcode(reply['text']))
+                    reply=dict(reply,text=to_bbcode(reply['text'],show_examples=True))
             else:
                 self._cancel.clear()
                 self._check_cancelled()
@@ -63,7 +65,7 @@ class InteractiveGateway(ChatGateway):
 
     @staticmethod
     def _finish_plain(reply,raw,max_chars,parser):
-        if _ACTION_START.search(raw):return dict(reply,done=False,parse_error='incomplete action')
+        if not reply.get('literal_report') and _ACTION_START.search(raw):return dict(reply,done=False,parse_error='incomplete action')
         if not parser._has_done_marker(raw):raw=raw.rstrip()+'\n===DONE==='
         if len(raw)>max_chars:return dict(reply,done=False,finish_reason='length')
         return dict(reply,raw=raw,done=True,finish_reason='stop')
@@ -214,19 +216,16 @@ class InteractiveGateway(ChatGateway):
                     done=False,finish_reason='error',parse_error=None),api_keys.redact)
             if (delivery or site['id'] in ('arena','arena_battle')) and (result_text.strip() or action):self._mirror_held.discard(chat_id)
             raw=str(capture[-1]) if capture else result_text
-            if site['id']=='qwen' and getattr(parser,'choices',None) and parser.choices.frame:
-                raw=parser.choices.text
-            elif site['id']=='qwen' and action:
-                from python.substrate.llm.parsers.qwen_rename import rename_block
-                proposal=rename_block(raw)
-                if proposal and proposal[1]==action:raw=proposal[2]
+            from python.substrate.llm.parsers.panel_frame import classify
+            raw,result_text,action,parse_error,literal=classify(site['id'],studio or delivery or parser,
+                raw,result_text,action,parser_base)
             if isinstance(action,dict) and parse_error is None and not _ACTION_START.search(raw):
                 raw=(raw.rstrip()+'\n```agent_action\n'+json.dumps(action,ensure_ascii=False)+'\n```').strip()
             raw=_WRAPPED_DONE.sub('\n===DONE===',raw)
             clean_text=parser_base._strip_done_marker(_WRAPPED_DONE.sub('',result_text)).strip()
             has_done=parser_base._has_done_marker(raw)
             reply=dict(text=clean_text[:max_chars],raw=raw[:max_chars],action=action,
-                       done=has_done,finish_reason='stop' if has_done else None,parse_error=parse_error)
+                       done=has_done,finish_reason='stop' if has_done else None,parse_error=parse_error,literal_report=literal)
             if len(raw)>max_chars:reply.update(action=None,done=False,finish_reason='length')
             elif action is None and not parse_error and clean_text:
                 reply=self._finish_plain(reply,raw,max_chars,parser_base)

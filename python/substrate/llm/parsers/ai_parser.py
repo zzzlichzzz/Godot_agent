@@ -89,6 +89,7 @@ JS_EXTRACT_LAST_ANSWER = r"""try {""" + _JS_IS_THOUGHT + r"""
             });
         }
         let capturedActionRaw = null; // берём ПОСЛЕДНИЙ найденный agent_action блок
+        const actionBlocks = [];
         function walk(node, listDepth) {
             listDepth = listDepth || 0;
             try {
@@ -102,8 +103,9 @@ JS_EXTRACT_LAST_ANSWER = r"""try {""" + _JS_IS_THOUGHT + r"""
                     const lang = (node.getAttribute('data-test-language') || '').trim().toLowerCase();
                     const codeEl = node.querySelector('pre code') || node.querySelector('code');
                     const rawCode = codeEl ? (codeEl.textContent || codeEl.innerText || '') : '';
-                    if (lang === 'agent_action') {
+                    if (lang === 'agent_action' && !node.closest('blockquote,li,td')) {
                         capturedActionRaw = rawCode; // последний найденный перезапишет предыдущий
+                        actionBlocks.push(rawCode);
                         return '\n[color=#888888]— агент предлагает действие (см. ниже) —[/color]\n';
                     }
                     const code = escapeBBCode(rawCode);
@@ -204,7 +206,7 @@ JS_EXTRACT_LAST_ANSWER = r"""try {""" + _JS_IS_THOUGHT + r"""
             for (const block of codeBlocks) {
                 if (isThoughtNode(block)) continue;
                 const lang = (block.getAttribute('data-test-language') || '').trim().toLowerCase();
-                if (lang === 'agent_action') {
+                if (lang === 'agent_action' && !block.closest('blockquote,li,td')) {
                     const codeEl = block.querySelector('pre code') || block.querySelector('code');
                     if (codeEl) {
                         capturedActionRaw = codeEl.textContent || codeEl.innerText || '';
@@ -212,7 +214,7 @@ JS_EXTRACT_LAST_ANSWER = r"""try {""" + _JS_IS_THOUGHT + r"""
                 }
             }
         }
-        return { text: fullText, actionRaw: capturedActionRaw, error: null, blockHeight: blockHeight };
+        return { text: fullText, actionRaw: capturedActionRaw, actionBlocks, error: null, blockHeight: blockHeight };
     }
     return extractLastAnswer();
 } catch (outerErr) {
@@ -283,10 +285,12 @@ JS_EXTRACT_RAW_FALLBACK = r"""try {
     const blocks = clone.querySelectorAll('ms-code-block');
     for (const block of blocks) {
         const lang = (block.getAttribute('data-test-language') || '').trim().toLowerCase();
-        if (lang === 'agent_action') {
+        if (lang === 'agent_action' && !block.closest('blockquote,li,td')) {
             const codeEl = block.querySelector('pre code') || block.querySelector('code');
-            if (codeEl) actionRaw = codeEl.textContent || '';
-            block.remove();
+            if (codeEl) {
+                actionRaw = codeEl.textContent || '';
+                block.replaceWith(document.createTextNode('\n```agent_action\n'+actionRaw+'\n```\n'));
+            }
         }
     }
     const text = (clone.textContent || '').trim();
@@ -626,7 +630,7 @@ class AiStudioParser(BaseSiteParser):
         raw = _safe_execute(driver, JS_EXTRACT_RAW_FALLBACK, default=None) or {}
         result = {
             "text": _strip_turn_chrome(raw.get("text") or ""),
-            "actionRaw": raw.get("actionRaw"),
+            "actionRaw": raw.get("actionRaw"), "source": _strip_turn_chrome(raw.get("text") or ""),
         }
         if result["text"] or result["actionRaw"]:
             return result
@@ -642,7 +646,7 @@ class AiStudioParser(BaseSiteParser):
                 if net:
                     text, action_raw = split_text_and_action(net)
                     print("[ai_parser] план В: ответ взят из сетевого захвата (%d симв.)" % len(net))
-                    return {"text": text, "actionRaw": action_raw}
+                    return {"text": text, "actionRaw": action_raw, "source": net}
         except Exception:
             pass
         return result

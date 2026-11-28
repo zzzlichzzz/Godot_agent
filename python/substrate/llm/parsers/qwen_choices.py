@@ -50,8 +50,10 @@ function answer(root){
    if(code==null)throw 'partial';
    let lang=n.querySelector('.qwen-markdown-code-header > :first-child')?.textContent.trim()||'';
    // Qwen sometimes labels the protocol block json. Judge exactly what can become an action.
-   if(lang==='json'){try{if(typeof JSON.parse(code)?.action==='string')lang='agent_action';}catch{}}
-   parts.push('\n```'+lang+'\n'+code+'\n```\n');return;
+    const quoted=!!n.closest('blockquote,li,td');
+    if(lang==='json' && box && !quoted){try{if(typeof JSON.parse(code)?.action==='string')lang='agent_action';}catch{}}
+    const block='```'+lang+'\n'+code+'\n```';
+    parts.push('\n'+(quoted?block.replace(/^/gm,'> '):block)+'\n');return;
   }
   if(n.matches('br'))parts.push('\n');
   n.childNodes.forEach(visit);

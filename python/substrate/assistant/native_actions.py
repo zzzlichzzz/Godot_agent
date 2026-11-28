@@ -2,6 +2,17 @@
 from importlib import import_module
 from pathlib import Path
 
+NODE_REFACTORS=('rename_node','reparent_node','delete_node')
+
+def nodes(root,action,policy):
+    module=import_module('python.substrate.editing.node_refactor')
+    args=[root,action['scene'],action.get('target_node_path') or action.get('node')]
+    kind=action['action']
+    if kind=='rename_node': result=module.prepare_node_rename(*args,action['new_name'],**policy)
+    elif kind=='reparent_node': result=module.prepare_node_reparent(*args,action['new_parent'],**policy)
+    else: result=module.prepare_node_deletion(*args,**policy)
+    return {'files':result['files'],'warnings':result.get('warnings',[])}
+
 def refactor(root,action,policy):
     kind=action['action']
     if kind=='rename_symbol':

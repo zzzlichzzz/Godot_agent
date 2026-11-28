@@ -333,7 +333,7 @@ class KimiParser(BaseSiteParser):
         monitor = self._ensure_monitor(driver)
         full_text = monitor.current_text()
         text, action_raw = split_text_and_action(full_text)
-        return {"text": text, "actionRaw": action_raw, "error": None}
+        return {"text": text, "actionRaw": action_raw, "error": None, "source": full_text}
 
     def extract_raw_fallback(self, driver):
         """v104.7: план В — сеть разобрана, но current_text пуст (текст ответа
@@ -353,7 +353,7 @@ class KimiParser(BaseSiteParser):
             return None
         text, action_raw = split_text_and_action(txt)
         self._log("план В: ответ взят из DOM (%d симв.) — сетевые текстовые блоки не распознаны (v104.7)" % len(txt))
-        return {"text": text, "actionRaw": action_raw}
+        return {"text": text, "actionRaw": action_raw, "source": txt}
 
     def find_input(self, driver):
         return _safe_execute(driver, JS_FIND_INPUT, default=None)

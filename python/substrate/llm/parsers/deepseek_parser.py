@@ -90,23 +90,22 @@ JS_EXTRACT = _BLOCKS_JS + r"""try {
     if (!blocks.length) return { text: '', actionRaw: null, error: null };
     var root = blocks[blocks.length - 1];
     var actionRaw = null;
+    var actionBlocks = [];
     function esc(t) {
         return t.replace(/[\[\]]/g, function (ch) { return ch === '[' ? '[lb]' : '[rb]'; });
     }
     function codeLang(pre) {
         try {
-            var wrap = pre.closest('[class*="code-block"]') || pre.parentElement;
+            var code = pre.querySelector('code');
+            var token = code && String(code.className).match(/(?:^|\s)language-([a-z0-9_+#-]+)(?:\s|$)/i);
+            if (token) return token[1].toLowerCase();
+            var wrap = pre.closest('[class*="code-block"]');
             if (wrap && wrap !== pre) {
                 var banner = wrap.querySelector('[class*="banner"], [class*="header"], [class*="lang"]');
-                if (banner) {
+                if (banner && !banner.closest('pre,code')) {
                     var m = (banner.textContent || '').trim().toLowerCase().match(/[a-z0-9_+#-]+/);
                     if (m) return m[0];
                 }
-            }
-            var code = pre.querySelector('code');
-            if (code && code.className) {
-                var m2 = String(code.className).match(/language-([a-z0-9_+#-]+)/i);
-                if (m2) return m2[1].toLowerCase();
             }
         } catch (e) {}
         return '';
@@ -121,9 +120,9 @@ JS_EXTRACT = _BLOCKS_JS + r"""try {
                 var codeEl = node.querySelector('code');
                 var raw = (codeEl || node).textContent || '';
                 var lang = codeLang(node);
-                var head = raw.trim();
-                if (lang === 'agent_action' || (head.charAt(0) === '{' && head.indexOf('"action"') !== -1)) {
+                if (lang === 'agent_action' && !node.closest('blockquote,li,td')) {
                     actionRaw = raw;
+                    actionBlocks.push(raw);
                     return '\n[color=#888888]— агент предлагает действие (см. ниже) —[/color]\n';
                 }
                 var header = '[bgcolor=#1f2430][color=#8ab4f8] ▸ ' + (lang ? esc(lang) : 'код') + ' [/color][/bgcolor]\n';
@@ -145,12 +144,6 @@ JS_EXTRACT = _BLOCKS_JS + r"""try {
             if (tag === 'strong' || tag === 'b') return '[b]' + inner + '[/b]';
             if (tag === 'em' || tag === 'i') return '[i]' + inner + '[/i]';
             if (tag === 'code') {
-                var rawInline = node.textContent || '';
-                var headInline = rawInline.trim();
-                if (headInline.charAt(0) === '{' && headInline.indexOf('"action"') !== -1) {
-                    actionRaw = rawInline;
-                    return '\n[color=#888888]— агент предлагает действие (см. ниже) —[/color]\n';
-                }
                 return '[code]' + inner + '[/code]';
             }
             if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4') return '[b][font_size=20]' + inner + '[/font_size][/b]\n';
@@ -165,7 +158,7 @@ JS_EXTRACT = _BLOCKS_JS + r"""try {
     var text = walk(root).replace(/\n{3,}/g, '\n\n').trim();
     var blockHeight = 0;
     try { blockHeight = root.getBoundingClientRect().height || root.scrollHeight || 0; } catch (eh) {}
-    return { text: text, actionRaw: actionRaw, error: null, blockHeight: blockHeight };
+    return { text: text, actionRaw: actionRaw, actionBlocks: actionBlocks, error: null, blockHeight: blockHeight };
 } catch (e) {
     return { text: '', actionRaw: null, error: String(e && e.message || e) };
 }""".replace("__SEL__", ANSWER_SEL)

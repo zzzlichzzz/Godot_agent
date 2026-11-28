@@ -41,8 +41,10 @@ def register_turns(bp, session, invoke, preview_diffs):
             label=rename_label(result.get('action'))
             if label:
                 session.pending['rename_label']=label
-                url=session.rename_destination(owner)
-                if url: session.pending['rename_report']=(url,{k:result['action'][k] for k in ('old_name','new_name')})
+            url=session.report_destination(owner)
+            if url:
+                from .write_report import proposal_facts
+                session.pending['report_target']=(url,proposal_facts(result['action']))
         entries=[] if approved is not None else [('user',text)]
         extra.update(session.remember(owner, entries+[('agent',result['text'])]))
         panel=panel_chat_reply(result,preview_diffs)

@@ -124,7 +124,7 @@ def build_http_agent(project,state,session,refs=None):
     if refs is not None:
         from hashlib import sha256
         from python.modules.assistant.shared.prompts import panel_prompt
-        from .rename_feedback import install
+        from .write_feedback import install
         system=panel_prompt(agent._registry)
         refs.routes.PROMPT_HASH=sha256(system.encode()).hexdigest()
         install(session,gateway,selected,system)

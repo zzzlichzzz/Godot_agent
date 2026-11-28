@@ -128,6 +128,8 @@ def test_api_stop_plain_reply_without_done_completes_while_length_retries(client
         {'text': 'Обрезано', 'raw': 'Обрезано', 'action': None, 'finish_reason': 'length'},
         {'text': 'Дописано.', 'raw': 'Дописано.\n===DONE===', 'action': None, 'finish_reason': 'stop'},
     ]
+    example='Итог:\n```agent_action\n{"action":"list_files"}\n```\nЭто пример из отчёта.'
+    replies.append({'raw':example,'finish_reason':'stop'})
     monkeypatch.setattr(api_backend.ApiBackend, 'send', lambda self, prompt, **kw: replies.pop(0))
     app = create_app(project, state, native_routes=True)
     headers = {'X-Agent-Token': tok}
@@ -137,6 +139,9 @@ def test_api_stop_plain_reply_without_done_completes_while_length_retries(client
     r2 = app.test_client().post('/chat', json={'prompt': 'длинный запрос'}, headers=headers)
     assert r2.status_code == 200, r2.get_json()
     assert r2.json['turns_used'] == 2
+    summary=app.test_client().post('/chat',json={'prompt':'поясни'},headers=headers)
+    assert summary.json['state']=='final' and summary.json['turns_used']==1 and not replies
+    assert 'Это пример из отчёта.' in summary.json['answer'] and 'list_files' in summary.json['answer']
 
 
 def test_chat_syncs_chat_id_and_editor_context_from_panel_body(client, cold_tf6, monkeypatch):

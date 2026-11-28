@@ -6,6 +6,7 @@ from python.kernel.errors import AppError
 from . import qwen_parser as native
 from .qwen_parser import QwenParser
 from .qwen_choices import QwenChoices
+from .panel_frame import PanelFrame
 from .qwen_rename import rename_block
 from ..browser.qwen_request_watch import QwenRequestWatch
 
@@ -39,7 +40,7 @@ return [notices,terminal];
 '''
 
 
-class QwenDelivery(QwenParser):
+class QwenDelivery(PanelFrame, QwenParser):
     SEND_RETRIES = REGENERATE_RETRIES = 0
 
     def __init__(self, project=None, addon=None, valid_read=None):
@@ -123,7 +124,7 @@ class QwenDelivery(QwenParser):
                 text = self._net_live_text() or ''
                 prose, raw = native.split_net_text_and_action(text)
                 if text and not (raw and native.answer_transfer_incomplete(raw, text)):
-                    return {'text': prose, 'actionRaw': raw, 'error': None}
+                    return {'text': prose, 'actionRaw': raw, 'error': None, 'source':text}
             frame = self.extract_answer_snapshot(driver)
             text, raw = frame['text'], frame['actionRaw']
             incomplete = (raw and native.answer_transfer_incomplete(raw, text)

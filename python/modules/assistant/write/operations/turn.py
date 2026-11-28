@@ -49,6 +49,8 @@ def call(args,ctx):
         kind=action.get('action')
         if action and not isinstance(kind,str):raise AppError('invalid_input','имя действия должно быть строкой')
         raw=packet.get('raw') or packet.get('text') or ''
+        if packet.get('literal_report') and not action and packet.get('done'):
+            return dict(state='final',text=packet['text'],action=None,plan=None,turns_used=number)
         if kind in READ_ACTIONS:
             action=unwrap_read(action)
             if same_read(action,previous_read):
