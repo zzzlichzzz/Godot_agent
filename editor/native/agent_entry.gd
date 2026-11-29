@@ -225,7 +225,7 @@ func _build_panel(panel_script_path: String) -> Control:
 	input_field.custom_minimum_size = Vector2(0, 60)
 	input_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	input_field.placeholder_text = _menu_title("input_placeholder",
-		"Спросите или дайте указание (Ctrl+Enter для отправки)...")
+		"Сообщение… Enter — отправить, Shift+Enter — новая строка")
 	input_field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	hbox.add_child(input_field)
 	var send_btn := Button.new()

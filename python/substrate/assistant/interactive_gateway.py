@@ -244,6 +244,10 @@ class InteractiveGateway(ChatGateway):
             if len(raw)>max_chars:reply.update(action=None,done=False,finish_reason='length')
             elif action is None and not parse_error and clean_text:
                 reply=self._finish_plain(reply,raw,max_chars,parser_base)
+                if delivery and literal and self.approved_read is not None:
+                    from python.substrate.llm.parsers.deepseek_plain_query import candidate
+                    unframed=candidate(driver,delivery.accepted_frame)
+                    if unframed is not None: reply['unframed_candidate']=unframed
             if prefix and not reply['parse_error'] and reply['finish_reason']!='length' and (reply['done'] or action):
                 self._browser_context[chat_id]=(url,digest)
                 chat_store.update_chat(str(self.storage_base),chat_id,primed=True,prompt_hash=digest,prompt_url=permanent(site,url))

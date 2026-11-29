@@ -41,6 +41,8 @@ class Composer:
         return True
 
     def execute_script(self, script, *args):
+        from python.substrate.llm.parsers.deepseek_plain_query import _PLAIN
+        if script==_PLAIN: return args==(getattr(self,'displayed_plain_text',None),)
         if script == self.native.JS_SET_INPUT:
             self.insertions.append(args[1])
             self.value = args[1][:5] if self.mode == 'truncated' else args[1]

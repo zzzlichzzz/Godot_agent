@@ -50,3 +50,20 @@ def test_rendered_examples_remain_distinct_from_terminal_proposal(local_studio,c
     assert literal and action is error is None and 'list_files' in text and 'gather_context' in text
     _,_,action,error,literal=deliver(block('list_files')+'<p><strong>===DONE===</strong></p>')
     assert not literal and error is None and action=={'action':'list_files'}
+
+
+@pytest.mark.needs_live
+def test_unlabelled_deepseek_query_needs_matching_plain_paragraphs(local_studio,cold_tf6):
+    from python.substrate.llm.parsers.deepseek_parser import JS_EXTRACT
+    from python.substrate.llm.parsers.deepseek_plain_query import candidate
+    d=local_studio;d.get('about:blank')
+    raw='{"action":"search_project","query":"[lb]","only_exts":["gd"]}'
+    def display(html):
+        d.execute_script('document.body.innerHTML=arguments[0]', '<div class="ds-markdown">'+html+'</div>')
+        return d.execute_script(JS_EXTRACT)
+    frame=display('<p>Проверю проект.</p><p>'+raw+'</p>')
+    assert candidate(d,frame)=={'action':'search_project','query':'[lb]','only_exts':['gd']}
+    for html in ('<blockquote>'+raw+'</blockquote>','<table><tr><td>'+raw+'</td></tr></table>',
+                 '<pre><code>'+raw+'</code></pre>','<p>'+raw+'</p><p>Это пример.</p>'):
+        assert candidate(d,display(html)) is None
+    assert candidate(d,frame) is None  # The visible answer changed after extraction.

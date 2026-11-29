@@ -1,5 +1,6 @@
 """Native model actions become previews, never implicit confirmation."""
 import json
+import secrets
 from python.kernel.errors import AppError
 from ...shared.file_proposals import file_issue
 from ...shared.prompts import system_prompt
@@ -37,7 +38,7 @@ def call(args,ctx):
     consent=getattr(gateway,'approved_read',None)
     prompt=system_prompt(ctx,preview=True,on_demand=consent is not None)
     previous_read=consent.get() if consent is not None else None
-    repeated_read=False;refused=None;asked_for_shape=False
+    repeated_read=False;refused=None;asked_for_shape=False;pending_read_intent=None
     if previous_read is not None:
         text=read_feedback(ctx,previous_read,getattr(gateway,'report_read',None))
     for number in range(1,args.get('max_turns',8)+1):
@@ -53,6 +54,20 @@ def call(args,ctx):
                     else 'Границы команды потеряны при отображении.' if packet['parse_error']=='lost_proposal_boundary'
                     else 'Не удалось разобрать JSON или его границы.')
             parts=[];text=repair.request(number,reason+' Если предлагаешь действие, помести один JSON в отдельный конечный блок: строка ```agent_action, JSON, строка ```, затем ===DONE===.');continue
+        candidate=packet.get('unframed_candidate')
+        if pending_read_intent is not None:
+            marker,original=pending_read_intent;pending_read_intent=None
+            if (packet.get('done') and packet.get('action') is None and packet.get('text')==marker
+                    and packet['raw'].strip() in (marker,marker+'\n===DONE===')):
+                packet=dict(packet,action=original,text='',literal_report=False)
+        if (consent is not None and not parts and isinstance(candidate,dict) and isinstance(candidate.get('action'),str)
+                and candidate['action'] in READ_ACTIONS and packet.get('action') is None):
+            text=repair.request(number,'JSON без метки agent_action неоднозначен: чтение ещё не запрошено.')
+            marker='AGENT_READ '+secrets.token_hex(8)
+            pending_read_intent=(marker,candidate)
+            text+=('\nЕсли предыдущий JSON был запросом чтения '+candidate['action']+', ответь только следующей строкой без оформления:\n'
+                   +marker+'\nЕсли это был пример, ответь на вопрос обычным текстом.')
+            continue
         action=packet.get('action')
         kind=action.get('action') if isinstance(action,dict) else None
         if action is not None and (not isinstance(kind,str) or not kind.strip()):

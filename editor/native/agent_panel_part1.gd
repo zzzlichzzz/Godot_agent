@@ -595,10 +595,13 @@ static func _on_chat_model_pressed(panel) -> void:
 	panel._request_chats("api_providers", {})
 
 static func _on_input_field_gui_input(panel, event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed:
-		if event.keycode == KEY_ENTER and event.ctrl_pressed:
-			panel._on_send_pressed()
-			panel.accept_event()
+	if not event is InputEventKey or not event.pressed or event.keycode not in [KEY_ENTER, KEY_KP_ENTER]: return
+	if event.alt_pressed or event.meta_pressed or panel.input_field.has_ime_text(): return
+	panel.input_field.accept_event()
+	if event.shift_pressed:
+		if panel.input_field.editable: panel.input_field.insert_text_at_caret("\n")
+	elif not event.echo:
+		panel._on_send_pressed()
 
 static func _on_live_input_changed(panel) -> void:
 	if panel._live_enabled:
