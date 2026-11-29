@@ -40,3 +40,26 @@ def test_cancel_or_unsuccessful_install_is_not_success(monkeypatch):
     for status in (126,127,100,0):
         monkeypatch.setattr(pkg.subprocess,'call',lambda *a, **k: status)
         assert pkg.install('mint22') == (126 if status == 126 else 1)
+
+
+def test_retry_prefers_mint_pair_over_driver_114_without_server_restart(monkeypatch):
+    mint(monkeypatch)
+    legacy = '/usr/local/bin/chromedriver'
+    installed = {'/usr/bin/apt-get', '/usr/bin/pkexec', legacy}
+    monkeypatch.setattr(pkg, '_executable', installed.__contains__)
+    monkeypatch.setattr(pkg.shutil, 'which', lambda name: legacy)
+    assert pkg.offer() == 'mint22' and pkg.browser_paths()[1] == legacy
+    installed.update(('/usr/bin/chromium', '/usr/bin/chromedriver'))
+    versions = {'/usr/bin/chromium': b'Chromium 158.0.8127.88',
+                '/usr/bin/chromedriver': b'ChromeDriver 158.0.8127.88 (build)',
+                legacy: b'ChromeDriver 114.0.5735.90 (build)'}
+    monkeypatch.setattr(pkg.subprocess, 'check_output', lambda argv, **kw: versions[argv[0]])
+    assert pkg.browser_paths() == ('/usr/bin/chromium', '/usr/bin/chromedriver') and pkg.offer() is None
+    versions['/usr/bin/chromedriver'] = versions[legacy]
+    assert pkg.offer() == 'mint22'
+
+
+def test_debian_selects_the_native_driver_package(monkeypatch):
+    mint(monkeypatch)
+    monkeypatch.setattr(pkg, '_release', lambda: {'ID':'debian'})
+    assert pkg.DependencyError('missing driver').browser_setup == {'id':'debian', 'packages':'chromium chromium-driver'}

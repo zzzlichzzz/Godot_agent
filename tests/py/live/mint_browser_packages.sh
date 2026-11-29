@@ -4,8 +4,12 @@ set -eu
 test ! -x /usr/bin/chromium
 export DEBIAN_FRONTEND=noninteractive
 apt-get -q update
-apt-get -qy --no-install-recommends install base-files pkexec polkitd dbus
+# Mint's build container starts with Ubuntu's newer base-files. Use the signed
+# Xia desktop package for distro identity inside this disposable container.
+apt-get -qy --no-remove --allow-downgrades install 'base-files=13ubuntu10mint22.1.0+xia'
+apt-get -qy --no-install-recommends install pkexec polkitd dbus
 . /etc/os-release
+echo "Checking packaged helper on $PRETTY_NAME"
 test "$ID:$VERSION_ID" = linuxmint:22.1
 mkdir -p /run/dbus
 dbus-uuidgen --ensure
