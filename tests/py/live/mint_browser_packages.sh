@@ -1,12 +1,12 @@
 #!/bin/sh
 # Run only inside the disposable Mint 22.1 build image; /candidate is mounted read-only.
 set -eu
-. /etc/os-release
-test "$ID:$VERSION_ID" = linuxmint:22.1
 test ! -x /usr/bin/chromium
 export DEBIAN_FRONTEND=noninteractive
 apt-get -q update
-apt-get -qy --no-install-recommends install pkexec polkitd dbus
+apt-get -qy --no-install-recommends install base-files pkexec polkitd dbus
+. /etc/os-release
+test "$ID:$VERSION_ID" = linuxmint:22.1
 mkdir -p /run/dbus
 dbus-uuidgen --ensure
 dbus-daemon --system --fork

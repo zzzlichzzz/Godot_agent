@@ -44,7 +44,7 @@ func run():
     var dialog = p.get_node("BrowserPackageSetup")
     if not "chromium" in dialog.dialog_text or FileAccess.file_exists("user://installed-once"): get_tree().quit(4);return
     dialog.get_cancel_button().pressed.emit()
-    if dialog.visible or FileAccess.file_exists("user://installed-once") or p._current_chat_id != "": get_tree().quit(5);return
+    if not await until(func(): return not dialog.visible) or FileAccess.file_exists("user://installed-once") or p._current_chat_id != "": get_tree().quit(5);return
     p._on_start_new_chat("qwen")
     if not await until(func(): return dialog.visible): get_tree().quit(6);return
     dialog.get_ok_button().pressed.emit()

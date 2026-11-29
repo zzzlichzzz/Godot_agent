@@ -17,6 +17,11 @@ func _ready() -> void:
 	_timer.timeout.connect(_poll)
 	dialog_hide_on_ok = false
 	confirmed.connect(_confirm)
+	canceled.connect(_cancel)
+
+func _cancel() -> void:
+	_plan = ""
+	_kind = ""
 
 func offer(panel: Node, setup: Dictionary, kind: String, extra: Dictionary) -> void:
 	if _pid > 0 or visible: return
@@ -55,7 +60,7 @@ func _poll() -> void:
 func _finish(code: int) -> void:
 	_timer.stop()
 	_pid = -1
-	if not visible: return # The user left the dialog while APT was working.
+	if _kind == "" or not visible: return # The user left while APT was working.
 	hide()
 	if code != 0:
 		_panel._notify(_panel._t("browser_setup_canceled" if code == 126 else "browser_setup_failed"), "status" if code == 126 else "error")
