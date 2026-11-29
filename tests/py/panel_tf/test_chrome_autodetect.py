@@ -201,3 +201,23 @@ def test_existing_binary_launch_failure_is_not_reported_as_missing(tmp_path, mon
     monkeypatch.setattr(gw, '_ensure_browser', fail)
     with pytest.raises(RuntimeError, match=message) as err: gw.wait_driver()
     assert CHROME_MISSING_MSG not in str(err.value) and 'private path' not in str(err.value)
+
+
+def test_linux_driver_service_failure_offers_packages_on_the_real_chat_response(tmp_path, monkeypatch):
+    from selenium.common.exceptions import WebDriverException
+    from python.substrate.assistant import interactive_gateway
+    from python.substrate.llm.browser import linux_packages
+    project, state, _ = _deployed(tmp_path)
+    state.mkdir(parents=True)
+    token = 'SYNTHETIC-LINUX-BROWSER-TOKEN'
+    (state / 'godot_agent_token.txt').write_text(token, 'utf-8')
+    app = http_app.create_app(project, state)
+    monkeypatch.setattr(interactive_gateway, 'sys', SimpleNamespace(platform='linux'))
+    monkeypatch.setattr(linux_packages, 'offer', lambda: 'mint22')
+    def failed_service(timeout): raise WebDriverException('Service /private/path unexpectedly exited')
+    monkeypatch.setattr(app.extensions['godot_session'].gateway, '_ensure_browser', failed_service)
+    response = app.test_client().post('/chats/new', json={'site_id':'qwen'}, headers={'X-Agent-Token':token})
+    assert response.status_code == 503
+    data = response.get_json()
+    assert 'ChromeDriver' in data['error'] and '/private/path' not in data['error']
+    assert data.get('browser_setup') == {'id':'mint22', 'packages':'chromium'}, data

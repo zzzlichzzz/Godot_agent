@@ -8,6 +8,11 @@ CHROME_NOT_FOUND_MSG = 'Chrome не найден, укажите путь в н�
 _APP_PATHS_SUBKEY = r'SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe'
 
 
+def check_browser_packages():
+    from python.substrate.llm.browser.linux_packages import check
+    return int(check())
+
+
 def install_browser_packages(expected):
     from python.substrate.llm.browser.linux_packages import install
     return install(expected)

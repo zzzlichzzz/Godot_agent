@@ -1,5 +1,6 @@
 """Desktop-only distro package selection. The HTTP browser path can report, never install."""
 import os
+from enum import IntEnum
 from pathlib import Path
 import platform
 import re
@@ -60,10 +61,26 @@ def browser_paths():
     return os.environ.get(CHROME) or _CHROMIUM, os.environ.get(DRIVER) or shutil.which('chromedriver')
 
 
-def offer():
+class Check(IntEnum):
+    # Reserved exit codes for the dock; ordinary success/failure from an older binary is not a diagnosis.
+    READY, MINT22, DEBIAN, CUSTOM, UNSUPPORTED, NO_TOOLS, FLATPAK = range(20, 27)
+
+
+_PLANS = {Check.MINT22: 'mint22', Check.DEBIAN: 'debian'}
+
+
+def check():
+    if Path('/.flatpak-info').is_file(): return Check.FLATPAK
+    if _explicit(): return Check.CUSTOM
     plan = plan_id()
-    if plan and not _explicit() and _executable(_PKEXEC) and _executable(_APT) and not system_pair(): return plan
-    return None
+    if not plan: return Check.UNSUPPORTED
+    if system_pair(): return Check.READY
+    if not (_executable(_PKEXEC) and _executable(_APT)): return Check.NO_TOOLS
+    return Check.MINT22 if plan == 'mint22' else Check.DEBIAN
+
+
+def offer():
+    return _PLANS.get(check())
 
 
 class DependencyError(RuntimeError):
@@ -76,9 +93,10 @@ class DependencyError(RuntimeError):
 def install(expected):
     """Invoked only by the desktop helper entry. Arguments never select a command or package."""
     plan = plan_id()
-    if not plan or expected != plan or _explicit(): return 1
-    if system_pair(): return 0
-    if not _executable(_PKEXEC) or not _executable(_APT): return 1
+    if not plan or expected != plan: return 1
+    status = check()
+    if status == Check.READY: return 0
+    if _PLANS.get(status) != plan: return 1
     argv = [_PKEXEC, '--disable-internal-agent', _APT, '--assume-yes', '--no-remove', 'install', *PACKAGES[plan]]
     env = {k:os.environ[k] for k in ('LANG','LC_MESSAGES','DISPLAY','WAYLAND_DISPLAY','XDG_RUNTIME_DIR',
                                       'DBUS_SESSION_BUS_ADDRESS','XAUTHORITY') if k in os.environ}

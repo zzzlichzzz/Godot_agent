@@ -36,7 +36,7 @@ jobs:
           chromedriver --version
       - name: Build a native candidate and install the archived executable
         run: |
-          python -B -m pytest -q tests/py/panel_tf/test_exe_bootstrap.py tests/py/security/test_linux_browser_packages.py
+          python -B -m pytest -q tests/py/panel_tf/test_exe_bootstrap.py tests/py/security/test_linux_browser_packages.py tests/py/panel_tf/test_chrome_autodetect.py::test_linux_driver_service_failure_offers_packages_on_the_real_chat_response
           python tools/build_http_exe.py --work "$RUNNER_TEMP/candidate" --candidate
           install -Dm755 "$RUNNER_TEMP/candidate/dist/godot_agent_server" "$RUNNER_TEMP/stage/python/dist/godot_agent_server"
           tar -C "$RUNNER_TEMP/stage" -czf "$RUNNER_TEMP/godot-agent-linux-x86_64.tar.gz" python/dist/godot_agent_server
@@ -48,7 +48,7 @@ jobs:
       - name: Exercise Godot launches, standalone relaunch, cold dock and isolated browser
         run: |
           xvfb-run -a python -B -m pytest -v tests/py/live/test_installed_server_start.py tests/py/live/test_cold_start_dock.py tests/py/live/test_linux_owned_browser.py tests/py/live/test_browser_setup_dock.py --junitxml="$RUNNER_TEMP/tests.xml"
-          python -c 'import sys,xml.etree.ElementTree as E; cases=E.parse(sys.argv[1]).findall(".//testcase"); assert len(cases)==5 and all(c.find("skipped") is None for c in cases)' "$RUNNER_TEMP/tests.xml"
+          python -c 'import sys,xml.etree.ElementTree as E; cases=E.parse(sys.argv[1]).findall(".//testcase"); assert len(cases)==6 and all(c.find("skipped") is None for c in cases)' "$RUNNER_TEMP/tests.xml"
       - name: Install the native Mint package using the shipped helper
         run: |
           docker run --rm --user 0:0 --entrypoint /bin/sh \

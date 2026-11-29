@@ -16,6 +16,7 @@ signal load_chat_requested(chat_id)
 signal loading_menu_requested()
 signal delete_chat_requested(chat_id)
 signal sites_tab_requested()
+signal browser_setup_requested()
 signal chats_tab_requested()
 signal language_changed()
 signal open_server_requested()
@@ -575,6 +576,7 @@ func _build() -> void:
 		tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		tile.custom_minimum_size.y = T.px(57) if T else 57
+	_add_browser_check(_home)
 
 	# Оставляем ссылки внизу, не раздвигая основные действия.
 	var bottom_pad := Control.new()
@@ -628,6 +630,7 @@ func _build() -> void:
 	_sites_view.visible = false
 	root.add_child(_sites_view)
 	_sites_view.add_child(_make_header(_t("hdr_sites")))
+	_add_browser_check(_sites_view)
 	var st_scroll := ScrollContainer.new()
 	st_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
 	st_scroll.size_flags_vertical = SIZE_EXPAND_FILL
@@ -732,6 +735,16 @@ func _build() -> void:
 	_spin_timer.one_shot = false
 	add_child(_spin_timer)
 	_spin_timer.timeout.connect(_on_spin_tick)
+
+
+func _add_browser_check(parent: Node) -> void:
+	if OS.get_name() != "Linux": return
+	var button := Button.new()
+	button.name = "CheckBrowserPackages"
+	button.text = _t("browser_setup_check")
+	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	button.pressed.connect(func(): browser_setup_requested.emit())
+	parent.add_child(button)
 
 
 func _api_section(parent: Node, title_key: String) -> VBoxContainer:

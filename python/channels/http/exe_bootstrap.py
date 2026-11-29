@@ -28,6 +28,9 @@ def main(argv=None):
                 if 'LD_LIBRARY_PATH_ORIG' in os.environ:os.environ['LD_LIBRARY_PATH']=os.environ['LD_LIBRARY_PATH_ORIG']
                 else:os.environ.pop('LD_LIBRARY_PATH',None)
         args=list(sys.argv[1:] if argv is None else argv)
+        if args == ['--check-browser-deps'] and sys.platform == 'linux':
+            from python.runtime.chrome_paths import check_browser_packages
+            return check_browser_packages()
         if args[:1]==['--install-browser-deps']:
             if sys.platform!='linux' or len(args)!=2: return 2
             from python.runtime.chrome_paths import install_browser_packages

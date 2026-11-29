@@ -38,6 +38,16 @@ static var _cur: String = ""
 
 const RU := {
 	"browser_setup_title": "Браузер для агента",
+	"browser_setup_check": "Проверить Chromium и ChromeDriver",
+	"browser_setup_checking": "Проверяем системные Chromium и ChromeDriver…",
+	"browser_setup_ready": "Системные Chromium и ChromeDriver установлены, версии совместимы. Установка не нужна. Если запуск по-прежнему не удаётся, закройте прежнее окно браузера агента и откройте чат из графического сеанса Linux.",
+	"browser_setup_custom": "Путь к браузеру или драйверу задан вручную. Проверьте GODOT_AGENT_CHROME_PATH и GODOT_AGENT_CHROMEDRIVER_PATH или уберите эти настройки и перезапустите Godot и сервер.",
+	"browser_setup_distro": "Автоустановка доступна в Linux Mint 22.x и Debian. В этой системе установите Chromium и совместимый ChromeDriver средствами дистрибутива.",
+	"browser_setup_tools": "Для установки из панели нужны /usr/bin/apt-get и /usr/bin/pkexec. Проверьте их в менеджере пакетов системы.",
+	"browser_setup_flatpak": "Godot запущен внутри Flatpak и не видит системные пакеты хоста. Откройте проект в обычной Linux-сборке Godot и повторите проверку.",
+	"browser_setup_update": "Не удалось запустить проверку. Обновите весь плагин из development, проверьте право на запуск python/dist/godot_agent_server и перезапустите сервер и Godot.",
+	"browser_setup_installing": "Устанавливаем системные пакеты…",
+	"browser_setup_installed": "Chromium и ChromeDriver готовы. Выберите браузерный чат.",
 	"browser_setup_offer": "Для браузерного чата нужны совместимые Chromium и ChromeDriver.\nУстановить системные пакеты: %s? Linux может запросить пароль.",
 	"browser_setup_install": "Установить",
 	"browser_setup_cancel": "Не сейчас",
@@ -515,6 +525,16 @@ const RU := {
 
 const EN := {
 	"browser_setup_title": "Browser for the agent",
+	"browser_setup_check": "Check Chromium and ChromeDriver",
+	"browser_setup_checking": "Checking system Chromium and ChromeDriver…",
+	"browser_setup_ready": "System Chromium and ChromeDriver are installed and their versions match. No installation is needed. If startup still fails, close the agent’s previous browser window and open the chat from a Linux desktop session.",
+	"browser_setup_custom": "A browser or driver path is set explicitly. Check GODOT_AGENT_CHROME_PATH and GODOT_AGENT_CHROMEDRIVER_PATH, or unset them and restart Godot and the server.",
+	"browser_setup_distro": "Automatic installation is available on Linux Mint 22.x and Debian. On this system use the distribution’s packages for Chromium and a matching ChromeDriver.",
+	"browser_setup_tools": "Installation from the panel needs /usr/bin/apt-get and /usr/bin/pkexec. Check them in your system package manager.",
+	"browser_setup_flatpak": "Godot is running inside Flatpak and cannot use the host’s system packages. Open the project in a native Linux build of Godot and check again.",
+	"browser_setup_update": "The check could not run. Update the whole plugin from development, check the executable permission on python/dist/godot_agent_server and restart the server and Godot.",
+	"browser_setup_installing": "Installing system packages…",
+	"browser_setup_installed": "Chromium and ChromeDriver are ready. Select a browser chat.",
 	"browser_setup_offer": "Browser chat needs compatible Chromium and ChromeDriver.\nInstall system packages: %s? Linux may ask for your password.",
 	"browser_setup_install": "Install",
 	"browser_setup_cancel": "Not now",

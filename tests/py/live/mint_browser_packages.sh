@@ -11,6 +11,14 @@ apt-get -qy --no-install-recommends install pkexec polkitd dbus
 . /etc/os-release
 echo "Checking packaged helper on $PRETTY_NAME"
 test "$ID:$VERSION_ID" = linuxmint:22.1
+check_packages() {
+    code=0
+    runuser -u nobody -- /candidate --check-browser-deps || code=$?
+    test "$code" -eq "$1"
+}
+# No HTTP server or authorization agent running; a check cannot install anything.
+check_packages 21
+test ! -x /usr/bin/chromium
 mkdir -p /run/dbus
 dbus-uuidgen --ensure
 dbus-daemon --system --fork
@@ -51,4 +59,5 @@ test ! -x /usr/bin/chromium
 /candidate --install-browser-deps mint22
 /usr/bin/chromium --version
 /usr/bin/chromedriver --version
+check_packages 20
 /candidate --install-browser-deps mint22

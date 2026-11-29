@@ -124,6 +124,12 @@ class InteractiveGateway(ChatGateway):
                 hint = 'Порт 9222 занят или недоступен. Закройте прежнее окно браузера агента и повторите.'
             elif 'did not become ready' in reason or 'owner does not match' in reason:
                 hint = 'Не удалось подключиться к отдельному окну браузера агента. Закройте прежнее окно агента и повторите.'
+            elif sys.platform == 'linux':
+                hint = 'Не удалось запустить браузер агента. Нажмите «Проверить Chromium и ChromeDriver» в панели.'
+                try: from selenium.common.exceptions import WebDriverException
+                except ImportError: raise RuntimeError(hint) from None
+                if isinstance(error, WebDriverException):
+                    raise DependencyError('ChromeDriver не смог открыть сеанс. Нажмите «Проверить Chromium и ChromeDriver» в панели.') from None
             else:
                 hint = 'Не удалось запустить браузер агента или подключить ChromeDriver. Проверьте драйвер и повторите.'
             raise RuntimeError(hint) from None

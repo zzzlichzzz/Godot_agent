@@ -63,3 +63,17 @@ def test_debian_selects_the_native_driver_package(monkeypatch):
     mint(monkeypatch)
     monkeypatch.setattr(pkg, '_release', lambda: {'ID':'debian'})
     assert pkg.DependencyError('missing driver').browser_setup == {'id':'debian', 'packages':'chromium chromium-driver'}
+
+
+def test_check_reports_why_the_install_button_is_unavailable_without_installing(monkeypatch):
+    mint(monkeypatch)
+    monkeypatch.setattr(pkg.subprocess, 'call', lambda *a, **kw: (_ for _ in ()).throw(AssertionError('install during check')))
+    monkeypatch.setattr(pkg, '_executable', lambda path: path == '/usr/bin/apt-get')
+    assert pkg.check() == pkg.Check.NO_TOOLS and pkg.offer() is None
+    monkeypatch.setenv(pkg.DRIVER, '/explicit/driver')
+    assert pkg.check() == pkg.Check.CUSTOM and pkg.offer() is None
+    monkeypatch.delenv(pkg.DRIVER)
+    monkeypatch.setattr(pkg, '_release', lambda: {'ID':'ubuntu'})
+    assert pkg.check() == pkg.Check.UNSUPPORTED
+    monkeypatch.setattr(pkg.Path, 'is_file', lambda self: self.name == '.flatpak-info')
+    assert pkg.check() == pkg.Check.FLATPAK and pkg.offer() is None

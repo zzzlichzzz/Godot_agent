@@ -765,6 +765,8 @@ func _ready() -> void:
 		_start_screen.load_chat_requested.connect(_on_start_load_chat)
 		_start_screen.delete_chat_requested.connect(_on_start_delete_chat)
 		_start_screen.sites_tab_requested.connect(_on_sites_tab_requested)
+		if _start_screen.has_signal("browser_setup_requested"):
+			_start_screen.browser_setup_requested.connect(func(): AgentPanelPart3.browser_setup_dialog(self).check_packages(self))
 		_start_screen.chats_tab_requested.connect(_on_chats_tab_requested)
 		if _start_screen.has_signal("language_changed"):
 			_start_screen.language_changed.connect(_on_language_changed)
