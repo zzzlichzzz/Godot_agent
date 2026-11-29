@@ -1,4 +1,5 @@
 """Distinguish a terminal protocol block from an example in the delivered answer."""
+import json
 import re
 
 from .panel_action_shape import attached_refs, bad_shape, valid_names
@@ -35,6 +36,27 @@ def terminal_block(text):
 
 def contains_example(raw):
     return '```agent_action' in raw or '"action"' in raw
+
+
+def arena_thinking(raw):
+    return raw.lstrip().partition('\n')[0].rstrip() == 'рівеньthinking'
+
+
+def lost_boundary(raw):
+    """Recognise two renderer artefacts only as a request to clarify, never as an action."""
+    if raw.rstrip().endswith(tuple(_DONE)): return False
+    fence=None; offset=0
+    for row in raw.splitlines(keepends=True):
+        offset+=len(row); line=row.rstrip('\r\n'); match=_FENCE.fullmatch(line)
+        if match:
+            if fence is None: fence=match[1]
+            elif match[1][0]==fence[0] and len(match[1])>=len(fence) and not match[2].strip(): fence=None
+        elif fence is None and (line.strip()=='agent_actionКопироватьСкачать' or
+                                line.endswith('```agent_action') and not line.lstrip().startswith(('>', '`','~'))):
+            try: obj,_=json.JSONDecoder().raw_decode(raw[offset:].lstrip())
+            except (ValueError,RecursionError): return False
+            return isinstance(obj,dict) and isinstance(obj.get('action'),str)
+    return False
 
 
 def judgment_frame(raw, file_issue=None):
@@ -98,6 +120,8 @@ def classify(site, adapter, raw, text, action, parser):
         if not raw: return raw, text, action, error, False
     elif frame:
         raw = frame.get('source') or frame.get('text') or raw
+    if site in ('arena','arena_battle') and arena_thinking(raw):
+        return '', '', None, 'thinking_without_answer', False
     if site == 'qwen':
         from .qwen_rename import rename_block
         legacy = rename_block(raw)
@@ -111,6 +135,7 @@ def classify(site, adapter, raw, text, action, parser):
             return raw, text, None, invalid or 'action differs from terminal block', False
         return raw, raw[:start].rstrip(), actual, None, False
     quoted = contains_example(raw)
+    if quoted and lost_boundary(raw): return raw, raw, None, 'lost_proposal_boundary', False
     if frame and (frame.get('source') or site == 'qwen' or not frame.get('actionRaw')):
         # No dedicated proposal: the legacy plain-stream JSON recovery is not evidence.
         quoted = quoted or bool(action and not error)

@@ -28,6 +28,13 @@ def matches_saved_origin(site, url):
     return bool(site and page.scheme == 'https' and page.netloc == urlsplit(site['new_chat_url']).netloc)
 
 
+def manual_login(site, url):
+    try:
+        return site['id']=='deepseek' and matches_saved_origin(site,url) and urlsplit(url).path.rstrip('/')=='/sign_in'
+    except (TypeError, ValueError):
+        return False
+
+
 def kimi_provisional(site, url):
     try:
         return site['id'] == 'kimi' and matches_saved_origin(site, url) and urlsplit(url).path.rstrip('/') == '/chat/provisional'

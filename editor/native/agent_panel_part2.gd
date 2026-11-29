@@ -375,6 +375,7 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 		return
 
 	if response_code == 200 and json != null:
+		if kind == "chat" and not json.get("site_mismatch", false): panel._manual_sign_in = false
 		# ЗАДАЧА 3: единственный полный scan() во всём плагине, и он остаётся
 		# именно здесь. Причина — пути здесь неизвестны, а не лень: это общий
 		# вход для ответа на ЛЮБОЙ из трёх десятков запросов, и для большинства
@@ -832,7 +833,6 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 			# Обычный ответ модели приходит без адреса — кнопки у него нет.
 			panel._view.add_agent_message(str(json["answer"]),
 				str(json.get("history_entry_id", "")))
-			panel._request_chats("list", {})  # обновить авто-названия чатов
 		var battle_choice = json.get("battle_choice")
 		if battle_choice is Dictionary:
 			panel._show_battle_choice_summary(battle_choice)
@@ -842,6 +842,7 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 		if json.get("read_request") is Dictionary:
 			preload("agent_read_consent.gd").offer(panel, json.read_request)
 			return
+		if has_answer: panel._request_chats("titles", {}, false)
 		var nxt = json.get("next_confirmation")
 		if nxt != null and panel.action_label and panel.pending_action_box:
 			var desc = str(nxt.get("description", panel._t("agent_wants_file")))
@@ -964,7 +965,8 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 			# строка висит вечно и выглядит как бесконечный коннект (v107).
 			if panel._view:
 				panel._view.clear_pending_system()
-				panel._view.add_system(panel._t("err_send"))
+				if not (json is Dictionary and json.get("error") is String and not json.error.is_empty()):
+					panel._view.add_system(panel._t("err_send"))
 			panel._restore_chat_draft()
 			if json is Dictionary and json.get("details", {}).get("retry_prompt", false):
 				panel._view.add_warning(str(json.get("error", "")) + " Чтобы повторить, нажмите «Отправить».")

@@ -7,7 +7,7 @@ from ...shared.read_actions import READ_ACTIONS, execute_read, read_requests, un
 from ...shared.read_proposal import checked_read
 from ...shared.read_outcomes import read_outcomes
 from .prepare import call as prepare_call
-from .proposal import Correction, judge_hint, model_error, plan_error, unknown_hint
+from .proposal import Correction, judge_hint, model_error, plan_error, unknown_hint, validation_reason
 
 WRITE={'create_file','patch_file','move_file','transaction','plan','project_command','rename_file','rename_symbol','rename_node',
        'reparent_node','delete_node','edit_scene','create_scene','edit_resource','edit_project_settings'}
@@ -48,7 +48,11 @@ def call(args,ctx):
             raise AppError('unavailable',str(packet.get('text') or 'ошибка шлюза чата'))
         if packet.get('finish_reason')=='interrupted':raise AppError('unavailable','Связь прервалась. Проверьте чат перед повторной отправкой.')
         if packet.get('finish_reason')=='length' or packet.get('parse_error'):
-            parts=[];text=repair.request(number,'Ответ модели обрезан или не разобран.');continue
+            reason=('Ответ обрезан: сократи сообщение и предложи меньший законченный шаг.' if packet.get('finish_reason')=='length'
+                    else 'Получено рассуждение без итогового ответа. Пришли итоговый ответ.' if packet['parse_error']=='thinking_without_answer'
+                    else 'Границы команды потеряны при отображении.' if packet['parse_error']=='lost_proposal_boundary'
+                    else 'Не удалось разобрать JSON или его границы.')
+            parts=[];text=repair.request(number,reason+' Если предлагаешь действие, помести один JSON в отдельный конечный блок: строка ```agent_action, JSON, строка ```, затем ===DONE===.');continue
         action=packet.get('action')
         kind=action.get('action') if isinstance(action,dict) else None
         if action is not None and (not isinstance(kind,str) or not kind.strip()):
@@ -106,7 +110,7 @@ def call(args,ctx):
             except AppError as error:
                 if error.kind!='invalid_input':raise
                 if not error.details.get('structural_action'):
-                    text=repair.request(number,'Не удалось подготовить действие: проверь обязательные поля и их типы.');continue
+                    text=repair.request(number,validation_reason(error.message) or 'Не удалось подготовить действие: проверь обязательные поля и их типы.');continue
                 code=error.details['native_code']
                 if getattr(gateway,'report_refusal',None):gateway.report_refusal(error.details['structural_action'],code)
                 if not refused and number<args.get('max_turns',8) and code in ('invalid_parent','invalid_node_type','invalid_root_type',

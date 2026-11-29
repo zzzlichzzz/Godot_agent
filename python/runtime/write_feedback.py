@@ -1,12 +1,11 @@
 """Bind one summary-only turn to the permanent browser conversation of the proposal."""
 import json
 
-from python.substrate.assistant.saved_page import site_for_record
-from python.substrate.assistant.provider_conversation import permanent
-from python.substrate.context.librarian_read import _LOCK
-
-
 def install(session, gateway, selected, system):
+    from python.substrate.assistant.saved_page import site_for_record
+    from python.substrate.assistant.provider_conversation import permanent
+    from python.substrate.context.librarian_read import _LOCK
+
     def destination(record, cid):
         if not record or record.get('id') != cid or record.get('kind') == 'api':
             return None

@@ -608,6 +608,7 @@ static func _on_live_input_changed(panel) -> void:
 		if panel.input_field.text.is_empty() and panel._live_note: panel._live_note.hide()
 
 static func _on_live_input_tick(panel) -> void:
+	if panel._manual_sign_in: return
 	if panel._reloading_page or panel._history_only or panel._needs_reopen or panel._server_down: return
 	if panel._live_chat == "" or panel._live_chat != panel._current_chat_id: return
 	if not panel._live_enabled or not panel._live_dirty or panel._live_inflight: return

@@ -2,7 +2,7 @@
 import time
 
 from python.kernel.errors import AppError
-from python.substrate.llm.browser.page_origin import kimi_provisional, permanent, route
+from python.substrate.llm.browser.page_origin import kimi_provisional, manual_login, permanent, route
 
 _INPUT = {'qwen':'textarea.message-input-textarea,textarea#chat-input,[contenteditable="true"]',
           'deepseek':'textarea#chat-input,textarea[name="search"]', 'kimi':'.chat-input-editor[contenteditable="true"]'}
@@ -35,7 +35,8 @@ def open_launch(driver, site, navigate):
         if not navigate(driver, home): return False
         if site['id'] == 'aistudio': return studio_navigation.open_blank(driver, window, home)
         # The site may require login before the first send. Never save its redirect.
-        return driver.current_window_handle == window and route(site, driver.current_url) == home
+        actual=driver.current_url
+        return driver.current_window_handle == window and (route(site, actual) == home or manual_login(site,actual))
     except (WebDriverException, HTTPError):
         return False  # The user may close the window during navigation too.
 

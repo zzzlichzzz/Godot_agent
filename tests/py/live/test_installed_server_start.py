@@ -14,7 +14,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 PROBE = '''extends SceneTree
 func _initialize():
-    var link = load("res://addons/godot_agent/editor/native/agent_navigation_link.gd").new()
+    var link = load("res://addons/Godot_agent-development с пробелом/editor/native/agent_navigation_link.gd").new()
+    var card = load("res://addons/Godot_agent-development с пробелом/editor/native/AgentMessageCard.tscn").instantiate()
+    if not card.get_script().resource_path.begins_with("res://addons/Godot_agent-development с пробелом/"): quit(4); return
+    card.free()
     AgentServer.json_headers(true)
     var ok = link._launch_server_process()
     link.free()
@@ -33,14 +36,12 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
         if os.name == 'posix': sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try: sock.bind(('127.0.0.1', 5000)); sock.listen(1)
         except OSError: pytest.skip('native panel port in use')
-    project = tmp_path / 'тест запуска'; addon = project / 'addons/godot_agent'
-    native = addon / 'editor/native'; native.mkdir(parents=True)
-    for name in ('agent_server.gd', 'agent_server_link.gd', 'agent_navigation_link.gd'):
-        shutil.copyfile(ROOT / 'editor/native' / name, native / name)
+    project = tmp_path / 'тест запуска'; addon = project / 'addons/Godot_agent-development с пробелом'
+    shutil.copytree(ROOT / 'editor/native', addon / 'editor/native')
     exe = addon / 'python/dist' / ('godot_agent_server.exe' if os.name=='nt' else 'godot_agent_server')
     exe.parent.mkdir(parents=True); shutil.copy2(binary, exe)
     assert hashlib.sha256(exe.read_bytes()).digest() == hashlib.sha256(Path(binary).read_bytes()).digest()
-    (addon / 'plugin.cfg').write_text('[plugin]\n', 'utf-8')
+    shutil.copyfile(ROOT / 'plugin.cfg', addon / 'plugin.cfg')
     config = 'config_version=5\n[application]\nconfig/name="Проверка запуска"\n'
     if custom: config += 'config/use_custom_user_dir=true\nconfig/custom_user_dir_name="Студия/Game: One"\n'
     (project / 'project.godot').write_text(config, 'utf-8')
@@ -67,7 +68,8 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
         with http.open(req, timeout=5) as response: return json.load(response)
 
     cmd = [godot, '--headless', '--path', str(project)]
-    subprocess.run([*cmd, '--import'], cwd=tmp_path, env=env, capture_output=True, timeout=45, check=True)
+    imported = subprocess.run([*cmd, '--import'], cwd=tmp_path, env=env, capture_output=True, timeout=45, check=True)
+    assert b'Case mismatch' not in imported.stdout + imported.stderr
     first_token = None
     for source, command in [('panel', [*cmd, '--script', 'res://launch.gd']), ('standalone', [str(exe)])]:
         with (tmp_path / (source+'.log')).open('w+b') as log:
@@ -96,3 +98,6 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
             deadline = time.monotonic() + 10
             while endpoint.exists() and time.monotonic() < deadline: time.sleep(.1)
             assert proc.returncode == 0 and not endpoint.exists()
+            if source == 'panel':
+                log.seek(0); output=log.read()
+                assert b'Case mismatch' not in output and b'SCRIPT ERROR' not in output, output

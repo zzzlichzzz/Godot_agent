@@ -6,14 +6,18 @@ var _startup_probe := false
 
 
 func find_server_exe_path() -> String:
-	if OS.get_name() != "Linux": return super.find_server_exe_path()
-	var path := ProjectSettings.globalize_path("res://addons/godot_agent/python/dist/godot_agent_server")
+	var path := preload("linux_setup_process.gd").installed_server()
+	if OS.get_name() != "Linux":
+		if FileAccess.file_exists(get_script().resource_path.get_base_dir() + "/server_path.txt") or not FileAccess.file_exists(path + ".exe"):
+			return super.find_server_exe_path()
+		return _prefer_onedir(path + ".exe")
 	return path if FileAccess.file_exists(path) else ""
 
 
 func _launch_server_process() -> bool:
-	if OS.get_name() != "Linux": return super._launch_server_process()
 	var path := find_server_exe_path()
+	if OS.get_name() != "Linux":
+		return _spawn_server(path) > 0 if path != "" else super._launch_server_process()
 	const EXECUTE := FileAccess.UNIX_EXECUTE_OWNER | FileAccess.UNIX_EXECUTE_GROUP | FileAccess.UNIX_EXECUTE_OTHER
 	return path != "" and (FileAccess.get_unix_permissions(path) & EXECUTE) != 0 and _spawn_server(path, ["--panel-state", OS.get_user_data_dir()]) > 0
 
@@ -30,6 +34,13 @@ func _on_server_wait_tick() -> void:
 
 
 func _on_response(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	if _kind == "titles" and (result != HTTPRequest.RESULT_SUCCESS or code != 200):
+		_connect_watch.stop()
+		_inflight = false
+		_kind = ""
+		_extra = {}
+		call_deferred("_drain_queue")
+		return
 	if _startup_probe:
 		_startup_probe = false
 		_connect_watch.stop()

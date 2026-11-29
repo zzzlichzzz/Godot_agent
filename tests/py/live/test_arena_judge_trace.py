@@ -74,3 +74,19 @@ def test_valid_symbol_read_wins_once_and_is_logged(local_studio,cold_tf6,monkeyp
         assert post('/chat/confirm_action',chat_id=cid,approved=True,**identity)['state']=='COMMITTED'
         assert script.read_bytes()==before.replace(b'func hit(',b'func renamed(')
         assert post('/chat/rollback')['ok'] and script.read_bytes()==before
+
+
+def test_thinking_channel_cannot_win_or_propose_a_read(cold_tf6):
+    from python.substrate.llm.parsers.arena_delivery import ArenaDelivery
+    from python.substrate.llm.parsers.panel_frame import classify
+    from python.substrate.llm.parsers import parser_base
+    app=cold_tf6[-1][-1]; judge=app.extensions['godot_session'].gateway.judge
+    driver=SimpleNamespace(current_window_handle='fixture')
+    from python.substrate.llm.browser.sites import get_site
+    site=get_site('arena'); delivery=ArenaDelivery(site,driver,site['new_chat_url'],judge)
+    action={'action':'list_files'}; trace='рівеньthinking\nDraft.\n```agent_action\n'+json.dumps(action)+'\n```'
+    mon=SimpleNamespace(branch_count=lambda:2,branch_variants=lambda:[(0,trace),(1,'Итог.\n===DONE===')])
+    key,_,_,ranked=delivery._project_judgments(mon)
+    assert key==1 and not ranked[0][1]['acceptable'] and not ranked[0][1]['vote_eligible']
+    raw,visible,proposal,error,_=classify('arena',delivery,trace,trace,action,parser_base)
+    assert not raw and not visible and proposal is None and error=='thinking_without_answer'

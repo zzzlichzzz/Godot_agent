@@ -10,6 +10,7 @@ from .test_ui_bugs_live import isolated_native_project
 # Replace only the process boundary: the real helper is exercised separately on Mint.
 DESKTOP_PRIMITIVE = '''@tool
 extends RefCounted
+static func installed_server() -> String: return ""
 static func check_packages() -> int:
     var code := "20" if FileAccess.file_exists("user://installed-once") else "21"
     return OS.create_process("/usr/bin/python3", ["-c", "raise SystemExit(" + code + ")"])

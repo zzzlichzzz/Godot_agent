@@ -41,6 +41,7 @@ def test_exact_read_limits_use_one_send_and_the_same_approved_arguments(client,c
     (dict(action='search_project',max_results='several',query='PRIVATE_FIXTURE'),'max_results',False),
     (dict(action='patch_file',path='res://hero.gd',search=42,replace='PRIVATE_FIXTURE'),'search',True),
     (dict(action='patch_file',path='res://hero.gd',search='PRIVATE_FIXTURE',replace='new'),'ровно один раз',True),
+    (dict(action='transaction',operations=[dict(action='create_file',path='res://notes.gd',content='extends Node\nfunc PRIVATE_FIXTURE()\n\tpass\n')]),'строка 2: добавь двоеточие',True),
     (dict(action='plan',steps=[dict(action='create_file',path='res://unused.gd',content='PRIVATE_FIXTURE'),
                                dict(action='move_file',path='res://hero.gd')]),'dest',True),
 ])
@@ -62,6 +63,27 @@ def test_two_unknown_names_end_only_this_turn(client,cold_tf6,monkeypatch):
     assert r.json['details']['source']=='model' and len(sent)==2 and 'PRIVATE_FIXTURE' not in sent[1]
     assert session.pending is None and session.ticket is None and physical(client[1])==before
     assert post('/chat',prompt='Следующий вопрос').json['response']=='Другой ответ.'
+
+
+def test_rejected_transaction_after_consent_explains_both_attempts(client,cold_tf6,monkeypatch):
+    bad=dict(action='transaction',operations=[dict(action='patch_file',path='res://missing.gd',search='PRIVATE_FIXTURE',replace='OK')])
+    session,post,sent=conversation(client,cold_tf6,monkeypatch,[dict(action='list_files'),bad,bad]);before=physical(client[1])
+    ticket=post('/chat',prompt='Исправь скрипт').json['read_request']
+    response=post('/chat/read/decision',request_id=ticket['id'],approved=True)
+    assert response.status_code==422 and len(sent)==3,response.json
+    for message in (sent[-1],response.json['error']):
+        assert 'patch_file' in message and 'не существует' in message and 'PRIVATE_FIXTURE' not in message
+    assert session.ticket is session.pending is None and physical(client[1])==before
+
+
+@pytest.mark.parametrize('label',['agent_actionКопироватьСкачать\n','Проверю проект.```agent_action\n'])
+def test_ambiguous_renderer_requests_reformat_before_read(label,client,cold_tf6,monkeypatch):
+    rendered='Предложение:\n'+label+'{"action":"list_files"}\n'+('```\n' if '```' in label else '')+'Пояснение.'
+    session,post,sent=conversation(client,cold_tf6,monkeypatch,[rendered,dict(action='list_files')]);before=physical(client[1])
+    response=post('/chat',prompt='Проверь проект')
+    assert response.status_code==200 and response.json.get('read_request'),response.json
+    assert len(sent)==2 and '```agent_action' in sent[1] and session.pending is None
+    assert physical(client[1])==before
 
 
 def test_judge_reports_the_rejected_field_in_single_and_ranked_answers(tmp_path):

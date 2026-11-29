@@ -2,7 +2,7 @@
 import time
 from python.kernel.errors import AppError
 from python.substrate.llm.browser import sites
-from python.substrate.llm.browser.page_origin import matches_saved_origin
+from python.substrate.llm.browser.page_origin import manual_login, matches_saved_origin
 from python.substrate.llm.parsers.studio_draft import _READY, is_new_prompt, studio_route
 from python.substrate.llm.parsers.studio_navigation import matching_open_chat, restore_after_home, wait_blank
 from .provider_conversation import permanent, ready as provider_ready, recover_qwen, route
@@ -89,11 +89,19 @@ class SavedPage:
                 while True:
                     actual = driver.current_url
                     if window != driver.current_window_handle: break
+                    if manual_login(site, actual):
+                        if not history and target == site['new_chat_url']:
+                            self.select(cid, driver, restored=True)
+                            return ''  # require() still verifies the home route on Send.
+                        return 'Открыта только история. Войдите в DeepSeek в окне агента и снова выберите этот чат.'
                     if route(site, actual) == target:
                         if studio and is_new_prompt(target):
                             ready = wait_blank(driver, window, target, max(0, end - time.monotonic()))
                         elif studio:
                             ready = driver.execute_script(_READY, actual, bool(history))
+                        elif site['id']=='deepseek':
+                            # Bind the exact route/window. Composer access waits for explicit Send.
+                            ready = True
                         else:
                             ready = provider_ready(driver, site)
                         if ready and driver.current_window_handle == window and route(site, driver.current_url) == target:

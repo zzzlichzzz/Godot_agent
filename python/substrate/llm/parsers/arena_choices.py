@@ -2,7 +2,12 @@
 from python.kernel.errors import AppError
 from .arena_parser import ArenaParser
 from .panel_read_judgment import panel_read_judgment
-from .panel_frame import PanelFrame
+from .panel_frame import PanelFrame, arena_thinking
+
+
+def _unfinished():
+    return dict(action=None,acceptable=False,vote_eligible=False,score=0,warnings=[],
+                blocking=[dict(category='incomplete',message='Arena вернула рассуждение без итогового ответа.')])
 
 
 class ArenaChoices(PanelFrame, ArenaParser):
@@ -14,13 +19,15 @@ class ArenaChoices(PanelFrame, ArenaParser):
         variants = mon.branch_variants()
         if {k for k,_ in variants} != {0,1}:
             raise AppError('unavailable','Arena: не удалось сопоставить ответы кнопкам A/B.')
-        _, _, _, ranked = self.judge.select(variants)
-        self._ranked = [(k, panel_read_judgment(j, self.valid_read)) for k,j in ranked]
+        answers = [(k,text) for k,text in variants if not arena_thinking(text)]
+        ranked = dict(self.judge.select(answers)[3]) if answers else {}
+        self._ranked = [(k, panel_read_judgment(ranked[k], self.valid_read) if k in ranked else _unfinished()) for k,_ in variants]
         key, best = max(self._ranked, key=lambda row: (row[1]['acceptable'], row[1]['score']))
         return key, dict(variants)[key], best, self._ranked
 
     def _judge_single_current_answer(self, mon):
-        return panel_read_judgment(self.judge.judge(mon.current_text()), self.valid_read)
+        text = mon.current_text()
+        return _unfinished() if arena_thinking(text) else panel_read_judgment(self.judge.judge(text), self.valid_read)
 
     def submit(self, driver, el):
         mon = self._ensure_monitor(driver)

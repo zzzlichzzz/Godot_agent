@@ -18,8 +18,16 @@ def deployed(tmp_path):
     executable=addon/'python/dist/godot_agent_server/godot_agent_server.exe'
     executable.parent.mkdir(parents=True);executable.write_bytes(b'SYNTHETIC-NOT-AN-EXE')
     (project/'project.godot').write_text('[application]\nconfig/name="c14d"\n','utf-8')
-    (addon/'plugin.cfg').write_text('[plugin]\n','utf-8')
+    (addon/'plugin.cfg').write_bytes((Path(__file__).resolve().parents[3]/'plugin.cfg').read_bytes())
     return project,executable
+
+def test_renamed_installed_addon_binds_only_its_own_project(tmp_path):
+    from python.runtime.exe_binding import bound_project
+    project,exe=deployed(tmp_path);old=project/'addons/godot_agent';addon=old.with_name('Godot_agent-development с пробелом')
+    old.rename(addon);exe=addon/exe.relative_to(old)
+    assert bound_project(exe)==project
+    (addon/'plugin.cfg').write_text('[plugin]\nscript="other.gd"\n')
+    with pytest.raises(ValueError):bound_project(exe)
 
 def test_noarg_lookup_binds_exe_project_real_godot_userdata_and_5000(tmp_path):
     module=import_module('python.channels.http.exe_bootstrap')

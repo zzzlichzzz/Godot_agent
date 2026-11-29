@@ -454,6 +454,11 @@ static func browser_setup_dialog(panel):
 	return setup
 
 static func _on_chats_payload(panel, kind: String, json: Dictionary, extra: Dictionary) -> void:
+	if kind == "titles":
+		if json.get("chats") is Array:
+			panel._fill_chat_list(json.chats)
+			if panel._start_screen: panel._start_screen.set_chats(json.chats)
+		return
 	if OS.get_name() == "Linux" and kind in ["new", "open"]:
 		var setup = panel.get_node_or_null("BrowserPackageSetup")
 		if setup and setup.replay == [kind, extra]:
@@ -544,6 +549,7 @@ static func _on_chats_payload(panel, kind: String, json: Dictionary, extra: Dict
 		if panel._pagewait_timer: panel._pagewait_timer.stop()
 		panel._chat_navigation_generation += 1
 		panel._live_chat = "" if json.get("kind") == "api" or panel._history_only else panel._current_chat_id
+		panel._manual_sign_in = panel._live_chat != "" and json.get("site_id") == "deepseek"
 		panel._bar_btn_reload.visible = panel._live_chat != ""
 		panel._live_retry = 0
 		panel._live_retry_at = 0
@@ -999,6 +1005,9 @@ static func _on_site_switch_no(panel) -> void:
 	panel._send_chat_raw(str(resend.get("prompt", "")), true)
 
 static func _begin_page_wait(panel) -> void:
+	if panel._manual_sign_in:
+		if panel._view: panel._view.add_system(panel._t("manual_sign_in"))
+		return
 	if panel._view:
 		panel._view.add_navigation_notice(panel._t("page_wait"))
 	panel._pagewait_left = 40

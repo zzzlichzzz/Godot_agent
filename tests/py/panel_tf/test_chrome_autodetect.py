@@ -24,7 +24,7 @@ def _deployed(tmp_path):
     exe.parent.mkdir(parents=True)
     exe.write_bytes(b'SYNTHETIC-NOT-AN-EXE')
     (project / 'project.godot').write_text('[application]\nconfig/name="c8browser"\n', 'utf-8')
-    (addon / 'plugin.cfg').write_text('[plugin]\n', 'utf-8')
+    (addon / 'plugin.cfg').write_bytes((Path(__file__).resolve().parents[3]/'plugin.cfg').read_bytes())
     state = tmp_path / 'roaming' / 'Godot/app_userdata/c8browser'
     return project, state, exe
 

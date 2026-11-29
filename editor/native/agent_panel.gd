@@ -252,6 +252,7 @@ var _live_inflight: bool = false
 # The server can outlive this dock; don't restart its sequence from zero on reload.
 var _live_seq: int = int(Time.get_unix_time_from_system() * 1000000)
 var _live_chat: String = ""
+var _manual_sign_in := false
 var _live_request: Dictionary = {}
 var _live_retry: int = 0
 var _live_retry_at: int = 0

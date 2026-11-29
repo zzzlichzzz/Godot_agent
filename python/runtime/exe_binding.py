@@ -1,5 +1,6 @@
 """Offline executable entrypoint matching the frozen launcher's zero arguments."""
 import argparse
+import configparser
 import json
 import os
 from pathlib import Path
@@ -20,10 +21,15 @@ def safe_name(value):
 
 def bound_project(executable):
     exe=Path(executable).absolute();ordinary(exe)
-    addons=[p for p in exe.parents if p.name=='godot_agent' and p.parent.name=='addons']
+    addons=[p for p in exe.parents if p.parent.name=='addons' and (p.parent.parent/'project.godot').is_file()]
     if len(addons)!=1:raise ValueError('Exe must belong to one addon deployment')
     addon=addons[0];project=addon.parent.parent
-    if not (addon/'plugin.cfg').is_file() or not (project/'project.godot').is_file():raise ValueError('No bound Godot project')
+    manifest=addon/'plugin.cfg';ordinary(manifest);ordinary(project/'project.godot')
+    if not manifest.is_file() or manifest.stat().st_size>65536:raise ValueError('No addon manifest')
+    cfg=configparser.ConfigParser(interpolation=None)
+    try:cfg.read_string(manifest.read_text('utf-8-sig'))
+    except configparser.Error:raise ValueError('Invalid addon manifest') from None
+    if cfg.get('plugin','script',fallback='')!='"editor/native/agent_entry.gd"':raise ValueError('Not the Godot Agent deployment')
     return project
 
 def use_selected_editor(executable, value, environ):
