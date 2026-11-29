@@ -79,9 +79,14 @@ func until(check: Callable) -> bool:
 func run():
     var p = Engine.get_meta("_godot_agent_entry_owner")._dock
     if not await until(func(): return p._link and p._start_screen and not p._link.is_inflight()): get_tree().quit(2);return
+    # Select the agent's dock just as a user would; the default editor tab may be Inspector.
+    var host = p.get_parent()
+    while host and not host is EditorDock: host = host.get_parent()
+    if host: host.make_visible()
+    else: Engine.get_meta("_godot_agent_entry_owner")._promote_dock_tab()
     var screen = p._start_screen
     var home_button = screen._home.get_node_or_null("CheckBrowserPackages")
-    if not home_button or not home_button.is_visible_in_tree(): get_tree().quit(3);return
+    if not home_button or not await until(func(): return home_button.is_visible_in_tree()): get_tree().quit(3);return
     screen._home.find_child("BrowserChat", true, false).pressed.emit()
     if not await until(func(): return screen._sites_view.is_visible_in_tree()): get_tree().quit(4);return
     var check = screen._sites_view.get_node_or_null("CheckBrowserPackages")
