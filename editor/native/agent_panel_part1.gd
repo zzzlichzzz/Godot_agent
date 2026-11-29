@@ -504,7 +504,7 @@ static func _on_open_server_folder_pressed(panel) -> void:
 		return
 	var exe: String = panel._link.open_server_folder()
 	if exe == "":
-		panel._notify("Не нашёл godot_agent_server.exe — соберите сервер (build_server_exe.bat) или укажите путь в server_path.txt", "error")
+		panel._notify(panel._t("srv_not_found"), "error")
 	else:
 		panel._notify("Открыл папку сервера: " + exe, "info")
 

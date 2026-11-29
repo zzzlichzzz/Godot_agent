@@ -1,5 +1,6 @@
 """Startup Chrome/Edge discovery for isolated CDP browser launch (D111/BUG-008)."""
 import os
+import sys
 from pathlib import Path
 
 CHROME_ENV = 'GODOT_AGENT_CHROME_PATH'
@@ -77,6 +78,12 @@ def read_registry_chrome_path():
 
 def detect_chrome_path(environ=None, standard_paths=None, edge_paths=None, registry_lookup=None):
     """Find Chrome or Edge binary path in standard folders and HKLM App Paths."""
+    if sys.platform == 'linux' and standard_paths is None:
+        for name in ('/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium',
+                     '/usr/bin/chromium-browser', '/opt/google/chrome/chrome'):
+            if Path(name).is_file() and os.access(name, os.X_OK):
+                return name
+        return None
     chrome_candidates = _standard_chrome_paths(environ) if standard_paths is None else standard_paths
     for candidate in chrome_candidates:
         safe = _is_safe_browser_binary(candidate)

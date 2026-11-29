@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import re
 import secrets
+import sys
+from python.substrate.xdg_paths import data_home
 from python.runtime import launcher_engine
 from python.runtime.launcher_engine import ordinary
 from python.substrate.fs.godot_io import GodotFiles, MissingGodot, engine
@@ -31,8 +33,12 @@ def use_selected_editor(executable, value, environ):
 def configuration(argv,executable,environ):
     parser=argparse.ArgumentParser(description='Godot Agent owned HTTP executable')
     parser.add_argument('--project');parser.add_argument('--state');parser.add_argument('--port',type=int,default=0)
+    parser.add_argument('--panel-state', type=Path)
     args=parser.parse_args(argv)
-    if argv:
+    if args.panel_state is not None:
+        if len(argv)!=2 or sys.platform!='linux' or not args.panel_state.is_absolute():
+            raise ValueError('Invalid panel userdata')
+    elif argv:
         if not args.project or not args.state:raise ValueError('Both --project and --state required')
         project=Path(args.project).absolute();state=Path(args.state).absolute()
         ordinary(project);ordinary(state)
@@ -45,7 +51,12 @@ def configuration(argv,executable,environ):
     binary=engine()
     if not environ.get(launcher_engine.ENGINE_ENV) and Path(binary).resolve().is_relative_to(project.resolve()):
         raise MissingGodot()  # A project-local program is not a system PATH installation.
-    for line in GodotFiles(project,1_000_000).read_raw('project.godot').decode('utf-8-sig').splitlines():
+    text=GodotFiles(project,1_000_000).read_raw('project.godot').decode('utf-8-sig')
+    if args.panel_state is not None:
+        ordinary(args.panel_state)
+        launcher_engine.remember(project,environ)
+        return project.resolve(),args.panel_state,5000
+    for line in text.splitlines():
         line=line.strip()
         if line.startswith('['):section=line
         elif section=='[application]' and '=' in line:
@@ -56,15 +67,21 @@ def configuration(argv,executable,environ):
     name=values.get('config/name')
     if not isinstance(name,str):raise ValueError('Project config/name is required')
     name=safe_name(name)
-    appdata=environ.get('APPDATA')
-    if not appdata or not Path(appdata).is_absolute():raise ValueError('Windows APPDATA is required')
-    state=Path(appdata)/'Godot/app_userdata'/name
+    linux=sys.platform=='linux'
+    appdata=data_home(environ) if linux else Path(environ.get('APPDATA') or '')
+    if not appdata.is_absolute():raise ValueError('An absolute userdata directory is required')
+    state=appdata/('godot' if linux else 'Godot')/'app_userdata'/name
     custom=values.get('config/use_custom_user_dir',False)
     if type(custom) is not bool:raise ValueError('Invalid custom userdata setting')
     if custom:
         custom_name=values.get('config/custom_user_dir_name')
-        if not isinstance(custom_name,str):raise ValueError('Custom userdata needs explicit name or --state')
-        state=Path(appdata)/safe_name(custom_name)
+        if linux:
+            if custom_name is None or custom_name=='': custom_name=name
+            if not isinstance(custom_name,str):raise ValueError('Invalid custom userdata directory')
+            state=appdata.joinpath(*(safe_name(part) for part in custom_name.replace('\\','/').split('/')))
+        else:
+            if not isinstance(custom_name,str):raise ValueError('Custom userdata needs explicit name or --state')
+            state=appdata/safe_name(custom_name)
     ordinary(state)
     if not restored and environ.get(launcher_engine.ENGINE_ENV)==binary:
         launcher_engine.remember(project,environ)

@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import stat
 import tempfile
+import sys
+from python.substrate.xdg_paths import state_home
 
 ENGINE_ENV = 'GODOT_AGENT_GODOT_BIN'
 
@@ -28,13 +30,15 @@ def _external(path, project):
 
 def _record(project, env):
     key = hashlib.sha256(os.fsencode(os.path.normcase(project.resolve()))).hexdigest()
-    return _external(Path(env.get('LOCALAPPDATA', '')) / 'GodotAgent/launchers' / (key + '.json'), project)
+    base = state_home(env) if sys.platform == 'linux' else Path(env.get('LOCALAPPDATA', ''))
+    return _external(base / 'GodotAgent/launchers' / (key + '.json'), project)
 
 
 def editor_identity(raw, project):
     path = _external(Path(raw), project)
     info = path.stat()
-    if path.suffix.lower() != '.exe' or not stat.S_ISREG(info.st_mode):
+    executable = os.access(path, os.X_OK) if sys.platform == 'linux' else path.suffix.lower() == '.exe'
+    if not executable or not stat.S_ISREG(info.st_mode):
         raise ValueError('Expected an editor executable')
     return {'path': str(path), 'identity': [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns]}
 

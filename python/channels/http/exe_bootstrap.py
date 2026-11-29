@@ -13,7 +13,7 @@ def _configuration(argv):
         if argv or not sys.stdin or not sys.stdin.isatty():raise
         print(missing.message, file=sys.stderr)
         try:
-            value=input('Полный путь к Godot 4 (.exe), Enter для выхода: ')
+            value=input('Полный путь к редактору Godot 4, Enter для выхода: ')
             if not value.strip():raise missing
             use_selected_editor(sys.executable,value,os.environ)
         except (EOFError,KeyboardInterrupt,OSError,ValueError):raise missing from None
@@ -21,6 +21,12 @@ def _configuration(argv):
 
 def main(argv=None):
     try:
+        if sys.platform=='linux':
+            os.umask(0o077)  # Tokens, chat data and launcher records are private.
+            if getattr(sys,'frozen',False):
+                # Godot, Chrome and the driver need the system libraries, not onefile's.
+                if 'LD_LIBRARY_PATH_ORIG' in os.environ:os.environ['LD_LIBRARY_PATH']=os.environ['LD_LIBRARY_PATH_ORIG']
+                else:os.environ.pop('LD_LIBRARY_PATH',None)
         project,state,port=_configuration(list(sys.argv[1:] if argv is None else argv))
         ensure_token(project,state)
         configure_chrome_env()

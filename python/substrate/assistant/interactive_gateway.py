@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 import threading
 from python.kernel.errors import AppError
 from python.substrate.assistant.chat_gateway import ChatGateway
@@ -83,6 +84,8 @@ class InteractiveGateway(ChatGateway):
             if not chrome or not Path(chrome).is_file():
                 raise AppError('unavailable','Chrome не найден, укажите путь в настройках')
             from python.substrate.llm.browser.facade import ReadOnlyBrowser
+            if sys.platform=='linux':
+                from python.substrate.llm.browser.linux_owner import LinuxBrowser as ReadOnlyBrowser
             driver=os.environ.get('GODOT_AGENT_CHROMEDRIVER_PATH') or None
             self._browser_started=True
             try:owner=ReadOnlyBrowser(chrome,driver)

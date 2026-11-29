@@ -2,6 +2,68 @@
 extends "agent_server_link.gd"
 ## Selected-page requests use the same queue as opening a chat.
 
+var _startup_probe := false
+
+
+func find_server_exe_path() -> String:
+	if OS.get_name() != "Linux": return super.find_server_exe_path()
+	var path := ProjectSettings.globalize_path("res://addons/godot_agent/python/dist/godot_agent_server")
+	return path if FileAccess.file_exists(path) else ""
+
+
+func _launch_server_process() -> bool:
+	if OS.get_name() != "Linux": return super._launch_server_process()
+	var path := find_server_exe_path()
+	const EXECUTE := FileAccess.UNIX_EXECUTE_OWNER | FileAccess.UNIX_EXECUTE_GROUP | FileAccess.UNIX_EXECUTE_OTHER
+	return path != "" and (FileAccess.get_unix_permissions(path) & EXECUTE) != 0 and _spawn_server(path, ["--panel-state", OS.get_user_data_dir()]) > 0
+
+
+func _on_server_wait_tick() -> void:
+	if _server_wait_left <= 1:
+		_server_wait_left = 0
+		super._on_server_wait_tick() # terminal failure, including pending navigation
+		return
+	_server_wait_left -= 1
+	if not _inflight and _queue.is_empty():
+		_startup_probe = true
+		request("list", {}, false)
+
+
+func _on_response(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	if _startup_probe:
+		_startup_probe = false
+		_connect_watch.stop()
+		_inflight = false
+		_kind = ""
+		# A probe never navigates, publishes an error, or starts another process.
+		# Even an HTTP rejection means the original request can now get its answer.
+		if code > 0 and result == HTTPRequest.RESULT_SUCCESS: _on_server_alive()
+		call_deferred("_drain_queue")
+		return
+	if _kind in ["sites", "list"] and _autostart_ok and code == 0 and result != HTTPRequest.RESULT_TIMEOUT:
+		_retry_after_server = [{"kind": _kind, "extra": _extra}]
+	super._on_response(result, code, headers, body)
+
+
+func _maybe_autostart_server() -> void:
+	if _server_wait_left == 0: super._maybe_autostart_server()
+
+
+func _on_server_alive() -> void:
+	if _server_wait_left == 0: return
+	_server_wait_left = 0
+	_server_wait_timer.stop()
+	_server_start_attempted = false
+	link_status.emit(_t("srv_alive"), "success")
+	var pending := _retry_after_server
+	_retry_after_server = []
+	var refresh := ["sites", "list"]
+	for action in pending:
+		refresh.erase(action.kind)
+		request(action.kind, action.extra, false)
+	for kind in refresh: request(kind, {}, false)
+	if pending.is_empty(): hide_loading_requested.emit()
+
 func _fire(kind: String, extra: Dictionary, allow_autostart: bool = true) -> void:
 	if kind not in ["status", "reload"]:
 		super._fire(kind, extra, allow_autostart)
@@ -23,6 +85,7 @@ func _fire(kind: String, extra: Dictionary, allow_autostart: bool = true) -> voi
 
 func leave_loading() -> void:
 	const NAVIGATION := ["new", "open", "sites", "list", "status", "api_providers"]
+	_startup_probe = false
 	_retry_after_server.clear()
 	_queue = _queue.filter(func(r): return r.kind not in NAVIGATION)
 	_server_wait_left = 0
