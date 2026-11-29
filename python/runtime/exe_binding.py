@@ -36,7 +36,7 @@ def configuration(argv,executable,environ):
     parser.add_argument('--panel-state', type=Path)
     args=parser.parse_args(argv)
     if args.panel_state is not None:
-        if len(argv)!=2 or sys.platform!='linux' or not args.panel_state.is_absolute():
+        if len(argv)!=2 or sys.platform!='linux' or not args.panel_state.is_absolute() or '..' in args.panel_state.parts:
             raise ValueError('Invalid panel userdata')
     elif argv:
         if not args.project or not args.state:raise ValueError('Both --project and --state required')
@@ -52,10 +52,15 @@ def configuration(argv,executable,environ):
     if not environ.get(launcher_engine.ENGINE_ENV) and Path(binary).resolve().is_relative_to(project.resolve()):
         raise MissingGodot()  # A project-local program is not a system PATH installation.
     text=GodotFiles(project,1_000_000).read_raw('project.godot').decode('utf-8-sig')
+    linux=sys.platform=='linux'
     if args.panel_state is not None:
         ordinary(args.panel_state)
-        launcher_engine.remember(project,environ)
+        if args.panel_state.resolve().is_relative_to(project.resolve()): raise ValueError('Panel state must be external')
+        launcher_engine.remember(project,environ,userdata=args.panel_state,config=text)
         return project.resolve(),args.panel_state,5000
+    if linux:
+        saved=launcher_engine.panel_userdata(project,environ,text)
+        if saved is not None: return project.resolve(),saved,5000
     for line in text.splitlines():
         line=line.strip()
         if line.startswith('['):section=line
@@ -67,7 +72,6 @@ def configuration(argv,executable,environ):
     name=values.get('config/name')
     if not isinstance(name,str):raise ValueError('Project config/name is required')
     name=safe_name(name)
-    linux=sys.platform=='linux'
     appdata=data_home(environ) if linux else Path(environ.get('APPDATA') or '')
     if not appdata.is_absolute():raise ValueError('An absolute userdata directory is required')
     state=appdata/('godot' if linux else 'Godot')/'app_userdata'/name

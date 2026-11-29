@@ -30,7 +30,8 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
     if not binary or not godot:
         pytest.skip('requires a native packaged executable and a Godot editor')
     with socket.socket() as sock:
-        try: sock.bind(('127.0.0.1', 5000))
+        if os.name == 'posix': sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try: sock.bind(('127.0.0.1', 5000)); sock.listen(1)
         except OSError: pytest.skip('native panel port in use')
     project = tmp_path / 'тест запуска'; addon = project / 'addons/godot_agent'
     native = addon / 'editor/native'; native.mkdir(parents=True)
@@ -41,7 +42,7 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
     assert hashlib.sha256(exe.read_bytes()).digest() == hashlib.sha256(Path(binary).read_bytes()).digest()
     (addon / 'plugin.cfg').write_text('[plugin]\n', 'utf-8')
     config = 'config_version=5\n[application]\nconfig/name="Проверка запуска"\n'
-    if custom: config += 'config/use_custom_user_dir=true\nconfig/custom_user_dir_name="Студия/Game One"\n'
+    if custom: config += 'config/use_custom_user_dir=true\nconfig/custom_user_dir_name="Студия/Game: One"\n'
     (project / 'project.godot').write_text(config, 'utf-8')
     (project / 'launch.gd').write_text(PROBE, 'utf-8')
     (project / 'marker.txt').write_text('startup fixture', 'utf-8')
@@ -54,7 +55,7 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
         env.update(HOME=str(home), XDG_STATE_HOME=str(tmp_path/'state'), PATH='/usr/bin:/bin')
         env.pop('XDG_DATA_HOME', None)
         if custom: env['XDG_DATA_HOME']=str(data)
-        state = data / ('Студия/Game One' if custom else 'godot/app_userdata/Проверка запуска')
+        state = data / ('Студия/Game- One' if custom else 'godot/app_userdata/Проверка запуска')
     env.pop('GODOT_AGENT_GODOT_BIN', None)
     endpoint = state / 'http_endpoint.json'
     http = build_opener(ProxyHandler({}))
@@ -82,6 +83,7 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
                 assert Path(request('/init', {})['project_root']) == project
                 if os.name!='nt':
                     assert (state/'http_endpoint.json').stat().st_mode & 0o077 == 0
+                    assert (state/'godot_agent_token.txt').stat().st_mode & 0o077 == 0
                 token = (state / 'godot_agent_token.txt').read_bytes()
                 if first_token is None: first_token = token
                 elif token != first_token: pytest.fail('The standalone launcher replaced the panel token')

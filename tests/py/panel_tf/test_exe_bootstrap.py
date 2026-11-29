@@ -1,7 +1,17 @@
 """The frozen launcher invokes the executable with zero arguments."""
 from importlib import import_module
 from pathlib import Path
+import sys
 import pytest
+
+LINUX = sys.platform == 'linux'
+
+def userdata_env(tmp_path):
+    return {'APPDATA': str(tmp_path/'roaming'), 'LOCALAPPDATA': str(tmp_path/'local'),
+            'XDG_DATA_HOME': str(tmp_path/'data'), 'XDG_STATE_HOME': str(tmp_path/'state')}
+
+def default_state(tmp_path):
+    return tmp_path/('data/godot' if LINUX else 'roaming/Godot')/'app_userdata/c14d'
 
 def deployed(tmp_path):
     project=tmp_path/'project';addon=project/'addons/godot_agent'
@@ -13,9 +23,9 @@ def deployed(tmp_path):
 
 def test_noarg_lookup_binds_exe_project_real_godot_userdata_and_5000(tmp_path):
     module=import_module('python.channels.http.exe_bootstrap')
-    project,exe=deployed(tmp_path);appdata=tmp_path/'roaming'
-    root,state,port=module.configuration([],exe,{'APPDATA':str(appdata)})
-    assert root==project.resolve() and state==appdata/'Godot/app_userdata/c14d' and port==5000
+    project,exe=deployed(tmp_path)
+    root,state,port=module.configuration([],exe,userdata_env(tmp_path))
+    assert root==project.resolve() and state==default_state(tmp_path) and port==5000
 
 def test_explicit_args_keep_ephemeral_port_and_external_state(tmp_path):
     module=import_module('python.channels.http.exe_bootstrap')
@@ -27,7 +37,10 @@ def test_explicit_args_keep_ephemeral_port_and_external_state(tmp_path):
 def test_noarg_ambiguous_godot_config_refuses_not_guess(tmp_path,config):
     module=import_module('python.channels.http.exe_bootstrap')
     project,exe=deployed(tmp_path);(project/'project.godot').write_text('[application]\n'+config+'\n','utf-8')
-    with pytest.raises(ValueError):module.configuration([],exe,{'APPDATA':str(tmp_path/'roaming')})
+    if LINUX and config.endswith('use_custom_user_dir=true'):
+        assert module.configuration([],exe,userdata_env(tmp_path))==(project,tmp_path/'data/c14d',5000)
+    else:
+        with pytest.raises(ValueError):module.configuration([],exe,userdata_env(tmp_path))
 
 def test_token_create_read_native_semantics_never_overwrites_existing(tmp_path,monkeypatch):
     module=import_module('python.channels.http.exe_bootstrap')
@@ -49,7 +62,8 @@ def test_saved_editor_is_project_scoped_and_must_still_match(tmp_path):
     from python.runtime.launcher_engine import ENGINE_ENV, remember, restore
     project, _ = deployed(tmp_path)
     editor = tmp_path/'portable Godot.exe'; editor.write_bytes(b'fixture')
-    env = {'LOCALAPPDATA':str(tmp_path/'local'), ENGINE_ENV:str(editor)}
+    if LINUX: editor.chmod(0o700)
+    env = dict(userdata_env(tmp_path), **{ENGINE_ENV:str(editor)})
     remember(project,env); env.pop(ENGINE_ENV)
     restore(tmp_path/'other',env); assert ENGINE_ENV not in env
     restore(project,env); assert env.pop(ENGINE_ENV)==str(editor)
@@ -69,7 +83,7 @@ def test_first_standalone_console_can_select_editor(tmp_path,monkeypatch):
         def isatty(self): return True
     monkeypatch.setattr(entry.sys,'executable',str(exe))
     monkeypatch.setattr(entry.sys,'stdin',Console(f'"{editor}"\n'))
-    monkeypatch.setenv('LOCALAPPDATA',str(tmp_path/'local')); monkeypatch.setenv('APPDATA',str(tmp_path/'roaming'))
+    for name, value in userdata_env(tmp_path).items(): monkeypatch.setenv(name,value)
     monkeypatch.delenv('GODOT_AGENT_GODOT_BIN',raising=False); monkeypatch.setenv('PATH','')
-    assert entry._configuration([])==(project,tmp_path/'roaming/Godot/app_userdata/c14d',5000)
+    assert entry._configuration([])==(project,default_state(tmp_path),5000)
     assert os.environ['GODOT_AGENT_GODOT_BIN']==str(editor)

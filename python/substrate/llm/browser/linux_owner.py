@@ -81,3 +81,13 @@ class LinuxBrowser(ReadOnlyBrowser):
         except Exception:
             self.close()
             raise
+
+    def read(self, target):
+        if target not in self._tabs: raise ValueError('foreign target')
+        # Page.navigate returns before the new document necessarily has a body.
+        reply = self._cdp.send_command('Runtime.evaluate', {
+            'expression': '({title:document.title,text:document.body?.textContent ?? ""})',
+            'returnByValue': True,
+        }, session_id=self._tabs[target])
+        if 'exceptionDetails' in reply: raise RuntimeError('Owned document could not be read')
+        return reply['result']['value']

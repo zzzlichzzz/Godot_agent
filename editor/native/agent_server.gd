@@ -195,6 +195,9 @@ static func project_token() -> String:
 			if saved.length() >= 16:
 				_token_cache = saved
 				return _token_cache
+	# Linux: the server creates this file exclusively under its private umask.
+	# The first readiness probe after startup picks up the same token.
+	if OS.get_name() == "Linux": return ""
 	var token := ""
 	for i in 8:
 		# crypto-стойкость здесь не нужна и недостижима (файл всё равно читает

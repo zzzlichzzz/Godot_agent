@@ -6,7 +6,7 @@ from pathlib import Path
 import stat
 import tempfile
 import sys
-from python.substrate.xdg_paths import state_home
+from python.substrate.xdg_paths import data_home, state_home
 
 ENGINE_ENV = 'GODOT_AGENT_GODOT_BIN'
 
@@ -43,15 +43,20 @@ def editor_identity(raw, project):
     return {'path': str(path), 'identity': [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns]}
 
 
+def _load(project, env):
+    record = _record(project, env)
+    info = record.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 16384:
+        raise ValueError('Invalid launcher settings')
+    return json.loads(record.read_text('utf-8'))
+
+
 def restore(project, env):
     if env.get(ENGINE_ENV):
         return
     try:
-        record = _record(project, env)
-        info = record.lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 16384:
-            return
-        saved = json.loads(record.read_text('utf-8'))
+        saved = _load(project, env)
+        if sys.platform == 'linux' and isinstance(saved, dict): saved.pop('userdata', None)
         if saved == editor_identity(saved['path'], project):
             env[ENGINE_ENV] = saved['path']
             return True
@@ -59,12 +64,28 @@ def restore(project, env):
         pass  # First use, unavailable profile or stale binding: normal engine discovery applies.
 
 
-def remember(project, env):
+def _userdata_key(env, config):
+    return [str(data_home(env)), hashlib.sha256(config.encode('utf-8')).hexdigest()]
+
+
+def panel_userdata(project, env, config):
+    """Godot's resolved user:// includes feature overrides and sanitized custom names."""
+    try:
+        saved = _load(project, env)['userdata']
+        if saved['key'] == _userdata_key(env, config):
+            return _external(Path(saved['path']), project)
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+
+
+def remember(project, env, *, userdata=None, config=None):
     """Only called after FileAccess successfully read the bound project configuration."""
     if not env.get(ENGINE_ENV):
         return
     try:
         value = editor_identity(env[ENGINE_ENV], project)
+        if userdata is not None:
+            value['userdata'] = dict(path=str(_external(userdata, project)), key=_userdata_key(env, config))
         record = _record(project, env)
         record.parent.mkdir(parents=True, exist_ok=True)
         tmp = None
