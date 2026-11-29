@@ -315,6 +315,8 @@ def check_gdscript():
     bad = []
     # ADR0086: inactive exact native sites, not a directory exemption.
     native_sites = {
+        'editor/native/linux_setup_process.gd': ('485557a3fd0adb13f2634b254a512ba9321f71a25ba26ff30697e216f8461a0b',
+            {r'OS\.create_process': (255,)}),  # ADR-0103: fixed helper, never apt or pkexec from project data
         'editor/native/agent_server_link.gd': ('495604c08758890f72eb27280fdc3abbac011fbacafb10724aedd0f193b12281',
             {r'OS\.shell_open': (23408,), r'OS\.create_process': (29841,)}),
         'editor/native/agent_updater.gd': ('0ced1dbd685551413afb857da22077f4ee64022396d25d833f0f5ea917400e7a',

@@ -27,7 +27,12 @@ def main(argv=None):
                 # Godot, Chrome and the driver need the system libraries, not onefile's.
                 if 'LD_LIBRARY_PATH_ORIG' in os.environ:os.environ['LD_LIBRARY_PATH']=os.environ['LD_LIBRARY_PATH_ORIG']
                 else:os.environ.pop('LD_LIBRARY_PATH',None)
-        project,state,port=_configuration(list(sys.argv[1:] if argv is None else argv))
+        args=list(sys.argv[1:] if argv is None else argv)
+        if args[:1]==['--install-browser-deps']:
+            if sys.platform!='linux' or len(args)!=2: return 2
+            from python.runtime.chrome_paths import install_browser_packages
+            return install_browser_packages(args[1])
+        project,state,port=_configuration(args)
         ensure_token(project,state)
         configure_chrome_env()
         from .app import serve

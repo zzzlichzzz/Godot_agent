@@ -1,9 +1,21 @@
 """Validate the panel's native control messages before starting native work."""
 from python.kernel.errors import AppError
-from flask import current_app, g, request
+from flask import current_app, g, has_request_context, request
+
+
+def desktop_browser_wait(wait):
+    # Legacy navigation converts browser errors to text (or a readable history).
+    # Carry the optional desktop remedy on this request only, never on the shared gateway.
+    def wait_for_browser(*args, **kwargs):
+        try: return wait(*args, **kwargs)
+        except RuntimeError as exc:
+            if has_request_context(): g.browser_setup = getattr(exc, 'browser_setup', None)
+            raise
+    return wait_for_browser
 
 
 def bind(app, refs):
+    refs.state.wait_driver = desktop_browser_wait(refs.state.wait_driver)
     @app.before_request
     def enter_native_scope():
         if request.blueprint!=refs.routes.chats_bp.name and request.endpoint not in ('dashboard_data','log_errors','rebuild'):
@@ -19,6 +31,11 @@ def bind(app, refs):
 
 
 def present_capabilities(response):
+    if request.path in ('/chats/new','/chats/open') and g.get('browser_setup') and response.is_json:
+        data=response.get_json()
+        if data.get('error') or data.get('history_only'):
+            data['browser_setup']=g.browser_setup
+            response.set_data(current_app.json.dumps(data))
     if response.status_code==200 and request.path.startswith('/api/') and response.is_json:
         data=response.get_json()
         if isinstance(data,dict) and isinstance(data.get('dns'),dict):

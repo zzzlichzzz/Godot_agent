@@ -13,6 +13,7 @@ from python.substrate.assistant.chat_gateway import ChatGateway
 from python.substrate.assistant.native_bindings import NativeBindings
 from . import browser_instructions
 from python.substrate.llm.browser.page_origin import permanent
+from python.substrate.llm.browser.linux_packages import DependencyError
 from python.substrate.context.librarian_read import _LOCK
 
 _WRAPPED_DONE=re.compile(r'\[(code|b|i)\]\s*={2,}\s*DONE\s*={2,}\s*\[/\1\]\s*\Z',re.IGNORECASE)
@@ -81,12 +82,14 @@ class InteractiveGateway(ChatGateway):
             self.close()
         if self._owned_browser is None:
             chrome=os.environ.get('GODOT_AGENT_CHROME_PATH','').strip()
-            if not chrome or not Path(chrome).is_file():
-                raise AppError('unavailable','Chrome не найден, укажите путь в настройках')
+            driver=os.environ.get('GODOT_AGENT_CHROMEDRIVER_PATH') or None
             from python.substrate.llm.browser.facade import ReadOnlyBrowser
             if sys.platform=='linux':
+                from python.substrate.llm.browser.linux_packages import browser_paths
                 from python.substrate.llm.browser.linux_owner import LinuxBrowser as ReadOnlyBrowser
-            driver=os.environ.get('GODOT_AGENT_CHROMEDRIVER_PATH') or None
+                chrome,driver=browser_paths()
+            elif not chrome or not Path(chrome).is_file():
+                raise AppError('unavailable','Chrome не найден, укажите путь в настройках')
             self._browser_started=True
             try:owner=ReadOnlyBrowser(chrome,driver)
             except BaseException:self._browser_started=False;raise
@@ -111,6 +114,7 @@ class InteractiveGateway(ChatGateway):
                 bound=page.window if page and page.driver is driver else None
                 if not prepare_window(self._owned_browser,driver,bound):
                     self.close();driver=self._ensure_browser(timeout=timeout)
+        except DependencyError: raise
         except AppError as error:
             raise RuntimeError(error.message) from None
         except Exception as error:

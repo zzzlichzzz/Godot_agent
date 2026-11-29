@@ -446,6 +446,16 @@ static func _request_chats(panel, kind: String, extra: Dictionary, allow_autosta
 	panel._link.request(kind, panel._policy_body(extra), allow_autostart)
 
 static func _on_chats_payload(panel, kind: String, json: Dictionary, extra: Dictionary) -> void:
+	if OS.get_name() == "Linux" and kind in ["new", "open"]:
+		var setup = panel.get_node_or_null("BrowserPackageSetup")
+		if setup and setup.replay == [kind, extra]:
+			setup.replay.clear() # Retry only once, even if the dependency remains unusable.
+		elif json.get("browser_setup") is Dictionary and (json.has("error") or json.get("history_only") == true):
+			if setup == null:
+				setup = preload("agent_browser_setup.gd").new()
+				setup.name = "BrowserPackageSetup"
+				panel.add_child(setup)
+			setup.offer(panel, json.browser_setup, kind, extra)
 	if kind == "minilich_github":
 		if panel._minilich_github_label:
 			if json.has("error"):

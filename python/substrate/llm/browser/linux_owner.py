@@ -9,11 +9,13 @@ import time
 import urllib.request
 
 from selenium import webdriver
+from selenium.common.exceptions import SessionNotCreatedException
 from selenium.webdriver.chrome.service import Service
 
 from python.substrate.xdg_paths import data_home
 from .cdp_ws import CDPSession
 from .facade import ReadOnlyBrowser
+from .linux_packages import DependencyError, _executable
 
 
 def _listeners():
@@ -44,10 +46,10 @@ class LinuxBrowser(ReadOnlyBrowser):
         self._process = self._driver = self._service = self._cdp = None
         self._owned, self._tabs = False, {}
         driver_path = driver_path or shutil.which('chromedriver')
-        if not driver_path or not Path(driver_path).is_absolute() or not os.access(driver_path, os.X_OK):
-            raise RuntimeError('A matching installed ChromeDriver is required')
-        if not Path(chrome_path).is_absolute() or not os.access(chrome_path, os.X_OK):
-            raise RuntimeError('An installed Chrome or Chromium executable is required')
+        if not _executable(chrome_path):
+            raise DependencyError('Не найден исполняемый Chrome или Chromium для браузерного чата.')
+        if not _executable(driver_path):
+            raise DependencyError('Не найден исполняемый ChromeDriver для браузерного чата.')
         if _listeners(): raise RuntimeError('9222 availability unknown; refusing launch')
         profile = data_home(os.environ) / 'Godot_AI_Profile'
         if profile.is_symlink(): raise ValueError('Dedicated profile must not be a link')
@@ -77,7 +79,11 @@ class LinuxBrowser(ReadOnlyBrowser):
             options.binary_location = str(chrome_path)
             options.add_experimental_option('debuggerAddress', '127.0.0.1:9222')
             self._service = Service(executable_path=driver_path)
-            self._driver = webdriver.Chrome(options=options, service=self._service)
+            try: self._driver = webdriver.Chrome(options=options, service=self._service)
+            except SessionNotCreatedException as exc:
+                if 'only supports Chrome version' in exc.msg:
+                    raise DependencyError('Версия ChromeDriver не подходит к установленному браузеру.') from None
+                raise
         except Exception:
             self.close()
             raise

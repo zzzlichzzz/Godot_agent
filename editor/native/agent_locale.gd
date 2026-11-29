@@ -37,6 +37,14 @@ const LANG_FALLBACK := "en"
 static var _cur: String = ""
 
 const RU := {
+	"browser_setup_title": "Браузер для агента",
+	"browser_setup_offer": "Для браузерного чата нужны совместимые Chromium и ChromeDriver.\nУстановить системные пакеты: %s? Linux может запросить пароль.",
+	"browser_setup_install": "Установить",
+	"browser_setup_cancel": "Не сейчас",
+	"browser_setup_close": "Закрыть",
+	"browser_setup_working": "Устанавливаются пакеты. После установки агент снова откроет выбранный чат.\nЕсли закрыть это окно, установка продолжится без открытия чата.",
+	"browser_setup_canceled": "Установка отменена.",
+	"browser_setup_failed": "Не удалось установить совместимые Chromium и ChromeDriver. Проверьте доступ к репозиториям, системную авторизацию и не занят ли менеджер пакетов, затем повторите открытие чата.",
 	"workspace_caption": "Мастерская проекта",
 	"workspace_new": "Начать диалог",
 	"workspace_browser": "Браузер",
@@ -506,6 +514,14 @@ const RU := {
 }
 
 const EN := {
+	"browser_setup_title": "Browser for the agent",
+	"browser_setup_offer": "Browser chat needs compatible Chromium and ChromeDriver.\nInstall system packages: %s? Linux may ask for your password.",
+	"browser_setup_install": "Install",
+	"browser_setup_cancel": "Not now",
+	"browser_setup_close": "Close",
+	"browser_setup_working": "Installing packages. The agent will reopen the selected chat when they are ready.\nClosing this dialog lets the installation finish without opening the chat.",
+	"browser_setup_canceled": "Installation canceled.",
+	"browser_setup_failed": "Could not install compatible Chromium and ChromeDriver. Check repository access and system authorization, close other package managers, then try opening the chat again.",
 	"workspace_caption": "Project workspace",
 	"workspace_new": "Start a conversation",
 	"workspace_browser": "Browser",
