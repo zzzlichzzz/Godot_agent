@@ -14,6 +14,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check the servers shipped by a fresh clone
+        run: |
+          test -x python/dist/godot_agent_server
+          file -b python/dist/godot_agent_server | grep -q 'ELF 64-bit.*x86-64'
+          file -b python/dist/godot_agent_server.exe | grep -q 'PE32+.*x86-64'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'

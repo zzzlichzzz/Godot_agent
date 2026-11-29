@@ -12,6 +12,9 @@ venv/
 *.key
 secrets*
 python/build/
-python/dist/
+# В репозиторий входят две проверенные сборки для запуска из дока.
+python/dist/*
+!python/dist/godot_agent_server
+!python/dist/godot_agent_server.exe
 reports/
 *.log

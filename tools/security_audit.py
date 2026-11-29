@@ -46,7 +46,7 @@ SECRET_PATTERNS = [
     r"Bearer\s+[A-Za-z0-9._\-]{24,}",
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
 ]
-REQUIRED_GITIGNORE = [".env", "*.key", "secrets*", "reports/", "python/build/", "python/dist/"]
+REQUIRED_GITIGNORE = [".env", "*.key", "secrets*", "reports/", "python/build/", "python/dist/*"]
 
 
 def files(base, suffix):
@@ -350,9 +350,9 @@ def check_gitignore():
     path = ROOT / ".gitignore"
     if not path.exists():
         return ["SEC-07 .gitignore отсутствует"]
-    text = path.read_bytes().decode("utf-8", "replace")
+    rules = path.read_text(encoding="utf-8").splitlines()
     return ["SEC-07 .gitignore: нет %s" % item
-            for item in REQUIRED_GITIGNORE if item not in text]
+            for item in REQUIRED_GITIGNORE if item not in rules]
 
 
 def check_allow_list():

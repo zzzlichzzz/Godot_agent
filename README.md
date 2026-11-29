@@ -13,41 +13,23 @@
 
 Структурные правки имеют границу: если для обработки самой сцены или её зависимостей пришлось бы загрузить пользовательский скрипт, агент откажется до записи. Наличие скрипта в другой, не связанной с целью сцене само по себе не мешает.
 
-## Установка из исходников на Windows
+## Установка на Windows и Linux x86-64
 
-Нужны **Godot 4.6** (проверено на 4.6.3) и **Python 3.11+** для сборки сервера. Для общения через сайт нужен ещё **Google Chrome**; для работы по API-ключу браузер не требуется.
+Нужен **Godot 4.6** (проверено на 4.6.3). Готовые серверы для обеих систем входят в репозиторий: устанавливать Python или собирать сервер не нужно.
 
-1. В корне вашего Godot-проекта, рядом с `project.godot`, откройте PowerShell. Скачайте версию из ветки `development`:
+1. Откройте терминал в корне Godot-проекта, рядом с `project.godot`, и скачайте аддон:
 
-   ```powershell
+   ```sh
    git clone --branch development https://github.com/zzzlichzzz/Godot_agent.git addons/godot_agent
    ```
 
    Можно вместо Git скачать ZIP этой ветки и распаковать его содержимое в `addons/godot_agent`. В результате файл должен находиться **точно** по пути `res://addons/godot_agent/plugin.cfg`.
 
-2. Соберите сервер. Готовый EXE в Git не хранится. Сборке нужен **новый** временный каталог вне проекта:
+2. В Godot откройте **Проект → Настройки проекта → Плагины**, включите **Godot Agent** и откройте док агента. Панель сама запускает сервер из `python/dist/` на `127.0.0.1:5000`: `godot_agent_server.exe` в Windows или `godot_agent_server` в Linux. Для общения через сайт в Windows нужен Google Chrome; для режима API браузер не требуется.
 
-   ```powershell
-   cd addons/godot_agent
-   python -m pip install Flask selenium pyinstaller
-   $work = Join-Path $env:TEMP ("godot-agent-" + [guid]::NewGuid())
-   python tools/build_http_exe.py --work "$work"
-   ```
+### Особенности Linux
 
-   После сборки появится `python/dist/godot_agent_server.exe`.
-
-3. В Godot откройте **Проект → Настройки проекта → Плагины**, включите **Godot Agent** и откройте док агента. Панель сама запускает локальный сервер для этого проекта на `127.0.0.1:5000` и передаёт ему путь к редактору.
-
-## Установка сервера на Linux x86-64
-
-Установите аддон из ветки `development` в `addons/godot_agent`, как описано выше. В [релизах](https://github.com/zzzlichzzz/Godot_agent/releases) скачайте `godot-agent-linux-x86_64.tar.gz` и `SHA256SUMS` от той же версии. Из папки загрузки выполните:
-
-```sh
-sha256sum -c SHA256SUMS
-tar -xzf godot-agent-linux-x86_64.tar.gz -C '/путь к проекту/addons/godot_agent'
-```
-
-Включите плагин в Godot. Док сам запускает `python/dist/godot_agent_server` и передаёт ему путь к редактору и фактическому `user://`. Затем сервер можно запускать и из терминала без аргументов. Архив сохраняет право выполнения; если оно потерялось при копировании, выполните `chmod +x python/dist/godot_agent_server` из каталога аддона. Сборка рассчитана на Linux x86-64 с glibc 2.35 или новее (Ubuntu 22.04); устанавливать Python не нужно.
+Сборка рассчитана на x86-64 с glibc 2.35 или новее (Ubuntu 22.04). При клонировании Git сохраняет право запуска. Если после распаковки ZIP или копирования оно потерялось, выполните `chmod +x addons/godot_agent/python/dist/godot_agent_server` из корня проекта. Док передаёт серверу путь к редактору и фактическому `user://`; после первого запуска из дока сервер можно запускать из терминала без аргументов. Отдельный архив сервера и его SHA256 также доступны в [релизах](https://github.com/zzzlichzzz/Godot_agent/releases).
 
 Для режима браузера нужны графический сеанс, Chrome или Chromium и совместимый `chromedriver` в `PATH`. Нестандартные пути можно задать переменными `GODOT_AGENT_CHROME_PATH` и `GODOT_AGENT_CHROMEDRIVER_PATH` до запуска Godot. Агент использует отдельный профиль в `${XDG_DATA_HOME:-$HOME/.local/share}/Godot_AI_Profile`. Для режима API браузер и драйвер не нужны.
 
