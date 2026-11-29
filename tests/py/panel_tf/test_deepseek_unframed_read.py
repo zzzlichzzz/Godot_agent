@@ -10,13 +10,14 @@ from .tf6_fixture import cold_tf6
 from tests.py.transfer_t1.test_write import client, physical
 
 
-@pytest.mark.parametrize('prefix',['','Проверю проект.\n'])
-def test_plain_project_query_reaches_result_only_after_consent(client,cold_tf6,monkeypatch,prefix):
+@pytest.mark.parametrize('prefix,field',[('','action'),('Проверю проект.\n','action'),('','action_agent')])
+def test_plain_project_query_reaches_result_only_after_consent(client,cold_tf6,monkeypatch,prefix,field):
     http,headers,state,project,app=_setup_browser_chat(client,cold_tf6,monkeypatch)
     needle='example_query'; witness='RESULT_WITNESS_193'
     (project/'fixture.gd').write_text(f'# {needle} {witness}\n',encoding='utf-8')
     action=dict(action='search_project',query=needle,only_exts=['gd'],max_results=3)
-    rendered=json.dumps(action).replace('["gd"]','[lb]"gd"[rb]')
+    source=json.dumps(action).replace('"action":','"'+field+'":',1)
+    rendered=source.replace('["gd"]','[lb]"gd"[rb]')
     def answer(prompt):
         if prompt.endswith('Найди пример'): text=prefix+rendered
         elif match:=re.search(r'^AGENT_READ [a-f0-9]{16}$',prompt,re.M): text=match[0]
@@ -25,7 +26,7 @@ def test_plain_project_query_reaches_result_only_after_consent(client,cold_tf6,m
             text='Найдено в fixture.gd.'
         return {'text':text,'actionRaw':None}
     composer=_install_composer(app,monkeypatch,'route',answer)
-    composer.displayed_plain_text=prefix+json.dumps(action)
+    composer.displayed_plain_text=prefix+source
     def post(route,**kw):return http.post(route,headers=headers,json=_body(app,state,**kw))
     before=physical(project);response=post('/chat',prompt='Найди пример')
     assert response.status_code==200 and response.json.get('read_request'),response.json

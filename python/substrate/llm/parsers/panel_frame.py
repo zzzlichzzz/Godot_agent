@@ -3,15 +3,18 @@ import json
 import re
 
 from .panel_action_shape import attached_refs, bad_shape, valid_names
+from .action_spellings import SPELLINGS, canonical_body, normalize, unique
 
 
 _FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)$')
 _DONE = {'===DONE===', *(f'[{tag}]===DONE===[/{tag}]' for tag in ('code','b','i'))}
 _REJECTED = '```agent_action\n{"action":null}\n```\n===DONE==='
+_RENDERED_LABELS = {label+'КопироватьСкачать' for label in SPELLINGS}
+_ATTACHED_FENCES = tuple('```'+label for label in SPELLINGS)
 
 
-def terminal_block(text):
-    """Return (start, body), or (start, None) for an unfinished proposal."""
+def _terminal(text):
+    """Return (frame, (start, body)) for the final explicit protocol block only."""
     opened = last = None
     pos = 0
     for line in text.splitlines(keepends=True):
@@ -21,21 +24,25 @@ def terminal_block(text):
             if opened is None:
                 opened = (fence, info, pos, pos + len(line))
             elif fence[0] == opened[0][0] and len(fence) >= len(opened[0]) and not info:
-                if opened[:2] == ('```', 'agent_action'):
-                    last = (opened[2], text[opened[3]:pos], pos + len(line))
+                if opened[0] == '```' and opened[1] in SPELLINGS:
+                    last = (opened, pos, pos + len(line))
                 opened = None
         pos += len(line)
-    if opened and opened[:2] == ('```', 'agent_action'):
-        return opened[2], None
+    if opened and opened[0] == '```' and opened[1] in SPELLINGS:
+        return text, (opened[2], None)
     if last:
-        tail=text[last[2]:].strip()
-        if tail in _DONE | {''}:return last[:2]
-        if attached_refs(last[1],tail):return last[0],last[1]+'\n'+tail
-    return None
+        (_, label, start, begin), end, after = last
+        body, tail = text[begin:end], text[after:].strip()
+        if tail not in _DONE | {''} and not tail.startswith('==='): return text, None
+        canonical = canonical_body(body, alias_label=label != 'agent_action')
+        if tail not in _DONE | {''} and not attached_refs(canonical,tail): return text, None
+        frame = text if canonical == body and label == 'agent_action' else text[:start]+'```agent_action\n'+canonical+text[end:]
+        return frame, (start, canonical if tail in _DONE | {''} else canonical+'\n'+tail)
+    return text, None
 
 
 def contains_example(raw):
-    return '```agent_action' in raw or '"action"' in raw
+    return any('```'+key in raw or '"'+key+'"' in raw for key in SPELLINGS)
 
 
 def arena_thinking(raw):
@@ -51,9 +58,11 @@ def lost_boundary(raw):
         if match:
             if fence is None: fence=match[1]
             elif match[1][0]==fence[0] and len(match[1])>=len(fence) and not match[2].strip(): fence=None
-        elif fence is None and (line.strip()=='agent_actionКопироватьСкачать' or
-                                line.endswith('```agent_action') and not line.lstrip().startswith(('>', '`','~'))):
-            try: obj,_=json.JSONDecoder().raw_decode(raw[offset:].lstrip())
+        elif fence is None and (line.strip() in _RENDERED_LABELS or
+                                line.endswith(_ATTACHED_FENCES) and not line.lstrip().startswith(('>', '`','~'))):
+            try:
+                obj,_=json.JSONDecoder(object_pairs_hook=unique).raw_decode(raw[offset:].lstrip())
+                normalize(obj)
             except (ValueError,RecursionError): return False
             return isinstance(obj,dict) and isinstance(obj.get('action'),str)
     return False
@@ -62,7 +71,8 @@ def lost_boundary(raw):
 def judgment_frame(raw, file_issue=None):
     # The legacy judge scans examples for JSON. A finished explanation is ranked
     # as prose; its original text is still used for selection and presentation.
-    block = terminal_block(raw)
+    try: raw, block = _terminal(raw)
+    except (ValueError, RecursionError): return _REJECTED, None
     if block and bad_shape(block[1]): return _REJECTED, None
     if block and block[1] and file_issue:
         # Check the same resolved refs/aliases as the native judge. Ranking must
@@ -98,15 +108,15 @@ class PanelFrame:
         return self.accepted_frame
 
     def extract_answer_robust(self, *args, **kwargs):
-        self._fallback_source = None
+        self._fallback_meta = {}
         self.accepted_frame = super().extract_answer_robust(*args, **kwargs)
-        if self._fallback_source and self.accepted_frame:
-            self.accepted_frame = dict(self.accepted_frame, source=self._fallback_source)
+        if self._fallback_meta and self.accepted_frame:
+            self.accepted_frame = dict(self.accepted_frame, **self._fallback_meta)
         return self.accepted_frame
 
     def extract_raw_fallback(self, driver):
         frame = super().extract_raw_fallback(driver)
-        self._fallback_source = (frame or {}).get('source')
+        self._fallback_meta = {k:frame[k] for k in ('source','domTerminal') if frame and k in frame} if (frame or {}).get('source') else {}
         return frame
 
 
@@ -126,11 +136,24 @@ def classify(site, adapter, raw, text, action, parser):
         from .qwen_rename import rename_block
         legacy = rename_block(raw)
         if legacy and legacy[1] == action: raw = legacy[2]
-    block = terminal_block(raw)
+    original = raw
+    flat_dom = frame and site in ('deepseek','aistudio') and (not frame.get('source') or frame.get('domTerminal') is False)
+    try: raw, block = _terminal(raw)
+    except (ValueError, RecursionError):
+        if flat_dom: return original, original, None, None, True
+        return raw, '', None, 'invalid or conflicting action fields', False
     if block:
         start, body = block
+        if raw != original and flat_dom:
+            # Flattened prose can contain a quoted literal fence. The HTML
+            # extractor supplies a separate actionRaw for a real labelled block.
+            return original, original, None, None, True
         if bad_shape(body): return raw, raw[:start].rstrip(), {}, None, False
         actual, invalid = parser.parse_action_json(body) if body is not None else (None, 'incomplete action')
+        if raw != original and not invalid and not error:
+            # The old extractor can return no action, the original object or the
+            # already judged canonical one. Never replace a different selection.
+            if action is None or action == actual or _equivalent(action, actual, parser): action = actual
         if invalid or not actual or actual != action:
             return raw, text, None, invalid or 'action differs from terminal block', False
         return raw, raw[:start].rstrip(), actual, None, False
@@ -142,7 +165,15 @@ def classify(site, adapter, raw, text, action, parser):
     if frame and frame.get('actionRaw') and site in ('deepseek','aistudio'):
         mark = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
         if mark in raw and raw.count(mark)==1 and raw.split(mark)[1].strip() in _DONE | {''}:
-            if bad_shape(frame['actionRaw']): return raw, text, {}, None, False
+            source = frame['actionRaw']
+            try: body = canonical_body(source, alias_label=frame.get('actionLabel','agent_action') != 'agent_action')
+            except (ValueError, RecursionError): return raw, text, None, 'invalid or conflicting action fields', False
+            if bad_shape(body): return raw, text, {}, None, False
+            if body != source and not error:
+                actual, invalid = parser.parse_action_json(body)
+                if invalid or (action is not None and action != actual and action != parser.parse_action_json(source)[0]):
+                    return raw, text, None, 'action differs from terminal block', False
+                action = actual
             return raw, text, action, error, False
         if mark in raw:
             from ..api.md_to_bbcode import escape
@@ -153,3 +184,10 @@ def classify(site, adapter, raw, text, action, parser):
     if quoted:
         return raw, raw, None, None, True
     return raw, text, action, error, False
+
+
+def _equivalent(action, actual, parser):
+    if not isinstance(action, dict): return False
+    try: body = canonical_body(json.dumps(action, ensure_ascii=False))
+    except (ValueError, RecursionError): return False
+    return parser.parse_action_json(body) == (actual, None)

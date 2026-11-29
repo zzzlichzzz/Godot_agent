@@ -17,6 +17,7 @@
     сайта — опираемся только на стабильные ds-* имена дизайн-системы.
 """
 import time
+from python.substrate.llm.parsers.action_spellings import JS_LABELS
 
 from selenium.webdriver.common.keys import Keys
 
@@ -89,7 +90,7 @@ JS_EXTRACT = _BLOCKS_JS + r"""try {
     var blocks = __answerBlocks();
     if (!blocks.length) return { text: '', actionRaw: null, error: null };
     var root = blocks[blocks.length - 1];
-    var actionRaw = null;
+    var actionRaw = null, actionLabel = null;
     var actionBlocks = [];
     function esc(t) {
         return t.replace(/[\[\]]/g, function (ch) { return ch === '[' ? '[lb]' : '[rb]'; });
@@ -120,7 +121,8 @@ JS_EXTRACT = _BLOCKS_JS + r"""try {
                 var codeEl = node.querySelector('code');
                 var raw = (codeEl || node).textContent || '';
                 var lang = codeLang(node);
-                if (lang === 'agent_action' && !node.closest('blockquote,li,td')) {
+                if (__ACTION_LABELS__.includes(lang) && !node.closest('blockquote,q,li,table')) {
+                    actionLabel = lang;
                     actionRaw = raw;
                     actionBlocks.push(raw);
                     return '\n[color=#888888]— агент предлагает действие (см. ниже) —[/color]\n';
@@ -158,10 +160,10 @@ JS_EXTRACT = _BLOCKS_JS + r"""try {
     var text = walk(root).replace(/\n{3,}/g, '\n\n').trim();
     var blockHeight = 0;
     try { blockHeight = root.getBoundingClientRect().height || root.scrollHeight || 0; } catch (eh) {}
-    return { text: text, actionRaw: actionRaw, actionBlocks: actionBlocks, error: null, blockHeight: blockHeight };
+    return { text: text, actionRaw: actionRaw, actionLabel: actionLabel, actionBlocks: actionBlocks, error: null, blockHeight: blockHeight };
 } catch (e) {
     return { text: '', actionRaw: null, error: String(e && e.message || e) };
-}""".replace("__SEL__", ANSWER_SEL)
+}""".replace("__SEL__", ANSWER_SEL).replace("__ACTION_LABELS__", JS_LABELS)
 
 JS_FIND_INPUT = """
 return document.querySelector('#chat-input')

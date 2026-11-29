@@ -52,7 +52,7 @@ class InteractiveGateway(ChatGateway):
                     import parser_base
                     from python.substrate.llm.parsers.panel_frame import classify
                     raw,visible,action,error,literal=classify('api',None,reply['raw'],reply['text'],reply['action'],parser_base)
-                    reply=dict(reply,text=parser_base._strip_done_marker(visible).strip(),action=action,parse_error=error,literal_report=literal)
+                    reply=dict(reply,raw=raw,text=parser_base._strip_done_marker(visible).strip(),action=action,parse_error=error,literal_report=literal)
                     if not error and action is None and reply['text']:
                         reply=self._finish_plain(reply,raw,max_chars,parser_base)
                 if self._bind_chat and not reply.get('parse_error') and reply.get('finish_reason')=='stop':

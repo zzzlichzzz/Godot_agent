@@ -4,6 +4,7 @@ import re
 from selenium.common.exceptions import WebDriverException
 from parser_base import DONE_MARKER, answer_transfer_incomplete, height_says_incomplete
 from . import deepseek_parser as native
+from .action_spellings import normalize
 
 
 PLACEHOLDER = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
@@ -16,7 +17,7 @@ const blocks=__answerBlocks(), el=blocks[blocks.length-1];
 if (!el || el.childElementCount>1024) return false;
 const norm=s=>s.replace(/\\s+/g,' ').trim();
 const visible=norm(el.innerText), expected=norm(arguments[0]), raw=arguments[1];
-if (visible!==expected && !(raw && visible===norm(arguments[0].replace(raw,()=> 'agent_action '+raw)))) {
+if (visible!==expected && !(raw && visible===norm(arguments[0].replace(raw,()=> arguments[2]+' '+raw)))) {
     // JS_EXTRACT adds markers to lists; Chromium's innerText may omit them.
     // Prove both projections from the same actual items. Never strip a number
     // out of arbitrary prose (it could be part of the answer).
@@ -66,7 +67,9 @@ def complete(driver, frame):
     if raw is not None:
         if not isinstance(raw,str) or len(raw)>30000 or text.count(PLACEHOLDER)!=1:
             return False
-        try: action=json.loads(raw)
+        try:
+            action=json.loads(raw)
+            normalize(action)
         except (ValueError,RecursionError):return False
         if not isinstance(action,dict) or not isinstance(action.get('action'),str) or action['action'] not in _READ:
             return False
@@ -83,5 +86,5 @@ def complete(driver, frame):
     # Only remove formatting emitted by JS_EXTRACT (literal brackets are escaped there).
     visible=re.sub(r'\[/?(?:b|i|code|font_size(?:=20)?)\]', '', frame['text'])
     visible=visible.replace(PLACEHOLDER,raw or '').replace('[lb]','[').replace('[rb]',']')
-    try:return driver.execute_script(_WRAPPED,visible,raw) is True
+    try:return driver.execute_script(_WRAPPED,visible,raw,frame.get('actionLabel') or 'agent_action') is True
     except WebDriverException:return False

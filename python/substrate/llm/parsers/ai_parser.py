@@ -2,6 +2,7 @@ import time
 import json
 import re
 import threading
+from python.substrate.llm.parsers.action_spellings import JS_LABELS
 from selenium.webdriver.common.keys import Keys
 from selenium.common.exceptions import (
     JavascriptException,
@@ -89,7 +90,7 @@ JS_EXTRACT_LAST_ANSWER = r"""try {""" + _JS_IS_THOUGHT + r"""
             });
         }
         let capturedActionRaw = null; // берём ПОСЛЕДНИЙ найденный agent_action блок
-        const actionBlocks = [];
+        const actionBlocks = []; let actionLabel = null;
         function walk(node, listDepth) {
             listDepth = listDepth || 0;
             try {
@@ -103,7 +104,8 @@ JS_EXTRACT_LAST_ANSWER = r"""try {""" + _JS_IS_THOUGHT + r"""
                     const lang = (node.getAttribute('data-test-language') || '').trim().toLowerCase();
                     const codeEl = node.querySelector('pre code') || node.querySelector('code');
                     const rawCode = codeEl ? (codeEl.textContent || codeEl.innerText || '') : '';
-                    if (lang === 'agent_action' && !node.closest('blockquote,li,td')) {
+                    if (__ACTION_LABELS__.includes(lang) && !node.closest('blockquote,q,li,table')) {
+                        actionLabel = lang;
                         capturedActionRaw = rawCode; // последний найденный перезапишет предыдущий
                         actionBlocks.push(rawCode);
                         return '\n[color=#888888]— агент предлагает действие (см. ниже) —[/color]\n';
@@ -214,12 +216,12 @@ JS_EXTRACT_LAST_ANSWER = r"""try {""" + _JS_IS_THOUGHT + r"""
                 }
             }
         }
-        return { text: fullText, actionRaw: capturedActionRaw, actionBlocks, error: null, blockHeight: blockHeight };
+        return { text: fullText, actionRaw: capturedActionRaw, actionLabel, actionBlocks, error: null, blockHeight: blockHeight };
     }
     return extractLastAnswer();
 } catch (outerErr) {
     return { text: '', actionRaw: null, error: String(outerErr && outerErr.message || outerErr) };
-}"""
+}""".replace('__ACTION_LABELS__', JS_LABELS)
 
 JS_COUNT_MODEL_TURNS = "return document.querySelectorAll('[data-turn-role=\"Model\"]').length;"
 
@@ -281,23 +283,26 @@ JS_EXTRACT_RAW_FALLBACK = r"""try {
     if (turns.length === 0) return { text: '', actionRaw: null, error: 'no model turns' };
     const clone = turns[turns.length - 1].cloneNode(true);
     clone.querySelectorAll('""" + _CHROME_SELECTORS + r"""').forEach(function(n){ n.remove(); });
-    let actionRaw = null;
+    let actionRaw = null, terminalAction = false;
     const blocks = clone.querySelectorAll('ms-code-block');
     for (const block of blocks) {
         const lang = (block.getAttribute('data-test-language') || '').trim().toLowerCase();
-        if (lang === 'agent_action' && !block.closest('blockquote,li,td')) {
+        if (__ACTION_LABELS__.includes(lang) && !block.closest('blockquote,q,li,table')) {
             const codeEl = block.querySelector('pre code') || block.querySelector('code');
             if (codeEl) {
+                const tail = document.createRange();
+                tail.selectNodeContents(clone); tail.setStartAfter(block);
+                terminalAction = actionRaw === null && ['', '===DONE==='].includes(tail.toString().trim());
                 actionRaw = codeEl.textContent || '';
-                block.replaceWith(document.createTextNode('\n```agent_action\n'+actionRaw+'\n```\n'));
+                block.replaceWith(document.createTextNode('\n```'+lang+'\n'+actionRaw+'\n```\n'));
             }
         }
     }
     const text = (clone.textContent || '').trim();
-    return { text: text, actionRaw: actionRaw, error: null };
+    return { text: text, actionRaw: actionRaw, terminalAction, error: null };
 } catch (e) {
     return { text: '', actionRaw: null, error: String(e && e.message || e) };
-}"""
+}""".replace('__ACTION_LABELS__', JS_LABELS)
 
 # Чем модель занята ПРЯМО СЕЙЧАС (для статуса в стиле Gemini): если ответ
 # обрывается внутри последнего код-блока — значит, модель сейчас пишет код.
@@ -631,6 +636,7 @@ class AiStudioParser(BaseSiteParser):
         result = {
             "text": _strip_turn_chrome(raw.get("text") or ""),
             "actionRaw": raw.get("actionRaw"), "source": _strip_turn_chrome(raw.get("text") or ""),
+            "domTerminal": raw.get("terminalAction") is True,
         }
         if result["text"] or result["actionRaw"]:
             return result

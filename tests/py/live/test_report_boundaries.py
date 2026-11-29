@@ -39,17 +39,32 @@ def test_rendered_examples_remain_distinct_from_terminal_proposal(local_studio,c
     from python.substrate.llm.parsers.panel_frame import classify
     d=local_studio;d.get('about:blank')
     js,root=(ai_parser.JS_EXTRACT_LAST_ANSWER,'<div data-turn-role="Model">') if site=='aistudio' else (deepseek_parser.JS_EXTRACT,'<div class="ds-markdown">')
-    def block(name):
-        code='<pre><code class="language-agent_action">{"action":"'+name+'"}</code></pre>'
-        return '<ms-code-block data-test-language="agent_action">'+code+'</ms-code-block>' if site=='aistudio' else code
+    def block(name,label='agent_action',field='action'):
+        code='<pre><code class="language-'+label+'">{"'+field+'":"'+name+'"}</code></pre>'
+        return '<ms-code-block data-test-language="'+label+'">'+code+'</ms-code-block>' if site=='aistudio' else code
     def deliver(body):
         d.execute_script('document.body.innerHTML=arguments[0]',root+body+'</div>');f=d.execute_script(js)
-        action,_=parser_base.parse_action_json(f['actionRaw'])
+        action,error=parser_base.parse_action_json(f['actionRaw']) if f['actionRaw'] else (None,None)
+        if error: action={'action':'parse_error','raw':f['actionRaw'],'error':error}
         return classify(site,SimpleNamespace(accepted_frame=f),f['text'],f['text'],action,parser_base)
     _,text,action,error,literal=deliver(block('list_files')+block('gather_context')+'<p>Примеры из отчёта.</p>')
     assert literal and action is error is None and 'list_files' in text and 'gather_context' in text
     _,_,action,error,literal=deliver(block('list_files')+'<p><strong>===DONE===</strong></p>')
     assert not literal and error is None and action=={'action':'list_files'}
+    for label,field in [('action','action_agent'),('action_agent','agent_action')]:
+        html=block('list_files',label,field)
+        _,_,action,error,literal=deliver(html+'<p>===DONE===</p>')
+        assert not literal and error is None and action=={'action':'list_files'}
+        _,_,action,_,_=deliver('<blockquote>'+html+'</blockquote><p>===DONE===</p>')
+        assert action is None
+    if site=='aistudio':
+        def fallback(body):
+            d.execute_script('document.body.innerHTML=arguments[0]',root+body+'</div>')
+            frame=ai_parser.AiStudioParser().extract_raw_fallback(d)
+            return classify(site,SimpleNamespace(accepted_frame=frame),frame['text'],frame['text'],None,parser_base)
+        assert fallback(html+'<p>===DONE===</p>')[2]=={'action':'list_files'}
+        quoted='<blockquote>```action_agent\n{"agent_action":"list_files"}\n```\n</blockquote>'
+        assert fallback(quoted+'<p>===DONE===</p>')[2] is None
 
 
 @pytest.mark.needs_live
