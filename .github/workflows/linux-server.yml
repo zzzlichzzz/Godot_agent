@@ -2,7 +2,7 @@ name: Linux server
 on:
   workflow_dispatch:
   push:
-    branches: [development, 'build/linux-*']
+    branches: [development]
     paths: ['.github/workflows/linux-server.yml', 'python/**', 'editor/**', 'tests/py/live/**', 'tools/build_http_exe.py']
 permissions:
   contents: read
