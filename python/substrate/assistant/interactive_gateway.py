@@ -25,7 +25,7 @@ class InteractiveGateway(ChatGateway):
         super().__init__(project_root,state_dir,addon_dir)
         self._selection=selection;self._progress=progress;self.approved_read=approved_read;self._cancel=threading.Event()
         self._owned_browser=None;self._browser_context={};self._browser_started=False;self._implicit_id=None
-        self._mirror_held=set();self._bind_chat=bind_chat
+        self._mirror_held=set();self._bind_chat=bind_chat;self.read_batch=None
 
     def _new_title(self, store, prompt):
         # The panel store names the chat from the first redacted, visible user message.
@@ -138,6 +138,17 @@ class InteractiveGateway(ChatGateway):
 
     def browser_boot_started(self):return self._browser_started or self._owned_browser is not None
 
+    def current_chat_id(self):
+        return (self._record or {}).get('id') or self._implicit_id
+
+    def queue_reads(self,actions,errors=()):
+        # The model proposed one series. Every action still needs its own ticket.
+        self.read_batch={'chat_id':self.current_chat_id(),'remaining':[dict(action) for action in actions],
+                         'feedback':[],'errors':list(errors)}
+
+    def clear_read_batch(self):
+        self.read_batch=None
+
     def _send_browser(self,text,system,max_chars):
         from python.substrate.llm.browser import sites
         from python.substrate.llm.browser.backends.browser_backend import BrowserBackend
@@ -245,9 +256,11 @@ class InteractiveGateway(ChatGateway):
             elif action is None and not parse_error and clean_text:
                 reply=self._finish_plain(reply,raw,max_chars,parser_base)
                 if delivery and literal and self.approved_read is not None:
-                    from python.substrate.llm.parsers.deepseek_plain_query import candidate
-                    unframed=candidate(driver,delivery.accepted_frame)
-                    if unframed is not None: reply['unframed_candidate']=unframed
+                    from python.substrate.llm.parsers.deepseek_plain_query import candidates
+                    unframed=candidates(driver,delivery.accepted_frame)
+                    if unframed:
+                        reply['unframed_candidates']=unframed
+                        if len(unframed)==1: reply['unframed_candidate']=unframed[0]
             if prefix and not reply['parse_error'] and reply['finish_reason']!='length' and (reply['done'] or action):
                 self._browser_context[chat_id]=(url,digest)
                 chat_store.update_chat(str(self.storage_base),chat_id,primed=True,prompt_hash=digest,prompt_url=permanent(site,url))

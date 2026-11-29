@@ -23,6 +23,9 @@ def register_turns(bp, session, invoke, preview_diffs):
             cancelled=session.turns.finish(token)
             if cancelled:outcome='stopped'
             extra=session.finish_turn(outcome)
+            if outcome in ('error','stopped'):
+                gateway=getattr(session,'gateway',None)
+                if gateway is not None:gateway.clear_read_batch()
             session.approved_read.reset(consent);session.turn_context.reset(turn)
         if cancelled:return jsonify(error='Ожидание остановлено.',kind='conflict',stopped=True),409
         if isinstance(result,tuple):return result
@@ -67,6 +70,8 @@ def register_turns(bp, session, invoke, preview_diffs):
             snap=normalize_editor_snapshot(body.get('editor_context',session.editor_snapshot))
             # Only the local path is necessary to bind scene reads to the editor selection.
             session.ticket=session.report_ticket=None
+            gateway=getattr(session,'gateway',None)
+            if gateway is not None:gateway.clear_read_batch()
             return run(text,(cid or '').strip() or None,{'scene':snap.get('scene',{})},limit)
 
     @bp.post('/chat/read/decision')
@@ -80,11 +85,17 @@ def register_turns(bp, session, invoke, preview_diffs):
             record=session.ticket
             if record is None:return jsonify(error='Запрос на чтение уже закрыт'),409
             ticket,text,snap,limit,step,expires=record
-            if expires<=time.monotonic():session.ticket=None;return jsonify(error='Время подтверждения истекло'),409
+            if expires<=time.monotonic():
+                session.ticket=None
+                gateway=getattr(session,'gateway',None)
+                if gateway is not None:gateway.clear_read_batch()
+                return jsonify(error='Время подтверждения истекло'),409
             if ticket['id']!=body.get('request_id') or ticket['chat_id']!=body.get('chat_id') or session.pending:
                 return jsonify(error='Запрос или чат изменился'),409
             session.ticket=None
             if not body['approved']:
+                gateway=getattr(session,'gateway',None)
+                if gateway is not None:gateway.clear_read_batch()
                 msg='Чтение отклонено. Данные не отправлены.'
                 return jsonify(ok=True,state='final',response=msg,answer=msg,pending_confirmation=False,
                                **session.remember(ticket['chat_id'], [('system',msg)]))

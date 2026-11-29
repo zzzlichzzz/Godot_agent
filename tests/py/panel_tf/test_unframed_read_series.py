@@ -1,0 +1,135 @@
+"""Several unlabelled JSON lines are one intent, but every read keeps its own consent."""
+import json
+import re
+
+from tests.py.panel_tf.test_bug014_chat_turn import _setup_browser_chat
+from tests.py.panel_tf.test_deepseek_delivery import _body, _install_composer
+from tests.py.panel_tf.tf6_fixture import cold_tf6
+from tests.py.transfer_t1.test_write import client, physical
+
+
+class _Driver:
+    def __init__(self, text):
+        self.text = text
+
+    def execute_script(self, _script, text):
+        return text == self.text
+
+
+def test_two_unlabelled_json_lines_are_candidates_but_not_one_action():
+    from python.substrate.assistant.native_bindings import NativeBindings
+    NativeBindings().register()
+    from python.substrate.llm.parsers.deepseek_plain_query import candidate, candidates
+
+    text = '{"action":"list_files","max_depth":2}\n{"action":"list_scene"}'
+    frame = {'text': text, 'actionRaw': None}
+    assert candidates(_Driver(text), frame) == [
+        {'action': 'list_files', 'max_depth': 2},
+        {'action': 'list_scene'},
+    ]
+    assert candidate(_Driver(text), frame) is None
+    assert candidates(_Driver('quoted'), frame) == []
+
+
+def test_two_unframed_reads_are_confirmed_once_and_approved_separately(client, cold_tf6, monkeypatch):
+    http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
+    chat = app.extensions['native_references'].state.STATE['current_chat_id']
+    (project / 'fixture.gd').write_text('# fixture\n', encoding='utf-8')
+    scene = 'res://main.tscn'
+    (project / 'main.tscn').write_text(
+        '[gd_scene load_steps=2 format=3]\n\n[node name="Main" type="Node"]\n', encoding='utf-8')
+    first = {'action': 'list_files', 'max_depth': 2}
+    second = {'action': 'list_scene'}
+    raw = '\n'.join(json.dumps(action) for action in (first, second))
+    prompts = []
+
+    def answer(prompt):
+        prompts.append(prompt)
+        if prompt.endswith('проверь проект'):
+            return {'text': raw, 'actionRaw': None}
+        if match := re.search(r'^AGENT_READ [a-f0-9]{16}$', prompt, re.M):
+            return {'text': match[0], 'actionRaw': None}
+        assert 'Результат чтения' in prompt
+        return {'text': 'Готово.\n===DONE===', 'actionRaw': None}
+
+    composer = _install_composer(app, monkeypatch, 'route', answer)
+    composer.displayed_plain_text = raw
+    before = physical(project)
+    editor = {'schema_version': 1, 'scene': {'active': scene}}
+
+    def post(route, **body):
+        extra = {'editor_context': editor} if route == '/chat' else {}
+        response = http.post(route, headers=headers,
+                             json=_body(app, state, chat_id=chat, **extra, **body))
+        assert response.status_code == 200, response.json
+        return response.json
+
+    result = post('/chat', prompt='проверь проект')
+    ticket = result['read_request']
+    assert ticket['action'] == first
+    assert len(composer.submits) == 2
+    assert all('fixture.gd' not in prompt and 'Main' not in prompt for prompt in composer.submits)
+
+    result = post('/chat/read/decision', request_id=ticket['id'], approved=True)
+    ticket = result['read_request']
+    assert ticket['action'] == dict(second, path=scene)
+    assert len(composer.submits) == 2  # The next consent is offered without another model turn.
+
+    result = post('/chat/read/decision', request_id=ticket['id'], approved=True)
+    assert result['state'] == 'final' and result['response'] == 'Готово.'
+    assert len(composer.submits) == 3
+    combined = composer.submits[-1]
+    assert 'fixture.gd' in combined and 'Main' in combined
+    assert physical(project) == before
+
+
+def test_missing_active_scene_does_not_hide_the_first_read(client, cold_tf6, monkeypatch):
+    http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
+    chat = app.extensions['native_references'].state.STATE['current_chat_id']
+    (project / 'fixture.gd').write_text('# fixture\n', encoding='utf-8')
+    raw = '{"action":"list_files"}\n{"action":"list_scene"}'
+
+    def answer(prompt):
+        if prompt.endswith('проверь проект'):
+            return {'text': raw, 'actionRaw': None}
+        if match := re.search(r'^AGENT_READ [a-f0-9]{16}$', prompt, re.M):
+            return {'text': match[0], 'actionRaw': None}
+        assert 'fixture.gd' in prompt and 'Нет сохранённой активной сцены' in prompt
+        return {'text': 'Нужен путь к сцене.\n===DONE===', 'actionRaw': None}
+
+    composer = _install_composer(app, monkeypatch, 'route', answer)
+    composer.displayed_plain_text = raw
+    body = _body(app, state, chat_id=chat, prompt='проверь проект')
+    ticket = http.post('/chat', headers=headers, json=body).json['read_request']
+    assert ticket['action'] == {'action': 'list_files'}
+    result = http.post('/chat/read/decision', headers=headers,
+                       json=_body(app, state, chat_id=chat, request_id=ticket['id'], approved=True))
+    assert result.status_code == 200 and result.json['state'] == 'final'
+    assert 'read_request' not in result.json
+    assert result.json['response'] == 'Нужен путь к сцене.'
+    assert len(composer.submits) == 3
+
+
+def test_denying_the_first_read_drops_the_rest_of_the_series(client, cold_tf6, monkeypatch):
+    http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
+    chat = app.extensions['native_references'].state.STATE['current_chat_id']
+    raw = '{"action":"list_files"}\n{"action":"list_files","max_depth":1}'
+
+    def answer(prompt):
+        if prompt.endswith('проверь проект'):
+            return {'text': raw, 'actionRaw': None}
+        if match := re.search(r'^AGENT_READ [a-f0-9]{16}$', prompt, re.M):
+            return {'text': match[0], 'actionRaw': None}
+        raise AssertionError('denied series must not reach the model again')
+
+    composer = _install_composer(app, monkeypatch, 'route', answer)
+    composer.displayed_plain_text = raw
+    session = app.extensions['godot_session']
+    body = _body(app, state, chat_id=chat, prompt='проверь проект')
+    ticket = http.post('/chat', headers=headers, json=body).json['read_request']
+    assert session.gateway.read_batch is not None
+    denied = http.post('/chat/read/decision', headers=headers,
+                       json=_body(app, state, chat_id=chat, request_id=ticket['id'], approved=False))
+    assert denied.status_code == 200 and denied.json['state'] == 'final'
+    assert session.gateway.read_batch is None
+    assert len(composer.submits) == 2

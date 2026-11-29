@@ -18,6 +18,12 @@ class Correction:
         self.requested=True
         return message+' Пришли одно исправленное предложение целиком или ответь обычным текстом.'
 
+    def ask(self,number,message):
+        # A clarification is not a failed proposal: it must not consume the one repair.
+        if number>=self.limit:
+            raise model_error(message+' Предложение не выполнено.')
+        return message
+
 
 def plan_error(action,parts):
     if parts and (not action or action.get('action')!='plan'):
