@@ -105,21 +105,6 @@ def read_requests(action, budget):
     return [(tool, args)]
 
 
-def valid_read_proposal(registry, action):
-    """Validate a judge candidate against enabled READ schemas without reading the project."""
-    from python.kernel.schema import validate
-    try:
-        action = unwrap_read(action)
-        if action.get('action') == 'lint_scene' and not ('path' in action or 'scene' in action):
-            # The turn binds the captured editor scene before offering the read.
-            action = dict(action, path='res://active.tscn')
-        requests = read_requests(action, 30000)
-    except AppError:
-        return False
-    return all((entry := registry.get(name)) and entry.spec.effects == 'read'
-               and not validate(args, entry.spec.args) for name, args in requests)
-
-
 def execute_read(ctx, action, budget):
     action = unwrap_read(action)
     requests = read_requests(action, budget)

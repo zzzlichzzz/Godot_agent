@@ -1,11 +1,12 @@
 """Distinguish a terminal protocol block from an example in the delivered answer."""
 import re
 
-from .panel_action_shape import bad_shape
+from .panel_action_shape import attached_refs, bad_shape, valid_names
 
 
 _FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)$')
 _DONE = {'===DONE===', *(f'[{tag}]===DONE===[/{tag}]' for tag in ('code','b','i'))}
+_REJECTED = '```agent_action\n{"action":null}\n```\n===DONE==='
 
 
 def terminal_block(text):
@@ -25,8 +26,10 @@ def terminal_block(text):
         pos += len(line)
     if opened and opened[:2] == ('```', 'agent_action'):
         return opened[2], None
-    if last and text[last[2]:].strip() in _DONE | {''}:
-        return last[:2]
+    if last:
+        tail=text[last[2]:].strip()
+        if tail in _DONE | {''}:return last[:2]
+        if attached_refs(last[1],tail):return last[0],last[1]+'\n'+tail
     return None
 
 
@@ -34,17 +37,34 @@ def contains_example(raw):
     return '```agent_action' in raw or '"action"' in raw
 
 
-def judgment_text(raw):
+def judgment_frame(raw, file_issue=None):
     # The legacy judge scans examples for JSON. A finished explanation is ranked
     # as prose; its original text is still used for selection and presentation.
     block = terminal_block(raw)
-    if block and bad_shape(block[1]):
-        # Rank as a rejected schema without passing unhashable names or scavenged
-        # nested commands to the frozen judge. Selection keeps the original text.
-        return '```agent_action\n{"action":null}\n```\n===DONE==='
+    if block and bad_shape(block[1]): return _REJECTED, None
+    if block and block[1] and file_issue:
+        # Check the same resolved refs/aliases as the native judge. Ranking must
+        # be total for each branch; selection still returns the original text.
+        from .parser_base import parse_action_json, split_net_text_and_action
+        _,body=split_net_text_and_action(raw)
+        action,error=parse_action_json(body) if body else (None,None)
+        if not error and action is not None:
+            if not valid_names(action):
+                # A truncated name that native recovery turns into empty text
+                # already has a stable, blocking native schema finding.
+                if isinstance(action,dict) and action.get('action')=='': return raw, None
+                return _REJECTED, None
+            issue=file_issue(action,native_types_only=True)
+            if issue: return _REJECTED, (action, issue)
+            name=action['action']
+            if name in ('read_file','read_function') and 'paths' in action and (not isinstance(action['paths'],list) or not all(isinstance(p,str) for p in action['paths'])):
+                return _REJECTED, (action, name+': поле paths должно быть списком путей.')
+            if name in ('list_files','list_scene'):
+                for field in ('dir','path'):
+                    if field in action and not isinstance(action[field],str): return _REJECTED, (action, name+': проверь текстовое поле '+field+'.')
     if contains_example(raw) and block is None:
-        return 'Пояснение.\n===DONE===' if raw.rstrip().endswith(tuple(_DONE)) else 'Пояснение.'
-    return raw
+        return ('Пояснение.\n===DONE===' if raw.rstrip().endswith(tuple(_DONE)) else 'Пояснение.'), None
+    return raw, None
 
 
 class PanelFrame:

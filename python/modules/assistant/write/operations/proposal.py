@@ -26,3 +26,18 @@ def plan_error(action,parts):
         if (type(action.get('continues',False)) is not bool or not isinstance(steps,list)
                 or not steps or len(parts)+len(steps)>100 or not all(isinstance(s,dict) for s in steps)):
             return 'План должен содержать от 1 до 100 шагов-объектов; continues — логическое значение.'
+
+
+def judge_hint(checked,action):
+    if checked.get('action')!=action:return 'Проверенное действие не совпало с предложением.'
+    for finding in checked.get('blocking',[]):
+        if finding.get('category')=='patch':
+            step=finding.get('step'); prefix=f'Шаг {step}: ' if action.get('action')=='plan' and type(step) is int else ''
+            return prefix+'В patch_file поле search должно совпадать с текстом файла ровно один раз. Если нужен контекст, запроси чтение.'
+    return 'Действие не прошло проверку схемы или проекта.'
+
+
+def unknown_hint(name,allowed):
+    from difflib import get_close_matches
+    near=get_close_matches(name,sorted(allowed),n=2,cutoff=.78) if len(name)<=64 else []
+    return 'Неизвестное имя действия.'+(' Проверь написание: '+', '.join(near)+'.' if near else ' Выбери действие из списка в инструкциях.')

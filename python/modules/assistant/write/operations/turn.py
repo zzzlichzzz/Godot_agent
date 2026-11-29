@@ -1,11 +1,13 @@
 """Native model actions become previews, never implicit confirmation."""
 import json
 from python.kernel.errors import AppError
+from ...shared.file_proposals import file_issue
 from ...shared.prompts import system_prompt
-from ...shared.read_actions import READ_ACTIONS, execute_read, read_requests, unwrap_read, valid_read_proposal
+from ...shared.read_actions import READ_ACTIONS, execute_read, read_requests, unwrap_read
+from ...shared.read_proposal import checked_read
 from ...shared.read_outcomes import read_outcomes
 from .prepare import call as prepare_call
-from .proposal import Correction, model_error, plan_error
+from .proposal import Correction, judge_hint, model_error, plan_error, unknown_hint
 
 WRITE={'create_file','patch_file','move_file','transaction','plan','project_command','rename_file','rename_symbol','rename_node',
        'reparent_node','delete_node','edit_scene','create_scene','edit_resource','edit_project_settings'}
@@ -57,7 +59,7 @@ def call(args,ctx):
                   'аргументы — отдельные поля того же объекта. Для обычного ответа не добавляй блок действия.')
             continue
         raw=packet.get('raw') or packet.get('text') or ''
-        problem=plan_error(action,parts)
+        problem=plan_error(action,parts) or file_issue(action)
         if problem:
             parts=[];text=repair.request(number,problem);continue
         if packet.get('literal_report') and not action and packet.get('done'):
@@ -71,8 +73,11 @@ def call(args,ctx):
                 if not path:
                     return dict(state='final',text='Нет сохранённой активной сцены. Укажите путь res:// к сцене или сохраните её и повторите запрос.',action=None,plan=None,turns_used=number)
                 action=dict(action,path=path)
-            if consent is not None and not valid_read_proposal(ctx.registry,action):
-                text=repair.request(number,'Параметры чтения не соответствуют схеме '+kind+'.');continue
+            if consent is not None:
+                try:action=checked_read(ctx.registry,action)
+                except AppError as error:
+                    if error.kind!='invalid_input':raise
+                    text=repair.request(number,error.message);continue
             if same_read(action,previous_read):
                 if repeated_read:
                     return dict(state='final',text='Модель повторно запросила те же данные. Чтение остановлено; изменений нет.',action=None,plan=None,turns_used=number)
@@ -96,7 +101,7 @@ def call(args,ctx):
                 return dict(state='final',text=refused[1],action=None,plan=None,turns_used=number)
             checked=ctx.call_tool('judge',{'full_text':raw})
             if not checked['acceptable'] or checked.get('action')!=action:
-                text=repair.request(number,'Действие не прошло проверку схемы или не совпало с предложением.');continue
+                text=repair.request(number,judge_hint(checked,action));continue
             try:preview=prepare_call({'action':action},ctx)
             except AppError as error:
                 if error.kind!='invalid_input':raise
@@ -115,7 +120,9 @@ def call(args,ctx):
                 return {'state':'final','text':packet.get('text',''),'action':None,'plan':None,'turns_used':number}
             return {'state':'pending_confirmation','text':packet.get('text',''),'action':action,'plan':preview,'turns_used':number}
         if kind and kind not in ('done','none'):
-            raise AppError('denied','действие не даёт разрешения: '+str(kind))
+            if consent is None or kind=='command' or ctx.registry.get(kind):
+                raise AppError('denied','Модель не может вызывать эту операцию напрямую.')
+            text=repair.request(number,unknown_hint(kind,WRITE|READ_ACTIONS.keys()));continue
         checked=ctx.call_tool('judge',{'full_text':raw})
         if checked['acceptable'] and packet.get('done'):
             return {'state':'final','text':packet.get('text',''),'action':None,'plan':None,'turns_used':number}

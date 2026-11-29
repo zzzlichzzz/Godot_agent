@@ -63,6 +63,7 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
     from python.substrate.assistant.chat_gateway import ChatGateway
     from python.substrate.assistant.native_planner import NativePlanner
     from python.substrate.engine.structural_overlay import EngineOverlay
+    from python.modules.assistant.shared.file_proposals import file_issue
     state = os.path.dirname(journal_dir(profile, state_dir))
     files = DiskFileSystem if profile == 'test' else GodotFiles
     restricted = ReadOnlyFileSystem if profile == 'test' else GodotFiles
@@ -83,6 +84,7 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
     registry = Registry() if registry is None else registry
     from python.runtime.rename_bindings import complete
     ports['native_planner'].complete_bindings = complete
+    ports['librarian'].file_issue = file_issue
     if profile != 'test':
         from python.runtime.rename_integrity import HierarchyGuard
         from python.substrate.fs.project_view import project_view

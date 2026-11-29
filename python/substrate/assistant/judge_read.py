@@ -66,19 +66,23 @@ class JudgeRead(LibrarianRead):
                 self._guard_storage()
                 with self.view(allow_addons=allow_addons,allow_self_edit=allow_self_edit) as root:
                     from python.substrate.fs.project_view import view_addon
-                    evaluate=answer_judge.select_best_project_answer if multiple else answer_judge.judge_answer
                     policy=dict(addon_dir=view_addon(root,self._project,self.addon_dir),
                                 allow_addons=allow_addons, allow_self_edit=allow_self_edit)
-                    from python.substrate.llm.parsers.panel_frame import judgment_text
-                    evidence=[(k,judgment_text(t)) for k,t in value] if multiple else judgment_text(value)
-                    result=evaluate(root, evidence, **policy)
+                    from python.substrate.llm.parsers.panel_frame import judgment_frame
+                    def evaluate(text):
+                        frame, invalid=judgment_frame(text,getattr(self,'file_issue',None))
+                        result=answer_judge.judge_answer(root,frame,**policy)
+                        if invalid:
+                            action,message=invalid
+                            return dict(result,action=action,acceptable=False,vote_eligible=False,score=0,
+                                        blocking=[dict(severity='blocking',category='schema',message=message)])
+                        return _refactor_judgment(result,root,policy)
                     if multiple:
-                        key,text,best,all_results=result
-                        all_results=[(k,_refactor_judgment(r,root,policy)) for k,r in all_results]
+                        all_results=[(k,evaluate(t)) for k,t in value]
                         index,(key,best)=max(enumerate(all_results),key=lambda row:row[1][1]['score'])
                         text=value[index][1]
                         return key,text,self._public_value(best,root),self._public_value(all_results,root)
-                    return self._public_value(_refactor_judgment(result,root,policy),root)
+                    return self._public_value(evaluate(value),root)
             finally:
                 ml_data._BASE_OVERRIDE = previous
                 history_manager._STORAGE_OVERRIDE = previous_history

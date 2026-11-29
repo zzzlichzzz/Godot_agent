@@ -1,9 +1,8 @@
 """Shared closed fields, not aggregate tool schemas."""
 from python.kernel.tool_spec import ToolSpec
+from ...shared.file_proposals import TEXT
 from ..domain.core import MAX_FILES,MAX_PARENTS
 """T1 assistant write contracts; model actions are data, approval is explicit."""
-
-TEXT={'type':'string','minLength':1,'maxLength':200000}
 
 ID={'type':'string','pattern':'^[a-zA-Z0-9_-]{1,100}$'}
 

@@ -31,6 +31,7 @@ document.querySelector('textarea').onkeydown=e=>{if(e.key!=='Enter')return;
 
 LEGACY=PAGE.replace("list.className='smrm-list'", "list.className='parallel-answers'").replace('smrm-card__prefer-btn','smulti-make-better')
 BAD_NAME=PAGE.replace('"action":"unknown_fixture_action"','"action":{"action":"read_file","path":"res://hero.gd"}')
+BAD_PATCH=PAGE.replace('"action":"unknown_fixture_action"','"action":"patch_file","path":"res://hero.gd","search":42,"replace":"x"')
 SYMBOL=PAGE.replace('unknown_fixture_action','analyze_rename').replace('Second answer.\\n===DONE===',
     'Second answer.\\n```agent_action\\n{"action":"find_symbol_usages","arguments":{"kind":"function","old_name":"collect_coin"}}\\n```\\n===DONE===')
 
@@ -50,7 +51,7 @@ def bind_local_qwen(app, driver, monkeypatch):
 
 
 @pytest.mark.needs_live
-@pytest.mark.parametrize('local_studio,expect_read',[({'https://chat.qwen.ai/*':p},p==SYMBOL) for p in (PAGE,LEGACY,SYMBOL,BAD_NAME)],indirect=['local_studio'],ids=['cards','legacy-buttons','symbol-read','malformed-name'])
+@pytest.mark.parametrize('local_studio,expect_read',[({'https://chat.qwen.ai/*':p},p==SYMBOL) for p in (PAGE,LEGACY,SYMBOL,BAD_NAME,BAD_PATCH)],indirect=['local_studio'],ids=['cards','legacy-buttons','symbol-read','malformed-name','malformed-patch'])
 def test_qwen_judges_complete_cards_before_accepting_network_branch(local_studio,expect_read,client,cold_tf6,monkeypatch):
     http,headers,state,_,(_,_,app)=cold_tf6; refs=app.extensions['native_references'];driver=local_studio
     bind_local_qwen(app,driver,monkeypatch)

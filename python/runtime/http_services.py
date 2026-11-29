@@ -125,7 +125,7 @@ def build_http_agent(project,state,session,refs=None):
     gateway.turn_cancelled=session.turns.cancelled
     session.timing_writer=TimingLog(state,project).append
     agent=build_agent(project_root=project,profile='cli',state_dir=state/'rebuild_state',ports=ports)
-    from python.modules.assistant.shared.read_actions import valid_read_proposal
+    from python.modules.assistant.shared.read_proposal import valid_read_proposal
     gateway.valid_read_proposal=lambda action: valid_read_proposal(agent._registry,action)
     if refs is not None:
         from python.substrate.assistant.browser_instructions import PanelChatStore, digest
