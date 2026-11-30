@@ -94,6 +94,10 @@ def call(args,ctx):
                     else 'Получено рассуждение без итогового ответа. Пришли итоговый ответ.' if packet['parse_error']=='thinking_without_answer'
                     else 'Границы команды потеряны при отображении.' if packet['parse_error']=='lost_proposal_boundary'
                     else 'Не удалось разобрать JSON или его границы.')
+            if repair.requested or number>=repair.limit:
+                return dict(state='final',text='Не удалось получить однозначный законченный ответ модели. '
+                            'Действие не выполнено, файлы не изменены. Можно продолжить этот чат и попросить меньший законченный шаг.',
+                            action=None,plan=None,turns_used=number)
             parts=[];text=repair.request(number,reason+' Если предлагаешь действие, помести один JSON в отдельный конечный блок: строка ```agent_action, JSON, строка ```, затем ===DONE===.');continue
         candidates=packet.get('unframed_candidates')
         if not isinstance(candidates,list):

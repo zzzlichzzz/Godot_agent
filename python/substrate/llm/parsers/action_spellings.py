@@ -42,11 +42,64 @@ def normalize(obj):
     return changed
 
 
+def _check_recovery_keys(body):
+    # Inspect the pinned parser's candidates, never choose an operation here.
+    # Its ordinary json.loads would otherwise discard conflicting duplicate keys.
+    from .parser_base import _build_candidates
+    checked = False
+    decoder = json.JSONDecoder(object_pairs_hook=unique, parse_constant=invalid_constant)
+    for _, candidate in _build_candidates(body):
+        try:
+            decoder.raw_decode(candidate.lstrip())
+        except json.JSONDecodeError:
+            continue
+        checked = True
+    if not checked:
+        raise ValueError('unverifiable malformed action')
+
+
+def _without_trailing_commas(body):
+    """Change JSON punctuation only; preserve strings and any attached body after the root."""
+    if not body.lstrip().startswith(('{', '[')): return body
+    out = []
+    depth = 0
+    quoted = escaped = False
+    for index, char in enumerate(body):
+        if quoted:
+            if escaped: escaped = False
+            elif char == '\\': escaped = True
+            elif char == '"': quoted = False
+        elif char == '"': quoted = True
+        elif char in '{[': depth += 1
+        elif char in '}]':
+            depth -= 1
+            if depth == 0: return ''.join(out) + body[index:]
+        elif char == ',':
+            next_index = index + 1
+            while next_index < len(body) and body[next_index] in ' \t\r\n': next_index += 1
+            if next_index < len(body) and body[next_index] in '}]': continue
+        out.append(char)
+    return ''.join(out)
+
+
 def canonical_body(body, *, alias_label=False):
     """Keep native recovery for the original dialect. An alias needs one exact JSON object."""
-    if not alias_label and not _FIELD.search(body): return body
+    needs_alias = alias_label or bool(_FIELD.search(body))
     stripped = body.lstrip()
-    obj, end = json.JSONDecoder(object_pairs_hook=unique, parse_constant=invalid_constant).raw_decode(stripped)
+    decoder = json.JSONDecoder(object_pairs_hook=unique, parse_constant=invalid_constant)
+    try:
+        obj, end = decoder.raw_decode(stripped)
+    except json.JSONDecodeError:
+        repaired = _without_trailing_commas(body)
+        stripped = repaired.lstrip()
+        try:
+            obj, end = decoder.raw_decode(stripped)
+        except json.JSONDecodeError:
+            if needs_alias: raise
+            _check_recovery_keys(body)
+            return body  # Preserve checked native recovery without losing duplicate-key evidence.
+        body = repaired
+    if not needs_alias: return body
     rest = stripped[end:]
     changed = normalize(obj)
     if not changed and not alias_label: return body

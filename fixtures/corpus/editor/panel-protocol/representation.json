@@ -1,0 +1,38 @@
+{
+  "origin": "Independent synthetic regression inputs for explicit terminal proposals; not a replacement for historical parser fixtures.",
+  "accepted": [
+    {"id":"canonical","raw":"```agent_action\n{\"action\":\"list_files\",\"max_entries\":1}\n```\n===DONE==="},
+    {"id":"uppercase","raw":"```AGENT_ACTION\n{\"action\":\"list_files\",\"max_entries\":1}\n```\n===DONE==="},
+    {"id":"mixed-case-alias","raw":"```Action_Agent\n{\"agent_action\":\"list_files\",\"max_entries\":1}\n```\n===DONE==="},
+    {"id":"four-backticks","raw":"````agent_action\n{\"action\":\"list_files\",\"max_entries\":1}\n````\n===DONE==="},
+    {"id":"tildes","raw":"~~~agent_action\n{\"action\":\"list_files\",\"max_entries\":1}\n~~~\n===DONE==="},
+    {"id":"long-tilde-alias","raw":"~~~~ACTION\n{\"action_agent\":\"list_files\",\"max_entries\":1}\n~~~~~\n===DONE==="},
+    {"id":"indented-crlf","raw":"   ~~~agent_action\r\n{\"action\":\"list_files\",\"max_entries\":1}\r\n   ~~~\r\n===DONE==="},
+    {"id":"indented-backticks","raw":"   ```agent_action\n{\"action\":\"list_files\",\"max_entries\":1}\n   ```\n===DONE==="},
+    {"id":"longer-close","raw":"```agent_action\n{\"action\":\"list_files\",\"max_entries\":1}\n`````\n===DONE==="},
+    {"id":"trailing-comma","raw":"```agent_action\n{\"action\":\"list_files\",\"max_entries\":1,}\n```\n===DONE==="},
+    {"id":"single-quoted","raw":"```agent_action\n{'action':'list_files','max_entries':1}\n```\n===DONE==="}
+  ],
+  "expected_accepted": {"state":"pending_read","action":{"action":"list_files","max_entries":1},"project_effects":[]},
+  "conflicting": [
+    "{\"action\":\"create_file\",\"action\":\"list_files\"}",
+    "{\"action\":\"read_file\",\"paths\":[\"res://private.txt\"],\"paths\":[\"res://hero.gd\"]}",
+    "{\"action\":\"create_file\",\"path\":\"res://example.txt\",\"content\":\"first\",\"content\":\"second\"}",
+    "{\"action\":\"create_file\",\"action\":\"list_files\",}",
+    "{'action':'create_file','action':'list_files'}",
+    "{action:'create_file',action:'list_files'}",
+    "{\"action\":\"transaction\",\"operations\":[{\"action\":\"create_file\",\"path\":\"res://dupe.txt\",\"content\":\"first\",\"content\":\"second\"}]}"
+  ],
+  "expected_conflicting": {"retry":true,"read_ticket_before_repair":false,"preview_before_repair":false,"project_effects":[]},
+  "malformed": [
+    "```agent_action\n{\"action\":\"read_file\",\"paths\":[",
+    "~~~AGENT_ACTION\n{\"action\":\"list_files\"}"
+  ],
+  "expected_exhausted": {"state":"final","action":null,"project_effects":[],"http_status":200},
+  "reports": [
+    "Пример:\n`````markdown\n~~~AGENT_ACTION\n{\"action\":\"list_files\"}\n~~~\n`````\n===DONE===",
+    "> ~~~AGENT_ACTION\n> {\"action\":\"list_files\"}\n> ~~~\n===DONE===",
+    "```AGENT_ACTION\n{\"action\":\"list_files\"}\n```\nЭто только пример, не запрос.\n===DONE==="
+  ],
+  "expected_report": {"state":"final","action":null,"project_effects":[]}
+}

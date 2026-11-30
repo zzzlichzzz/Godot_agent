@@ -24,21 +24,23 @@ def _terminal(text, *, canonicalize=True):
             if opened is None:
                 opened = (fence, info, pos, pos + len(line))
             elif fence[0] == opened[0][0] and len(fence) >= len(opened[0]) and not info:
-                if opened[0] == '```' and opened[1] in SPELLINGS:
+                if opened[1].lower() in SPELLINGS:
                     last = (opened, pos, pos + len(line))
                 opened = None
         pos += len(line)
-    if opened and opened[0] == '```' and opened[1] in SPELLINGS:
+    if opened and opened[1].lower() in SPELLINGS:
         return text, (opened[2], None)
     if last:
         (_, label, start, begin), end, after = last
         body, tail = text[begin:end], text[after:].strip()
         if tail not in _DONE | {''} and not tail.startswith('==='): return text, None
-        canonical = canonical_body(body, alias_label=label != 'agent_action')
+        canonical = canonical_body(body, alias_label=label.lower() != 'agent_action')
         if tail not in _DONE | {''} and not attached_refs(canonical,tail): return text, None
         if not canonicalize:
             return text, (start, body if tail in _DONE | {''} else body+'\n'+tail)
-        frame = text if canonical == body and label == 'agent_action' else text[:start]+'```agent_action\n'+canonical+text[end:]
+        closing = text[end:after]
+        ending = closing[len(closing.rstrip('\r\n')):]
+        frame = text[:start]+'```agent_action\n'+canonical+('' if canonical.endswith('\n') else '\n')+'```'+ending+text[after:]
         return frame, (start, canonical if tail in _DONE | {''} else canonical+'\n'+tail)
     return text, None
 
