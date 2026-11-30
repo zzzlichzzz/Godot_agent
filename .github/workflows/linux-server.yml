@@ -48,7 +48,7 @@ jobs:
       - name: Exercise Godot launches, standalone relaunch, cold dock and isolated browser
         run: |
           xvfb-run -a python -B -m pytest -v tests/py/live/test_installed_server_start.py tests/py/live/test_cold_start_dock.py tests/py/live/test_linux_owned_browser.py tests/py/live/test_browser_setup_dock.py tests/py/live/test_busy_turn_dock.py tests/py/live/test_enter_to_send.py --junitxml="$RUNNER_TEMP/tests.xml"
-          python -c 'import sys,xml.etree.ElementTree as E; cases=E.parse(sys.argv[1]).findall(".//testcase"); assert len(cases)==9 and all(c.find("skipped") is None for c in cases)' "$RUNNER_TEMP/tests.xml"
+          python -c 'import sys,xml.etree.ElementTree as E; cases=E.parse(sys.argv[1]).findall(".//testcase"); assert len(cases)==10 and all(c.find("skipped") is None for c in cases)' "$RUNNER_TEMP/tests.xml"
       - name: Install the native Mint package using the shipped helper
         run: |
           docker run --rm --user 0:0 --entrypoint /bin/sh \

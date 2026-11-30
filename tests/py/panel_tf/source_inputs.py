@@ -200,6 +200,21 @@ def revised_bug_register_fact(fact, current, revisions=BUG_REGISTER_REVISIONS):
     return dict(fact, bytes=new_size, sha256=new_sha)
 
 
+def revised_entry_fact(fact, current):
+    """12143d3 changes only the Enter hint and its two captured line endings."""
+    path = 'editor/native/agent_entry.gd'
+    digest = '05dc5a0e79f9784ed6fea93582053b482c2288827b92e77e45892ab90b3aedb9'
+    old = '\t\t"Спросите или дайте указание (Ctrl+Enter для отправки)...")\r\n'.encode('utf-8')
+    new = '\t\t"Сообщение… Enter — отправить, Shift+Enter — новая строка")\n'.encode('utf-8')
+    if fact['path'] != path or (len(current), hashlib.sha256(current).hexdigest()) != (24968, digest):
+        raise ValueError('Unexpected Enter hint source revision')
+    if current.count(new) != 1 or not current.endswith(b'\treturn ""\n'):
+        raise ValueError('Enter hint change is not the reviewed replacement')
+    previous = current[:-1].replace(new, old, 1)
+    revised_bug_register_fact(fact, previous)
+    return dict(fact, bytes=len(current), sha256=digest)
+
+
 D124_TRANSCRIPT = 'editor/native/agent_panel_part2.gd'
 
 

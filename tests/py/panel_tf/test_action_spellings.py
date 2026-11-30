@@ -21,6 +21,38 @@ def test_same_read_ticket_for_explicit_spellings(label,field,client,cold_tf6,mon
     assert len(sent)==1 and session.pending is None
 
 
+@pytest.mark.parametrize('field',['action','agent_action','action_agent'])
+@pytest.mark.parametrize('paths',[['res://hero.gd'],['res://hero.gd','res://enemy.gd']])
+def test_read_paths_spellings_keep_the_same_ticket(field,paths,client,monkeypatch):
+    from python.channels.http.app import create_app
+    from python.substrate.assistant.native_bindings import NativeBindings
+    NativeBindings().register()
+    import api_backend
+    _,project,state=client;state.mkdir(exist_ok=True)
+    token='SYNTHETIC-READ-SPELLINGS-TOKEN';(state/'godot_agent_token.txt').write_text(token,'utf-8')
+    app=create_app(project,state,native_routes=True)
+    raw=fenced('agent_action',{field:'read_file','paths':paths})
+    monkeypatch.setattr(api_backend.ApiBackend,'send',lambda *a,**kw:{'raw':raw,'finish_reason':'stop'})
+    before=physical(project)
+    r=app.test_client().post('/chat',json={'prompt':'Прочитай файлы','max_turns':1},headers={'X-Agent-Token':token})
+    assert r.status_code==200 and r.json.get('read_request'),r.json
+    assert r.json['read_request']['action']=={'action':'read_file','paths':paths}
+    assert physical(project)==before
+
+
+@pytest.mark.parametrize('selected',[
+    {'action':'list_files'},
+    {'agent_action':'read_file','path':'res://other.gd'},
+    {'agent_action':'read_file','path':'res://hero.gd','extra':True},
+])
+def test_alias_normalization_does_not_replace_a_different_selection(selected,cold_tf6):
+    from python.substrate.llm.parsers import parser_base
+    from python.substrate.llm.parsers.panel_frame import classify
+    raw=fenced('agent_action',{'agent_action':'read_file','paths':['res://hero.gd']})
+    result=classify('api',None,raw,raw,selected,parser_base)
+    assert result[2] is None and result[3]=='action differs from terminal block'
+
+
 def test_write_alias_preserves_literal_file_content(client,cold_tf6,monkeypatch):
     content='{"action_agent":"literal data"}'
     proposal={'action_agent':'transaction','operations':[{'agent_action':'create_file','path':'res://sample.txt','content':content}]}

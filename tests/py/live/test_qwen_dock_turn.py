@@ -23,7 +23,7 @@ func until(check: Callable) -> bool:
     return check.call()
 func run():
     var p = Engine.get_meta("_godot_agent_entry_owner")._dock
-    if not await until(func(): return p._link and p._start_screen and not p._link.is_inflight()):
+    if not await until(func(): return p._link and p._start_screen and not p._link.is_inflight() and not p._is_network_busy):
         get_tree().quit(2);return
     p._request_chats("new", {"site_id":"qwen"})
     if not await until(func(): return p._current_chat_id!="" and p.get_node("VBoxContainer").visible):

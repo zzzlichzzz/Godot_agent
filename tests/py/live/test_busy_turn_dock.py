@@ -12,6 +12,25 @@ DOCK = PROBE.split('    p._request_chats("new"')[0]
 
 
 @pytest.mark.needs_live
+def test_startup_cache_check_does_not_race_chat_creation(dock_http):
+    app, _, _, _, run = dock_http
+    checked = Event()
+
+    @app.before_request
+    def hold_cache_check():
+        if request.path == '/project/api_cache_status':
+            checked.set()
+            Event().wait(0.5)
+
+    run(DOCK+'''    p._request_chats("new", {"site_id":"deepseek"})
+    if not await until(func(): return p._current_chat_id!="" and p.get_node("VBoxContainer").visible):
+        get_tree().quit(3);return
+    get_tree().quit()
+''')
+    assert checked.is_set()
+
+
+@pytest.mark.needs_live
 def test_manual_login_is_quiet_until_send(dock_http, monkeypatch):
     app, _, _, driver, run = dock_http
     refs = app.extensions['native_references']

@@ -13,7 +13,7 @@ _RENDERED_LABELS = {label+'КопироватьСкачать' for label in SPEL
 _ATTACHED_FENCES = tuple('```'+label for label in SPELLINGS)
 
 
-def _terminal(text):
+def _terminal(text, *, canonicalize=True):
     """Return (frame, (start, body)) for the final explicit protocol block only."""
     opened = last = None
     pos = 0
@@ -36,6 +36,8 @@ def _terminal(text):
         if tail not in _DONE | {''} and not tail.startswith('==='): return text, None
         canonical = canonical_body(body, alias_label=label != 'agent_action')
         if tail not in _DONE | {''} and not attached_refs(canonical,tail): return text, None
+        if not canonicalize:
+            return text, (start, body if tail in _DONE | {''} else body+'\n'+tail)
         frame = text if canonical == body and label == 'agent_action' else text[:start]+'```agent_action\n'+canonical+text[end:]
         return frame, (start, canonical if tail in _DONE | {''} else canonical+'\n'+tail)
     return text, None
@@ -153,7 +155,7 @@ def classify(site, adapter, raw, text, action, parser):
         if raw != original and not invalid and not error:
             # The old extractor can return no action, the original object or the
             # already judged canonical one. Never replace a different selection.
-            if action is None or action == actual or _equivalent(action, actual, parser): action = actual
+            if action is None or action == actual or _equivalent(action, original, parser): action = actual
         if invalid or not actual or actual != action:
             return raw, text, None, invalid or 'action differs from terminal block', False
         return raw, raw[:start].rstrip(), actual, None, False
@@ -186,8 +188,11 @@ def classify(site, adapter, raw, text, action, parser):
     return raw, text, action, error, False
 
 
-def _equivalent(action, actual, parser):
+def _equivalent(action, original, parser):
     if not isinstance(action, dict): return False
-    try: body = canonical_body(json.dumps(action, ensure_ascii=False))
+    # Replay the exact selected source: legacy coercion can replace singleton
+    # paths before it knows an aliased action name. Re-serializing that lossy
+    # intermediate object cannot prove equivalence to the canonical proposal.
+    try: _, block = _terminal(original, canonicalize=False)
     except (ValueError, RecursionError): return False
-    return parser.parse_action_json(body) == (actual, None)
+    return bool(block and block[1] and parser.parse_action_json(block[1]) == (action, None))
