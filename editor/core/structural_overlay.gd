@@ -8,7 +8,7 @@ func _run() -> void:
 	var action: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
 	var kind := str(action.get("action", ""))
 	var filename := "agent_scene_executor.gd"
-	if kind == "edit_resource": filename = "resource_observer.gd"
+	if kind == "edit_resource": filename = "core/resource_observer.gd"
 	elif kind == "edit_project_settings": filename = "agent_project_settings_executor.gd"
 	var executor = load("res://_t1_overlay/" + filename).new()
 	var plugin := EditorPlugin.new()

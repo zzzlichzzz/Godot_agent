@@ -135,14 +135,15 @@ class EngineOverlay:
             for name, raw in inputs.items():
                 copied = project / name; copied.parent.mkdir(parents=True, exist_ok=True); copied.write_bytes(raw)
             internal = project / '_t1_overlay'; internal.mkdir()
-            # The resource witness extends its SDK by canonical res:// path. Install
-            # that single trusted dependency, never the working project's add-ons.
-            sdk = project / 'addons/godot_agent/editor/native'; sdk.mkdir(parents=True)
+            # Preserve the trusted witness's core -> native relative dependency;
+            # never copy the working project's add-ons into the overlay.
+            (internal / 'core').mkdir()
+            sdk = internal / 'native'; sdk.mkdir()
             resource = 'agent_resource_executor.gd'
             (sdk/resource).write_bytes((self.addon/'editor/native'/resource).read_bytes())
             for name in ('agent_scene_executor.gd', 'agent_project_settings_executor.gd'):
                 (internal / name).write_bytes((self.addon / 'editor/native' / name).read_bytes())
-            for name, destination in (('structural_overlay.gd', 'harness.gd'), ('resource_publication_observer.gd', 'resource_observer.gd')):
+            for name, destination in (('structural_overlay.gd', 'harness.gd'), ('resource_publication_observer.gd', 'core/resource_observer.gd')):
                 (internal / destination).write_bytes((self.addon / 'editor/core' / name).read_bytes())
             request, response = scratch / 'action.json', scratch / 'response.json'; native = dict(action)
             if native['action'] == 'create_scene': native['_create_action_id'] = uuid.uuid4().hex

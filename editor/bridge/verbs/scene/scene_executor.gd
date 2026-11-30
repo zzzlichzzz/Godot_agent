@@ -7,8 +7,8 @@
 extends RefCounted
 
 const ContextSnapshot := preload(
-	"res://addons/godot_agent/editor/bridge/verbs/editors/context_snapshot.gd")
-const ErrorCodes := preload("res://addons/godot_agent/editor/bridge/dispatch/error_codes.gd")
+	"../editors/context_snapshot.gd")
+const ErrorCodes := preload("../../dispatch/error_codes.gd")
 
 const OPS: Array = ["add_node", "set_property", "attach_script", "connect_signal"]
 const MAX_OPERATIONS := 64

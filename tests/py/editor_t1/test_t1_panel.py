@@ -14,8 +14,9 @@ def test_confirm_and_reject_bind_both_preview_identifiers():
 
 def test_root_plugin_composes_accepted_lifecycle_and_new_panel():
     text=(ROOT/'plugin.gd').read_text(encoding='utf-8')
-    assert 'res://addons/godot_agent/editor/core/lifecycle.gd' in text
-    assert 'res://addons/godot_agent/editor/t1_panel.gd' in text
+    assert 'preload("editor/core/lifecycle.gd")' in text
+    assert 'preload("editor/t1_panel.gd")' in text
+    assert 'res://addons/godot_agent/' not in text
     assert 'add_control_to_dock' in text and 'T1_PLUGIN_READY' in text
 
 def test_panel_external_profile_gate_precedes_token_read():

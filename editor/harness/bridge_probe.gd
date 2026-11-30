@@ -11,11 +11,11 @@
 # Правила: R-14 (харнесс ничего не решает), R-22 (доказательство - вывод).
 extends SceneTree
 
-const SocketServerScript := preload("res://addons/godot_agent/editor/bridge/server/socket_server.gd")
-const RouterScript := preload("res://addons/godot_agent/editor/bridge/dispatch/router.gd")
-const DispatcherScript := preload("res://addons/godot_agent/editor/bridge/dispatch/dispatcher.gd")
-const VerbsScript := preload("res://addons/godot_agent/editor/bridge/verbs/editors/editor_verbs.gd")
-const SessionScript := preload("res://addons/godot_agent/editor/bridge/server/session.gd")
+const SocketServerScript := preload("../bridge/server/socket_server.gd")
+const RouterScript := preload("../bridge/dispatch/router.gd")
+const DispatcherScript := preload("../bridge/dispatch/dispatcher.gd")
+const VerbsScript := preload("../bridge/verbs/editors/editor_verbs.gd")
+const SessionScript := preload("../bridge/server/session.gd")
 
 const RESULT := "user://godot_agent/harness_result.json"
 const TIMEOUT_MS := 20000
@@ -112,7 +112,7 @@ func _scan_scripts() -> Dictionary:
 	# поэтому прежняя проверка молчала о дефекте D-1.
 	var broken: Array = []
 	var total := 0
-	var stack: Array = ["res://addons/godot_agent/editor"]
+	var stack: Array = [get_script().resource_path.get_base_dir().get_base_dir()]
 	while not stack.is_empty():
 		var here: String = stack.pop_back()
 		var dir := DirAccess.open(here)

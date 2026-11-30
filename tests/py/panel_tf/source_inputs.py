@@ -50,6 +50,36 @@ def revised_fact(fact,before,current):
     return dict(fact,bytes=409,sha256=NEW_SHA)
 
 
+def before_relative_observer(current):
+    """Reverse only the renamed-addon extends edit; retain the original D90 proof."""
+    relative = b'extends "../native/agent_resource_executor.gd"'
+    if (len(current) != 380 or
+            hashlib.sha256(current).hexdigest() != '0887035095ea1dc5dffb34636bcf3748020d6904bcfd5d8264b2308de64ee405' or
+            current.count(relative) != 1):
+        raise ValueError('Unexpected relative observer input')
+    previous = current.replace(relative, NEW, 1)
+    if len(previous) != 409 or hashlib.sha256(previous).hexdigest() != NEW_SHA:
+        raise ValueError('Original D90 observer revision drifted')
+    return previous
+
+
+def before_relative_plugin(current):
+    """Prove the two preload edits without rebinding the frozen rollback asset."""
+    if (len(current) != 1107 or
+            hashlib.sha256(current).hexdigest() != '4188584e3584fa364bcee5581b8802e3188f08990cab4e9909a9361686b3a7ec'):
+        raise ValueError('Unexpected relative plugin input')
+    previous = current
+    for path in (b'editor/core/lifecycle.gd', b'editor/t1_panel.gd'):
+        relative = b'preload("' + path + b'")'
+        if previous.count(relative) != 1:
+            raise ValueError('Relative plugin preload is ambiguous')
+        previous = previous.replace(relative, b'preload("res://addons/godot_agent/' + path + b'")', 1)
+    if (len(previous) != 1157 or
+            hashlib.sha256(previous).hexdigest() != 'c20fc1628bd17f63e05fe2a2120aab3cc99471161bf7074d4d1d5b50ceba7886'):
+        raise ValueError('Original rollback plugin revision drifted')
+    return previous
+
+
 PANEL_PATH='editor/native/agent_panel.gd'
 OLD_PANEL_SHA='a751d654842db5097a1dd0e712960a10d3e4272f20edd27bd4b7666f4edaafd7'
 NEW_PANEL_SHA='c160c67762741a4b0d55596f4d4c1e44527e2e2c297b6013a61d2a99b8b3ac43'

@@ -4,8 +4,8 @@
 @tool
 extends EditorPlugin
 
-const LifecycleScript := preload("res://addons/godot_agent/editor/core/lifecycle.gd")
-const T1PanelScript := preload("res://addons/godot_agent/editor/t1_panel.gd")
+const LifecycleScript := preload("editor/core/lifecycle.gd")
+const T1PanelScript := preload("editor/t1_panel.gd")
 
 var _lifecycle = null
 var _panel: Control = null

@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 
 import pytest
-from tests.py.panel_tf.source_inputs import revised_entry_fact
+from tests.py.panel_tf.source_inputs import before_relative_plugin, revised_entry_fact
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -30,7 +30,24 @@ def test_native_and_rollback_assets_remain_byte_exact(path, digest):
     raw = (ROOT / path).read_bytes()
     if path == 'editor/native/agent_entry.gd':
         digest = revised_entry_fact(dict(path=path, bytes=24233, sha256=digest), raw)['sha256']
+    elif path == 'plugin.gd':
+        raw = before_relative_plugin(raw)
     assert hashlib.sha256(raw).hexdigest() == digest
+
+
+@pytest.mark.parametrize('drift', [b'X', b'\n', b'# unrelated change\n'])
+def test_relative_plugin_revision_rejects_unreviewed_source_bytes(drift):
+    with pytest.raises(ValueError):
+        before_relative_plugin((ROOT / 'plugin.gd').read_bytes() + drift)
+
+
+def test_relative_plugin_revision_preserves_every_other_byte():
+    current = (ROOT / 'plugin.gd').read_bytes()
+    previous = before_relative_plugin(current)
+    for path in (b'editor/core/lifecycle.gd', b'editor/t1_panel.gd'):
+        previous = previous.replace(b'preload("res://addons/godot_agent/' + path + b'")',
+                                    b'preload("' + path + b'")', 1)
+    assert previous == current
 
 
 @pytest.mark.parametrize('drift',[b'\n',b' ',b'\r\n'])

@@ -49,6 +49,20 @@ def test_owned_editor_import_precedes_configured_harness(setup):
         assert scratch.is_relative_to(state) and not scratch.is_relative_to(project)
 
 
+def test_overlay_preserves_trusted_observer_relative_dependency(setup):
+    adapter, _, _, _ = setup
+    original = adapter.runner
+    def inspect(argv, **options):
+        overlay = Path(argv[argv.index('--path') + 1]) / '_t1_overlay'
+        observer = overlay / 'core/resource_observer.gd'
+        sdk = observer.parent / '../native/agent_resource_executor.gd'
+        assert observer.read_bytes() == (ROOT / 'editor/core/resource_publication_observer.gd').read_bytes()
+        assert sdk.read_bytes() == (ROOT / 'editor/native/agent_resource_executor.gd').read_bytes()
+        return original(argv, **options)
+    adapter.runner = inspect
+    adapter.prepare(action())
+
+
 def test_relative_and_transitive_dependencies_only(setup):
     adapter, project, _, _ = setup
     assets=project/'assets';assets.mkdir()

@@ -6,7 +6,7 @@
 @tool
 extends Node
 
-const SocketServerScript := preload("res://addons/godot_agent/editor/bridge/server/socket_server.gd")
+const SocketServerScript := preload("../bridge/server/socket_server.gd")
 
 var _server = null
 
