@@ -37,7 +37,7 @@ jobs:
       - name: Build a native candidate and install the archived executable
         run: |
           python -B -m pytest -q tests/py/panel_tf/test_exe_bootstrap.py tests/py/security/test_linux_browser_packages.py tests/py/security/test_chat_boundaries.py tests/py/security/test_mcp_request_boundary.py tests/py/channels_t1 tests/py/panel_tf/test_chrome_autodetect.py::test_linux_driver_service_failure_offers_packages_on_the_real_chat_response tests/py/panel_tf/test_deepseek_unframed_read.py tests/py/panel_tf/test_action_spellings.py tests/py/panel_tf/test_parser_resilience.py tests/py/panel_tf/test_model_command_feedback.py
-          python -B -m pytest -q python/modules/deployment/updates/tests tests/py/security/test_addon_update_store.py tests/py/security/test_addon_release_packaging.py tests/py/security/test_release_adapter_permission.py tests/py/editor_t1/test_native_gd_security.py
+          python -B -m pytest -q python/modules/deployment/updates/tests tests/py/security/test_addon_update_store.py tests/py/security/test_addon_release_packaging.py tests/py/security/test_addon_release_download.py tests/py/security/test_release_adapter_permission.py tests/py/editor_t1/test_native_gd_security.py
           python tools/selfcheck.py deployment.updates
           python tools/build_http_exe.py --work "$RUNNER_TEMP/candidate" --candidate
           install -Dm755 "$RUNNER_TEMP/candidate/dist/godot_agent_server" "$RUNNER_TEMP/stage/python/dist/godot_agent_server"

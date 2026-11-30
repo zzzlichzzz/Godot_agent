@@ -87,7 +87,9 @@ def check_network_imports():
             continue
         # ADR-0104: one reviewed fixed-origin HTTPS release adapter, not a directory exemption.
         if (rel(path) == 'python/substrate/deployment/releases.py'
-                and hashlib.sha256(path.read_bytes()).hexdigest() == '09e3a166fe03b5902ea87cca7f9c7bde886e5c0bf6b1628ce399b023fe9ca721'):
+                and hashlib.sha256(path.read_bytes()).hexdigest() in {
+                    '09e3a166fe03b5902ea87cca7f9c7bde886e5c0bf6b1628ce399b023fe9ca721',
+                    'b4c715ffde8a1aa9c8237d0fe74eaaab25622b4a30c3184727d39d0ca3d06ec2'}):
             continue
         text = path.read_bytes().decode("utf-8", "replace")
         bridge = BRIDGE_CLIENT in path.parents

@@ -47,8 +47,8 @@ def download(info, target, policy):
     request = urllib.request.Request(checked['download_url'], headers={'User-Agent': 'Godot-Agent-Updater'})
     with open_release(request, timeout=120) as response:
         # GitHub redirects assets to its HTTPS release storage; never HTTP/local.
-        import urllib.parse
-        final = urllib.parse.urlsplit(response.url)
+        from urllib.parse import urlsplit
+        final = urlsplit(response.url)
         if final.scheme != 'https' or final.hostname not in ('github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'):
             raise ValueError('Untrusted asset redirect')
         body = response.read(400_000_001)
