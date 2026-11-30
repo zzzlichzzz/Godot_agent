@@ -63,6 +63,7 @@ func _maybe_autostart_server() -> void:
 func _on_server_alive() -> void:
 	if _server_wait_left == 0: return
 	_server_wait_left = 0
+	_server_start_deadline_msec = 0
 	_server_wait_timer.stop()
 	_server_start_attempted = false
 	link_status.emit(_t("srv_alive"), "success")

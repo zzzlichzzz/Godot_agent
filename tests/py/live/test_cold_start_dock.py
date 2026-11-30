@@ -51,9 +51,18 @@ func run():
     var changes := []
     link.link_status.connect(func(text, _kind):
         if text != notice: changes.append(text))
-    if not await until(func(): return link.probes >= 4): get_tree().quit(4);return
+    # Stay unavailable longer than the former short connection window.
+    if not await until(func(): return link.probes >= 14): get_tree().quit(4);return
     if not changes.is_empty() or not start.is_loading() or start._loading_label.text != heading:
         print("Cold-start status changed: ", changes);get_tree().quit(5);return
+    start.loading_menu_requested.emit()
+    await get_tree().create_timer(0.1).timeout
+    start.sites_tab_requested.emit()
+    if not await until(func(): return link._server_wait_left > 0): get_tree().quit(15);return
+    # Re-enter while the SAME process is still starting, before any ready response.
+    # The old anti-duplicate cooldown incorrectly cut 110 seconds down to ten.
+    if link._server_wait_left < 180 or link.launches != 1:
+        print("COLD_START_BUDGET_SHRANK: ", link._server_wait_left);get_tree().quit(14);return
     var hidden := []
     link.hide_loading_requested.connect(func(): hidden.append(p._pending_view))
     link.down = false

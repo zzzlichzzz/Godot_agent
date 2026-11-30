@@ -147,6 +147,12 @@ static func _on_settings_pressed(panel) -> void:
 		if T:
 			panel._update_check_status_label.add_theme_color_override("font_color", T.color("dim"))
 		box.add_child(panel._update_check_status_label)
+		panel._update_auto_offer_check = CheckBox.new()
+		panel._update_auto_offer_check.toggled.connect(func(enabled: bool):
+			if panel._update_offer:
+				panel._update_offer.set_automatic_enabled(enabled)
+				panel._update_auto_offer_check.set_pressed_no_signal(panel._update_offer.automatic_enabled()))
+		box.add_child(panel._update_auto_offer_check)
 		panel._settings_dialog.add_child(wrap)
 		panel.add_child(panel._settings_dialog)
 	panel._settings_dialog.title = panel._t("settings_title")
@@ -190,6 +196,9 @@ static func _on_settings_pressed(panel) -> void:
 	if panel._update_check_btn:
 		panel._update_check_btn.text = panel._t("update_check_now_btn")
 		panel._update_check_btn.tooltip_text = panel._t("update_check_now_tip")
+	if panel._update_auto_offer_check and panel._update_offer:
+		panel._update_auto_offer_check.text = panel._t("update_offer_setting")
+		panel._update_auto_offer_check.set_pressed_no_signal(panel._update_offer.automatic_enabled())
 	if panel._update_check_status_label:
 		var cur_v: String = panel._updater.get_current_version() if panel._updater else "0.7.0"
 		panel._update_check_status_label.text = panel._t("update_current_version") % cur_v
@@ -204,6 +213,8 @@ static func _check_updates_startup(panel) -> void:
 		panel._updater.check_for_updates(false)
 
 static func _open_update_dialog(panel, info: Dictionary) -> void:
+	if panel._update_offer:
+		panel._update_offer.mark_reviewed(info)
 	var T = panel._T()
 	if panel._update_dialog == null:
 		panel._update_dialog = AcceptDialog.new()
@@ -296,6 +307,10 @@ static func _open_update_dialog(panel, info: Dictionary) -> void:
 
 static func _on_updater_available(panel, info: Dictionary) -> void:
 	panel._pending_update_info = info
+	if panel._update_offer:
+		if panel._updater and panel._updater.is_manual_check():
+			panel._update_offer.mark_reviewed(info)
+		panel._update_offer.set_release(info)
 	if panel._update_badge:
 		panel._update_badge.text = "⚡ v" + info.get("version", "")
 		panel._update_badge.tooltip_text = panel._t("update_badge_text") % info.get("version", "")
@@ -338,6 +353,17 @@ static func _on_updater_error(panel, msg: String) -> void:
 	panel._notify(panel._t("update_error") % msg, "error")
 
 static func _on_updater_check_completed(panel, has_update: bool, info: Dictionary) -> void:
+	# A failed check must not overwrite its error with "already up to date".
+	if info.is_empty():
+		return
+	if panel._update_offer:
+		panel._update_offer.set_release(info)
+	if not has_update:
+		panel._pending_update_info = {}
+		if panel._update_badge:
+			panel._update_badge.hide()
+	if has_update and panel._updater and panel._updater.is_manual_check():
+		panel._open_update_dialog(info)
 	if panel._update_check_status_label:
 		if has_update:
 			panel._update_check_status_label.text = panel._t("update_badge_text") % info.get("version", "")

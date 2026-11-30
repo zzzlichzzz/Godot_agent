@@ -6,6 +6,7 @@ from ...shared.file_proposals import file_issue
 from ...shared.prompts import system_prompt
 from ...shared.read_actions import READ_ACTIONS, execute_read, read_requests, unwrap_read
 from ...shared.read_proposal import checked_read
+from ...shared.read_spellings import canonical_read_name
 from ...shared.read_outcomes import read_outcomes
 from .prepare import call as prepare_call
 from .proposal import Correction, judge_hint, model_error, plan_error, unknown_hint, validation_reason
@@ -136,6 +137,13 @@ def call(args,ctx):
             continue
         action=packet.get('action')
         kind=action.get('action') if isinstance(action,dict) else None
+        spelling_note=''
+        if (consent is not None and isinstance(kind,str) and kind not in READ_ACTIONS
+                and kind not in WRITE and not ctx.registry.get(kind)):
+            canonical=canonical_read_name(kind)
+            if canonical:
+                spelling_note=f'Распознано имя чтения: {kind} → {canonical}.'
+                action=dict(action,action=canonical);kind=canonical
         if action is not None and (not isinstance(kind,str) or not kind.strip()):
             if asked_for_shape or number==args.get('max_turns',8):
                 return dict(state='final',text='Модель не указала имя действия строкой. Это действие не выполнено.',action=None,plan=None,turns_used=number)
@@ -172,7 +180,8 @@ def call(args,ctx):
             if consent is not None:
                 if pending_read_queue or pending_read_errors:
                     queue_reads(gateway,pending_read_queue,pending_read_errors)
-                return dict(state='pending_read',text=packet.get('text',''),action=action,plan=None,turns_used=number)
+                return dict(state='pending_read',text='\n'.join(filter(None,(packet.get('text',''),spelling_note))),
+                            action=action,plan=None,turns_used=number)
             previous_read=action;repeated_read=False;text=read_feedback(ctx,action);continue
         if kind=='plan' and action.get('continues'):
             parts.extend(action['steps']);text='Продолжи план; ни один шаг ещё не применён.';continue

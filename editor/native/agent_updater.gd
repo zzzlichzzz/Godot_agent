@@ -47,6 +47,10 @@ func check_for_updates(force: bool = false) -> void:
 	_launch("check", true)
 
 
+func is_manual_check() -> bool:
+	return _force
+
+
 func _publish(info: Dictionary) -> void:
 	_latest_release_info = info
 	info["notes"] = markdown_to_bbcode(str(info.get("body", "")))

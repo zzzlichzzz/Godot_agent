@@ -95,6 +95,10 @@ WinError1314 требует `pytest.skip("symlink unsupported: WinError 1314")`,
 Старые функции apply/materialize/sync — приватный эталон, а не публичные инструменты. Проверяющий модуль не может обходить штатную воронку записи.
 
 Project bytes/metadata/dirs/links не меняются, candidate actions остаются inert data. Data/history/API/index storage только вне проекта внутри profile; guard до активации, shared lock, finally restoration на return/Exception/BaseException. Raw parser sample sink временно no-op только в JudgeRead; native parser неизменён. Tests: test_judge_read_boundaries.py, test_judge_parser_privacy.py, judge_j1/test_adapter.py/test_binding.py, contract/test_judge_disabled.py;14 critical final killed/0survivors, four actual CLI no-write proofs. SEC03/B-1/PROC_ALLOWED/SEC06/browser spoof/NN/HTTP не расширены.
+### SEC-RN1 — ограниченная нормализация имени чтения (2026-12-01)
+
+Явное имя read-предложения допускает только однозначную локальную нормализацию по ADR-0105. Зарегистрированные инструменты, write-имена, вложенные операции и немаркированные примеры не переосмысливаются. Аргументы, schema/path/limit checks и согласие пользователя остаются обязательными; исправление имени само не читает файлы и не делает IO. Лимит — 64 ASCII-символа, закрытый список чтений и 128 записей кэша только имён. Проверка: `tests/py/security/test_read_name_tolerance.py`, `tests/py/panel_tf/test_read_name_tolerance.py`.
+
 ### SEC-K1 — публичный read-only chat (2026-11-20)
 
 Явный native READ allowlist + проверка реального registry.effects перед dispatch;

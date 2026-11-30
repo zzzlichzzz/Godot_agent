@@ -334,6 +334,19 @@ def check_gdscript():
         native_sites['editor/native/agent_updater.gd'] = (
             '2ce98fbc2910fd940841028ef3846dfa306cdb7c7bd3f37a951aee3bbe2a0bd0',
             {r'OS\.shell_open': (7910,), r'OS\.create_process': (3479,), r'OS\.kill': (6893,)})
+    # Reviewed cold-start deadline / update-choice UI changes. OS call lines and
+    # their fixed arguments are unchanged; retain exact whole-file/byte proofs.
+    reviewed_ui_sites = {
+        'editor/native/agent_server_link.gd': (
+            '4e3a23cf2af7facee943dd5465f3d8de458f7c5387357168d59218b267cecb96',
+            {r'OS\.shell_open': (23291,), r'OS\.create_process': (29724,)}),
+        'editor/native/agent_updater.gd': (
+            '5e75046ddc28bc6d9ac841e5ae79e083c2a5d98c5b32febaf0642b840eb0841b',
+            {r'OS\.shell_open': (7959,), r'OS\.create_process': (3528,), r'OS\.kill': (6942,)})}
+    for name, record in reviewed_ui_sites.items():
+        source = ROOT / name
+        if source.exists() and hashlib.sha256(source.read_bytes()).hexdigest() == record[0]:
+            native_sites[name] = record
     for base in GD_ROOTS:
         for path in files(base, ".gd"):
             data = path.read_bytes(); text = data.decode("utf-8", "replace")

@@ -326,6 +326,8 @@ var _minilich_github_label: Label = null
 
 # Подсистема проверки и установки обновлений
 var _updater = null
+var _update_offer = null
+var _update_auto_offer_check: CheckBox = null
 var _update_badge: Button = null
 var _update_dialog: AcceptDialog = null
 var _update_check_btn: Button = null
@@ -749,6 +751,12 @@ func _ready() -> void:
 				_updater.update_error.connect(_on_updater_error)
 			if not _updater.check_completed.is_connected(_on_updater_check_completed):
 				_updater.check_completed.connect(_on_updater_check_completed)
+	if _update_offer == null:
+		_update_offer = load(String(get_script().resource_path).get_base_dir() + "/agent_update_offer.gd").new()
+		_update_offer.name = "UpdateOffer"
+		add_child(_update_offer)
+		_update_offer.review_requested.connect(_open_update_dialog)
+		_update_offer.preference_error.connect(func(): _notify(_t("update_offer_save_error"), "error"))
 	call_deferred("_check_updates_startup")
 	# Фоновое авто-обновление списка чатов при открытии панели — БЕЗ автозапуска
 	# сервера: если сервер ещё не поднят, просто ждём, пока пользователь сам

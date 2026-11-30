@@ -487,6 +487,8 @@ static func _switch_chat_draft(panel, next_chat_id: String) -> void:
 
 static func _on_server_state_changed(panel, running: bool) -> void:
 	panel._server_down = not running
+	if panel._update_offer:
+		panel._update_offer.set_server_running(running)
 	if not running and panel._current_chat_id != "":
 		panel._needs_reopen = true
 		panel._site_resend_envelope = {}

@@ -88,6 +88,7 @@ var _server_wait_timer: Timer = null
 var _server_wait_left: int = 0
 var _retry_after_server: Array = []
 var _last_server_launch_msec: int = 0
+var _server_start_deadline_msec: int = 0
 var _loc = null
 
 
@@ -336,15 +337,11 @@ func _maybe_autostart_server() -> void:
 	if _server_wait_left > 0:
 		link_status.emit(_t("srv_wait_boot"), "status")
 		return
-	if _last_server_launch_msec > 0 and Time.get_ticks_msec() - _last_server_launch_msec < 10000:
-		# Совсем недавно уже запускали exe — не плодим окна сервера.
-		# (Раньше здесь была блокировка на 60 с после любой попытки и ВЕЧНАЯ
-		# блокировка после неудачного ожидания — из-за них повторные нажатия
-		# подолгу «искали» сервер, хотя сам exe стартует быстро.)
+	if _server_start_deadline_msec > Time.get_ticks_msec() or (_last_server_launch_msec > 0 and Time.get_ticks_msec() - _last_server_launch_msec < 10000):
+		# Отмена экрана не останавливает запущенный процесс. Возвращаемся
+		# к той же попытке, не сокращая её бюджет и не запуская второй сервер.
 		link_status.emit(_t("srv_wait_boot"), "status")
-		# Недавно запущенный процесс мог уже упасть. Продолжаем ограниченный
-		# опрос, чтобы pending open/new получил replay или terminal failure.
-		_server_wait_left = max(_server_wait_left, 20)
+		_server_wait_left = maxi(1, int(ceil((_server_start_deadline_msec - Time.get_ticks_msec()) / 500.0))) if _server_start_deadline_msec > 0 else 20
 		if _server_wait_timer == null:
 			_server_wait_timer = Timer.new()
 			_server_wait_timer.wait_time = 0.5
@@ -365,6 +362,7 @@ func _maybe_autostart_server() -> void:
 	print("[agent] Поиск и запуск сервера занял %d мс" % (Time.get_ticks_msec() - t0))
 	show_loading_requested.emit(_t("srv_start"))
 	_last_server_launch_msec = Time.get_ticks_msec()
+	_server_start_deadline_msec = _last_server_launch_msec + 110000
 	link_status.emit(_t("srv_start"), "status")
 	# 220 тиков по 0.5 с = 110 с ожидания. Раньше бюджет был 40 с — на медленных
 	# машинах (антивирус сканирует распакованный onefile-exe, холодный старт
@@ -386,6 +384,7 @@ func _on_server_wait_tick() -> void:
 		if _server_wait_timer: _server_wait_timer.stop()
 		_server_start_attempted = false  # разрешаем новую попытку запуска следующим кликом
 		_last_server_launch_msec = 0
+		_server_start_deadline_msec = 0
 		hide_loading_requested.emit()
 		link_status.emit(_t("srv_fail"), "error")
 		_emit_retry_failures(_t("srv_fail"))
@@ -402,6 +401,7 @@ func _on_server_alive() -> void:
 	# списки чатов/сайтов и повторяем отложенное действие пользователя.
 	if _server_wait_left > 0:
 		_server_wait_left = 0
+		_server_start_deadline_msec = 0
 		if _server_wait_timer:
 			_server_wait_timer.stop()
 		_server_start_attempted = false

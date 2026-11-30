@@ -37,7 +37,8 @@ def test_exact_read_limits_use_one_send_and_the_same_approved_arguments(client,c
 
 
 @pytest.mark.parametrize('first,hint,write',[
-    (dict(action='seach_project',query='PRIVATE_FIXTURE'),'search_project',False),
+    # Two errors remain a model correction; one-error consent is tested separately.
+    (dict(action='searchh_porject',query='PRIVATE_FIXTURE'),'search_project',False),
     (dict(action='search_project',max_results='several',query='PRIVATE_FIXTURE'),'max_results',False),
     (dict(action='patch_file',path='res://hero.gd',search=42,replace='PRIVATE_FIXTURE'),'search',True),
     (dict(action='patch_file',path='res://hero.gd',search='PRIVATE_FIXTURE',replace='new'),'ровно один раз',True),
