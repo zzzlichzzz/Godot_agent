@@ -10,7 +10,11 @@ MAX_DEPTH=64
 
 def finite_json(raw):
     def reject(value):raise ValueError('Nonfinite JSON')
-    body=json.loads(raw,parse_constant=reject);pending=[(body,0)]
+    def unique(pairs):
+        result=dict(pairs)
+        if len(result)!=len(pairs):raise ValueError('Duplicate JSON key')
+        return result
+    body=json.loads(raw,parse_constant=reject,object_pairs_hook=unique);pending=[(body,0)]
     while pending:
         value,depth=pending.pop()
         if depth>MAX_DEPTH or isinstance(value,float) and not math.isfinite(value):raise ValueError('JSON limits')
@@ -33,7 +37,7 @@ def serve_stdio(agent,input_stream=None,output_stream=None):
                 reply=server.handle(body)
             except (ValueError,TypeError,RecursionError):reply=dict(jsonrpc='2.0',id=None,error=dict(code=-32700,message='Invalid JSON-RPC request'))
         if reply is not None:
-            target.write(json.dumps(reply,ensure_ascii=False,allow_nan=False)+'\n');target.flush()
+            target.write(json.dumps(reply,ensure_ascii=True,allow_nan=False)+'\n');target.flush()
 
 def main(argv=None):
     import argparse

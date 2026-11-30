@@ -11,6 +11,22 @@ from tests.py.transfer_t1.test_write import client, physical
 CORPUS = json.loads((Path(__file__).resolve().parents[3] /
                     'fixtures/corpus/editor/panel-protocol/representation.json').read_text('utf-8'))
 GOOD = '```agent_action\n{"action":"list_files","max_entries":1}\n```\n===DONE==='
+CONTINUED = 'Продолжим после ошибочного предложения.'
+
+
+@pytest.mark.parametrize('content', ['\ud800', 'prefix \udfff suffix'])
+def test_invalid_unicode_content_is_refused_without_killing_chat(content, api_conversation):
+    project, session, replies, sent, post = api_conversation
+    action = dict(action='create_file', path='res://unicode.txt', content=content)
+    replies.append('```agent_action\n'+json.dumps(action)+'\n```\n===DONE===')
+    before = physical(project)
+    response = post(max_turns=1)
+    assert response.status_code in (200, 422), response.json
+    assert session.ticket is session.pending is None and physical(project) == before
+    replies.append(CONTINUED)
+    continued = post(max_turns=1)
+    assert continued.status_code == 200 and continued.json['response'] == CONTINUED
+    assert physical(project) == before
 
 
 @pytest.fixture
@@ -189,3 +205,44 @@ def test_syntax_recovery_preserves_the_separately_named_body(fence, api_conversa
     assert response.status_code == 200 and response.json.get('pending_confirmation'), response.json
     assert response.json['preview']['diffs'][0]['after'] == content
     assert session.ticket is None and physical(project) == before
+
+
+@pytest.mark.parametrize('operations', [1, True, 1.5])
+def test_atomic_operations_wrong_type_cannot_crash_or_poison_chat(operations, api_conversation):
+    project, session, replies, sent, post = api_conversation
+    body = {'action':'project_command', 'command':{'type':'atomic_files', 'operations':operations}}
+    replies.append('```agent_action\n' + json.dumps(body) + '\n```\n===DONE===')
+    before = physical(project)
+    response = post(max_turns=1)
+    assert response.status_code in (200, 422), response.json
+    assert not response.json.get('read_request') and not response.json.get('pending_confirmation')
+    assert session.ticket is session.pending is None and physical(project) == before
+    replies.append(CONTINUED)
+    response = post(max_turns=1)
+    assert response.status_code == 200 and response.json['response'] == CONTINUED
+
+
+@pytest.mark.parametrize('field,value', [('raw', {'bad':True}), ('raw', [GOOD]), ('raw', 7),
+                                          ('text', {'bad':True}), ('text', [GOOD])])
+def test_nontext_reply_cannot_authorize_or_crash_the_chat(field, value, api_conversation):
+    project, session, replies, sent, post = api_conversation
+    replies.append({field:value, 'finish_reason':'stop'})
+    before = physical(project)
+    response = post(max_turns=1)
+    assert response.status_code == 200 and response.json['state'] == 'final', response.json
+    assert session.ticket is session.pending is None and physical(project) == before
+    replies.append(CONTINUED)
+    assert post(max_turns=1).json['response'] == CONTINUED
+
+
+@pytest.mark.parametrize('site', ['api', 'qwen', 'deepseek', 'aistudio', 'arena', 'kimi'])
+def test_invalid_atomic_type_is_safe_in_shared_classifier_and_judge(site, cold_tf6):
+    from types import SimpleNamespace
+    from python.substrate.llm.parsers import parser_base
+    from python.substrate.llm.parsers.panel_frame import classify, judgment_frame
+    raw = '```agent_action\n{"action":"project_command","command":{"type":"atomic_files","operations":1}}\n```\n===DONE==='
+    adapter = SimpleNamespace(accepted_frame={'source':raw, 'domTerminal':True})
+    result = classify(site, adapter, raw, raw, None, parser_base)
+    assert result[2] is None and result[3] and result[4] is False
+    judged, issue = judgment_frame(raw, lambda *_a, **_kw: None)
+    assert '"action":null' in judged and issue is None

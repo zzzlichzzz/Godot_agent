@@ -112,3 +112,40 @@ def test_detached_file_body_is_part_of_a_proposal_only_with_its_exact_boundary(c
         assert error is None and literal is not accepted
         if accepted:assert result==action
         else:assert result is None and shown==raw
+
+
+def test_browser_legacy_scoring_and_parse_errors_do_not_kill_the_chat(client,cold_tf6,monkeypatch):
+    app,cid,post=setup(client,cold_tf6,monkeypatch)
+    from python.substrate.llm.browser.backends.browser_backend import BrowserBackend
+    import parser_base
+    original=parser_base.parse_action_json
+    body='{"action":"project_command","command":{"type":"atomic_files","operations":1}}'
+    raw='```agent_action\n'+body+'\n```\n===DONE==='
+    calls=[]
+    def send(_,prompt,**kw):
+        calls.append(prompt)
+        if len(calls)>1:return dict(text='Продолжим.',action=None)
+        assert parser_base.select_best_answer_variant([('browser',raw)])[0]=='browser'
+        parser_base._strip_done_marker(raw)
+        action,error=parser_base.parse_action_json(body)
+        assert action is None and error
+        return dict(text='',action={'action':'parse_error','error':error})
+    monkeypatch.setattr(BrowserBackend,'send',send)
+    before=physical(client[1])
+    result=post('/chat',chat_id=cid,prompt='Проверь.',max_turns=1)
+    assert result.status_code==200 and result.json['state']=='final',result.json
+    assert app.extensions['godot_session'].ticket is app.extensions['godot_session'].pending is None
+    assert physical(client[1])==before and parser_base.parse_action_json is original
+    assert post('/chat',chat_id=cid,prompt='Продолжим.').json['response']=='Продолжим.'
+    assert parser_base.parse_action_json is original
+
+
+def test_parser_callback_restored_without_swallowing_transport_failure(cold_tf6):
+    from python.substrate.llm.parsers import parser_base
+    from python.substrate.llm.parsers.response_safety import guarded_parser
+    original=parser_base.parse_action_json
+    with pytest.raises(TypeError,match='transport failure'):
+        with guarded_parser(parser_base):
+            assert parser_base.parse_action_json('{"action":"list_files"}')[0]['action']=='list_files'
+            raise TypeError('transport failure')
+    assert parser_base.parse_action_json is original

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [development]
-    paths: ['.github/workflows/linux-server.yml', 'python/**', 'editor/**', 'tests/py/live/**', 'tests/py/panel_tf/**', 'tests/py/security/test_chat_boundaries.py', 'fixtures/corpus/editor/panel-protocol/**', 'tools/build_http_exe.py']
+    paths: ['.github/workflows/linux-server.yml', 'python/**', 'editor/**', 'tests/py/live/**', 'tests/py/panel_tf/**', 'tests/py/channels_t1/**', 'tests/py/security/test_chat_boundaries.py', 'tests/py/security/test_mcp_request_boundary.py', 'fixtures/corpus/editor/panel-protocol/**', 'tools/build_http_exe.py']
 permissions:
   contents: read
 jobs:
@@ -36,7 +36,7 @@ jobs:
           chromedriver --version
       - name: Build a native candidate and install the archived executable
         run: |
-          python -B -m pytest -q tests/py/panel_tf/test_exe_bootstrap.py tests/py/security/test_linux_browser_packages.py tests/py/security/test_chat_boundaries.py tests/py/panel_tf/test_chrome_autodetect.py::test_linux_driver_service_failure_offers_packages_on_the_real_chat_response tests/py/panel_tf/test_deepseek_unframed_read.py tests/py/panel_tf/test_action_spellings.py tests/py/panel_tf/test_parser_resilience.py
+          python -B -m pytest -q tests/py/panel_tf/test_exe_bootstrap.py tests/py/security/test_linux_browser_packages.py tests/py/security/test_chat_boundaries.py tests/py/security/test_mcp_request_boundary.py tests/py/channels_t1 tests/py/panel_tf/test_chrome_autodetect.py::test_linux_driver_service_failure_offers_packages_on_the_real_chat_response tests/py/panel_tf/test_deepseek_unframed_read.py tests/py/panel_tf/test_action_spellings.py tests/py/panel_tf/test_parser_resilience.py tests/py/panel_tf/test_model_command_feedback.py
           python tools/build_http_exe.py --work "$RUNNER_TEMP/candidate" --candidate
           install -Dm755 "$RUNNER_TEMP/candidate/dist/godot_agent_server" "$RUNNER_TEMP/stage/python/dist/godot_agent_server"
           tar -C "$RUNNER_TEMP/stage" -czf "$RUNNER_TEMP/godot-agent-linux-x86_64.tar.gz" python/dist/godot_agent_server

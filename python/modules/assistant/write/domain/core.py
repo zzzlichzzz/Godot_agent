@@ -21,8 +21,12 @@ def timestamp(iso):
 def validate_action(action):
     if not isinstance(action,dict) or not isinstance(action.get('action'),str):
         raise AppError('invalid_input','action должен быть объектом нативного действия')
-    if len(canonical_json(action))>MAX_ACTION:
+    body=canonical_json(action)
+    if len(body)>MAX_ACTION:
         raise AppError('invalid_input','действие превышает лимит')
+    try:body.encode('utf-8')
+    except UnicodeEncodeError:
+        raise AppError('invalid_input','действие содержит текст, который нельзя представить в UTF-8') from None
     validate_targets(action)
     return dict(action)
 

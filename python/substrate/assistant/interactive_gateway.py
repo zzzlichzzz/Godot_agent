@@ -231,7 +231,8 @@ class InteractiveGateway(ChatGateway):
             remember(response)
             return response
         try:
-            with contextlib.redirect_stdout(log):
+            from python.substrate.llm.parsers.response_safety import guarded_parser
+            with contextlib.redirect_stdout(log), guarded_parser(parser_base):
                 result=send_browser(prompt)
             result_text=str(result.get('text',''))
             action=result.get('action');parse_error=(action or {}).get('error') if isinstance(action,dict) and action.get('action')=='parse_error' else None

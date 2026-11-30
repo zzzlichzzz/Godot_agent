@@ -48,3 +48,24 @@ def test_report_path_cannot_hide_windows_ads():
     from python.kernel.errors import AppError
     with pytest.raises(AppError):
         core.compile_plan([dict(path='res://safe.txt:stream',before_bytes=None,after_bytes=b'synthetic')],{}, {},'p1')
+
+@pytest.mark.parametrize('action',[
+    dict(action='create_file',path='res://a.txt',content='\ud800'),
+    dict(action='create_file',path='res://a.txt',content='prefix \udfff suffix'),
+    dict(action='create_file',path='res://\ud800.txt',content='text'),
+    dict(action='transaction',operations=[dict(action='create_file',path='res://a.txt',content='\ud800')]),
+    {'action':'create_file','path':'res://a.txt','content':'text','\ud800':'invalid key'},
+])
+def test_invalid_unicode_is_refused_before_native_preparation(action):
+    from python.modules.assistant.write.domain import core
+    from python.kernel.errors import AppError
+    with pytest.raises(AppError,match='UTF-8') as error:
+        core.validate_action(action)
+    assert error.value.kind=='invalid_input'
+
+def test_valid_unicode_and_literal_escape_text_are_not_normalized():
+    from python.modules.assistant.write.domain import core
+    content='Русский \U0001f600 e\u0301\r\nLiteral: \\ud800\n'
+    action=dict(action='create_file',path='res://a.txt',content=content)
+    assert core.validate_action(action)==action
+    assert action['content']==content

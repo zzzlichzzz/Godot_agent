@@ -5,6 +5,7 @@
 """
 
 import json
+import math
 
 PROTOCOL_VERSION = "2024-11-05"
 PARSE_ERROR = -32700
@@ -30,14 +31,23 @@ class McpServer:
 
     def handle(self, request):
         """JSON-RPC запрос → ответ; уведомления дают None (ответа нет)."""
-        if not isinstance(request, dict):
-            return error(None, INVALID_REQUEST, "запрос должен быть объектом")
+        if not isinstance(request, dict) or request.get('jsonrpc') != '2.0':
+            return error(None, INVALID_REQUEST, "ожидался объект JSON-RPC 2.0")
         request_id = request.get("id")
         method = request.get("method")
+        valid_id = type(request_id) in (str, int) or (type(request_id) is float and
+                   math.isfinite(request_id) and request_id.is_integer())
+        if 'id' in request and not valid_id:
+            return error(None, INVALID_REQUEST, "неверный id запроса")
         if not isinstance(method, str):
             return error(request_id, INVALID_REQUEST, "нет поля method")
-        if method.startswith("notifications/"):
+        if 'id' not in request:
+            # Notifications carry no response or authority to invoke tools.
             return None
+        if 'params' in request and not isinstance(request['params'], dict):
+            return error(request_id, INVALID_PARAMS, "params должен быть объектом")
+        if method == "ping":
+            return answer(request_id, {})
         if method == "initialize":
             return answer(request_id, {
                 "protocolVersion": PROTOCOL_VERSION,
@@ -52,9 +62,12 @@ class McpServer:
         return error(request_id, METHOD_NOT_FOUND, "метод не поддержан: %r" % method)
 
     def _call(self, request_id, params):
-        if not isinstance(params, dict) or not isinstance(params.get("name"), str):
+        if not isinstance(params, dict) or not isinstance(params.get("name"), str) or not params['name']:
             return error(request_id, INVALID_PARAMS, "нужен params.name")
-        answer_payload = self._agent.call(params["name"], params.get("arguments") or {})
+        arguments = params.get('arguments', {})
+        if not isinstance(arguments, dict):
+            return error(request_id, INVALID_PARAMS, "arguments должен быть объектом")
+        answer_payload = self._agent.call(params["name"], arguments)
         return answer(request_id, {
             "content": [{"type": "text",
                          "text": json.dumps(answer_payload, ensure_ascii=False)}],

@@ -47,7 +47,9 @@ def test_unknown_or_executor_action_never_grants_write(client,action):
 def test_incomplete_reply_repaired_until_limit_without_write(client):
     agent,gateway,project=with_packets(client,[packet(text='Без конца.',done=False)]*2);before=physical(project)
     answer=agent.call('assistant_turn',dict(text='Ответь.',max_turns=2))
-    assert not answer['ok'] and answer['kind']=='unavailable' and len(gateway.sent)==2 and physical(project)==before
+    assert answer['ok'] and answer['result']['state']=='final',answer
+    assert answer['result']['action'] is None and answer['result']['plan'] is None
+    assert answer['result']['turns_used']==2 and len(gateway.sent)==2 and physical(project)==before
 
 
 @pytest.mark.parametrize('tool',['chat','assistant_turn'])

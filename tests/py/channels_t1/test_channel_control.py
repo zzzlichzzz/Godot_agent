@@ -13,14 +13,14 @@ def test_oversized_numeric_host_port_is_denied_without_integer_conversion_failur
 
 def test_stop_remains_available_during_a_blocked_chat_turn(http_client):
     _,_,root,state,headers=http_client;before=physical(root)
-    entered=threading.Event();release=threading.Event();stopped=threading.Event();done=threading.Event();results={}
+    entered=threading.Event();release=threading.Event();stopped=threading.Event();done=threading.Event();cleared=threading.Event();results={}
     class BlockedAgent:
         def call(self,name,args):
-            assert name=='assistant_turn';entered.set();assert release.wait(10)
+            assert name=='assistant_turn' and cleared.is_set();entered.set();assert release.wait(10)
             return dict(ok=True,result=dict(state='answered',text='done',plan=None))
     app=create_app(root,state,agent=BlockedAgent(),native_routes=True)
     def stop():stopped.set();return True
-    app.extensions['godot_session'].gateway=SimpleNamespace(stop=stop)
+    app.extensions['godot_session'].gateway=SimpleNamespace(stop=stop,clear_read_batch=cleared.set)
     def chat():results['chat']=app.test_client().post('/chat',json=dict(text='wait'),headers=headers)
     def cancel():
         try:results['stop']=app.test_client().post('/chat/stop',json={},headers=headers)

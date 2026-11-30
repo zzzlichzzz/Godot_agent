@@ -4,6 +4,7 @@ import re
 
 from .panel_action_shape import attached_refs, bad_shape, valid_names
 from .action_spellings import SPELLINGS, canonical_body, normalize, unique
+from .response_safety import parse_action
 
 
 _FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)$')
@@ -81,9 +82,10 @@ def judgment_frame(raw, file_issue=None):
     if block and block[1] and file_issue:
         # Check the same resolved refs/aliases as the native judge. Ranking must
         # be total for each branch; selection still returns the original text.
-        from .parser_base import parse_action_json, split_net_text_and_action
-        _,body=split_net_text_and_action(raw)
-        action,error=parse_action_json(body) if body else (None,None)
+        from . import parser_base
+        _,body=parser_base.split_net_text_and_action(raw)
+        action,error=parse_action(parser_base,body) if body else (None,None)
+        if error: return _REJECTED, None
         if not error and action is not None:
             if not valid_names(action):
                 # A truncated name that native recovery turns into empty text
@@ -153,7 +155,7 @@ def classify(site, adapter, raw, text, action, parser):
             # extractor supplies a separate actionRaw for a real labelled block.
             return original, original, None, None, True
         if bad_shape(body): return raw, raw[:start].rstrip(), {}, None, False
-        actual, invalid = parser.parse_action_json(body) if body is not None else (None, 'incomplete action')
+        actual, invalid = parse_action(parser, body) if body is not None else (None, 'incomplete action')
         if raw != original and not invalid and not error:
             # The old extractor can return no action, the original object or the
             # already judged canonical one. Never replace a different selection.
@@ -174,8 +176,8 @@ def classify(site, adapter, raw, text, action, parser):
             except (ValueError, RecursionError): return raw, text, None, 'invalid or conflicting action fields', False
             if bad_shape(body): return raw, text, {}, None, False
             if body != source and not error:
-                actual, invalid = parser.parse_action_json(body)
-                if invalid or (action is not None and action != actual and action != parser.parse_action_json(source)[0]):
+                actual, invalid = parse_action(parser, body)
+                if invalid or (action is not None and action != actual and action != parse_action(parser, source)[0]):
                     return raw, text, None, 'action differs from terminal block', False
                 action = actual
             return raw, text, action, error, False
@@ -197,4 +199,4 @@ def _equivalent(action, original, parser):
     # intermediate object cannot prove equivalence to the canonical proposal.
     try: _, block = _terminal(original, canonicalize=False)
     except (ValueError, RecursionError): return False
-    return bool(block and block[1] and parser.parse_action_json(block[1]) == (action, None))
+    return bool(block and block[1] and parse_action(parser, block[1]) == (action, None))

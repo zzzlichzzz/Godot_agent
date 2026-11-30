@@ -82,15 +82,10 @@ class ChatGateway:
                                                              provider=pid, model=pinned_model)
                     fixed = system_text if system_text is not None else self.system_prompt()
                     backend = ApiBackend(self._record, str(self.storage_base), system_text_provider=lambda: fixed)
-                    reply = backend.send(prompt)
-                    raw = reply.get('raw') or ''
-                    candidate = raw or reply.get('text') or ''
-                    best = parser_base.select_best_answer_variant([('api', candidate[:max_chars])])
-                    text, action_raw = parser_base.split_net_text_and_action(best[1])
-                    action, error = parser_base.parse_action_json(action_raw) if action_raw else (None, None)
-                    value = dict(text=text, raw=raw[:max_chars], action=action,
-                                 done=parser_base.DONE_MARKER in raw,
-                                 finish_reason=reply.get('finish_reason') or '', parse_error=error or '')
+                    from python.substrate.llm.parsers.response_safety import api_reply, guarded_parser
+                    with guarded_parser(parser_base):
+                        reply = backend.send(prompt)
+                        value = api_reply(parser_base, reply, max_chars)
                     return self._redact(value, api_keys.redact)
             finally:
                 try:
