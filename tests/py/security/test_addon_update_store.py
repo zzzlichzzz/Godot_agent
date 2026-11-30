@@ -1,0 +1,144 @@
+"""Independent updater contract using isolated physical deployments only."""
+import copy
+import hashlib
+import io
+import json
+from pathlib import Path
+import zipfile
+
+import pytest
+
+from python.modules.deployment.updates import app
+from python.formats import addon_release as domain
+from python.substrate.deployment.update_store import UpdateStore
+
+
+@pytest.fixture
+def deployment(tmp_path):
+    project = tmp_path / 'game'
+    addon = project / 'addons' / 'Renamed agent'
+    addon.mkdir(parents=True)
+    (project / 'project.godot').write_text('[application]\nconfig/name="update test"\n')
+    (addon / 'plugin.cfg').write_text('[plugin]\nversion="0.1.0"\nscript="editor/native/agent_entry.gd"\n')
+    (addon / 'README.md').write_bytes(b'old\r\n')
+    (addon / 'user-custom.txt').write_bytes(b'keep me')
+    job = tmp_path / 'external-state' / 'job'
+    files = {'plugin.cfg': b'[plugin]\nversion="0.8.0"\nscript="editor/native/agent_entry.gd"\n',
+             'plugin.gd': b'@tool\nextends EditorPlugin\n',
+             'editor/native/agent_entry.gd': b'@tool\nextends EditorPlugin\n',
+             'python/channels/mcp/stdio.py': b'# stdio\n', 'requirements-mcp.txt': b'# bundled\n',
+             'python/dist/godot_agent_server.exe': b'MZtest', 'README.md': b'new\r\n'}
+    manifest = {'schema': 1, 'version': '0.8.0', 'platform': 'windows-x86_64', 'files': [
+        {'path': k, 'size': len(v), 'sha256': hashlib.sha256(v).hexdigest(), 'mode': 0o644} for k, v in files.items()]}
+
+    def bundle(change=None, extra=None):
+        data = copy.deepcopy(manifest)
+        if change:
+            change(data)
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, 'w') as archive:
+            archive.writestr('release.json', json.dumps(data))
+            for name, content in files.items():
+                archive.writestr(domain.PREFIX + name, content)
+            if extra:
+                archive.writestr(*extra)
+        path = tmp_path / 'release.zip'
+        path.write_bytes(stream.getvalue())
+        return path, hashlib.sha256(stream.getvalue()).hexdigest()
+
+    return addon, UpdateStore(addon, job, domain), bundle
+
+
+def tree(root):
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob('*') if p.is_file()}
+
+
+def prepared(deployment):
+    addon, store, bundle = deployment
+    archive, sha = bundle()
+    result = app.prepare(store, archive, sha, 'windows-x86_64')
+    return addon, store, result['digest']
+
+
+def test_preview_approval_replay_rollback_and_preservation(deployment):
+    addon, store, bundle = deployment
+    before = tree(addon)
+    addon, store, digest = prepared(deployment)
+    assert tree(addon) == before
+    for approval in (False, 'true', 1):
+        with pytest.raises(ValueError):
+            app.apply(store, digest, approval)
+    with pytest.raises(ValueError):
+        app.apply(store, '0' * 64, True)
+    assert tree(addon) == before and store.load('journal.json') is None
+    assert app.apply(store, digest, True)['ok']
+    assert (addon / 'README.md').read_bytes() == b'new\r\n'
+    assert (addon / 'user-custom.txt').read_bytes() == b'keep me'
+    with pytest.raises(ValueError):
+        app.apply(store, digest, True)
+    assert app.rollback(store, digest, True)['ok'] and tree(addon) == before
+
+
+@pytest.mark.parametrize('name', ['../outside', 'editor/../../outside', 'editor\\outside',
+                                  'editor/CON.txt', 'editor/thing. ', '/absolute', '.git/config'])
+def test_unsafe_paths(name):
+    with pytest.raises(ValueError):
+        domain.relative(name)
+
+
+@pytest.mark.parametrize('extra', [('../outside.txt', b'no'), ('unlisted.txt', b'no'),
+                                  (domain.PREFIX + 'editor/../outside.txt', b'no')])
+def test_entire_archive_rejected_before_deployment_write(deployment, extra):
+    addon, store, bundle = deployment
+    before = tree(addon)
+    archive, sha = bundle(extra=extra)
+    with pytest.raises(ValueError):
+        app.prepare(store, archive, sha, 'windows-x86_64')
+    assert tree(addon) == before
+
+
+def test_stale_project_and_foreign_rollback_refused(deployment):
+    addon, store, digest = prepared(deployment)
+    (addon / 'README.md').write_bytes(b'foreign')
+    before = tree(addon)
+    with pytest.raises(ValueError):
+        app.apply(store, digest, True)
+    assert tree(addon) == before
+
+
+def test_failure_after_first_effect_compensates(deployment, monkeypatch):
+    addon, store, bundle = deployment
+    before = tree(addon)
+    addon, store, digest = prepared(deployment)
+    replace, count = store.replace, []
+
+    def fail(name):
+        count.append(name)
+        if len(count) == 2:
+            raise OSError('injected failure')
+        assert store.load('journal.json')['pending'] == name
+        replace(name)
+
+    monkeypatch.setattr(store, 'replace', fail)
+    with pytest.raises(OSError):
+        app.apply(store, digest, True)
+    assert tree(addon) == before and store.load('journal.json')['state'] == 'rolled_back'
+
+
+def test_foreign_change_not_overwritten_by_rollback(deployment):
+    addon, store, digest = prepared(deployment)
+    app.apply(store, digest, True)
+    (addon / 'README.md').write_bytes(b'foreign after update')
+    before = tree(addon)
+    with pytest.raises(ValueError, match='conflict'):
+        app.rollback(store, digest, True)
+    assert tree(addon) == before
+
+
+def test_tampered_stage_refused(deployment):
+    addon, store, digest = prepared(deployment)
+    before = tree(addon)
+    store.path('README.md', 'stage').write_bytes(b'tampered')
+    with pytest.raises(ValueError):
+        app.apply(store, digest, True)
+    assert tree(addon) == before

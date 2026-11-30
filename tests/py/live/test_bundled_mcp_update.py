@@ -1,0 +1,60 @@
+"""Actual frozen entry paths, outside the working project and without network."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+
+import pytest
+
+from tests.py.security.test_addon_update_store import deployment, prepared, tree
+
+
+@pytest.fixture
+def executable(tmp_path):
+    source = Path(os.environ.get('GODOT_AGENT_TEST_SERVER_EXE', ''))
+    if not source.is_file():
+        pytest.skip('Set GODOT_AGENT_TEST_SERVER_EXE to a verified packaged candidate')
+    target = tmp_path / ('installed-helper.exe' if os.name == 'nt' else 'installed-helper')
+    shutil.copy2(source, target)
+    if os.name != 'nt':
+        target.chmod(0o700)
+    return target
+
+
+def test_bundled_update_applies_and_rolls_back_without_running_archive(executable, deployment):
+    addon, store, _ = deployment
+    before = tree(addon)
+    _, store, digest = prepared(deployment)
+    for operation in ('apply', 'rollback'):
+        command = [str(executable), '--agent-update', operation, '--addon', str(addon),
+                   '--job', str(store.job), '--digest', digest, '--approved']
+        process = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', timeout=90)
+        assert process.returncode == 0, (process.stdout, process.stderr)
+        result = json.loads((store.job / 'result.json').read_text(encoding='utf-8'))
+        assert result['ok']
+        assert (addon / 'README.md').read_bytes() == (b'new\r\n' if operation == 'apply' else b'old\r\n')
+    assert tree(addon) == before
+
+
+def test_bundled_mcp_starts_and_only_previews(executable, tmp_path):
+    project, state = tmp_path / 'mcp game', tmp_path / 'external-mcp-state'
+    project.mkdir()
+    (project / 'project.godot').write_text('[application]\nconfig/name="MCP packaged"\n', encoding='utf-8')
+    before = tree(project)
+    messages = [
+        {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2024-11-05'}},
+        {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'},
+        {'jsonrpc': '2.0', 'id': 3, 'method': 'tools/call', 'params': {'name': 'assistant_plan', 'arguments': {
+            'action': {'action': 'create_file', 'path': 'res://new.txt', 'content': 'preview only'}}}},
+    ]
+    process = subprocess.run([str(executable), '--mcp', '--project', str(project), '--state', str(state)],
+                             input=''.join(json.dumps(m) + '\n' for m in messages), capture_output=True,
+                             text=True, encoding='utf-8', timeout=120)
+    assert process.returncode == 0, process.stderr
+    replies = [json.loads(line) for line in process.stdout.splitlines() if line.strip()]
+    assert [r['id'] for r in replies] == [1, 2, 3]
+    assert replies[1]['result']['tools']
+    preview = json.loads(replies[2]['result']['content'][0]['text'])
+    assert preview['ok'] and preview['result']['diffs'][0]['after'] == 'preview only'
+    assert tree(project) == before

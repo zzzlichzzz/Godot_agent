@@ -85,6 +85,10 @@ def check_network_imports():
     for path in files(PY, ".py"):
         if NET_ALLOWED in path.parents:
             continue
+        # ADR-0104: one reviewed fixed-origin HTTPS release adapter, not a directory exemption.
+        if (rel(path) == 'python/substrate/deployment/releases.py'
+                and hashlib.sha256(path.read_bytes()).hexdigest() == '09e3a166fe03b5902ea87cca7f9c7bde886e5c0bf6b1628ce399b023fe9ca721'):
+            continue
         text = path.read_bytes().decode("utf-8", "replace")
         bridge = BRIDGE_CLIENT in path.parents
         for module in NET_MODULES:
@@ -320,7 +324,14 @@ def check_gdscript():
         'editor/native/agent_server_link.gd': ('495604c08758890f72eb27280fdc3abbac011fbacafb10724aedd0f193b12281',
             {r'OS\.shell_open': (23408,), r'OS\.create_process': (29841,)}),
         'editor/native/agent_updater.gd': ('0ced1dbd685551413afb857da22077f4ee64022396d25d833f0f5ea917400e7a',
-            {r'OS\.execute': (18236,19214), r'OS\.shell_open': (19989,), r'OS\.create_process': (19674,)})}
+             {r'OS\.execute': (18236,19214), r'OS\.shell_open': (19989,), r'OS\.create_process': (19674,)})}
+    # Preserve the historical record above. ADR-0104 replaces its unsafe installer
+    # with a copied installed helper, fixed argv and cancellation of only that child.
+    updated = ROOT / 'editor/native/agent_updater.gd'
+    if updated.exists() and hashlib.sha256(updated.read_bytes()).hexdigest() == '2ce98fbc2910fd940841028ef3846dfa306cdb7c7bd3f37a951aee3bbe2a0bd0':
+        native_sites['editor/native/agent_updater.gd'] = (
+            '2ce98fbc2910fd940841028ef3846dfa306cdb7c7bd3f37a951aee3bbe2a0bd0',
+            {r'OS\.shell_open': (7910,), r'OS\.create_process': (3479,), r'OS\.kill': (6893,)})
     for base in GD_ROOTS:
         for path in files(base, ".gd"):
             data = path.read_bytes(); text = data.decode("utf-8", "replace")

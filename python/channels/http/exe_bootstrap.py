@@ -28,6 +28,12 @@ def main(argv=None):
                 if 'LD_LIBRARY_PATH_ORIG' in os.environ:os.environ['LD_LIBRARY_PATH']=os.environ['LD_LIBRARY_PATH_ORIG']
                 else:os.environ.pop('LD_LIBRARY_PATH',None)
         args=list(sys.argv[1:] if argv is None else argv)
+        if args[:1] == ['--agent-update']:
+            from python.runtime.update_commands import main as update_main
+            return update_main(args[1:])
+        if args[:1] == ['--mcp']:
+            from python.channels.mcp.stdio import main as mcp_main
+            return mcp_main(args[1:])
         if args == ['--check-browser-deps'] and sys.platform == 'linux':
             from python.runtime.chrome_paths import check_browser_packages
             return check_browser_packages()

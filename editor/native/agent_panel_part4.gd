@@ -209,7 +209,7 @@ static func _open_update_dialog(panel, info: Dictionary) -> void:
 		panel._update_dialog = AcceptDialog.new()
 		panel._update_dialog.exclusive = false
 		panel._update_dialog.name = "UpdateDialog"
-		panel._update_dialog.custom_minimum_size = Vector2(460, 340)
+		panel._update_dialog.min_size = Vector2i(460, 340)
 		var wrap := PanelContainer.new()
 		if T:
 			wrap.add_theme_stylebox_override("panel", T.panel_style("agent"))

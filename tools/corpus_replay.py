@@ -101,6 +101,11 @@ def corpus_routes(compare):
     def decorate(ordinary):
         @wraps(ordinary)
         def run(agent_cache, folder, only=None):
+            manifest = Path(folder) / 'manifest.json'
+            declared = json.loads(manifest.read_text(encoding='utf-8')) if manifest.is_file() else None
+            if isinstance(declared, dict) and declared.get('module') == 'deployment.updates':
+                from tools.addon_release_replay import replay
+                return replay(folder)
             if http_manifest(folder):
                 if only and "http" not in only:
                     return 0, 0, []
