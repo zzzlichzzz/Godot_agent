@@ -57,3 +57,32 @@ def test_mask_redact_protect_reply_action_and_log(tmp_path,monkeypatch,caplog):
     assert token not in json.dumps(result) and token not in caplog.text
     assert token not in os.environ[api_keys.ENV_CONFIG_DIR]
     assert list(project.rglob('*'))==[]
+
+
+@pytest.mark.parametrize('container', ['list', 'dict', 'mixed'])
+def test_deep_reply_redaction_preserves_shape_without_recursing(container):
+    from python.substrate.assistant.chat_gateway import ChatGateway
+    secret = 'synthetic-deep-secret-46812'
+    original = secret
+    steps = []
+    for level in range(1200):
+        key = 'value' if container == 'dict' or (container == 'mixed' and level % 2) else 0
+        original = {'value': original} if key == 'value' else [original]
+        steps.append(key)
+    payload = {'text': secret, 'action': original, 'values': [1, None, True]}
+    seen = []
+
+    def redact(text):
+        seen.append(text)
+        return text.replace(secret, '[REDACTED]')
+
+    result = ChatGateway._redact(payload, redact)
+    assert list(result) == list(payload) and result['text'] == '[REDACTED]'
+    assert result['values'] == [1, None, True] and payload['text'] == secret
+    current, source = result['action'], original
+    for key in reversed(steps):
+        assert type(current) is type(source) and len(current) == len(source) == 1
+        assert current is not source
+        current, source = current[key], source[key]
+    assert current == '[REDACTED]' and source == secret
+    assert seen == [secret, secret]

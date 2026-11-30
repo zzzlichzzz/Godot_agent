@@ -105,10 +105,21 @@ class ChatGateway:
 
     @staticmethod
     def _redact(value, redact):
-        if isinstance(value, str):
-            return redact(value)
-        if isinstance(value, dict):
-            return {key: ChatGateway._redact(item, redact) for key, item in value.items()}
-        if isinstance(value, list):
-            return [ChatGateway._redact(item, redact) for item in value]
-        return value
+        """Preserve model JSON without a call frame per nesting level."""
+        result = [None]
+        pending = [(result, 0, value)]
+        while pending:
+            parent, key, item = pending.pop()
+            if isinstance(item, str):
+                parent[key] = redact(item)
+            elif isinstance(item, dict):
+                clean = {}
+                parent[key] = clean
+                pending.extend((clean, name, child) for name, child in reversed(tuple(item.items())))
+            elif isinstance(item, list):
+                clean = [None] * len(item)
+                parent[key] = clean
+                pending.extend((clean, index, item[index]) for index in range(len(item) - 1, -1, -1))
+            else:
+                parent[key] = item
+        return result[0]
