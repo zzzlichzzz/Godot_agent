@@ -118,6 +118,22 @@ def legacy_targets(gate, module_id):
 
 MODULE_IDS = sorted(p.parent.parent.name+'.'+p.parent.name
                     for p in (ROOT/'python/modules').glob('*/*/module.py'))
+# The exact 46-module catalogue at the last selector change, 42edc0700d74d2ffec4eae05396bd6e38abe5266.
+# Preserve every historical owner; new owners must not invalidate the historical comparison.
+BASELINE_MODULE_IDS = frozenset('''
+assistant.chat assistant.history assistant.judge assistant.model_choice assistant.routing assistant.write
+code_intel.function_card code_intel.functions code_intel.usages
+context.ask context.editor_context context.gather context.runtime_snapshot
+editing.file_refactor editing.paths_preview editing.resource_ops editing.rollback editing.scene_ops
+editing.split_gd editing.split_py editing.symbol_rename editing.write_apply editing.write_preview
+engine_kb.api_cache_refresh engine_kb.class_api engine_kb.engine_info
+project_ops.architecture project_ops.settings_get project_ops.settings_set
+project_text.read project_text.search project_text.tree
+scene_model.connections scene_model.node_delete scene_model.node_info scene_model.node_rename
+scene_model.node_reparent scene_model.scene_deps scene_model.tree
+verification.action_judge verification.api_check verification.check verification.gd_lint
+verification.headless verification.runtime_checks verification.tscn_lint
+'''.split())
 REMOVED = {
     'engine_kb.class_api': ('test_api_check.py',),
     'scene_model.node_info': ('test_node_delete_preview.py', 'test_node_rename_preview.py',
@@ -126,10 +142,26 @@ REMOVED = {
 }
 
 
+def assert_historical_catalogue(module_ids):
+    assert len(BASELINE_MODULE_IDS) == 46
+    assert BASELINE_MODULE_IDS <= set(module_ids)
+
+
+def test_every_historical_module_is_still_present():
+    assert_historical_catalogue(MODULE_IDS)
+
+
+def test_new_feature_does_not_invalidate_historical_catalogue():
+    assert_historical_catalogue(BASELINE_MODULE_IDS | {'sample.new_feature'})
+
+
+def test_historical_owner_cannot_disappear():
+    with pytest.raises(AssertionError):
+        assert_historical_catalogue(BASELINE_MODULE_IDS - {'assistant.write'})
+
+
 @pytest.mark.parametrize('module_id', MODULE_IDS)
-def test_only_three_of_44_target_lists_change_without_reordering(gate, monkeypatch, module_id):
-    assert len(MODULE_IDS) == 46
-    assert 'assistant.write' in MODULE_IDS
+def test_only_three_legacy_target_lists_change_without_reordering(gate, monkeypatch, module_id):
     before = legacy_targets(gate, module_id)
     paths, _ = targets(gate, monkeypatch, module_id, gate.module_dir(module_id))
     removed = {ROOT/'tests/py/integration'/name for name in REMOVED.get(module_id, ())}

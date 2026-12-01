@@ -1,0 +1,156 @@
+"""Profile scope must not silently turn strict acceptance into a smoke test."""
+
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def load_gate():
+    spec = importlib.util.spec_from_file_location('verification_gate', ROOT / 'tools/verify.py')
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    return gate
+
+
+@pytest.fixture
+def prepared(monkeypatch):
+    gate = load_gate()
+    calls = []
+    monkeypatch.setattr(gate, 'source_identity', lambda: {'commit': 'same', 'source_sha256': 'same'})
+    monkeypatch.setattr(gate, 'native_binary_identity', lambda: 'same-binary')
+    monkeypatch.setattr(gate, 'live_environment', lambda: ('ok', 'native fixture'))
+    monkeypatch.setattr(gate.selfcheck, 'run_check', lambda *a: ('ok', 'static fixture'))
+    modules = [SimpleNamespace(spec=SimpleNamespace(id=name)) for name in ('area.first', 'area.second')]
+    monkeypatch.setattr(gate.selfcheck, '_catalogue', lambda: (modules, []))
+
+    def module_check(name, *_):
+        calls.append(('module', name))
+        return 'ok', name
+
+    def unit_check(name, *_):
+        calls.append(('unit', name))
+        return 'ok', name
+
+    def corpus_check(name):
+        calls.append(('corpus', name))
+        return 'ok', name
+
+    def suite(targets, extra=(), **kwargs):
+        calls.append(('pytest', list(targets), list(extra)))
+        return 'ok', 'tests fixture'
+
+    monkeypatch.setattr(gate.selfcheck, 'check_module', module_check)
+    monkeypatch.setattr(gate.selfcheck, 'check_unit', unit_check)
+    monkeypatch.setattr(gate.selfcheck, 'check_corpus', corpus_check)
+    monkeypatch.setattr(gate.run_tests, 'run_suite', suite)
+    return gate, calls
+
+
+@pytest.mark.parametrize('argv', [
+    ['quick'], ['quick', '--test', 'tests/py/tools', '--phase', 'offline'],
+    ['full', '--module', 'area.first'], ['release', '--test', 'tests/py/tools'],
+])
+def test_partial_or_unspecified_acceptance_is_rejected(argv):
+    gate = load_gate()
+    with pytest.raises(ValueError):
+        gate.validate(gate.parser().parse_args(argv))
+
+
+def test_quick_only_runs_selected_owners_and_regressions(prepared, monkeypatch):
+    gate, calls = prepared
+    monkeypatch.setattr(gate.selfcheck, '_catalogue', lambda: pytest.fail('whole-project discovery'))
+    result = gate.execute_profile(gate.parser().parse_args([
+        'quick', '--module', 'area.first', '--test', 'selected/test_case.py']))
+    assert result['status'] == 'ok' and not result['native_complete']
+    assert calls == [('module', 'area.first'), ('unit', 'area.first'),
+                     ('corpus', 'area.first'), ('pytest', ['selected/test_case.py'], [])]
+    assert [c['name'] for c in result['checks'][:4]] == ['layers', 'limits', 'contract', 'security']
+
+
+@pytest.mark.parametrize('profile', ['full', 'release'])
+def test_strict_profiles_cover_every_owner_and_both_test_phases(prepared, profile):
+    gate, calls = prepared
+    result = gate.execute_profile(gate.parser().parse_args([profile]))
+    assert result['status'] == 'ok' and result['native_complete']
+    for name in ('area.first', 'area.second'):
+        assert ('module', name) in calls and ('corpus', name) in calls
+    suites = [c for c in calls if c[0] == 'pytest']
+    assert suites[0][1] == ['python/modules', 'tests/py']
+    assert '--ignore=tests/py/live' in suites[0][2]
+    assert suites[1][1] == ['tests/py/live']
+    assert not any(c[0] == 'unit' for c in calls)  # Already included in the complete suite.
+
+
+def test_offline_phase_is_never_complete_acceptance(prepared):
+    gate, calls = prepared
+    report = gate.execute_profile(gate.parser().parse_args(['full', '--phase', 'offline']))
+    assert report['status'] == 'ok' and not report['native_complete']
+    assert not any(c[0] == 'pytest' and c[1] == ['tests/py/live'] for c in calls)
+
+
+@pytest.mark.parametrize('status', ['fail', 'needs_live', 'not_implemented'])
+def test_any_incomplete_check_blocks_strict_result(prepared, monkeypatch, status):
+    gate, _ = prepared
+    monkeypatch.setattr(gate.run_tests, 'run_suite', lambda *a, **kw: (status, 'blocked'))
+    result = gate.execute_profile(gate.parser().parse_args(['full']))
+    assert result['status'] == 'fail' and not result['native_complete']
+
+
+@pytest.mark.parametrize('identity', ['source_identity', 'native_binary_identity'])
+def test_changing_sources_or_binary_invalidates_result(prepared, monkeypatch, identity):
+    gate, _ = prepared
+    values = iter(['before', 'after'])
+    monkeypatch.setattr(gate, identity, lambda: next(values))
+    report = gate.execute_profile(gate.parser().parse_args(['full']))
+    assert report['status'] == 'fail' and not report['native_complete']
+
+
+def test_missing_native_environment_does_not_run_live_tests(prepared, monkeypatch):
+    gate, calls = prepared
+    monkeypatch.setattr(gate, 'live_environment', lambda: ('needs_live', 'missing native tool'))
+    report = gate.execute_profile(gate.parser().parse_args(['release', '--phase', 'live']))
+    assert report['status'] == 'fail' and not calls
+
+
+def test_missing_env_vars_are_not_treated_as_files(monkeypatch):
+    gate = load_gate()
+    for key in ('GODOT_AGENT_GODOT_BIN', 'GODOT_AGENT_TEST_SERVER_EXE',
+                'GODOT_AGENT_CHROME_PATH', 'GODOT_AGENT_CHROMEDRIVER_PATH'):
+        monkeypatch.delenv(key, raising=False)
+    assert gate.live_environment()[0] == 'needs_live'
+
+
+def test_platform_exceptions_are_narrow_and_complementary():
+    gate = load_gate()
+    windows = gate.platform_exclusions('win32')
+    linux = gate.platform_exclusions('linux')
+    assert windows == ['--ignore=' + p for p in gate.LINUX_FILES]
+    assert all(case not in ' '.join(windows) for case in gate.WINDOWS_CASES)
+    assert all('--deselect=' + case in linux for case in gate.WINDOWS_CASES)
+    assert not any('--ignore=' + p in linux for p in gate.LINUX_FILES)
+    with pytest.raises(ValueError):
+        gate.platform_exclusions('darwin')
+
+
+def test_failed_discovery_blocks_even_when_loaded_modules_pass(prepared, monkeypatch):
+    gate, _ = prepared
+    monkeypatch.setattr(gate.selfcheck, '_catalogue', lambda: ([], [{'module': 'broken'}]))
+    report = gate.execute_profile(gate.parser().parse_args(['full', '--phase', 'offline']))
+    assert report['status'] == 'fail'
+
+
+def test_workflow_routes_do_not_build_linux_on_ordinary_push():
+    text = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    linux = (ROOT / '.github/workflows/linux-server.yml').read_text(encoding='utf-8')
+    assert '  push:' not in linux
+    assert '  workflow_call:' in linux and '  workflow_dispatch:' in linux
+    assert "if: github.event_name == 'push'" in text
+    assert text.count("if: github.event_name != 'push'") == 2
+    assert 'needs: [full-linux, full-windows]' in text
+    assert 'contents: read' in text and 'contents: write' not in text
+    assert 'tools/verify.py' in text and 'tools/verify.py' in linux
+    assert '==18' in linux and '==1' in linux and 'mint_browser_packages.sh' in linux

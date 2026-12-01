@@ -2,11 +2,14 @@
 # Использование: python tools/run_tests.py [цели...] [--json]
 # Зачем обёртка: сам pytest JSON-вердикта не печатает, а selfcheck без вердикта
 # считает проверку невыполненной. Здесь к его выводу добавляется последняя
-# строка {"status": "ok" | "fail" | "not_implemented", "detail": "..."}.
+# строка с вердиктом; skip/xfail и пустой JUnit не дают успешный результат.
 
 import json
+import os
 import subprocess
 import sys
+import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,26 +21,57 @@ def verdict(status, detail):
     return 0 if status == "ok" else 1
 
 
+def junit_verdict(path, returncode):
+    if returncode:
+        return "fail", "pytest: код %d" % returncode
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError):
+        return "fail", "нет корректного JUnit-отчёта"
+    if root.tag not in ("testsuite", "testsuites"):
+        return "fail", "неизвестный формат JUnit"
+    suites = [root] if root.tag == "testsuite" else root.findall(".//testsuite")
+    cases = [case for suite in suites for case in suite.findall("testcase")]
+    if not cases:
+        return "fail", "обязательный набор пуст"
+    if any(c.find("failure") is not None or c.find("error") is not None for c in cases):
+        return "fail", "JUnit содержит ошибку"
+    skipped = sum(c.find("skipped") is not None for c in cases)
+    if skipped:
+        return "needs_live", "%d случаев, %d skip/xfail: проверка не завершена" % (len(cases), skipped)
+    return "ok", "%d случаев, без ошибок и пропусков" % len(cases)
+
+
+def run_suite(targets, extra=(), timeout=900):
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
+    # Внешний -k/-m не должен незаметно превращать полный набор в выборочный.
+    env.pop("PYTEST_ADDOPTS", None)
+    with tempfile.TemporaryDirectory(prefix="agent-tests-", dir=env.get("RUNNER_TEMP")) as work:
+        report = Path(work) / "tests.xml"
+        argv = [sys.executable, "-B", "-m", "pytest", *map(str, targets), *extra,
+                "-o", "xfail_strict=true", "--junitxml=" + str(report),
+                "--basetemp=" + str(Path(work) / "pytest")]
+        try:
+            done = subprocess.run(argv, cwd=str(ROOT), capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=timeout, env=env)
+        except OSError as exc:
+            return "not_implemented", "pytest не запускается: %s" % exc
+        except subprocess.TimeoutExpired:
+            return "fail", "таймаут pytest"
+        output = (done.stdout or "").rstrip()
+        if output:
+            print(output)
+        if "no module named pytest" in (done.stderr or "").lower():
+            return "not_implemented", "нет pytest (см. pyproject.toml, dev-зависимости)"
+        status, detail = junit_verdict(report, done.returncode)
+        if status != "ok" and done.stderr:
+            print(done.stderr.rstrip())
+        return status, detail
+
+
 def main(argv):
     targets = [item for item in argv[1:] if not item.startswith("--")] or list(TARGETS)
-    try:
-        done = subprocess.run([sys.executable, "-B", "-m", "pytest"] + targets,
-                              cwd=str(ROOT), capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=900)
-    except OSError as exc:
-        return verdict("not_implemented", "pytest не запускается: %s" % exc)
-    output = (done.stdout or "").rstrip()
-    if output:
-        print(output)
-    if "No module named pytest" in (done.stderr or "").lower():
-        return verdict("not_implemented", "нет pytest (см. pyproject.toml, dev-зависимости)")
-    summary = next((line.strip() for line in reversed(output.splitlines()) if line.strip()), "")
-    if done.returncode == 0:
-        return verdict("ok", summary or "тесты прошли")
-    detail = summary or (done.stderr or "").strip().splitlines()[-1:] or ""
-    if isinstance(detail, list):
-        detail = detail[0] if detail else "код %d" % done.returncode
-    return verdict("fail", str(detail) or "код %d" % done.returncode)
+    return verdict(*run_suite(targets))
 
 
 if __name__ == "__main__":
