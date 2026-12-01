@@ -34,7 +34,12 @@ func _on_server_wait_tick() -> void:
 
 
 func _on_response(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
-	if _kind == "titles" and (result != HTTPRequest.RESULT_SUCCESS or code != 200):
+	# A refresh begun before a click must not fail the newer selected-page request.
+	# Do not silence a foreground replay: it also has autostart disabled, but no
+	# newer navigation waiting behind it, and its failure must reach the panel.
+	var superseded_refresh := _kind in ["sites", "list"] and not _autostart_ok and _queue.any(func(action):
+		return action.kind in ["sites", "list", "new", "open", "api_providers"] and action.get("allow_autostart", true))
+	if (_kind == "titles" or superseded_refresh) and (result != HTTPRequest.RESULT_SUCCESS or code != 200):
 		_connect_watch.stop()
 		_inflight = false
 		_kind = ""
