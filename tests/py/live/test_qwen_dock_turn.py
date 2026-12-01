@@ -81,7 +81,7 @@ def dock_http(isolated_native_project, monkeypatch):
     monkeypatch.setattr(refs.routes, '_navigate', lambda _, url: setattr(driver, 'current_url', url) or True)
     monkeypatch.setattr(app.extensions['godot_session'].gateway, 'current_driver', lambda: driver)
 
-    def run_probe(script):
+    def run_probe(script, *, capture=False):
         with make_server('127.0.0.1', 0, app, threaded=True) as server:
             link = project/'addons/godot_agent/editor/native/agent_server.gd'
             link.write_text(link.read_text('utf-8').replace('127.0.0.1:5000', f'127.0.0.1:{server.server_port}'), 'utf-8')
@@ -90,9 +90,15 @@ def dock_http(isolated_native_project, monkeypatch):
             (probe/'plugin.cfg').write_text('[plugin]\nname="Turn probe"\nscript="check.gd"\n', 'utf-8')
             settings.write_text(enabled, 'utf-8')
             thread=Thread(target=server.serve_forever); thread.start()
-            try: run=subprocess.run([*cmd, '--editor'], env=env, capture_output=True, timeout=65)
+            flags = ['--rendering-method', 'gl_compatibility'] if capture else ['--headless']
+            try:
+                run=subprocess.run([godot, *flags, '--path', str(project), '--editor'], env=env, capture_output=True, timeout=65)
+            except subprocess.TimeoutExpired as error:
+                log = ((error.stdout or b'') + (error.stderr or b'')).decode('utf-8', errors='replace')
+                pytest.fail('Godot probe timed out:\n' + log)
             finally: server.shutdown(); thread.join()
         log=(run.stdout+run.stderr).decode('utf-8', errors='replace')
+        (project.parent / 'dock-probe.log').write_text(log, 'utf-8')
         assert run.returncode==0 and 'SCRIPT ERROR' not in log, (run.returncode,log)
 
     return app, project, state, driver, run_probe

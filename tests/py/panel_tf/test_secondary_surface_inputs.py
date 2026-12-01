@@ -6,7 +6,7 @@ import pytest
 
 from python.formats import gdscript
 
-from .source_inputs import SECONDARY_SURFACES, _before_revision
+from .source_inputs import SECONDARY_SURFACES, _before_revision, before_input_hint
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 @pytest.mark.parametrize('path', SECONDARY_SURFACES)
 def test_secondary_surface_preimage_and_drift_refusal(path):
-    current = (ROOT / path).read_bytes()
+    current = before_input_hint(path, (ROOT / path).read_bytes())
     previous = _before_revision(SECONDARY_SURFACES, path, current)
     assert previous != current
     for raw in [current + b'\n', current[:-1], current.replace(b'\t', b' ', 1)]:
@@ -27,7 +27,7 @@ def test_secondary_surface_preimage_and_drift_refusal(path):
 
 @pytest.mark.parametrize('path', SECONDARY_SURFACES)
 def test_secondary_surface_handler_signal_and_connection_facts_unchanged(path):
-    current = (ROOT / path).read_bytes()
+    current = before_input_hint(path, (ROOT / path).read_bytes())
     previous = _before_revision(SECONDARY_SURFACES, path, current)
     normalize = lambda raw: raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
     before, after = normalize(previous), normalize(current)

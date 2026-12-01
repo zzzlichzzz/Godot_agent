@@ -312,6 +312,39 @@ static func style_input(ctrl: Control) -> void:
 		if ctrl is TextEdit:
 			var writing_surface := make_panel_style(color("bg_2"), alpha("text", 0.18), px(5), px(9), px(7))
 			ctrl.add_theme_stylebox_override("normal", writing_surface)
+			var fit := fit_input_hint.bind(ctrl)
+			for changed in [ctrl.resized, ctrl.theme_changed]:
+				if not changed.is_connected(fit):
+					changed.connect(fit, CONNECT_DEFERRED)
+			fit.call_deferred()
+
+
+static func fit_input_hint(ctrl: TextEdit) -> void:
+	if not is_instance_valid(ctrl) or not ctrl.is_inside_tree() or ctrl.placeholder_text.is_empty():
+		return
+	var composer := ctrl.get_parent() as BoxContainer
+	if composer and composer.get_class() == "BoxContainer" and composer.has_node("SendButton"):
+		var row_minimum := float(px(200))
+		for sibling in composer.get_children():
+			if sibling != ctrl and sibling is Control and sibling.visible:
+				row_minimum += sibling.get_combined_minimum_size().x + composer.get_theme_constant("separation")
+		composer.vertical = composer.size.x < row_minimum
+	var inset := ctrl.get_theme_stylebox("normal").get_minimum_size()
+	# Reserve the scrollbar gutter too: fitting must not toggle wrapping on/off.
+	var width := floorf(ctrl.size.x - inset.x - ctrl.get_v_scroll_bar().get_combined_minimum_size().x)
+	width -= ctrl.get_theme_constant("wrap_offset")
+	if width <= 1:
+		return
+	var paragraph := TextParagraph.new()
+	paragraph.width = width
+	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	paragraph.add_string(ctrl.placeholder_text, ctrl.get_theme_font("font"), ctrl.get_theme_font_size("font_size"))
+	var line_height := float(ctrl.get_line_height())
+	for line in paragraph.get_line_count():
+		line_height = maxf(line_height, ceilf(paragraph.get_line_size(line).y) + ctrl.get_theme_constant("line_spacing"))
+	var height := maxf(px(60), paragraph.get_line_count() * line_height + inset.y)
+	if not is_equal_approx(ctrl.custom_minimum_size.y, height):
+		ctrl.custom_minimum_size.y = height
 
 
 # --- текстовые блоки ---

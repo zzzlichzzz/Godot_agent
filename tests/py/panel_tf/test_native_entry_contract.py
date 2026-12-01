@@ -4,7 +4,7 @@ import hashlib
 from pathlib import Path
 
 import pytest
-from tests.py.panel_tf.source_inputs import before_relative_plugin, revised_entry_fact
+from tests.py.panel_tf.source_inputs import before_input_hint, before_relative_plugin, revised_entry_fact
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -29,6 +29,7 @@ def test_native_plugin_entry_is_selected():
 def test_native_and_rollback_assets_remain_byte_exact(path, digest):
     raw = (ROOT / path).read_bytes()
     if path == 'editor/native/agent_entry.gd':
+        raw = before_input_hint(path, raw)
         digest = revised_entry_fact(dict(path=path, bytes=24233, sha256=digest), raw)['sha256']
     elif path == 'plugin.gd':
         raw = before_relative_plugin(raw)
@@ -56,14 +57,14 @@ def test_enter_hint_revision_rejects_unreviewed_source_bytes(drift):
     fact=dict(path=path,bytes=24233,sha256='fea207f0296d429d372a9465c854cee3480b97da2ca5d09150357460a832f31f')
     raw=(ROOT/path).read_bytes()
     with pytest.raises(ValueError):
-        revised_entry_fact(fact,raw+drift)
+        revised_entry_fact(fact,before_input_hint(path,raw+drift))
 
 
 def test_enter_hint_revision_keeps_the_original_fixture_pin():
     path='editor/native/agent_entry.gd'
     raw=(ROOT/path).read_bytes()
     with pytest.raises(ValueError,match='preimage'):
-        revised_entry_fact(dict(path=path,bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest()),raw)
+        revised_entry_fact(dict(path=path,bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest()),before_input_hint(path,raw))
 
 
 def test_fixture_import_boundary_is_empty_file():

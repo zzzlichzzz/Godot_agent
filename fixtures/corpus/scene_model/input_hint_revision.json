@@ -1,0 +1,20 @@
+{
+  "editor/native/agent_entry.gd": {
+    "before": [24968, "05dc5a0e79f9784ed6fea93582053b482c2288827b92e77e45892ab90b3aedb9"],
+    "after": [25090, "3531677b91b1f45c254a9581e1c81fa0c98d52ca6a04e1ccbf3380b25a3394ac"],
+    "reverse": [
+      [219, 221, "\tvar hbox := HBoxContainer.new()\r\n"],
+      [233, 235, "\tsend_btn.text = _menu_title(\"send\", \"Отправить\")\r\n"]
+    ]
+  },
+  "editor/native/agent_theme.gd": {
+    "before": [16036, "1e4858f070f2feb7c6120fd0f7eaeb0aa4a63cf8bf696d051bae454a262f95fd"],
+    "after": [17828, "b9a040f9b5da0fae6b7e4dfbbc53d13f6e5531d5f4ff7cc34f35563d1164ce3a"],
+    "reverse": [[314, 347, ""]]
+  },
+  "editor/native/agent_panel_part3.gd": {
+    "before": [63233, "fd4acd08883bb0a15d566ad887ad371af80e7d51d69b6828fea411586dcea366"],
+    "after": [63294, "8db4964d2769d2c86ec3f9d0ebd7157740e715c1e4e8897ecf0242a65976c9c8"],
+    "reverse": [[895, 896, ""]]
+  }
+}

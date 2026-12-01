@@ -893,6 +893,7 @@ static func _on_language_changed(panel) -> void:
 		panel.send_button.text = panel._t("send")
 	if panel.input_field:
 		panel.input_field.placeholder_text = panel._t("input_placeholder")
+		panel._T().fit_input_hint.call_deferred(panel.input_field)
 	panel._refresh_chat_model_btn()
 	if panel.confirm_button:
 		panel.confirm_button.text = panel._t("allow")

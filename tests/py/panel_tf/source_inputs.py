@@ -12,6 +12,7 @@ D132 = json.loads((_REVISIONS / 'd132_revision.json').read_bytes())
 D133 = json.loads((_REVISIONS / 'd133_revision.json').read_bytes())
 D134 = json.loads((_REVISIONS / 'd134_revision.json').read_bytes())
 SECONDARY_SURFACES = json.loads((_REVISIONS / 'secondary_surfaces_revision.json').read_bytes())
+INPUT_HINT = json.loads((_REVISIONS / 'input_hint_revision.json').read_bytes())
 
 
 def _before_revision(revision, path, current):
@@ -30,8 +31,12 @@ def _before_revision(revision, path, current):
     return previous
 
 
+def before_input_hint(path, current):
+    return _before_revision(INPUT_HINT, path, current)
+
+
 def before_d128(path, current):
-    for revision in (SECONDARY_SURFACES, D134, D133, D132, D131, D129, D128):
+    for revision in (INPUT_HINT, SECONDARY_SURFACES, D134, D133, D132, D131, D129, D128):
         current = _before_revision(revision, path, current)
     return current
 
