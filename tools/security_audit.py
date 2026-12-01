@@ -343,7 +343,13 @@ def check_gdscript():
         'editor/native/agent_updater.gd': (
             '5e75046ddc28bc6d9ac841e5ae79e083c2a5d98c5b32febaf0642b840eb0841b',
             {r'OS\.shell_open': (7959,), r'OS\.create_process': (3528,), r'OS\.kill': (6942,)})}
-    for name, record in reviewed_ui_sites.items():
+    # Shared dialog styling only; reversible source proof retains the previous
+    # record above and every OS call/argument. Permission remains exact SHA/byte.
+    secondary_surface_sites = {
+        'editor/native/agent_updater.gd': (
+            '8ab01069ab51818b9a2478dd63cc7a869429af12f565486e0c683c830f9ba4a9',
+            {r'OS\.shell_open': (8137,), r'OS\.create_process': (3573,), r'OS\.kill': (7120,)})}
+    for name, record in (*reviewed_ui_sites.items(), *secondary_surface_sites.items()):
         source = ROOT / name
         if source.exists() and hashlib.sha256(source.read_bytes()).hexdigest() == record[0]:
             native_sites[name] = record

@@ -3,6 +3,7 @@ extends ConfirmationDialog
 ## The installer is independent of the HTTP server and of the panel's server PID.
 
 const Launcher = preload("linux_setup_process.gd")
+const ThemeStyle = preload("agent_theme.gd")
 const PACKAGES := {"mint22": "chromium", "debian": "chromium chromium-driver"}
 const CHECK_PLAN := {21: "mint22", 22: "debian"}
 const CHECK_NOTE := {20: "browser_setup_ready", 23: "browser_setup_custom", 24: "browser_setup_distro", 25: "browser_setup_tools", 26: "browser_setup_flatpak"}
@@ -22,7 +23,8 @@ func _ready() -> void:
 	_timer.timeout.connect(_poll)
 	dialog_hide_on_ok = false
 	dialog_autowrap = true
-	min_size = Vector2i(380, 0)
+	min_size = Vector2i(ThemeStyle.px(380), 0)
+	ThemeStyle.style_dialog(self)
 	confirmed.connect(_confirm)
 	canceled.connect(_cancel)
 

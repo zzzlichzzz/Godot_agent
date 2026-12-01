@@ -228,19 +228,7 @@ static func panel_style(variant: String) -> StyleBoxFlat:
 
 
 static func badge_style(tone: String) -> StyleBoxFlat:
-	# Пометка-«пилюля»: заливка и рамка одного тона, разной прозрачности.
-	#
-	# ЗАЧЕМ ЕЙ ФОН. Пометки провайдера были голыми Label с цветным шрифтом, и
-	# четыре штуки подряд («ключ есть», «список моделей без ключа», «адрес
-	# изменён вручную», «живьём не проверялся») читались как ОДНО длинное
-	# предложение, покрашенное в три цвета: где кончается одна пометка и
-	# начинается следующая, глазом не видно, потому что единственный разделитель
-	# между ними — пробел такой же, как внутри самой пометки. Заливка даёт
-	# границу, и ряд превращается из фразы в набор ярлыков.
-	#
-	# Прозрачность заливки низкая намеренно: пометок бывает пять, и пять
-	# насыщенных плашек в ряд перетягивают внимание с названия провайдера, то
-	# есть с того, ради чего окно и открыли.
+	# Слабая заливка разделяет пометки, не перетягивая внимание с имени провайдера.
 	var c := tone_color(tone)
 	return make_panel_style(
 		Color(c.r, c.g, c.b, 0.16), Color(c.r, c.g, c.b, 0.45), 4, 6, 1)
@@ -289,6 +277,26 @@ static func style_icon_button(btn: Button, icon_names: Array, fallback_text: Str
 		btn.icon = null
 		btn.text = fallback_text
 	style_button(btn, tone)
+
+
+static func style_dialog(dialog: AcceptDialog, body: Control = null) -> void:
+	# Оформление только: тип окна, эксклюзивность и подтверждения не меняются.
+	style_button(dialog.get_ok_button(), "accent" if dialog is ConfirmationDialog else "neutral", false)
+	if dialog is ConfirmationDialog:
+		style_button(dialog.get_cancel_button(), "neutral", false)
+	if body == null:
+		dialog.dialog_autowrap = true
+		dialog.get_label().add_theme_stylebox_override("normal", panel_style("agent"))
+	else:
+		var surface := PanelContainer.new()
+		surface.name = "AgentDialogSurface"
+		surface.add_theme_stylebox_override("panel", panel_style("agent"))
+		surface.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if body is BoxContainer:
+			body.add_theme_constant_override("separation", px(8))
+		surface.add_child(body)
+		dialog.add_child(surface)
 
 
 # --- поля ввода ---

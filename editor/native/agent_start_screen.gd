@@ -749,6 +749,13 @@ func _add_browser_check(parent: Node) -> void:
 
 func _api_section(parent: Node, title_key: String) -> VBoxContainer:
 	# Блок настроек: подпись-заголовок + вертикальный контейнер под поля.
+	var T = _T()
+	var surface := PanelContainer.new()
+	if T:
+		surface.add_theme_stylebox_override("panel", T.panel_style("agent"))
+	parent.add_child(surface)
+	var section := VBoxContainer.new()
+	surface.add_child(section)
 	var lbl := Label.new()
 	lbl.text = _t(title_key)
 	# ПЕРЕНОС ОБЯЗАТЕЛЕН. Без него наименьшая ширина подписи равна её полной
@@ -757,12 +764,12 @@ func _api_section(parent: Node, title_key: String) -> VBoxContainer:
 	# форму целиком, из-за чего в доке 250 px за его край уезжало ВСЁ содержимое,
 	# а не одна эта строка (измерено). С переносом та же подпись требует 9 px.
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.add_theme_color_override("font_color", _color("accent"))
-	parent.add_child(lbl)
+	lbl.theme_type_variation = &"HeaderSmall"
+	section.add_child(lbl)
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 4)
-	parent.add_child(box)
+	section.add_child(box)
 	return box
 
 
@@ -1013,7 +1020,7 @@ func _make_header(text: String) -> HFlowContainer:
 	# Заголовок переносится по словам: иначе он остаётся одной длинной строкой и
 	# обрезается, даже переехав на свою строку.
 	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	lbl.add_theme_color_override("font_color", _color("accent"))
+	lbl.theme_type_variation = &"HeaderSmall"
 	head.add_child(lbl)
 	return head
 
@@ -1048,6 +1055,7 @@ func _rebuild_chats() -> void:
 		return
 	var T = _T()
 	_clear_container(_chats_list)
+	_chats_list.add_theme_constant_override("separation", T.px(6) if T else 6)
 	if _chats_data.is_empty():
 		var empty := Label.new()
 		empty.text = _t("no_chats")
@@ -1059,7 +1067,11 @@ func _rebuild_chats() -> void:
 	for c in _chats_data:
 		if typeof(c) != TYPE_DICTIONARY:
 			continue
+		var card := PanelContainer.new()
+		if T:
+			card.add_theme_stylebox_override("panel", T.panel_style("agent"))
 		var row := HBoxContainer.new()
+		card.add_child(row)
 		row.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_theme_constant_override("separation", 4)
 		var btn := Button.new()
@@ -1098,7 +1110,7 @@ func _rebuild_chats() -> void:
 		else:
 			del_btn.text = "X"
 		row.add_child(del_btn)
-		_chats_list.add_child(row)
+		_chats_list.add_child(card)
 
 
 func _fmt_ts(ts: int) -> String:
@@ -1118,6 +1130,7 @@ func _rebuild_sites() -> void:
 		return
 	var T = _T()
 	_clear_container(_sites_list)
+	_sites_list.add_theme_constant_override("separation", T.px(6) if T else 6)
 	if _sites_data.is_empty():
 		var empty := Label.new()
 		empty.text = _t("sites_empty")
@@ -1136,8 +1149,9 @@ func _rebuild_sites() -> void:
 		btn.size_flags_horizontal = SIZE_EXPAND_FILL
 		btn.pressed.connect(_pick_site.bind(str(s.get("id", ""))))
 		if T:
-			T.style_button(btn, "neutral")
+			T.style_button(btn, "neutral", false)
 			btn.icon = T.first_icon(["Environment", "Node"])
+		btn.custom_minimum_size.y = T.px(42) if T else 42
 		_sites_list.add_child(btn)
 	# ЗАГОТОВКА: кнопка «добавить свою страницу» (универсальный парсер) — позже.
 	var add_own := Button.new()
@@ -1145,6 +1159,7 @@ func _rebuild_sites() -> void:
 	add_own.disabled = true
 	add_own.tooltip_text = _t("add_own_tip")
 	add_own.size_flags_horizontal = SIZE_EXPAND_FILL
+	add_own.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if T:
 		T.style_button(add_own, "dim")
 		add_own.icon = T.first_icon(["Add"])
@@ -1163,6 +1178,11 @@ func _request_chat_delete(chat_id: String, chat_title: String) -> void:
 	if _delete_dialog == null or not is_instance_valid(_delete_dialog):
 		_delete_dialog = ConfirmationDialog.new()
 		_delete_dialog.exclusive = false
+		_delete_dialog.dialog_autowrap = true
+		var T = _T()
+		if T:
+			T.style_dialog(_delete_dialog)
+			T.style_button(_delete_dialog.get_ok_button(), "error", false)
 		_delete_dialog.confirmed.connect(_confirm_chat_delete)
 		add_child(_delete_dialog)
 	_delete_dialog.title = _t("del_title")
@@ -1700,10 +1720,12 @@ func _api_build_pick_dialog() -> void:
 	add_child(_api_pick_dialog)
 
 	var root := VBoxContainer.new()
-	root.size_flags_horizontal = SIZE_EXPAND_FILL
 	root.size_flags_vertical = SIZE_EXPAND_FILL
-	root.add_theme_constant_override("separation", 8)
-	_api_pick_dialog.add_child(root)
+	var T = _T()
+	if T:
+		T.style_dialog(_api_pick_dialog, root)
+	else:
+		_api_pick_dialog.add_child(root)
 
 	# ИМЕННО HSplitContainer, а не HBoxContainer с фиксированной шириной списка.
 	# Окно берётся clamped по размеру редактора (см. _on_api_pick_open), то есть

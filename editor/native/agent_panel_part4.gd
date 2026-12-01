@@ -23,13 +23,11 @@ static func _on_settings_pressed(panel) -> void:
 	if panel._settings_dialog == null:
 		panel._settings_dialog = AcceptDialog.new()
 		panel._settings_dialog.exclusive = false
-		# Содержимое обёрнуто в панель со стилем аддона
-		var wrap := PanelContainer.new()
-		if T:
-			wrap.add_theme_stylebox_override("panel", T.panel_style("agent"))
 		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 6)
-		wrap.add_child(box)
+		if T:
+			T.style_dialog(panel._settings_dialog, box)
+		else:
+			panel._settings_dialog.add_child(box)
 
 		# Основная настройка: безопасное переименование файлов и узлов прямо в редакторе Godot
 		panel._safe_rename_check = CheckBox.new()
@@ -41,6 +39,7 @@ static func _on_settings_pressed(panel) -> void:
 		policy_group.name = "AccessPolicyGroup"
 		var policy_header := Label.new()
 		policy_header.text = panel._t("policy_group")
+		policy_header.theme_type_variation = &"HeaderSmall"
 		policy_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		policy_group.add_child(policy_header)
 		panel._allow_addons_check = CheckBox.new()
@@ -153,7 +152,6 @@ static func _on_settings_pressed(panel) -> void:
 				panel._update_offer.set_automatic_enabled(enabled)
 				panel._update_auto_offer_check.set_pressed_no_signal(panel._update_offer.automatic_enabled()))
 		box.add_child(panel._update_auto_offer_check)
-		panel._settings_dialog.add_child(wrap)
 		panel.add_child(panel._settings_dialog)
 	panel._settings_dialog.title = panel._t("settings_title")
 	if panel._safe_rename_check:
@@ -204,6 +202,9 @@ static func _on_settings_pressed(panel) -> void:
 		panel._update_check_status_label.text = panel._t("update_current_version") % cur_v
 	panel._minilich_status_label.text = panel._t("minilich_loading")
 	panel._settings_dialog.popup_centered()
+	# Пересчитать высоту после переноса текста в контейнерах окна.
+	panel._settings_dialog.call_deferred("reset_size")
+	panel._settings_dialog.call_deferred("move_to_center")
 	# Статус запрашиваем БЕЗ автозапуска сервера — просто открытие настроек
 	# не должно поднимать сервер.
 	panel._request_chats("minilich_status", {}, false)
@@ -221,12 +222,11 @@ static func _open_update_dialog(panel, info: Dictionary) -> void:
 		panel._update_dialog.exclusive = false
 		panel._update_dialog.name = "UpdateDialog"
 		panel._update_dialog.min_size = Vector2i(460, 340)
-		var wrap := PanelContainer.new()
-		if T:
-			wrap.add_theme_stylebox_override("panel", T.panel_style("agent"))
 		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 8)
-		wrap.add_child(box)
+		if T:
+			T.style_dialog(panel._update_dialog, box)
+		else:
+			panel._update_dialog.add_child(box)
 
 		panel._update_dialog_version_label = Label.new()
 		panel._update_dialog_version_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -236,6 +236,7 @@ static func _open_update_dialog(panel, info: Dictionary) -> void:
 
 		var changelog_hdr := Label.new()
 		changelog_hdr.text = panel._t("update_changelog")
+		changelog_hdr.theme_type_variation = &"HeaderSmall"
 		box.add_child(changelog_hdr)
 
 		panel._update_dialog_changelog = RichTextLabel.new()
@@ -284,7 +285,6 @@ static func _open_update_dialog(panel, info: Dictionary) -> void:
 
 		box.add_child(btn_box)
 
-		panel._update_dialog.add_child(wrap)
 		panel.add_child(panel._update_dialog)
 
 	panel._update_dialog.title = panel._t("update_dialog_title")
@@ -304,6 +304,8 @@ static func _open_update_dialog(panel, info: Dictionary) -> void:
 	if panel._update_dialog_btn_restart:
 		panel._update_dialog_btn_restart.visible = false
 	panel._update_dialog.popup_centered()
+	panel._update_dialog.call_deferred("reset_size")
+	panel._update_dialog.call_deferred("move_to_center")
 
 static func _on_updater_available(panel, info: Dictionary) -> void:
 	panel._pending_update_info = info
@@ -509,12 +511,11 @@ static func _ensure_safe_rename_dialog(panel) -> void:
 	)
 	panel._safe_rename_dialog.confirmed.connect(panel._on_safe_rename_apply)
 
-	var wrap := PanelContainer.new()
-	if T:
-		wrap.add_theme_stylebox_override("panel", T.panel_style("agent"))
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	wrap.add_child(box)
+	if T:
+		T.style_dialog(panel._safe_rename_dialog, box)
+	else:
+		panel._safe_rename_dialog.add_child(box)
 
 	var desc_lbl := Label.new()
 	desc_lbl.text = panel._t("safe_rename_desc")
@@ -573,7 +574,6 @@ static func _ensure_safe_rename_dialog(panel) -> void:
 		panel._safe_rename_status_label.add_theme_color_override("font_color", T.color("accent"))
 	box.add_child(panel._safe_rename_status_label)
 
-	panel._safe_rename_dialog.add_child(wrap)
 	panel.add_child(panel._safe_rename_dialog)
 
 static func _on_safe_rename_browse(panel) -> void:

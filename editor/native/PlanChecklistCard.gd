@@ -79,20 +79,10 @@ func _setup_theme() -> void:
 	# Godot запечёт иконки и шрифты в .tscn при сохранении (см. is_edited_scene).
 	if T.is_edited_scene(self):
 		return
-	# Фон плана — bg_1 (как было: dark_color_1), рамка акцентная.
-	add_theme_stylebox_override("panel", T.make_panel_style(T.color("bg_1"), T.alpha("accent", 0.35), 8, 12, 8))
+	add_theme_stylebox_override("panel", T.panel_style("agent"))
 
 	title_label.add_theme_color_override("font_color", T.color("text"))
-	title_label.add_theme_font_size_override("font_size", T.font_size("Label", 14) + 1)
-
-	var bg_style := StyleBoxFlat.new()
-	bg_style.bg_color = T.color("bg_3")
-	bg_style.set_corner_radius_all(4)
-	progress_bar.add_theme_stylebox_override("background", bg_style)
-	var fill_style := StyleBoxFlat.new()
-	fill_style.bg_color = T.color("accent")
-	fill_style.set_corner_radius_all(4)
-	progress_bar.add_theme_stylebox_override("fill", fill_style)
+	title_label.theme_type_variation = &"HeaderSmall"
 
 	for btn: Button in [pause_btn, continue_btn, rollback_btn]:
 		T.style_button(btn, "neutral")

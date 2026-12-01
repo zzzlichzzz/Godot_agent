@@ -27,22 +27,18 @@ static func _ensure_safe_node_rename_dialog(panel) -> void:
 	)
 	panel._safe_node_rename_dialog.confirmed.connect(panel._on_safe_node_rename_apply)
 
-	var wrap := MarginContainer.new()
-	wrap.add_theme_constant_override("margin_left", 12)
-	wrap.add_theme_constant_override("margin_top", 12)
-	wrap.add_theme_constant_override("margin_right", 12)
-	wrap.add_theme_constant_override("margin_bottom", 12)
-
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	wrap.add_child(box)
+	if T:
+		T.style_dialog(panel._safe_node_rename_dialog, box)
+	else:
+		panel._safe_node_rename_dialog.add_child(box)
 
 	var desc_lbl := Label.new()
 	desc_lbl.text = panel._t("safe_node_rename_desc")
 	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_lbl.custom_minimum_size = Vector2(560, 0)
 	if T:
-		desc_lbl.add_theme_color_override("font_color", T.color("muted"))
+		desc_lbl.add_theme_color_override("font_color", T.color("dim"))
 	box.add_child(desc_lbl)
 
 	# Scene path row
@@ -101,7 +97,6 @@ static func _ensure_safe_node_rename_dialog(panel) -> void:
 		panel._safe_node_rename_status_label.add_theme_color_override("font_color", T.color("accent"))
 	box.add_child(panel._safe_node_rename_status_label)
 
-	panel._safe_node_rename_dialog.add_child(wrap)
 	panel.add_child(panel._safe_node_rename_dialog)
 
 static func _on_safe_node_rename_scene_browse(panel) -> void:

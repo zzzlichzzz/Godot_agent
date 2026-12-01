@@ -1,0 +1,80 @@
+{
+  "editor/native/PlanChecklistCard.gd": {
+    "before": [5523, "9bd3a6429c3e591f1a0fcd289274ca6ec404522bbff6de1ed5f81b4d954fb426"],
+    "after": [4994, "a3d7550e182093d61d9f690cb0f5e355f452c591e2af8acda0155efb50f9fa4d"],
+    "reverse": [
+      [81, 82, "\t# Фон плана — bg_1 (как было: dark_color_1), рамка акцентная.\n\tadd_theme_stylebox_override(\"panel\", T.make_panel_style(T.color(\"bg_1\"), T.alpha(\"accent\", 0.35), 8, 12, 8))\n"],
+      [84, 85, "\ttitle_label.add_theme_font_size_override(\"font_size\", T.font_size(\"Label\", 14) + 1)\n\n\tvar bg_style := StyleBoxFlat.new()\n\tbg_style.bg_color = T.color(\"bg_3\")\n\tbg_style.set_corner_radius_all(4)\n\tprogress_bar.add_theme_stylebox_override(\"background\", bg_style)\n\tvar fill_style := StyleBoxFlat.new()\n\tfill_style.bg_color = T.color(\"accent\")\n\tfill_style.set_corner_radius_all(4)\n\tprogress_bar.add_theme_stylebox_override(\"fill\", fill_style)\n"]
+    ]
+  },
+  "editor/native/agent_browser_setup.gd": {
+    "before": [3325, "f97655fe471258c16ca75ccb28ac59b37bd40ee4d36555918904e873f5b61b3c"],
+    "after": [3416, "da8613794960b7190c6452f920d8b1541ee7b1119718ee483bcb0198dc56c4b3"],
+    "reverse": [[5, 6, ""], [25, 27, "\tmin_size = Vector2i(380, 0)\n"]]
+  },
+  "editor/native/agent_panel_part4.gd": {
+    "before": [58403, "c4d5ae647ef4b10ddbef4432c3e7470f3bd42684e6d8cbf8a96e7a22aed58d20"],
+    "after": [58387, "de15b2bd56af9be1bd5b31fd5e932e812ee628fbc029a88b3baefffdfada268a"],
+    "reverse": [
+      [25, 25, "\t\t# Содержимое обёрнуто в панель со стилем аддона\n\t\tvar wrap := PanelContainer.new()\n\t\tif T:\n\t\t\twrap.add_theme_stylebox_override(\"panel\", T.panel_style(\"agent\"))\n"],
+      [26, 30, "\t\tbox.add_theme_constant_override(\"separation\", 6)\n\t\twrap.add_child(box)\n"],
+      [41, 42, ""],
+      [154, 154, "\t\tpanel._settings_dialog.add_child(wrap)\n"],
+      [204, 207, ""],
+      [224, 224, "\t\tvar wrap := PanelContainer.new()\n\t\tif T:\n\t\t\twrap.add_theme_stylebox_override(\"panel\", T.panel_style(\"agent\"))\n"],
+      [225, 229, "\t\tbox.add_theme_constant_override(\"separation\", 8)\n\t\twrap.add_child(box)\n"],
+      [238, 239, ""],
+      [287, 287, "\t\tpanel._update_dialog.add_child(wrap)\n"],
+      [306, 308, ""],
+      [513, 513, "\tvar wrap := PanelContainer.new()\n\tif T:\n\t\twrap.add_theme_stylebox_override(\"panel\", T.panel_style(\"agent\"))\n"],
+      [514, 518, "\tbox.add_theme_constant_override(\"separation\", 8)\n\twrap.add_child(box)\n"],
+      [576, 576, "\tpanel._safe_rename_dialog.add_child(wrap)\n"]
+    ]
+  },
+  "editor/native/agent_panel_part5.gd": {
+    "before": [8976, "985a811e171ac9c33d6addb2c715f9b7839772a4ea24d1b1d06212eceb7f83c3"],
+    "after": [8721, "0de9cf38485b464b090549269234dcb0a5c3b7c6e579f5f3f687714a9039da13"],
+    "reverse": [
+      [29, 29, "\tvar wrap := MarginContainer.new()\n\twrap.add_theme_constant_override(\"margin_left\", 12)\n\twrap.add_theme_constant_override(\"margin_top\", 12)\n\twrap.add_theme_constant_override(\"margin_right\", 12)\n\twrap.add_theme_constant_override(\"margin_bottom\", 12)\n\n"],
+      [30, 34, "\tbox.add_theme_constant_override(\"separation\", 8)\n\twrap.add_child(box)\n"],
+      [40, 41, "\t\tdesc_lbl.add_theme_color_override(\"font_color\", T.color(\"muted\"))\n"],
+      [99, 99, "\tpanel._safe_node_rename_dialog.add_child(wrap)\n"]
+    ]
+  },
+  "editor/native/agent_start_screen.gd": {
+    "before": [204846, "ea7e2e9e365aede406edf8d2dd0dd68d5179b46d086ec6eecad3a55c1d720baf"],
+    "after": [205544, "7df4a933510faffa97bb9dccbbb09b912a1ecd61292191a20d1b7b976614ad03"],
+    "reverse": [
+      [750, 759, "\t# Блок настроек: подпись-заголовок + вертикальный контейнер под поля.\r\n\tvar lbl := Label.new()\r\n"],
+      [766, 768, "\tlbl.add_theme_color_override(\"font_color\", _color(\"accent\"))\r\n\tparent.add_child(lbl)\r\n"],
+      [771, 772, "\tparent.add_child(box)\r\n"],
+      [1021, 1023, "\tlbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART\r\n\tlbl.add_theme_color_override(\"font_color\", _color(\"accent\"))\r\n"],
+      [1055, 1058, "\tvar T = _T()\r\n\t_clear_container(_chats_list)\r\n"],
+      [1069, 1074, "\t\tvar row := HBoxContainer.new()\r\n"],
+      [1112, 1113, "\t\t_chats_list.add_child(row)\r\n"],
+      [1130, 1133, "\tvar T = _T()\r\n\t_clear_container(_sites_list)\r\n"],
+      [1151, 1154, "\t\t\tT.style_button(btn, \"neutral\")\r\n\t\t\tbtn.icon = T.first_icon([\"Environment\", \"Node\"])\r\n"],
+      [1160, 1162, "\tadd_own.size_flags_horizontal = SIZE_EXPAND_FILL\r\n"],
+      [1178, 1185, "\t\t_delete_dialog = ConfirmationDialog.new()\r\n\t\t_delete_dialog.exclusive = false\r\n"],
+      [1721, 1728, "\tvar root := VBoxContainer.new()\r\n\troot.size_flags_horizontal = SIZE_EXPAND_FILL\r\n\troot.size_flags_vertical = SIZE_EXPAND_FILL\r\n\troot.add_theme_constant_override(\"separation\", 8)\r\n\t_api_pick_dialog.add_child(root)\r\n"]
+    ]
+  },
+  "editor/native/agent_theme.gd": {
+    "before": [16284, "2cfde8ee63b3860fc59bc16b1ac6d63d0863045415f662c209af02e2f8900fe2"],
+    "after": [16036, "1e4858f070f2feb7c6120fd0f7eaeb0aa4a63cf8bf696d051bae454a262f95fd"],
+    "reverse": [
+      [230, 231, "\t# Пометка-«пилюля»: заливка и рамка одного тона, разной прозрачности.\n\t#\n\t# ЗАЧЕМ ЕЙ ФОН. Пометки провайдера были голыми Label с цветным шрифтом, и\n\t# четыре штуки подряд («ключ есть», «список моделей без ключа», «адрес\n\t# изменён вручную», «живьём не проверялся») читались как ОДНО длинное\n\t# предложение, покрашенное в три цвета: где кончается одна пометка и\n\t# начинается следующая, глазом не видно, потому что единственный разделитель\n\t# между ними — пробел такой же, как внутри самой пометки. Заливка даёт\n\t# границу, и ряд превращается из фразы в набор ярлыков.\n\t#\n\t# Прозрачность заливки низкая намеренно: пометок бывает пять, и пять\n\t# насыщенных плашек в ряд перетягивают внимание с названия провайдера, то\n\t# есть с того, ради чего окно и открыли.\n"],
+      [279, 299, ""]
+    ]
+  },
+  "editor/native/agent_update_offer.gd": {
+    "before": [2430, "cbc7e4a05bd8f0508bbde995a13515286d4239ad2b5a6a9cdb4f15b96854673a"],
+    "after": [2639, "35b25ac65e6b44b39e5a43cfba3cccfacd4120a0abbff5f9b2a334b0f77356de"],
+    "reverse": [[9, 10, ""], [19, 20, "\tmin_size = Vector2i(480, 230)\n"], [21, 22, "\tbox.add_theme_constant_override(\"separation\", 16)\n"], [24, 26, ""], [30, 30, "\tadd_child(box)\n"], [90, 92, ""]]
+  },
+  "editor/native/agent_updater.gd": {
+    "before": [8034, "5e75046ddc28bc6d9ac841e5ae79e083c2a5d98c5b32febaf0642b840eb0841b"],
+    "after": [8212, "8ab01069ab51818b9a2478dd63cc7a869429af12f565486e0c683c830f9ba4a9"],
+    "reverse": [[12, 13, ""], [139, 141, "\t_confirmation.popup_centered(Vector2i(760, 520))\n"], [152, 154, "\tnotice.popup_centered(Vector2i(720, 220))\n"]]
+  }
+}

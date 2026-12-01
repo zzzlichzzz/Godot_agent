@@ -10,6 +10,7 @@ signal check_completed(has_update: bool, info: Dictionary)
 
 const CACHE_FILE := "user://godot_agent_update_check.json"
 const CACHE_TTL_SECONDS := 86400
+const ThemeStyle = preload("agent_theme.gd")
 var server_shutdown_url := ""
 var server_pid_file := ""  # Compatibility: never kill a process from an unverified PID file.
 var _latest_release_info: Dictionary = {}
@@ -136,7 +137,8 @@ func _confirm_plan(info: Dictionary) -> void:
 		_confirmation.queue_free()
 		update_error.emit("Обновление отменено: файлы аддона не изменены"))
 	add_child(_confirmation)
-	_confirmation.popup_centered(Vector2i(760, 520))
+	ThemeStyle.style_dialog(_confirmation)
+	_confirmation.popup_centered(Vector2i(ThemeStyle.px(760), ThemeStyle.px(520)))
 
 
 func _schedule_install() -> void:
@@ -148,7 +150,8 @@ func _schedule_install() -> void:
 	var notice := AcceptDialog.new()
 	notice.dialog_text = "Установка запланирована. Сохраните проект, закройте MCP и редактор. При ошибке helper сохранит журнал/резервную копию; результат: " + _job.path_join("result.json")
 	add_child(notice)
-	notice.popup_centered(Vector2i(720, 220))
+	ThemeStyle.style_dialog(notice)
+	notice.popup_centered(Vector2i(ThemeStyle.px(720), ThemeStyle.px(220)))
 
 
 func cancel_update() -> void:

@@ -7,6 +7,7 @@ signal preference_error
 
 const PREFERENCES_FILE := "user://godot_agent_update_preferences.cfg"
 const Locale = preload("agent_locale.gd")
+const ThemeStyle = preload("agent_theme.gd")
 var _info: Dictionary = {}
 var _server_running := false
 var _shown_versions: Dictionary = {}
@@ -16,16 +17,17 @@ var _never: CheckBox
 
 func _ready() -> void:
 	exclusive = false
-	min_size = Vector2i(480, 230)
+	min_size = Vector2i(ThemeStyle.px(480), ThemeStyle.px(230))
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 16)
+	ThemeStyle.style_dialog(self, box)
 	_message = Label.new()
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_message.custom_minimum_size.x = ThemeStyle.px(420)
+	_message.size.x = _message.custom_minimum_size.x
 	box.add_child(_message)
 	_never = CheckBox.new()
 	_never.text = Locale.t("update_offer_never")
 	box.add_child(_never)
-	add_child(box)
 	confirmed.connect(func():
 		_store_choice()
 		review_requested.emit(_info.duplicate(true)))
@@ -86,3 +88,5 @@ func _maybe_offer() -> void:
 	_message.text = Locale.t("update_offer_body") % version
 	_never.set_pressed_no_signal(false)
 	popup_centered()
+	call_deferred("reset_size")
+	call_deferred("move_to_center")
