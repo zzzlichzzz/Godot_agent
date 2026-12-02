@@ -93,6 +93,13 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
                 elif token != first_token: pytest.fail('The standalone launcher replaced the panel token')
                 answer = request('/tools/call', {'name':'read', 'args':{'path':'res://marker.txt'}})
                 assert answer['ok'] and 'startup fixture' in str(answer['result']), answer
+                invalid = project / 'nested' / 'syntax_fixture.py'
+                invalid.parent.mkdir(exist_ok=True)
+                invalid.write_bytes(b'\ndef bad(:\n')
+                checked = request('/tools/call', {'name':'verify', 'args':{'path':'res://nested/syntax_fixture.py'}})
+                assert checked['ok'] and checked['result']['checked'] is True, checked
+                assert checked['result']['problems'] == [
+                    'python syntax: invalid syntax (res://nested/syntax_fixture.py, line 2)'], checked
                 # Exercise the packaged API decoder, not merely source imports/startup.
                 if source == 'panel':
                     script = project / 'freshness_fixture.gd'

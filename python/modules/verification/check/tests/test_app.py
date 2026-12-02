@@ -103,6 +103,21 @@ def test_python_is_compiled_but_not_executed():
     assert result['problems'] == [] and result['checked'] is True
 
 
+@pytest.mark.parametrize('display_name', ['e.py', 'res://nested/e.py'])
+def test_python_syntax_message_preserves_resource_identity(monkeypatch, display_name):
+    from python.modules.verification.check.domain import core
+    class HostSyntaxError(SyntaxError):
+        def __str__(self):
+            return 'invalid syntax (%s, line 2)' % display_name
+    def compile_failure(text, filename, mode):
+        assert (text, filename, mode) == ('\ndef bad(:\n', 'res://nested/e.py', 'exec')
+        raise HostSyntaxError('invalid syntax', (filename, 2, 9, 'def bad(:\n'))
+    monkeypatch.setattr(core, 'compile', compile_failure, raising=False)
+    result = call({'path': 'res://nested/e.py'}, FS(raw=b'\ndef bad(:\n'))
+    assert result['problems'] == ['python syntax: invalid syntax (res://nested/e.py, line 2)']
+    assert result['auto_fixable'] is False and result['checked'] is True
+
+
 @pytest.mark.parametrize('requested,expected,snapshots', [
     (None, ['gd', 'api'], 1), (['api', 'gd', 'api'], ['gd', 'api'], 1),
     (['api'], ['api'], 1), (['gd'], ['gd'], 0), (['py'], [], 0),

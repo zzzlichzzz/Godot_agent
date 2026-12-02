@@ -44,7 +44,12 @@ def _python(text, path, ctx):
     try:
         compile(text, path, 'exec')
     except Exception as exc:
-        return {'problems': ['python syntax: %s' % exc], 'auto_fixable': False}
+        detail = str(exc)
+        if isinstance(exc, SyntaxError) and exc.filename and exc.lineno is not None:
+            # SyntaxError.__str__ strips filenames using the host's separators.
+            # A Godot resource URI must identify the same file on both hosts.
+            detail = '%s (%s, line %s)' % (exc.msg, exc.filename, exc.lineno)
+        return {'problems': ['python syntax: %s' % detail], 'auto_fixable': False}
     return {'problems': [], 'auto_fixable': False}
 
 

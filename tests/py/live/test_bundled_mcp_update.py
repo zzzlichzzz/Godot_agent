@@ -41,20 +41,29 @@ def test_bundled_mcp_starts_and_only_previews(executable, tmp_path):
     project, state = tmp_path / 'mcp game', tmp_path / 'external-mcp-state'
     project.mkdir()
     (project / 'project.godot').write_text('[application]\nconfig/name="MCP packaged"\n', encoding='utf-8')
+    nested = project / 'nested'
+    nested.mkdir()
+    (nested / 'syntax_fixture.py').write_bytes(b'\ndef bad(:\n')
     before = tree(project)
     messages = [
         {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2024-11-05'}},
         {'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list'},
         {'jsonrpc': '2.0', 'id': 3, 'method': 'tools/call', 'params': {'name': 'assistant_plan', 'arguments': {
             'action': {'action': 'create_file', 'path': 'res://new.txt', 'content': 'preview only'}}}},
+        {'jsonrpc': '2.0', 'id': 4, 'method': 'tools/call', 'params': {'name': 'verify', 'arguments': {
+            'path': 'res://nested/syntax_fixture.py'}}},
     ]
     process = subprocess.run([str(executable), '--mcp', '--project', str(project), '--state', str(state)],
                              input=''.join(json.dumps(m) + '\n' for m in messages), capture_output=True,
                              text=True, encoding='utf-8', timeout=120)
     assert process.returncode == 0, process.stderr
     replies = [json.loads(line) for line in process.stdout.splitlines() if line.strip()]
-    assert [r['id'] for r in replies] == [1, 2, 3]
+    assert [r['id'] for r in replies] == [1, 2, 3, 4]
     assert replies[1]['result']['tools']
     preview = json.loads(replies[2]['result']['content'][0]['text'])
     assert preview['ok'] and preview['result']['diffs'][0]['after'] == 'preview only'
+    checked = json.loads(replies[3]['result']['content'][0]['text'])
+    assert checked['ok'] and checked['result']['checked'] is True, checked
+    assert checked['result']['problems'] == [
+        'python syntax: invalid syntax (res://nested/syntax_fixture.py, line 2)'], checked
     assert tree(project) == before
