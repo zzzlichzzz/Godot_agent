@@ -1,6 +1,7 @@
 """Explicit source-input revisions; preserve each manifest's capture boundary."""
 import json
 from pathlib import Path
+from tools.checkout_fixtures import prepare as prepare_checkout_fixtures
 from tests.py.panel_tf.native_semantics import TRANSITIONS, historical_source
 from tests.py.panel_tf.source_inputs import (
     BUG_REGISTER_REVISIONS,D116_REVISIONS,D122_REVISIONS,PANEL_PATH,PATH,revised_bug_register_fact,
@@ -11,6 +12,7 @@ from tests.py.panel_tf.source_inputs import (
 )
 
 ROOT=Path(__file__).resolve().parents[1]
+prepare_checkout_fixtures(ROOT)
 MAINTENANCE_SCRIPT_FACTS={fact['path']:fact for fact in json.loads((
     ROOT/'fixtures/corpus/scene_model/maintenance_script_facts/manifest.json'
 ).read_bytes())['script_facts']}

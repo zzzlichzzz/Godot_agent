@@ -60,8 +60,12 @@ def test_missing_junit_is_not_green(tmp_path):
 ])
 def test_real_pytest_process_obeys_coverage_verdict(tmp_path, monkeypatch, body, status):
     gate = load_gate()
+    # The synthetic suite is its own project, not a checkout child. Keeping
+    # pytest rooted here also avoids scanning unrelated shared-temp siblings.
+    monkeypatch.setattr(gate, 'ROOT', tmp_path)
     path = tmp_path / 'test_example.py'
-    path.write_text('def test_example():\n    ' + body + '\n', encoding='utf-8')
+    path.write_text('def test_example(pytestconfig):\n    assert str(pytestconfig.rootpath) == ' +
+                    repr(str(tmp_path)) + '\n    ' + body + '\n', encoding='utf-8')
     monkeypatch.setenv('PYTEST_DISABLE_PLUGIN_AUTOLOAD', '1')
     monkeypatch.setenv('PYTEST_ADDOPTS', '-k nothing_selected')
     assert gate.run_suite([path])[0] == status

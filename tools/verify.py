@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_tests
 import selfcheck
+from checkout_fixtures import fingerprint as fixture_fingerprint, prepare as prepare_checkout_fixtures
 
 ROOT = Path(__file__).resolve().parents[1]
 LIVE = "tests/py/live"
@@ -50,6 +51,7 @@ def source_identity():
         path = ROOT / relative
         digest.update(name + b"\0")
         digest.update(hashlib.sha256(path.read_bytes()).digest() if path.is_file() else b"deleted")
+    digest.update(b"checkout-fixtures\0" + fixture_fingerprint(ROOT))
     return {"commit": head, "source_sha256": digest.hexdigest()}
 
 
@@ -98,6 +100,7 @@ def module_checks(record, module_ids, include_unit):
 
 def execute_profile(args):
     validate(args)
+    prepare_checkout_fixtures(ROOT)
     before = source_identity()
     binary_before = native_binary_identity()
     checks = []

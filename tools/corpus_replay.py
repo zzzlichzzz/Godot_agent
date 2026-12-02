@@ -2,6 +2,9 @@
 from functools import wraps
 import json
 from pathlib import Path
+from tools.checkout_fixtures import prepare as prepare_checkout_fixtures
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def fixture_ports(project_root, profile):
@@ -112,6 +115,7 @@ def corpus_routes(compare):
     def decorate(ordinary):
         @wraps(ordinary)
         def run(agent_cache, folder, only=None):
+            prepare_checkout_fixtures(ROOT)
             manifest = Path(folder) / 'manifest.json'
             declared = json.loads(manifest.read_text(encoding='utf-8')) if manifest.is_file() else None
             if isinstance(declared, dict) and declared.get('module') == 'deployment.updates':
