@@ -1,6 +1,7 @@
 """Explicit source-input revisions; preserve each manifest's capture boundary."""
 import json
 from pathlib import Path
+from tests.py.panel_tf.native_semantics import TRANSITIONS, historical_source
 from tests.py.panel_tf.source_inputs import (
     BUG_REGISTER_REVISIONS,D116_REVISIONS,D122_REVISIONS,PANEL_PATH,PATH,revised_bug_register_fact,
     D123_REVISIONS,revised_dock_fact,revised_d116_fact,revised_relative_observer_fact,revised_panel_fact,
@@ -24,7 +25,8 @@ def pytest_collection_modifyitems(items):
             # These separately captured facts already include the older revisions.
             assert fact==MAINTENANCE_SCRIPT_FACTS[path],'Maintenance capture fact differs from its frozen manifest'
             continue
-        current=before_d128(path,(ROOT/path).read_bytes())
+        raw=(ROOT/path).read_bytes()
+        current=before_d128(path,raw)
         if fact['path']==PATH:
             before=(ROOT/'fixtures/corpus/scene_model/tf_observer_source/before.txt').read_bytes()
             item.callspec.params['fact']=revised_relative_observer_fact(fact,before,current);revised+=1
@@ -51,6 +53,9 @@ def pytest_collection_modifyitems(items):
                 prior=item.callspec.params['fact']
                 assert [prior['bytes'],prior['sha256']]==revisions[path]['before']
                 size,sha=revisions[path]['after'];item.callspec.params['fact']=dict(prior,bytes=size,sha256=sha)
+        if path in TRANSITIONS:
+            historical_source(fact,raw)
+            item.callspec.params['fact']=fact
     assert revised<=1,'D90 observer input must not be duplicated'
     assert revised_panel<=1,'D112 panel input must not be duplicated'
     assert revised_d116<=len(D116_REVISIONS),'D116 panel/locale inputs must not be duplicated'

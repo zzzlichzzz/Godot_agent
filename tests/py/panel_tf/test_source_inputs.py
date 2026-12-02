@@ -75,13 +75,14 @@ def test_collection_replays_every_source_identity_without_changing_extraction_go
     import copy
     import hashlib
     from tests import conftest as hook
+    from tests.py.panel_tf.native_semantics import historical_source
     original = copy.deepcopy(fact)
     item = SimpleNamespace(path=ROOT/'tests/py/formats/test_scene_deps_facts.py',
         originalname='test_handlers_and_code_facts_differential_all_gd',
         callspec=SimpleNamespace(params={'fact': fact}))
     hook.pytest_collection_modifyitems([item])
     updated = item.callspec.params['fact']
-    raw = (ROOT/fact['path']).read_bytes()
+    raw = historical_source(fact, (ROOT/fact['path']).read_bytes())
     assert (updated['bytes'], updated['sha256']) == (len(raw), hashlib.sha256(raw).hexdigest())
     assert fact == original
     assert {k:v for k,v in updated.items() if k not in ('bytes', 'sha256')} == {

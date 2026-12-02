@@ -1,0 +1,1216 @@
+{
+  "schema_version": 1,
+  "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+  "after_commit": "2ee84971abd69daa0e77d78d875a3d58c4067af0",
+  "reference": {
+    "commit": "ba0535d4dec43c32750e601a6ca86e377abc6af3",
+    "path": "godot_agent/python/godot_tools/scene_deps.py",
+    "sha256": "dbd502afeca7fa2fe97d49a995438c551d313d1713e6591865ab2bf3b053067b",
+    "bytes": 19866
+  },
+  "capture": "tools/capture_native_semantics.py; frozen independent functions on both versions",
+  "files": {
+    "editor/native/agent_panel.gd": {
+      "before": {
+        "path": "editor/native/agent_panel.gd",
+        "bytes": 82171,
+        "sha256": "a751d654842db5097a1dd0e712960a10d3e4272f20edd27bd4b7666f4edaafd7",
+        "LF": 1899,
+        "CRLF": 0,
+        "handlers": [
+          "_on_runtime_status_changed",
+          "_on_runtime_inspect_completed",
+          "_on_runtime_inspect_timeout",
+          "_on_runtime_check_completed",
+          "_on_server_state_changed",
+          "_on_open_server_folder_pressed",
+          "_on_stop_pressed",
+          "_on_chat_model_pressed",
+          "_on_input_field_gui_input",
+          "_on_live_input_changed",
+          "_on_live_input_tick",
+          "_on_live_input_response",
+          "_on_live_input_toggled",
+          "_on_safe_rename_toggled",
+          "_on_rename_unverified_toggled",
+          "_on_rename_mode_selected",
+          "_on_allow_addons_toggled",
+          "_on_allow_self_edit_toggled",
+          "_on_reinit_pressed",
+          "_on_send_pressed",
+          "_on_confirm_pressed",
+          "_on_reject_pressed",
+          "_on_plan_stop_pressed",
+          "_on_reload_project_confirmed",
+          "_on_plan_rollback_confirmed",
+          "_on_message_rollback_requested",
+          "_on_rollback_pressed",
+          "_on_rollback_confirmed",
+          "_on_check_log_pressed",
+          "_on_export_api_pressed",
+          "_on_request_completed",
+          "_on_guard_timeout",
+          "_on_editor_scene_saved",
+          "_on_play_watch_tick",
+          "_on_progress_tick",
+          "_on_short_response",
+          "_on_short_stop_response",
+          "_on_progress_response",
+          "_on_chats_payload",
+          "_on_chat_selected",
+          "_on_chat_new_pressed",
+          "_on_chat_rename_pressed",
+          "_on_chat_delete_pressed",
+          "_on_delete_confirmed",
+          "_on_start_delete_chat",
+          "_on_editor_script_changed",
+          "_on_language_changed",
+          "_on_sites_tab_requested",
+          "_on_chats_tab_requested",
+          "_on_start_new_chat",
+          "_on_start_load_chat",
+          "_on_site_switch_yes",
+          "_on_site_switch_no",
+          "_on_pagewait_tick",
+          "_on_browser_status",
+          "_on_api_tab_requested",
+          "_on_api_settings_save",
+          "_on_api_models_refresh",
+          "_on_api_models_scan",
+          "_on_api_test_requested",
+          "_on_start_new_api_chat",
+          "_on_api_payload",
+          "_on_api_chat_model",
+          "_on_link_show_loading",
+          "_on_link_hide_loading",
+          "_on_settings_pressed",
+          "_on_updater_available",
+          "_on_updater_progress",
+          "_on_updater_completed",
+          "_on_updater_error",
+          "_on_updater_check_completed",
+          "_on_update_badge_pressed",
+          "_on_check_updates_pressed",
+          "_on_update_auto_pressed",
+          "_on_update_github_pressed",
+          "_on_update_restart_pressed",
+          "_on_train_mode_toggled",
+          "_on_minilich_toggled",
+          "_on_github_fetch_pressed",
+          "_on_minilich_payload",
+          "_on_safe_rename_pressed",
+          "_on_safe_rename_browse",
+          "_on_safe_rename_preview",
+          "_on_safe_rename_apply",
+          "_on_post_move_sync_response",
+          "_on_node_rename_sync_response",
+          "_on_node_rename_apply_response",
+          "_on_safe_node_rename_pressed",
+          "_on_safe_node_rename_scene_browse",
+          "_on_safe_node_rename_preview",
+          "_on_safe_node_rename_apply"
+        ],
+        "custom_signals": [],
+        "connected": {
+          "_on_button_pressed": false,
+          "_on_my_event": false,
+          "_on_runtime_status_changed": false,
+          "_on_runtime_inspect_completed": false,
+          "_on_runtime_inspect_timeout": false,
+          "_on_runtime_check_completed": false,
+          "_on_server_state_changed": true,
+          "_on_open_server_folder_pressed": true,
+          "_on_stop_pressed": false,
+          "_on_chat_model_pressed": true,
+          "_on_input_field_gui_input": true,
+          "_on_live_input_changed": true,
+          "_on_live_input_tick": true,
+          "_on_live_input_response": false,
+          "_on_live_input_toggled": true,
+          "_on_safe_rename_toggled": false,
+          "_on_rename_unverified_toggled": true,
+          "_on_rename_mode_selected": true,
+          "_on_allow_addons_toggled": false,
+          "_on_allow_self_edit_toggled": false,
+          "_on_reinit_pressed": true,
+          "_on_send_pressed": true,
+          "_on_confirm_pressed": true,
+          "_on_reject_pressed": true,
+          "_on_plan_stop_pressed": false,
+          "_on_reload_project_confirmed": false,
+          "_on_plan_rollback_confirmed": false,
+          "_on_message_rollback_requested": true,
+          "_on_rollback_pressed": false,
+          "_on_rollback_confirmed": false,
+          "_on_check_log_pressed": true,
+          "_on_export_api_pressed": true,
+          "_on_request_completed": true,
+          "_on_guard_timeout": true,
+          "_on_editor_scene_saved": false,
+          "_on_play_watch_tick": true,
+          "_on_progress_tick": true,
+          "_on_short_response": true,
+          "_on_short_stop_response": false,
+          "_on_progress_response": false,
+          "_on_chats_payload": true,
+          "_on_chat_selected": true,
+          "_on_chat_new_pressed": true,
+          "_on_chat_rename_pressed": true,
+          "_on_chat_delete_pressed": true,
+          "_on_delete_confirmed": false,
+          "_on_start_delete_chat": true,
+          "_on_editor_script_changed": true,
+          "_on_language_changed": true,
+          "_on_sites_tab_requested": true,
+          "_on_chats_tab_requested": true,
+          "_on_start_new_chat": true,
+          "_on_start_load_chat": true,
+          "_on_site_switch_yes": false,
+          "_on_site_switch_no": false,
+          "_on_pagewait_tick": false,
+          "_on_browser_status": false,
+          "_on_api_tab_requested": true,
+          "_on_api_settings_save": true,
+          "_on_api_models_refresh": true,
+          "_on_api_models_scan": true,
+          "_on_api_test_requested": true,
+          "_on_start_new_api_chat": true,
+          "_on_api_payload": false,
+          "_on_api_chat_model": true,
+          "_on_link_show_loading": true,
+          "_on_link_hide_loading": true,
+          "_on_settings_pressed": true,
+          "_on_updater_available": true,
+          "_on_updater_progress": true,
+          "_on_updater_completed": true,
+          "_on_updater_error": true,
+          "_on_updater_check_completed": true,
+          "_on_update_badge_pressed": true,
+          "_on_check_updates_pressed": false,
+          "_on_update_auto_pressed": false,
+          "_on_update_github_pressed": false,
+          "_on_update_restart_pressed": false,
+          "_on_train_mode_toggled": false,
+          "_on_minilich_toggled": false,
+          "_on_github_fetch_pressed": false,
+          "_on_minilich_payload": false,
+          "_on_safe_rename_pressed": true,
+          "_on_safe_rename_browse": false,
+          "_on_safe_rename_preview": false,
+          "_on_safe_rename_apply": false,
+          "_on_post_move_sync_response": false,
+          "_on_node_rename_sync_response": false,
+          "_on_node_rename_apply_response": false,
+          "_on_safe_node_rename_pressed": true,
+          "_on_safe_node_rename_scene_browse": false,
+          "_on_safe_node_rename_preview": false,
+          "_on_safe_node_rename_apply": false
+        }
+      },
+      "after": {
+        "path": "editor/native/agent_panel.gd",
+        "bytes": 83660,
+        "sha256": "bc891ee65b47d273565b77c6ca6fa7a37d690300e86d62223bbbd857f2f631f0",
+        "LF": 1932,
+        "CRLF": 0,
+        "handlers": [
+          "_on_runtime_status_changed",
+          "_on_runtime_inspect_completed",
+          "_on_runtime_inspect_timeout",
+          "_on_runtime_check_completed",
+          "_on_server_state_changed",
+          "_on_open_server_folder_pressed",
+          "_on_stop_pressed",
+          "_on_chat_model_pressed",
+          "_on_input_field_gui_input",
+          "_on_live_input_changed",
+          "_on_live_input_tick",
+          "_on_live_input_response",
+          "_on_safe_rename_toggled",
+          "_on_rename_unverified_toggled",
+          "_on_rename_mode_selected",
+          "_on_allow_addons_toggled",
+          "_on_allow_self_edit_toggled",
+          "_on_reinit_pressed",
+          "_on_send_pressed",
+          "_on_confirm_pressed",
+          "_on_reject_pressed",
+          "_on_plan_stop_pressed",
+          "_on_reload_project_confirmed",
+          "_on_plan_rollback_confirmed",
+          "_on_message_rollback_requested",
+          "_on_rollback_pressed",
+          "_on_rollback_confirmed",
+          "_on_check_log_pressed",
+          "_on_export_api_pressed",
+          "_on_request_completed",
+          "_on_guard_timeout",
+          "_on_editor_scene_saved",
+          "_on_play_watch_tick",
+          "_on_progress_tick",
+          "_on_short_response",
+          "_on_short_stop_response",
+          "_on_progress_response",
+          "_on_chats_payload",
+          "_on_chat_selected",
+          "_on_chat_new_pressed",
+          "_on_chat_rename_pressed",
+          "_on_chat_delete_pressed",
+          "_on_delete_confirmed",
+          "_on_start_delete_chat",
+          "_on_editor_script_changed",
+          "_on_language_changed",
+          "_on_sites_tab_requested",
+          "_on_chats_tab_requested",
+          "_on_start_new_chat",
+          "_on_start_load_chat",
+          "_on_site_switch_yes",
+          "_on_site_switch_no",
+          "_on_pagewait_tick",
+          "_on_browser_status",
+          "_on_api_tab_requested",
+          "_on_api_settings_save",
+          "_on_api_models_refresh",
+          "_on_api_models_scan",
+          "_on_api_test_requested",
+          "_on_start_new_api_chat",
+          "_on_api_payload",
+          "_on_api_chat_model",
+          "_on_link_show_loading",
+          "_on_link_hide_loading",
+          "_on_settings_pressed",
+          "_on_updater_available",
+          "_on_updater_progress",
+          "_on_updater_completed",
+          "_on_updater_error",
+          "_on_updater_check_completed",
+          "_on_update_badge_pressed",
+          "_on_check_updates_pressed",
+          "_on_update_auto_pressed",
+          "_on_update_github_pressed",
+          "_on_update_restart_pressed",
+          "_on_train_mode_toggled",
+          "_on_minilich_toggled",
+          "_on_github_fetch_pressed",
+          "_on_minilich_payload",
+          "_on_safe_rename_pressed",
+          "_on_safe_rename_browse",
+          "_on_safe_rename_preview",
+          "_on_safe_rename_apply",
+          "_on_post_move_sync_response",
+          "_on_node_rename_sync_response",
+          "_on_node_rename_apply_response",
+          "_on_safe_node_rename_pressed",
+          "_on_safe_node_rename_scene_browse",
+          "_on_safe_node_rename_preview",
+          "_on_safe_node_rename_apply"
+        ],
+        "custom_signals": [],
+        "connected": {
+          "_on_button_pressed": false,
+          "_on_my_event": false,
+          "_on_runtime_status_changed": false,
+          "_on_runtime_inspect_completed": false,
+          "_on_runtime_inspect_timeout": false,
+          "_on_runtime_check_completed": false,
+          "_on_server_state_changed": true,
+          "_on_open_server_folder_pressed": true,
+          "_on_stop_pressed": false,
+          "_on_chat_model_pressed": true,
+          "_on_input_field_gui_input": true,
+          "_on_live_input_changed": true,
+          "_on_live_input_tick": true,
+          "_on_live_input_response": false,
+          "_on_live_input_toggled": false,
+          "_on_safe_rename_toggled": false,
+          "_on_rename_unverified_toggled": true,
+          "_on_rename_mode_selected": true,
+          "_on_allow_addons_toggled": false,
+          "_on_allow_self_edit_toggled": false,
+          "_on_reinit_pressed": true,
+          "_on_send_pressed": true,
+          "_on_confirm_pressed": true,
+          "_on_reject_pressed": true,
+          "_on_plan_stop_pressed": false,
+          "_on_reload_project_confirmed": false,
+          "_on_plan_rollback_confirmed": false,
+          "_on_message_rollback_requested": true,
+          "_on_rollback_pressed": false,
+          "_on_rollback_confirmed": false,
+          "_on_check_log_pressed": true,
+          "_on_export_api_pressed": true,
+          "_on_request_completed": true,
+          "_on_guard_timeout": true,
+          "_on_editor_scene_saved": false,
+          "_on_play_watch_tick": true,
+          "_on_progress_tick": true,
+          "_on_short_response": true,
+          "_on_short_stop_response": false,
+          "_on_progress_response": false,
+          "_on_chats_payload": true,
+          "_on_chat_selected": true,
+          "_on_chat_new_pressed": true,
+          "_on_chat_rename_pressed": true,
+          "_on_chat_delete_pressed": true,
+          "_on_delete_confirmed": false,
+          "_on_start_delete_chat": true,
+          "_on_editor_script_changed": true,
+          "_on_language_changed": true,
+          "_on_sites_tab_requested": true,
+          "_on_chats_tab_requested": true,
+          "_on_start_new_chat": true,
+          "_on_start_load_chat": true,
+          "_on_site_switch_yes": false,
+          "_on_site_switch_no": false,
+          "_on_pagewait_tick": false,
+          "_on_browser_status": false,
+          "_on_api_tab_requested": true,
+          "_on_api_settings_save": true,
+          "_on_api_models_refresh": true,
+          "_on_api_models_scan": true,
+          "_on_api_test_requested": true,
+          "_on_start_new_api_chat": true,
+          "_on_api_payload": false,
+          "_on_api_chat_model": true,
+          "_on_link_show_loading": true,
+          "_on_link_hide_loading": true,
+          "_on_settings_pressed": true,
+          "_on_updater_available": true,
+          "_on_updater_progress": true,
+          "_on_updater_completed": true,
+          "_on_updater_error": true,
+          "_on_updater_check_completed": true,
+          "_on_update_badge_pressed": true,
+          "_on_check_updates_pressed": false,
+          "_on_update_auto_pressed": false,
+          "_on_update_github_pressed": false,
+          "_on_update_restart_pressed": false,
+          "_on_train_mode_toggled": false,
+          "_on_minilich_toggled": false,
+          "_on_github_fetch_pressed": false,
+          "_on_minilich_payload": false,
+          "_on_safe_rename_pressed": true,
+          "_on_safe_rename_browse": false,
+          "_on_safe_rename_preview": false,
+          "_on_safe_rename_apply": false,
+          "_on_post_move_sync_response": false,
+          "_on_node_rename_sync_response": false,
+          "_on_node_rename_apply_response": false,
+          "_on_safe_node_rename_pressed": true,
+          "_on_safe_node_rename_scene_browse": false,
+          "_on_safe_node_rename_preview": false,
+          "_on_safe_node_rename_apply": false
+        }
+      },
+      "reverse": [
+        [
+          228,
+          230,
+          ""
+        ],
+        [
+          243,
+          244,
+          "# по мере набора (тротлинг-таймер + отдельный HTTPRequest, настройка в\n# «Расширенных»; сервер вставляет текст без отправки).\nconst LIVE_INPUT_SETTING_FILE := \"user://godot_agent_live_input.txt\"\n"
+        ],
+        [
+          245,
+          245,
+          "var _live_toggle: CheckBox = null\nvar _live_enabled: bool = true\n"
+        ],
+        [
+          247,
+          255,
+          "var _live_seq: int = 0\n"
+        ],
+        [
+          263,
+          267,
+          ""
+        ],
+        [
+          275,
+          276,
+          ""
+        ],
+        [
+          282,
+          284,
+          ""
+        ],
+        [
+          324,
+          326,
+          ""
+        ],
+        [
+          413,
+          414,
+          "\tAgentPanelPart1._locale(self)\n"
+        ],
+        [
+          431,
+          432,
+          "\tAgentPanelPart1._T(self)\n"
+        ],
+        [
+          532,
+          532,
+          "\t# Всегда активен по стандарту для анонимности в чатах браузера.\n\t_live_enabled = true\n"
+        ],
+        [
+          541,
+          547,
+          "\tif advanced_box and _live_toggle == null:\n\t\t_live_toggle = CheckBox.new()\n\t\t_live_toggle.text = _t(\"live_input_toggle\")\n\t\t_live_toggle.tooltip_text = _t(\"live_input_tip\")\n\t\t_live_toggle.button_pressed = true\n\t\t_live_toggle.visible = false  # Функция всегда активна по стандарту, переключатель скрыт для анонимности\n\t\tadvanced_box.add_child(_live_toggle)\n\t\t_live_toggle.toggled.connect(_on_live_input_toggled)\n"
+        ],
+        [
+          595,
+          596,
+          "\t\t\tvar link_script = load(get_script().resource_path.get_base_dir() + \"/agent_server_link.gd\")\n"
+        ],
+        [
+          613,
+          628,
+          ""
+        ],
+        [
+          705,
+          716,
+          ""
+        ],
+        [
+          741,
+          747,
+          ""
+        ],
+        [
+          760,
+          761,
+          ""
+        ],
+        [
+          764,
+          766,
+          ""
+        ],
+        [
+          913,
+          913,
+          "\n\n# split_gd: тело — agent_panel_part1.gd\nfunc _on_live_input_toggled(pressed: bool) -> void:\n\tAgentPanelPart1._on_live_input_toggled(self, pressed)\n\n\n# split_gd: тело — agent_panel_part1.gd\nfunc _load_live_input_setting() -> bool:\n\treturn AgentPanelPart1._load_live_input_setting(self)\n\n\n# split_gd: тело — agent_panel_part1.gd\nfunc _save_live_input_setting(enabled: bool) -> void:\n\tAgentPanelPart1._save_live_input_setting(self, enabled)\n"
+        ],
+        [
+          1562,
+          1565,
+          ""
+        ]
+      ]
+    },
+    "editor/native/agent_panel_part1.gd": {
+      "before": {
+        "path": "editor/native/agent_panel_part1.gd",
+        "bytes": 62618,
+        "sha256": "1c52619861f77bc975fa97423c8360826840a7435aca2b6f67f82e0aeecfbd84",
+        "LF": 1199,
+        "CRLF": 0,
+        "handlers": [
+          "_on_runtime_status_changed",
+          "_on_runtime_inspect_completed",
+          "_on_runtime_inspect_timeout",
+          "_on_runtime_check_completed",
+          "_on_server_state_changed",
+          "_on_open_server_folder_pressed",
+          "_on_stop_pressed",
+          "_on_chat_model_pressed",
+          "_on_input_field_gui_input",
+          "_on_live_input_changed",
+          "_on_live_input_tick",
+          "_on_live_input_response",
+          "_on_live_input_toggled",
+          "_on_safe_rename_toggled",
+          "_on_rename_unverified_toggled",
+          "_on_rename_mode_selected",
+          "_on_allow_addons_toggled",
+          "_on_allow_self_edit_toggled",
+          "_on_reinit_pressed",
+          "_on_send_pressed",
+          "_on_confirm_pressed",
+          "_on_reject_pressed"
+        ],
+        "custom_signals": [],
+        "connected": {
+          "_on_button_pressed": false,
+          "_on_my_event": false,
+          "_on_runtime_status_changed": true,
+          "_on_runtime_inspect_completed": true,
+          "_on_runtime_inspect_timeout": true,
+          "_on_runtime_check_completed": true,
+          "_on_server_state_changed": false,
+          "_on_open_server_folder_pressed": false,
+          "_on_stop_pressed": true,
+          "_on_chat_model_pressed": false,
+          "_on_input_field_gui_input": false,
+          "_on_live_input_changed": false,
+          "_on_live_input_tick": false,
+          "_on_live_input_response": false,
+          "_on_live_input_toggled": false,
+          "_on_safe_rename_toggled": false,
+          "_on_rename_unverified_toggled": false,
+          "_on_rename_mode_selected": false,
+          "_on_allow_addons_toggled": false,
+          "_on_allow_self_edit_toggled": false,
+          "_on_reinit_pressed": false,
+          "_on_send_pressed": false,
+          "_on_confirm_pressed": false,
+          "_on_reject_pressed": false
+        }
+      },
+      "after": {
+        "path": "editor/native/agent_panel_part1.gd",
+        "bytes": 65495,
+        "sha256": "8cf7ec20701b589f517b7036ff2471be97ec9a0a19d921c58cdda0b92bbf753c",
+        "LF": 1248,
+        "CRLF": 0,
+        "handlers": [
+          "_on_runtime_status_changed",
+          "_on_runtime_inspect_completed",
+          "_on_runtime_inspect_timeout",
+          "_on_runtime_check_completed",
+          "_on_server_state_changed",
+          "_on_open_server_folder_pressed",
+          "_on_stop_pressed",
+          "_on_chat_model_pressed",
+          "_on_input_field_gui_input",
+          "_on_live_input_changed",
+          "_on_live_input_tick",
+          "_on_live_input_response",
+          "_on_safe_rename_toggled",
+          "_on_rename_unverified_toggled",
+          "_on_rename_mode_selected",
+          "_on_allow_addons_toggled",
+          "_on_allow_self_edit_toggled",
+          "_on_reinit_pressed",
+          "_on_send_pressed",
+          "_on_confirm_pressed",
+          "_on_reject_pressed"
+        ],
+        "custom_signals": [],
+        "connected": {
+          "_on_button_pressed": false,
+          "_on_my_event": false,
+          "_on_runtime_status_changed": true,
+          "_on_runtime_inspect_completed": true,
+          "_on_runtime_inspect_timeout": true,
+          "_on_runtime_check_completed": true,
+          "_on_server_state_changed": false,
+          "_on_open_server_folder_pressed": false,
+          "_on_stop_pressed": true,
+          "_on_chat_model_pressed": false,
+          "_on_input_field_gui_input": false,
+          "_on_live_input_changed": false,
+          "_on_live_input_tick": false,
+          "_on_live_input_response": false,
+          "_on_live_input_toggled": false,
+          "_on_safe_rename_toggled": false,
+          "_on_rename_unverified_toggled": false,
+          "_on_rename_mode_selected": false,
+          "_on_allow_addons_toggled": false,
+          "_on_allow_self_edit_toggled": false,
+          "_on_reinit_pressed": false,
+          "_on_send_pressed": false,
+          "_on_confirm_pressed": false,
+          "_on_reject_pressed": false
+        }
+      },
+      "reverse": [
+        [
+          41,
+          41,
+          "const LIVE_INPUT_SETTING_FILE := \"user://godot_agent_live_input.txt\"\n"
+        ],
+        [
+          363,
+          364,
+          ""
+        ],
+        [
+          398,
+          400,
+          "\tpanel.send_button.disabled = busy\n"
+        ],
+        [
+          409,
+          410,
+          ""
+        ],
+        [
+          429,
+          432,
+          ""
+        ],
+        [
+          433,
+          434,
+          ""
+        ],
+        [
+          441,
+          444,
+          "\tif reset_live:\n\t\tpanel._live_seq += 1\n\t\tpanel._live_force_send = true\n\t\tpanel._live_dirty = true\n"
+        ],
+        [
+          451,
+          453,
+          ""
+        ],
+        [
+          454,
+          455,
+          ""
+        ],
+        [
+          458,
+          459,
+          "\tpanel._live_dirty = true\n"
+        ],
+        [
+          487,
+          499,
+          "\t# Кнопка ручного запуска сервера теперь живёт на стартовом экране\n\t# (agent_start_screen.gd), рядом с переключателем языка — видна только\n\t# пока сервер не отвечает. Раньше она добавлялась в $VBoxContainer, но\n\t# стартовый экран рисуется поверх него на весь экран и закрывал её целиком —\n\t# поэтому кнопку никто не видел. Автозапуск продолжает работать как раньше.\n"
+        ],
+        [
+          507,
+          508,
+          "\t\tpanel._notify(\"Не нашёл godot_agent_server.exe — соберите сервер (build_server_exe.bat) или укажите путь в server_path.txt\", \"error\")\n"
+        ],
+        [
+          541,
+          558,
+          ""
+        ],
+        [
+          598,
+          605,
+          "\tif event is InputEventKey and event.pressed:\n\t\tif event.keycode == KEY_ENTER and event.ctrl_pressed:\n\t\t\tpanel._on_send_pressed()\n\t\t\tpanel.accept_event()\n"
+        ],
+        [
+          607,
+          611,
+          "\tif panel._live_enabled:\n\t\tpanel._live_dirty = true\n"
+        ],
+        [
+          613,
+          619,
+          "\tif not panel._live_enabled or not panel._live_dirty or panel._live_inflight: return\n"
+        ],
+        [
+          626,
+          627,
+          "\tvar body = panel._policy_body({\"text\": txt, \"seq\": panel._live_seq})\n"
+        ],
+        [
+          630,
+          631,
+          "\tpanel._live_last_sent = txt\n"
+        ],
+        [
+          634,
+          637,
+          "static func _on_live_input_response(panel, _result: int, _code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:\n\t# Ошибки молча игнорируем: зеркалирование — best effort, отправке оно\n\t# не мешает (конвейер v88.4 сам вставляет и сверяет финальный промпт).\n"
+        ],
+        [
+          638,
+          647,
+          "\nstatic func _on_live_input_toggled(panel, pressed: bool) -> void:\n\tpanel._live_enabled = pressed\n\tpanel._save_live_input_setting(pressed)\n\tif pressed:\n\t\tpanel._live_dirty = true  # сразу дослать текущий текст поля\n\nstatic func _load_live_input_setting(panel) -> bool:\n\treturn true  # живой ввод всегда активен по стандарту для анонимности в браузере\n\nstatic func _save_live_input_setting(panel, enabled: bool) -> void:\n\tvar f = FileAccess.open(LIVE_INPUT_SETTING_FILE, FileAccess.WRITE)\n\tif f == null:\n"
+        ],
+        [
+          648,
+          663,
+          "\tf.store_string(\"1\" if enabled else \"0\")\n"
+        ],
+        [
+          730,
+          730,
+          "\tif FileAccess.file_exists(POLICY_SETTING_FILE):\n\t\tvar p = FileAccess.open(POLICY_SETTING_FILE, FileAccess.READ)\n\t\tif p:\n\t\t\tpanel._allow_addons = p.get_as_text().strip_edges() == \"1\"\n\t\t\tp.close()\n"
+        ],
+        [
+          761,
+          761,
+          "\tif not pressed:\n\t\tpanel._allow_addons = false\n\t\tpanel._save_allow_addons_policy()\n\t\treturn\n\tpanel._policy_previous_allow_addons = panel._allow_addons\n"
+        ],
+        [
+          762,
+          766,
+          "\tpanel._request_policy_enable(\"allow_addons\")\n"
+        ],
+        [
+          768,
+          773,
+          ""
+        ],
+        [
+          774,
+          775,
+          "\t\tpanel._policy_previous_allow_self_edit = panel._allow_self_edit\n\t\tpanel._allow_self_edit = false\n\t\tpanel._request_policy_enable(\"allow_self_edit\")\n\telse:\n\t\tpanel._allow_self_edit = false\n\tif panel._policy_warning_label:\n\t\tpanel._policy_warning_label.visible = panel._allow_self_edit\n"
+        ],
+        [
+          852,
+          853,
+          "\tif panel._is_network_busy: return\n"
+        ],
+        [
+          858,
+          859,
+          "\tpanel._clear_chat_input(true)\n"
+        ],
+        [
+          860,
+          861,
+          "\tpanel._view.add_user_message(panel._escape_bbcode(user_text))\n"
+        ],
+        [
+          866,
+          867,
+          ""
+        ],
+        [
+          871,
+          872,
+          ""
+        ],
+        [
+          886,
+          887,
+          ""
+        ],
+        [
+          1013,
+          1015,
+          ""
+        ]
+      ]
+    },
+    "editor/native/agent_start_screen.gd": {
+      "before": {
+        "path": "editor/native/agent_start_screen.gd",
+        "bytes": 203876,
+        "sha256": "925622c65e3fe4962a9e3f9b36146e4d1a26d45abc120bd257e3ce8391cd6e6a",
+        "LF": 3384,
+        "CRLF": 3384,
+        "handlers": [
+          "_on_lang_selected",
+          "_on_api_save_fields",
+          "_on_api_save_proxy",
+          "_on_api_save_dns",
+          "_on_api_detail_key_save",
+          "_on_api_key_row_delete",
+          "_on_api_keys_reset",
+          "_on_api_detail_models_refresh",
+          "_on_api_pick_open",
+          "_on_api_pick_search",
+          "_on_api_pick_filter",
+          "_on_api_pick_group_toggled",
+          "_on_api_pick_row",
+          "_on_api_detail_filter",
+          "_on_api_detail_free",
+          "_on_api_pick_choose",
+          "_on_api_test",
+          "_on_api_start_chat",
+          "_on_api_switch_model",
+          "_on_spin_tick"
+        ],
+        "custom_signals": [
+          "api_chat_model_requested",
+          "api_models_refresh_requested",
+          "api_models_scan_requested",
+          "api_settings_save_requested",
+          "api_tab_requested",
+          "api_test_requested",
+          "chats_tab_requested",
+          "delete_chat_requested",
+          "language_changed",
+          "load_chat_requested",
+          "new_api_chat_requested",
+          "new_chat_requested",
+          "open_server_requested",
+          "settings_requested",
+          "sites_tab_requested"
+        ],
+        "connected": {
+          "_on_button_pressed": false,
+          "_on_my_event": false,
+          "_on_lang_selected": true,
+          "_on_api_save_fields": true,
+          "_on_api_save_proxy": true,
+          "_on_api_save_dns": true,
+          "_on_api_detail_key_save": true,
+          "_on_api_key_row_delete": true,
+          "_on_api_keys_reset": true,
+          "_on_api_detail_models_refresh": true,
+          "_on_api_pick_open": true,
+          "_on_api_pick_search": true,
+          "_on_api_pick_filter": true,
+          "_on_api_pick_group_toggled": true,
+          "_on_api_pick_row": true,
+          "_on_api_detail_filter": true,
+          "_on_api_detail_free": true,
+          "_on_api_pick_choose": true,
+          "_on_api_test": true,
+          "_on_api_start_chat": true,
+          "_on_api_switch_model": true,
+          "_on_spin_tick": true
+        }
+      },
+      "after": {
+        "path": "editor/native/agent_start_screen.gd",
+        "bytes": 205562,
+        "sha256": "a1a4a87fab268ad8b0a4255943f177ab6c59e23ba1ed51fe8ac05a101ad53c2d",
+        "LF": 3444,
+        "CRLF": 3367,
+        "handlers": [
+          "_on_lang_selected",
+          "_on_api_save_fields",
+          "_on_api_save_proxy",
+          "_on_api_save_dns",
+          "_on_api_detail_key_save",
+          "_on_api_key_row_delete",
+          "_on_api_keys_reset",
+          "_on_api_detail_models_refresh",
+          "_on_api_pick_open",
+          "_on_api_pick_search",
+          "_on_api_pick_filter",
+          "_on_api_pick_group_toggled",
+          "_on_api_pick_row",
+          "_on_api_detail_filter",
+          "_on_api_detail_free",
+          "_on_api_pick_choose",
+          "_on_api_test",
+          "_on_api_start_chat",
+          "_on_api_switch_model",
+          "_on_spin_tick"
+        ],
+        "custom_signals": [
+          "api_chat_model_requested",
+          "api_models_refresh_requested",
+          "api_models_scan_requested",
+          "api_settings_save_requested",
+          "api_tab_requested",
+          "api_test_requested",
+          "browser_setup_requested",
+          "chats_tab_requested",
+          "delete_chat_requested",
+          "language_changed",
+          "load_chat_requested",
+          "loading_menu_requested",
+          "new_api_chat_requested",
+          "new_chat_requested",
+          "open_server_requested",
+          "settings_requested",
+          "sites_tab_requested"
+        ],
+        "connected": {
+          "_on_button_pressed": false,
+          "_on_my_event": false,
+          "_on_lang_selected": true,
+          "_on_api_save_fields": true,
+          "_on_api_save_proxy": true,
+          "_on_api_save_dns": true,
+          "_on_api_detail_key_save": true,
+          "_on_api_key_row_delete": true,
+          "_on_api_keys_reset": true,
+          "_on_api_detail_models_refresh": true,
+          "_on_api_pick_open": true,
+          "_on_api_pick_search": true,
+          "_on_api_pick_filter": true,
+          "_on_api_pick_group_toggled": true,
+          "_on_api_pick_row": true,
+          "_on_api_detail_filter": true,
+          "_on_api_detail_free": true,
+          "_on_api_pick_choose": true,
+          "_on_api_test": true,
+          "_on_api_start_chat": true,
+          "_on_api_switch_model": true,
+          "_on_spin_tick": true
+        }
+      },
+      "reverse": [
+        [
+          15,
+          16,
+          ""
+        ],
+        [
+          17,
+          19,
+          "signal sites_tab_requested()\r\n"
+        ],
+        [
+          315,
+          320,
+          ""
+        ],
+        [
+          389,
+          406,
+          ""
+        ],
+        [
+          493,
+          493,
+          "\t# Заголовок в карточке-шапке: тот же StyleBoxFlat, что у сообщений чата.\r\n\tvar title_panel := PanelContainer.new()\r\n\tif T:\r\n\t\ttitle_panel.add_theme_stylebox_override(\"panel\", T.panel_style(\"agent\"))\r\n\tvar title := Label.new()\r\n\ttitle.text = _t(\"title\")\r\n\ttitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER\r\n\ttitle.size_flags_horizontal = SIZE_EXPAND_FILL\r\n\ttitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART\r\n\ttitle.add_theme_color_override(\"font_color\", _color(\"accent\"))\r\n\ttitle.add_theme_font_size_override(\"font_size\", 20)\r\n\ttitle_panel.add_child(title)\r\n\troot.add_child(title_panel)\r\n"
+        ],
+        [
+          495,
+          496,
+          "\t# ---- ГЛАВНАЯ: основные действия по центру экрана ----\r\n\t# Раньше две кнопки растягивались на всю высоту (SIZE_EXPAND_FILL по\r\n\t# вертикали) и выглядели как две огромные плашки — главная страница почти\r\n\t# не отличалась от списков чатов/сайтов. Теперь кнопки фиксированной\r\n\t# высоты, собраны в карточку по центру и разделены на «основные» и\r\n\t# «дополнительные».\r\n"
+        ],
+        [
+          502,
+          503,
+          "\t# Верхний отступ прижимает блок кнопок к центру.\r\n\tvar top_pad := Control.new()\r\n\ttop_pad.size_flags_vertical = SIZE_EXPAND_FILL\r\n\ttop_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE\r\n\t_home.add_child(top_pad)\r\n\r\n\tvar hint := Label.new()\r\n\thint.text = _t(\"hint\")\r\n\thint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER\r\n\thint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART\r\n\thint.add_theme_color_override(\"font_color\", _color(\"dim\"))\r\n\t_home.add_child(hint)\r\n\r\n\t# Карточка с действиями — тот же стиль, что у сообщений чата.\r\n\tvar actions_card := PanelContainer.new()\r\n"
+        ],
+        [
+          504,
+          528,
+          "\t\tactions_card.add_theme_stylebox_override(\"panel\", T.panel_style(\"agent\"))\r\n\t_home.add_child(actions_card)\r\n\tvar actions := VBoxContainer.new()\r\n\tactions.add_theme_constant_override(\"separation\", 8)\r\n\tactions_card.add_child(actions)\r\n"
+        ],
+        [
+          532,
+          537,
+          "\tb_load.text = _t(\"btn_load\")\r\n\tb_load.custom_minimum_size = Vector2(0, MAIN_BUTTON_HEIGHT)\r\n\tb_load.size_flags_horizontal = SIZE_EXPAND_FILL\r\n"
+        ],
+        [
+          539,
+          547,
+          "\t\tT.style_button(b_load, \"neutral\", false)\r\n\t\tb_load.icon = T.first_icon([\"Load\", \"Folder\"])\r\n\tactions.add_child(b_load)\r\n"
+        ],
+        [
+          549,
+          551,
+          "\tb_new.text = _t(\"btn_new\")\r\n"
+        ],
+        [
+          552,
+          552,
+          "\tb_new.custom_minimum_size = Vector2(0, MAIN_BUTTON_HEIGHT)\r\n\tb_new.size_flags_horizontal = SIZE_EXPAND_FILL\r\n"
+        ],
+        [
+          553,
+          553,
+          "\t# Главное действие — акцентная и не плоская.\r\n"
+        ],
+        [
+          554,
+          554,
+          "\t\tT.style_button(b_new, \"accent\", false)\r\n"
+        ],
+        [
+          565,
+          566,
+          "\t_api_key_btn.text = _t(\"btn_api_key\")\r\n"
+        ],
+        [
+          567,
+          567,
+          "\t_api_key_btn.custom_minimum_size = Vector2(0, MAIN_BUTTON_HEIGHT)\r\n\t_api_key_btn.size_flags_horizontal = SIZE_EXPAND_FILL\r\n"
+        ],
+        [
+          569,
+          569,
+          "\t\tT.style_button(_api_key_btn, \"neutral\", false)\r\n"
+        ],
+        [
+          572,
+          581,
+          "\t# Нижний отступ — вторая половина центрирования.\r\n"
+        ],
+        [
+          587,
+          589,
+          "\tvar support := HBoxContainer.new()\r\n\tsupport.alignment = BoxContainer.ALIGNMENT_CENTER\r\n"
+        ],
+        [
+          603,
+          603,
+          "\t\ttips_btn.add_theme_color_override(\"font_color\", _color(\"accent\"))\r\n"
+        ],
+        [
+          604,
+          604,
+          "\t\tvar sep := Label.new()\r\n\t\tsep.text = \" · \"\r\n\t\tsep.add_theme_color_override(\"font_color\", _color(\"dim\"))\r\n\t\tsupport.add_child(sep)\r\n"
+        ],
+        [
+          608,
+          608,
+          "\tboosty_btn.add_theme_color_override(\"font_color\", _color(\"accent\"))\r\n"
+        ],
+        [
+          631,
+          633,
+          "\t_sites_view.add_child(_make_header(_t(\"hdr_sites\")))\r\n"
+        ],
+        [
+          696,
+          703,
+          ""
+        ],
+        [
+          739,
+          759,
+          "func _api_section(parent: Node, title_key: String) -> VBoxContainer:\r\n\t# Блок настроек: подпись-заголовок + вертикальный контейнер под поля.\r\n\tvar lbl := Label.new()\r\n"
+        ],
+        [
+          766,
+          768,
+          "\tlbl.add_theme_color_override(\"font_color\", _color(\"accent\"))\r\n\tparent.add_child(lbl)\r\n"
+        ],
+        [
+          771,
+          772,
+          "\tparent.add_child(box)\r\n"
+        ],
+        [
+          859,
+          861,
+          "\t_api_dns_on = CheckBox.new()\r\n"
+        ],
+        [
+          871,
+          873,
+          "\t_api_dns_url = LineEdit.new()\r\n"
+        ],
+        [
+          1021,
+          1023,
+          "\tlbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART\r\n\tlbl.add_theme_color_override(\"font_color\", _color(\"accent\"))\r\n"
+        ],
+        [
+          1055,
+          1058,
+          "\tvar T = _T()\r\n\t_clear_container(_chats_list)\r\n"
+        ],
+        [
+          1069,
+          1074,
+          "\t\tvar row := HBoxContainer.new()\r\n"
+        ],
+        [
+          1112,
+          1113,
+          "\t\t_chats_list.add_child(row)\r\n"
+        ],
+        [
+          1130,
+          1133,
+          "\tvar T = _T()\r\n\t_clear_container(_sites_list)\r\n"
+        ],
+        [
+          1151,
+          1154,
+          "\t\t\tT.style_button(btn, \"neutral\")\r\n\t\t\tbtn.icon = T.first_icon([\"Environment\", \"Node\"])\r\n"
+        ],
+        [
+          1160,
+          1162,
+          "\tadd_own.size_flags_horizontal = SIZE_EXPAND_FILL\r\n"
+        ],
+        [
+          1178,
+          1185,
+          "\t\t_delete_dialog = ConfirmationDialog.new()\r\n"
+        ],
+        [
+          1315,
+          1322,
+          "\tvar dns: Dictionary = _api_data.get(\"dns\", {})\r\n\tif _api_dns_on:\r\n\t\t_api_dns_on.button_pressed = bool(dns.get(\"enabled\", false))\r\n\tif _api_dns_url:\r\n"
+        ],
+        [
+          1327,
+          1328,
+          "\t\t_api_dns_error.text = str(json.get(\"dns_error\", \"\"))\r\n"
+        ],
+        [
+          1446,
+          1448,
+          "func _on_api_save_dns() -> void:\r\n\tif _api_filling:\r\n"
+        ],
+        [
+          1715,
+          1716,
+          "\t_api_pick_dialog.exclusive = true\r\n"
+        ],
+        [
+          1717,
+          1719,
+          "\t# Выбор делается внутри окна, но окно модальное: остаться в нём без\r\n\t# видимого выхода нельзя, а надеяться на Esc в модальном окне — значит\r\n\t# надеяться, что фокус в нужном месте (в поле поиска он не там).\r\n"
+        ],
+        [
+          1721,
+          1728,
+          "\tvar root := VBoxContainer.new()\r\n\troot.size_flags_horizontal = SIZE_EXPAND_FILL\r\n\troot.size_flags_vertical = SIZE_EXPAND_FILL\r\n\troot.add_theme_constant_override(\"separation\", 8)\r\n\t_api_pick_dialog.add_child(root)\r\n"
+        ],
+        [
+          3391,
+          3392,
+          ""
+        ]
+      ]
+    },
+    "editor/native/agent_updater.gd": {
+      "before": {
+        "path": "editor/native/agent_updater.gd",
+        "bytes": 27210,
+        "sha256": "0ced1dbd685551413afb857da22077f4ee64022396d25d833f0f5ea917400e7a",
+        "LF": 671,
+        "CRLF": 671,
+        "handlers": [
+          "_on_check_completed",
+          "_on_progress_tick",
+          "_on_download_completed"
+        ],
+        "custom_signals": [
+          "check_completed",
+          "update_available",
+          "update_completed",
+          "update_error",
+          "update_progress"
+        ],
+        "connected": {
+          "_on_button_pressed": false,
+          "_on_my_event": false,
+          "_on_check_completed": true,
+          "_on_progress_tick": true,
+          "_on_download_completed": true
+        }
+      },
+      "after": {
+        "path": "editor/native/agent_updater.gd",
+        "bytes": 8212,
+        "sha256": "8ab01069ab51818b9a2478dd63cc7a869429af12f565486e0c683c830f9ba4a9",
+        "LF": 187,
+        "CRLF": 0,
+        "handlers": [],
+        "custom_signals": [
+          "check_completed",
+          "update_available",
+          "update_completed",
+          "update_error",
+          "update_progress"
+        ],
+        "connected": {
+          "_on_button_pressed": false,
+          "_on_my_event": false,
+          "_on_check_completed": false,
+          "_on_progress_tick": false,
+          "_on_download_completed": false
+        }
+      },
+      "reverse": [
+        [
+          0,
+          187,
+          "@tool\r\nextends Node\r\n\r\n# agent_updater.gd — менеджер проверки и автоматического обновления Godot Agent.\r\n#\r\n# Возможности:\r\n# 1. Проверка наличия новых релизов через GitHub Releases API (с кэшированием на 24 часа).\r\n# 2. Сравнение версий по SemVer (0.8.0 > 0.7.0).\r\n# 3. Скачивание zip-архива обновления в user://.\r\n# 4. Проверка целостности через ZIPReader и безопасная распаковка поверх аддона.\r\n# 5. Остановка локального сервера (освобождение блокировок файлов на Windows).\r\n# 6. Запрос перезапуска редактора через EditorInterface.restart_editor(true).\r\n\r\nsignal update_available(info: Dictionary)\r\nsignal update_progress(phase: String, current: int, total: int)\r\nsignal update_completed(restart_needed: bool)\r\nsignal update_error(message: String)\r\nsignal check_completed(has_update: bool, info: Dictionary)\r\n\r\nconst REPO := \"zzzlichzzz/Godot_agent\"\r\nconst DEFAULT_API_URL := \"https://api.github.com/repos/zzzlichzzz/Godot_agent/releases/latest\"\r\nconst CACHE_FILE := \"user://godot_agent_update_check.json\"\r\nconst TEMP_ZIP_FILE := \"user://godot_agent_update_temp.zip\"\r\nconst CACHE_TTL_SECONDS := 86400 # 24 часа\r\n\r\n# Каталоги, которые принадлежат ЗАПУЩЕННОМУ проекту, а не релизу: журнал\r\n# откатов (.agent_history) — история правок пользователя, minilich_brain/ —\r\n# обученная модель, parser_corpus/ — диагностические дампы парсера.\r\n# В архиве релиза их быть не должно (они в .gitignore), но если появятся —\r\n# перезаписывать их чужой копией нельзя: это потеря данных, а не обновление.\r\nconst RUNTIME_DIRS := [\".agent_history/\", \"minilich_brain/\", \"parser_corpus/\", \"__pycache__/\"]\r\n\r\nvar releases_url: String = DEFAULT_API_URL\r\n# Заполняет панель значениями из AgentServer (единственное место, где плагин\r\n# знает про локальный сервер). Пустая строка = «гасить нечего»: обновление\r\n# тогда не трогает процессы вообще — так agent_updater.gd остаётся работоспособным\r\n# и в одиночной песочнице (живой тест кладёт его в пустой проект).\r\nvar server_shutdown_url: String = \"\"\r\nvar server_pid_file: String = \"\"\r\nvar _check_http: HTTPRequest = null\r\nvar _download_http: HTTPRequest = null\r\nvar _progress_timer: Timer = null\r\nvar _is_force_check: bool = false\r\nvar _is_checking: bool = false\r\nvar _is_updating: bool = false\r\nvar _latest_release_info: Dictionary = {}\r\n\r\n\r\nfunc _ready() -> void:\r\n\t_ensure_nodes()\r\n\r\n\r\nfunc _ensure_nodes() -> void:\r\n\tif _check_http == null:\r\n\t\t_check_http = HTTPRequest.new()\r\n\t\t_check_http.name = \"CheckHTTP\"\r\n\t\t_check_http.timeout = 10.0\r\n\t\tadd_child(_check_http)\r\n\t\t_check_http.request_completed.connect(_on_check_completed)\r\n\tif _download_http == null:\r\n\t\t_download_http = HTTPRequest.new()\r\n\t\t_download_http.name = \"DownloadHTTP\"\r\n\t\t_download_http.timeout = 120.0\r\n\t\tadd_child(_download_http)\r\n\t\t_download_http.request_completed.connect(_on_download_completed)\r\n\tif _progress_timer == null:\r\n\t\t_progress_timer = Timer.new()\r\n\t\t_progress_timer.name = \"ProgressTimer\"\r\n\t\t_progress_timer.wait_time = 0.15\r\n\t\t_progress_timer.one_shot = false\r\n\t\tadd_child(_progress_timer)\r\n\t\t_progress_timer.timeout.connect(_on_progress_tick)\r\n\r\n\r\nstatic func parse_semver(v_str: String) -> Array[int]:\r\n\tvar cleaned := v_str.strip_edges()\r\n\twhile cleaned.begins_with(\"v\") or cleaned.begins_with(\"V\"):\r\n\t\tcleaned = cleaned.substr(1)\r\n\tvar dash_idx := cleaned.find(\"-\")\r\n\tif dash_idx != -1:\r\n\t\tcleaned = cleaned.substr(0, dash_idx)\r\n\tvar plus_idx := cleaned.find(\"+\")\r\n\tif plus_idx != -1:\r\n\t\tcleaned = cleaned.substr(0, plus_idx)\r\n\tvar parts := cleaned.split(\".\")\r\n\tvar res: Array[int] = [0, 0, 0]\r\n\tfor i in range(mini(parts.size(), 3)):\r\n\t\tres[i] = parts[i].to_int()\r\n\treturn res\r\n\r\n\r\nstatic func is_version_newer(current_ver: String, remote_ver: String) -> bool:\r\n\tvar cur := parse_semver(current_ver)\r\n\tvar rem := parse_semver(remote_ver)\r\n\tfor i in range(3):\r\n\t\tif rem[i] > cur[i]:\r\n\t\t\treturn true\r\n\t\telif rem[i] < cur[i]:\r\n\t\t\treturn false\r\n\treturn false\r\n\r\n\r\nfunc get_current_version() -> String:\r\n\tvar self_script: Script = get_script() as Script\r\n\tvar base: String = String(self_script.resource_path if self_script else \"\").get_base_dir()\r\n\tvar cfg_path: String = base + \"/plugin.cfg\"\r\n\tif FileAccess.file_exists(cfg_path):\r\n\t\tvar cf := ConfigFile.new()\r\n\t\tif cf.load(cfg_path) == OK:\r\n\t\t\tvar ver: String = cf.get_value(\"plugin\", \"version\", \"\")\r\n\t\t\tif ver != \"\":\r\n\t\t\t\treturn ver\r\n\treturn \"0.7.0\"\r\n\r\n\r\nfunc check_for_updates(force: bool = false) -> void:\r\n\tif _is_checking:\r\n\t\treturn\r\n\t_is_force_check = force\r\n\t_ensure_nodes()\r\n\tif not force:\r\n\t\tif FileAccess.file_exists(CACHE_FILE):\r\n\t\t\tvar f := FileAccess.open(CACHE_FILE, FileAccess.READ)\r\n\t\t\tif f:\r\n\t\t\t\tvar text := f.get_as_text()\r\n\t\t\t\tf.close()\r\n\t\t\t\tvar parsed = JSON.parse_string(text)\r\n\t\t\t\tif parsed is Dictionary:\r\n\t\t\t\t\tvar last_ts: int = parsed.get(\"last_check_timestamp\", 0)\r\n\t\t\t\t\tvar cur_ts: int = int(Time.get_unix_time_from_system())\r\n\t\t\t\t\tif cur_ts - last_ts < CACHE_TTL_SECONDS and last_ts > 0:\r\n\t\t\t\t\t\tvar cached_ver: String = parsed.get(\"version\", \"\")\r\n\t\t\t\t\t\t_latest_release_info = parsed\r\n\t\t\t\t\t\tif is_version_newer(get_current_version(), cached_ver):\r\n\t\t\t\t\t\t\tupdate_available.emit(parsed)\r\n\t\t\t\t\t\t\tcheck_completed.emit(true, parsed)\r\n\t\t\t\t\t\telse:\r\n\t\t\t\t\t\t\tcheck_completed.emit(false, parsed)\r\n\t\t\t\t\t\treturn\r\n\r\n\t_is_checking = true\r\n\tvar headers := PackedStringArray([\r\n\t\t\"User-Agent: Godot-Agent-Updater\",\r\n\t\t\"Accept: application/vnd.github.v3+json\"\r\n\t])\r\n\tvar err := _check_http.request(releases_url, headers, HTTPClient.METHOD_GET)\r\n\tif err != OK:\r\n\t\t_is_checking = false\r\n\t\tif _is_force_check:\r\n\t\t\tupdate_error.emit(\"Failed to send update check request: \" + str(err))\r\n\t\tcheck_completed.emit(false, {})\r\n\r\n\r\nfunc _on_check_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:\r\n\t_is_checking = false\r\n\tif result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:\r\n\t\tif _is_force_check:\r\n\t\t\tvar err_detail := \"\"\r\n\t\t\tif result != HTTPRequest.RESULT_SUCCESS:\r\n\t\t\t\tmatch result:\r\n\t\t\t\t\tHTTPRequest.RESULT_CANT_RESOLVE:\r\n\t\t\t\t\t\terr_detail = \"Не удалось разрешить адрес сервера (DNS)\"\r\n\t\t\t\t\tHTTPRequest.RESULT_CANT_CONNECT:\r\n\t\t\t\t\t\terr_detail = \"Не удалось подключиться к серверу (нет связи)\"\r\n\t\t\t\t\tHTTPRequest.RESULT_TLS_HANDSHAKE_ERROR:\r\n\t\t\t\t\t\terr_detail = \"Ошибка TLS/SSL сертификата\"\r\n\t\t\t\t\tHTTPRequest.RESULT_TIMEOUT:\r\n\t\t\t\t\t\terr_detail = \"Превышено время ожидания ответа\"\r\n\t\t\t\t\t_:\r\n\t\t\t\t\t\terr_detail = \"Сетевая ошибка (код %d)\" % result\r\n\t\t\telif response_code == 404:\r\n\t\t\t\terr_detail = \"Релизы не найдены на GitHub (HTTP 404)\"\r\n\t\t\telif response_code == 403:\r\n\t\t\t\terr_detail = \"Превышен лимит запросов к GitHub API (HTTP 403)\"\r\n\t\t\telse:\r\n\t\t\t\terr_detail = \"HTTP %d\" % response_code\r\n\t\t\tupdate_error.emit(err_detail)\r\n\t\tcheck_completed.emit(false, {})\r\n\t\treturn\r\n\r\n\tvar text := body.get_string_from_utf8()\r\n\tvar json = JSON.parse_string(text)\r\n\tif not (json is Dictionary):\r\n\t\tif _is_force_check:\r\n\t\t\tupdate_error.emit(\"Некорректный ответ от сервера релизов (JSON)\")\r\n\t\tcheck_completed.emit(false, {})\r\n\t\treturn\r\n\r\n\tvar tag_name: String = json.get(\"tag_name\", \"\")\r\n\tvar clean_ver := tag_name\r\n\twhile clean_ver.begins_with(\"v\") or clean_ver.begins_with(\"V\"):\r\n\t\tclean_ver = clean_ver.substr(1)\r\n\tvar html_url: String = json.get(\"html_url\", \"\")\r\n\tvar release_body: String = json.get(\"body\", \"\")\r\n\tvar published_at: String = json.get(\"published_at\", \"\")\r\n\tvar download_url: String = \"\"\r\n\r\n\t# Ищем .zip среди прикрепленных ассетов\r\n\tvar assets = json.get(\"assets\", [])\r\n\tif assets is Array:\r\n\t\tfor a in assets:\r\n\t\t\tif a is Dictionary:\r\n\t\t\t\tvar aname: String = a.get(\"name\", \"\")\r\n\t\t\t\tif aname.ends_with(\".zip\"):\r\n\t\t\t\t\tdownload_url = a.get(\"browser_download_url\", \"\")\r\n\t\t\t\t\tbreak\r\n\r\n\tif download_url == \"\":\r\n\t\tdownload_url = json.get(\"zipball_url\", \"\")\r\n\r\n\tvar info: Dictionary = {\r\n\t\t\"version\": clean_ver,\r\n\t\t\"tag\": tag_name,\r\n\t\t\"html_url\": html_url,\r\n\t\t\"body\": release_body,\r\n\t\t# Готовая разметка для панели. body остаётся как есть: он же уходит в\r\n\t\t# кэш и может пригодиться там, где нужен исходный Markdown.\r\n\t\t\"notes\": markdown_to_bbcode(release_body),\r\n\t\t\"download_url\": download_url,\r\n\t\t\"published_at\": published_at,\r\n\t\t\"last_check_timestamp\": int(Time.get_unix_time_from_system())\r\n\t}\r\n\r\n\t# Сохраняем в кэш\r\n\tvar f := FileAccess.open(CACHE_FILE, FileAccess.WRITE)\r\n\tif f:\r\n\t\tf.store_string(JSON.stringify(info, \"  \"))\r\n\t\tf.close()\r\n\r\n\t_latest_release_info = info\r\n\tif is_version_newer(get_current_version(), clean_ver):\r\n\t\tupdate_available.emit(info)\r\n\t\tcheck_completed.emit(true, info)\r\n\telse:\r\n\t\tcheck_completed.emit(false, info)\r\n\r\n\r\nfunc start_update(target_download_url: String = \"\") -> void:\r\n\tif _is_updating:\r\n\t\treturn\r\n\t_ensure_nodes()\r\n\tvar url := target_download_url\r\n\tif url == \"\":\r\n\t\turl = _latest_release_info.get(\"download_url\", \"\")\r\n\tif url == \"\":\r\n\t\tupdate_error.emit(\"No download URL available for update\")\r\n\t\treturn\r\n\r\n\t_is_updating = true\r\n\t_download_http.download_file = TEMP_ZIP_FILE\r\n\tupdate_progress.emit(\"downloading\", 0, 100)\r\n\t_progress_timer.start()\r\n\r\n\tvar headers := PackedStringArray([\r\n\t\t\"User-Agent: Godot-Agent-Updater\"\r\n\t])\r\n\tvar err := _download_http.request(url, headers, HTTPClient.METHOD_GET)\r\n\tif err != OK:\r\n\t\t_is_updating = false\r\n\t\t_progress_timer.stop()\r\n\t\tupdate_error.emit(\"Failed to start download: \" + str(err))\r\n\r\n\r\nfunc cancel_update() -> void:\r\n\tif _is_updating:\r\n\t\t_is_updating = false\r\n\t\tif _download_http:\r\n\t\t\t_download_http.cancel_request()\r\n\t\tif _progress_timer:\r\n\t\t\t_progress_timer.stop()\r\n\t\tif FileAccess.file_exists(TEMP_ZIP_FILE):\r\n\t\t\tDirAccess.remove_absolute(TEMP_ZIP_FILE)\r\n\r\n\r\nfunc _on_progress_tick() -> void:\r\n\tif not _is_updating or _download_http == null:\r\n\t\treturn\r\n\tvar downloaded := _download_http.get_downloaded_bytes()\r\n\tvar total := _download_http.get_body_size()\r\n\tif total > 0:\r\n\t\tvar pct := int((float(downloaded) / float(total)) * 100.0)\r\n\t\tupdate_progress.emit(\"downloading\", mini(pct, 99), 100)\r\n\r\n\r\nfunc _on_download_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:\r\n\t_is_updating = false\r\n\tif _progress_timer:\r\n\t\t_progress_timer.stop()\r\n\r\n\tif result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:\r\n\t\tupdate_error.emit(\"Download failed (HTTP \" + str(response_code) + \")\")\r\n\t\tif FileAccess.file_exists(TEMP_ZIP_FILE):\r\n\t\t\tDirAccess.remove_absolute(TEMP_ZIP_FILE)\r\n\t\treturn\r\n\r\n\tupdate_progress.emit(\"extracting\", 0, 100)\r\n\tvar res := verify_and_install_zip(TEMP_ZIP_FILE)\r\n\tif not res.get(\"ok\", false):\r\n\t\tvar err_msg: String = res.get(\"error\", \"Installation failed\")\r\n\t\tupdate_error.emit(err_msg)\r\n\t\tif FileAccess.file_exists(TEMP_ZIP_FILE):\r\n\t\t\tDirAccess.remove_absolute(TEMP_ZIP_FILE)\r\n\t\treturn\r\n\r\n\tupdate_progress.emit(\"extracting\", 100, 100)\r\n\tupdate_completed.emit(true)\r\n\r\n\r\nfunc verify_and_install_zip(zip_path: String) -> Dictionary:\r\n\tvar reader := ZIPReader.new()\r\n\tvar err := reader.open(zip_path)\r\n\tif err != OK:\r\n\t\treturn {\"ok\": false, \"error\": \"Cannot open zip file (error \" + str(err) + \")\"}\r\n\r\n\tvar files := reader.get_files()\r\n\tif files.is_empty():\r\n\t\treader.close()\r\n\t\treturn {\"ok\": false, \"error\": \"Zip archive is empty\"}\r\n\r\n\t# Находим plugin.cfg для определения структуры архива\r\n\tvar plugin_cfg_entry := \"\"\r\n\tfor f in files:\r\n\t\tif f.ends_with(\"plugin.cfg\"):\r\n\t\t\tplugin_cfg_entry = f\r\n\t\t\tbreak\r\n\r\n\tif plugin_cfg_entry == \"\":\r\n\t\treader.close()\r\n\t\treturn {\"ok\": false, \"error\": \"Invalid archive: plugin.cfg not found\"}\r\n\r\n\t# Определяем базовую папку и префикс путей внутри архива\r\n\tvar self_script: Script = get_script() as Script\r\n\tvar addon_base: String = String(self_script.resource_path if self_script else \"\").get_base_dir()\r\n\tvar strip_prefix: String = \"\"\r\n\tvar target_base: String = \"\"\r\n\r\n\tif plugin_cfg_entry == \"plugin.cfg\":\r\n\t\tstrip_prefix = \"\"\r\n\t\ttarget_base = addon_base\r\n\telif plugin_cfg_entry.ends_with(\"/godot_agent/plugin.cfg\"):\r\n\t\tvar idx := plugin_cfg_entry.rfind(\"godot_agent/plugin.cfg\")\r\n\t\tstrip_prefix = plugin_cfg_entry.substr(0, idx)\r\n\t\ttarget_base = addon_base.get_base_dir()\r\n\telse:\r\n\t\tvar last_slash := plugin_cfg_entry.rfind(\"/\")\r\n\t\tif last_slash != -1:\r\n\t\t\tstrip_prefix = plugin_cfg_entry.substr(0, last_slash + 1)\r\n\t\ttarget_base = addon_base\r\n\r\n\t# Останавливаем сервер перед перезаписью файлов\r\n\tshutdown_server()\r\n\tOS.delay_msec(250)\r\n\r\n\tvar user_preserve_files: Array[String] = [\r\n\t\t\"godot_agent_server_path.txt\",\r\n\t\t\"godot_agent_token.txt\",\r\n\t\t\"godot_agent_lang.txt\",\r\n\t\t\"godot_agent_update_check.json\",\r\n\t\t\"server_path.txt\"\r\n\t]\r\n\r\n\tvar updated_count := 0\r\n\tfor f_path in files:\r\n\t\tif not f_path.begins_with(strip_prefix):\r\n\t\t\tcontinue\r\n\t\tvar rel := f_path.substr(strip_prefix.length())\r\n\t\tif rel == \"\" or rel == \"/\":\r\n\t\t\tcontinue\r\n\t\tif rel.begins_with(\"/\"):\r\n\t\t\trel = rel.substr(1)\r\n\r\n\t\t# Пропускаем пользовательские настройки\r\n\t\tvar base_name := rel.get_file()\r\n\t\tif base_name in user_preserve_files:\r\n\t\t\tcontinue\r\n\r\n\t\t# Пропускаем данные ЗАПУЩЕННОГО проекта (журнал откатов, обученная\r\n\t\t# модель, дампы парсера): в архиве релиза их быть не должно, а\r\n\t\t# перезапись означала бы потерю истории правок пользователя.\r\n\t\tif _is_runtime_path(rel):\r\n\t\t\tcontinue\r\n\r\n\t\tvar dest_res := target_base.path_join(rel)\r\n\t\tvar dest_global := ProjectSettings.globalize_path(dest_res)\r\n\r\n\t\tif f_path.ends_with(\"/\"):\r\n\t\t\tDirAccess.make_dir_recursive_absolute(dest_global)\r\n\t\t\tcontinue\r\n\r\n\t\t# Убеждаемся, что родительский каталог существует\r\n\t\tvar parent_dir := dest_global.get_base_dir()\r\n\t\tif not DirAccess.dir_exists_absolute(parent_dir):\r\n\t\t\tDirAccess.make_dir_recursive_absolute(parent_dir)\r\n\r\n\t\tvar data := reader.read_file(f_path)\r\n\t\tvar file := FileAccess.open(dest_global, FileAccess.WRITE)\r\n\t\tif file == null:\r\n\t\t\t# Повторная попытка на случай задержки снятия блокировки OS\r\n\t\t\tOS.delay_msec(200)\r\n\t\t\tfile = FileAccess.open(dest_global, FileAccess.WRITE)\r\n\t\tif file == null:\r\n\t\t\t# Если файл всё ещё заблокирован, сохраняем рядом как .new\r\n\t\t\tfile = FileAccess.open(dest_global + \".new\", FileAccess.WRITE)\r\n\t\t\tif file == null:\r\n\t\t\t\treader.close()\r\n\t\t\t\treturn {\"ok\": false, \"error\": \"Failed to write file: \" + rel}\r\n\r\n\t\tfile.store_buffer(data)\r\n\t\tfile.close()\r\n\t\tupdated_count += 1\r\n\r\n\treader.close()\r\n\tif FileAccess.file_exists(zip_path):\r\n\t\tDirAccess.remove_absolute(zip_path)\r\n\r\n\treturn {\"ok\": true, \"updated_files\": updated_count}\r\n\r\n\r\nfunc _is_runtime_path(rel: String) -> bool:\r\n\t# rel — путь внутри аддона через \"/\" (например \".agent_history/j.json\").\r\n\tfor prefix in RUNTIME_DIRS:\r\n\t\tif rel.begins_with(prefix) or rel.contains(\"/\" + prefix):\r\n\t\t\treturn true\r\n\treturn false\r\n\r\n\r\nfunc _json_headers() -> PackedStringArray:\r\n\tvar token_file := \"user://godot_agent_token.txt\"\r\n\tvar token := \"\"\r\n\tif FileAccess.file_exists(token_file):\r\n\t\tvar f := FileAccess.open(token_file, FileAccess.READ)\r\n\t\tif f:\r\n\t\t\ttoken = f.get_as_text().strip_edges()\r\n\t\t\tf.close()\r\n\treturn PackedStringArray([\r\n\t\t\"Content-Type: application/json\",\r\n\t\t\"X-Agent-Token: \" + token,\r\n\t])\r\n\r\n\r\nfunc shutdown_server() -> void:\r\n\t# 1. Просим сервер завершиться сам — он гасит chromedriver до выхода.\r\n\tif server_shutdown_url != \"\":\r\n\t\tvar http := HTTPRequest.new()\r\n\t\tadd_child(http)\r\n\t\tvar headers := _json_headers()\r\n\t\thttp.request(server_shutdown_url, headers, HTTPClient.METHOD_POST, \"{}\")\r\n\t\t# Удаляем временный узел через 1 секунду\r\n\t\tvar timer := get_tree().create_timer(1.0)\r\n\t\ttimer.timeout.connect(http.queue_free)\r\n\r\n\t# 2. На Windows: короткая пауза и страховка на случай, если процесс не\r\n\t#    успел выйти сам. Убиваем ТОЛЬКО свой PID.\r\n\t#\r\n\t#    Раньше здесь стоял taskkill /F /IM godot_agent_server.exe — он сносил\r\n\t#    серверы ВСЕХ открытых проектов: обновление плагина в одном редакторе\r\n\t#    гасило агента в другом. PID своего сервера запоминает\r\n\t#    agent_server_link.gd при запуске (AgentServer.PID_FILE).\r\n\tif OS.get_name() == \"Windows\" and server_pid_file != \"\":\r\n\t\tOS.delay_msec(900)\r\n\t\t_kill_own_server()\r\n\r\n\r\nfunc _kill_own_server() -> void:\r\n\tvar pid := _read_server_pid()\r\n\tif pid <= 0:\r\n\t\t# PID неизвестен (сервер запускали не мы) — не трогаем ничего.\r\n\t\treturn\r\n\tif not _is_agent_server_process(pid):\r\n\t\t# Номер уже принадлежит другому процессу: файл PID устарел.\r\n\t\t_forget_server_pid()\r\n\t\treturn\r\n\t# /T — вместе с дочерними: chromedriver держит сокет сервера, и без него\r\n\t# порт остался бы «призраком» (см. python/server/port_guard.py).\r\n\tOS.execute(\"taskkill\", [\"/F\", \"/T\", \"/PID\", str(pid)], [], false, true)\r\n\t_forget_server_pid()\r\n\r\n\r\nfunc _read_server_pid() -> int:\r\n\tif server_pid_file == \"\" or not FileAccess.file_exists(server_pid_file):\r\n\t\treturn 0\r\n\tvar f := FileAccess.open(server_pid_file, FileAccess.READ)\r\n\tif f == null:\r\n\t\treturn 0\r\n\tvar text := f.get_as_text().strip_edges()\r\n\tf.close()\r\n\tif text == \"\" or not text.is_valid_int():\r\n\t\treturn 0\r\n\treturn int(text)\r\n\r\n\r\nfunc _forget_server_pid() -> void:\r\n\tif server_pid_file == \"\":\r\n\t\treturn\r\n\tif FileAccess.file_exists(server_pid_file):\r\n\t\tDirAccess.remove_absolute(ProjectSettings.globalize_path(server_pid_file))\r\n\r\n\r\nfunc _is_agent_server_process(pid: int) -> bool:\r\n\t# Проверяем, что за этим PID всё ещё стоит ИМЕННО сервер агента: после\r\n\t# перезапуска номер мог достаться чужому процессу, и убивать его нельзя.\r\n\tvar out: Array = []\r\n\tOS.execute(\"tasklist\", [\"/FI\", \"PID eq %d\" % pid,\r\n\t\t\"/FI\", \"IMAGENAME eq godot_agent_server.exe\", \"/NH\", \"/FO\", \"CSV\"],\r\n\t\tout, false, true)\r\n\tfor line in out:\r\n\t\tif String(line).to_lower().contains(\"godot_agent_server.exe\"):\r\n\t\t\treturn true\r\n\treturn false\r\n\r\n\r\nfunc restart_editor() -> void:\r\n\tif Engine.is_editor_hint():\r\n\t\tvar ei = EditorInterface\r\n\t\tif ei != null and ei.has_method(\"restart_editor\"):\r\n\t\t\tei.restart_editor(true)\r\n\t\t\treturn\r\n\t# Fallback\r\n\tOS.create_process(OS.get_executable_path(), OS.get_cmdline_args())\r\n\tif get_tree():\r\n\t\tget_tree().quit()\r\n\r\n\r\nfunc open_github_release(url: String = \"\") -> void:\r\n\tvar target_url := url\r\n\tif target_url == \"\":\r\n\t\ttarget_url = _latest_release_info.get(\"html_url\", \"https://github.com/\" + REPO + \"/releases/latest\")\r\n\tOS.shell_open(target_url)\r\n\r\n\r\n# ---------------------------------------------------------------------------\r\n# Markdown -> BBCode для текста релиза\r\n# ---------------------------------------------------------------------------\r\n#\r\n# ЗАЧЕМ. Описание релиза пишет release_prepare.py в Markdown: его читает\r\n# страница релиза на GitHub. Панель же показывает body в RichTextLabel с\r\n# bbcode_enabled, где «## Заголовок» и «- пункт» выглядели бы как есть, вместе\r\n# с решётками и дефисами. Здесь та же строка переводится в BBCode.\r\n#\r\n# ГРАНИЦА. Поддержано ровно то, что выпускает release_prepare.py: заголовки\r\n# #/##/###, маркеры списка, **жирный**, `код`, [текст](ссылка) и разделитель\r\n# ---. Это НЕ общий Markdown-парсер: вложенность, таблицы и блочные цитаты не\r\n# разбираются и остаются обычным текстом. Курсив подчёркиванием не\r\n# поддерживается намеренно - _ready и _process это обычные имена в GDScript,\r\n# и поддержка превратила бы описание в кашу (то же решение в\r\n# python/server/md_to_bbcode.py).\r\n#\r\n# Ссылки становятся кликабельными [url=...]текст[/url], а не голым текстом:\r\n# у каждого пункта changelog есть адрес коммита, и он должен открываться.\r\n\r\nconst _LINK_MARK := \"\\u0001\"\r\nconst _HR_LINE := \"\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\\u2500\"\r\nconst _BULLET := \"\\u2022\"\r\n\r\n\r\nstatic func _new_regexes() -> Array:\r\n\t# Регекспы собираются на каждый вызов, а не хранятся в константах:\r\n\t# константа RegEx в GDScript инициализируется при загрузке скрипта, и\r\n\t# один общий экземпляр сделал бы подстановки зависимыми от порядка вызовов.\r\n\tvar link := RegEx.new()\r\n\tlink.compile(\"\\\\[([^\\\\]]*)\\\\]\\\\(([^)\\\\s]+)\\\\)\")\r\n\tvar bold := RegEx.new()\r\n\tbold.compile(\"\\\\*\\\\*([^*]+)\\\\*\\\\*\")\r\n\tvar code := RegEx.new()\r\n\tcode.compile(\"`([^`]+)`\")\r\n\tvar head := RegEx.new()\r\n\thead.compile(\"^\\\\s*(#{1,6})\\\\s+(.*)$\")\r\n\tvar bullet := RegEx.new()\r\n\tbullet.compile(\"^(\\\\s*)[-*+]\\\\s+(.*)$\")\r\n\treturn [link, bold, code, head, bullet]\r\n\r\n\r\nstatic func markdown_to_bbcode(md: String) -> String:\r\n\t\"\"\"Перевести Markdown-описание релиза в BBCode панели.\"\"\"\r\n\tif md.strip_edges() == \"\":\r\n\t\treturn \"\"\r\n\tvar regexes := _new_regexes()\r\n\tvar link_re: RegEx = regexes[0]\r\n\tvar bold_re: RegEx = regexes[1]\r\n\tvar code_re: RegEx = regexes[2]\r\n\tvar head_re: RegEx = regexes[3]\r\n\tvar bullet_re: RegEx = regexes[4]\r\n\r\n\t# 1. Ссылки вынимаются ДО экранирования скобок и прячутся за метки:\r\n\t#    иначе экранирование превратило бы их в [lb]text[rb](url), и кликабельной\r\n\t#    ссылка не осталась бы.\r\n\t#    RegEx.sub() в Godot 4 принимает только String в качестве замены, поэтому\r\n\t#    подстановка идёт вручную через search() со смещением курсора.\r\n\tvar links: Array[String] = []\r\n\tvar text := _extract_links(md, link_re, links)\r\n\r\n\t# 2. Остальные скобки экранируются: в описании встречаются литералы вроде\r\n\t#    [lb], и без этого RichTextLabel съел бы их как неизвестный тег.\r\n\t#    Именно ОДИН проход, а не два replace(): второй проход по \"]\" испортил бы\r\n\t#    скобки, подставленные первым, и \"[lb]\" превратился бы в \"[lb[rb]\".\r\n\ttext = _escape_brackets(text)\r\n\r\n\t# 3. Построчный разбор блочных элементов.\r\n\tvar out: Array[String] = []\r\n\tfor raw_line in text.split(\"\\n\"):\r\n\t\tout.append(_convert_release_line(raw_line, bold_re, code_re, head_re, bullet_re))\r\n\r\n\t# 4. Ссылки возвращаются как [url=...]текст[/url].\r\n\tvar result := \"\\n\".join(out)\r\n\tfor i in range(links.size() - 1, -1, -1):\r\n\t\tresult = result.replace(_LINK_MARK + str(i) + _LINK_MARK, links[i])\r\n\treturn result\r\n\r\n\r\nstatic func _extract_links(text: String, link_re: RegEx, links: Array[String]) -> String:\r\n\t\"\"\"Заменить каждую [текст](url) на метку, вернув готовый BBCode в links.\"\"\"\r\n\tvar out := \"\"\r\n\tvar cursor := 0\r\n\twhile cursor < text.length():\r\n\t\tvar match := link_re.search(text, cursor)\r\n\t\tif match == null:\r\n\t\t\tbreak\r\n\t\tout += text.substr(cursor, match.get_start() - cursor)\r\n\t\tlinks.append(\"[url=%s]%s[/url]\" % [match.get_string(2), match.get_string(1)])\r\n\t\tout += _LINK_MARK + str(links.size() - 1) + _LINK_MARK\r\n\t\tcursor = match.get_end()\r\n\treturn out + text.substr(cursor)\r\n\r\n\r\nstatic func _escape_brackets(text: String) -> String:\r\n\t\"\"\"За один проход заменить [ на [lb], а ] на [rb].\"\"\"\r\n\tvar out := \"\"\r\n\tfor i in range(text.length()):\r\n\t\tvar ch := text[i]\r\n\t\tif ch == \"[\":\r\n\t\t\tout += \"[lb]\"\r\n\t\telif ch == \"]\":\r\n\t\t\tout += \"[rb]\"\r\n\t\telse:\r\n\t\t\tout += ch\r\n\treturn out\r\n\r\n\r\nstatic func _convert_release_line(raw_line: String, bold_re: RegEx, code_re: RegEx,\r\n\t\thead_re: RegEx, bullet_re: RegEx) -> String:\r\n\tvar line := raw_line.strip_edges()\r\n\tif line == \"\":\r\n\t\treturn \"\"\r\n\tif line.begins_with(\"---\") or line.begins_with(\"***\"):\r\n\t\treturn _HR_LINE\r\n\r\n\tvar head := head_re.search(line)\r\n\tif head != null:\r\n\t\tvar level := head.get_string(1).length()\r\n\t\tvar title := _inline(head.get_string(2), bold_re, code_re)\r\n\t\t# Уровни 1-2 крупнее, 4+ - просто жирный: в окне диалога разница в\r\n\t\t# пару пунктов не читается, а мелкий текст нечитаем.\r\n\t\tif level <= 2:\r\n\t\t\treturn \"[b][font_size=20]%s[/font_size][/b]\" % title\r\n\t\treturn \"[b]%s[/b]\" % title\r\n\r\n\t# Маркеры ищем в строке БЕЗ обрезки слева: отступ отражает вложенность\r\n\t# списка, и strip_edges() его бы стёр. Справа убираем хвост, чтобы \\r из\r\n\t# CRLF-описания не попал в текст пункта.\r\n\tvar bullet := bullet_re.search(raw_line.strip_edges(false, true))\r\n\tif bullet != null:\r\n\t\treturn \"%s%s %s\" % [bullet.get_string(1), _BULLET,\r\n\t\t\t\t_inline(bullet.get_string(2), bold_re, code_re)]\r\n\r\n\treturn _inline(line, bold_re, code_re)\r\n\r\n\r\nstatic func _inline(text: String, bold_re: RegEx, code_re: RegEx) -> String:\r\n\t# Жирный раньше кода: внутри `кода` двойные звёздочки - часть содержимого.\r\n\tvar out := bold_re.sub(text, \"[b]$1[/b]\", true)\r\n\treturn code_re.sub(out, \"[code]$1[/code]\", true)\r\n"
+        ]
+      ]
+    }
+  }
+}

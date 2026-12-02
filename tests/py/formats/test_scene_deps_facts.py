@@ -1,9 +1,10 @@
-"""Native old extractor on EVERY editor/projects/new-corpus gd, plus quirks."""
+"""Native extraction on every captured script; changed scripts retain both versions."""
 import hashlib
 import json
 from pathlib import Path
 import pytest
 from python.formats import gdscript,tscn
+from tests.py.panel_tf.native_semantics import historical_source
 
 ROOT=Path(__file__).resolve().parents[3]
 MANIFEST=json.loads((ROOT/'fixtures/corpus/scene_model/scene_deps/manifest.json').read_bytes())
@@ -15,7 +16,7 @@ MANIFEST['script_facts'] += json.loads((ROOT/'fixtures/corpus/scene_model/mainte
 
 @pytest.mark.parametrize('fact',MANIFEST['script_facts'],ids=lambda c:c['path'])
 def test_handlers_and_code_facts_differential_all_gd(fact):
-    raw=(ROOT/fact['path']).read_bytes()
+    raw=historical_source(fact,(ROOT/fact['path']).read_bytes())
     assert len(raw)==fact['bytes'] and hashlib.sha256(raw).hexdigest()==fact['sha256']
     source=raw.decode('utf-8',errors='replace').replace('\r\n','\n').replace('\r','\n')
     assert gdscript.handlers(source)==fact['handlers']
