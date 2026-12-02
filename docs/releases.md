@@ -1,5 +1,8 @@
 # Полные релизы и обновления
 
+Следующий исправляющий кандидат — [v0.10.1](release-notes-v0.10.1.md).
+Подготовка кандидата не означает публикацию или прохождение полной приёмки.
+
 Скачивайте **godot-agent-vVERSION-windows-x86_64.zip** или
 **godot-agent-vVERSION-linux-x86_64.zip**, не GitHub Source code ZIP.
 Распакуйте `addons/godot_agent` в проект и включите Godot Agent в Plugins.
