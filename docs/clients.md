@@ -36,16 +36,51 @@ MCP использует профиль `cli` и тот же dispatcher/влад
 
 ## CLI
 
-В PowerShell из корня аддона:
+Source-mode команды запускаются в PowerShell из корня аддона. Сначала укажите проект и **внешнее** состояние. `--state-dir` имеет приоритет над `GODOT_AGENT_STATE_DIR`; не меняйте эти пути между preview, подтверждением и откатом.
 
 ```powershell
 $project = (Resolve-Path ../..).Path
 $state = Join-Path $env:LOCALAPPDATA 'GodotAgent/MyGame-cli'
 $env:GODOT_AGENT_GODOT_BIN = 'D:/Programs/Godot/Godot.exe'  # укажите свой путь, если Godot не в PATH
+python -m python.channels.cli.main --project "$project" --state-dir "$state" health
 python -m python.channels.cli.main --project "$project" --state-dir "$state" tools list
+python -m python.channels.cli.main --project "$project" --state-dir "$state" chat "Покажи дерево проекта"
+python -m python.channels.cli.main --project "$project" --state-dir "$state" repl
 ```
 
-`plan --action-file <путь-к-JSON>` показывает план без записи; `confirm <plan_id> <digest> --approve` применяет именно его, а `--reject` отклоняет. `rollback <plan_id> <entry_id>` использует квитанцию. Для этих команд используйте **тот же** `--project` и `--state-dir`, что при подготовке.
+Это отдельные примеры, не скрипт для слепого последовательного выполнения; из `repl` сначала выйдите. Read-only режимы (read-only `chat` и `repl`) не записывают файлы проекта. `turn` обращается к `assistant_turn`: он может подготовить preview, но не даёт неявного согласия на запись.
+
+```powershell
+python -m python.channels.cli.main --project "$project" --state-dir "$state" turn "Подготовь скрипт res://agent_cli_example.gd"
+```
+
+Для воспроизводимого плана без обращения к модели подготовьте JSON **в каталоге состояния**, не в игре. Пример ниже создаёт только файл аргументов; `plan` вызывает `assistant_plan` и показывает `diffs`, не применяя их. UTF-8 без BOM подходит и для Windows PowerShell 5.1.
+
+```powershell
+New-Item -ItemType Directory -Force -Path "$state" | Out-Null
+[System.IO.File]::WriteAllText((Join-Path $state 'create-file.json'), '{"action":"create_file","path":"res://agent_cli_example.gd","content":"extends Node\n"}', [System.Text.UTF8Encoding]::new($false))
+python -m python.channels.cli.main --project "$project" --state-dir "$state" plan --action-file "$state/create-file.json"
+```
+
+Проверьте ответ `ok: true` и каждый diff. Для следующих команд задайте `$planId` и `$digest` реальными `result.plan_id` и `result.digest` именно этого preview. **Выберите один вариант**, а не выполняйте оба:
+
+```powershell
+python -m python.channels.cli.main --project "$project" --state-dir "$state" confirm "$planId" "$digest" --reject
+```
+
+Либо, только после своего решения применить показанные изменения:
+
+```powershell
+python -m python.channels.cli.main --project "$project" --state-dir "$state" confirm "$planId" "$digest" --approve
+```
+
+`confirm` вызывает `assistant_confirm`; согласие связано с `plan_id` и `digest`, а в журнале фиксируется `USER_CONFIRMED` до эффекта. Общий dispatcher и единственный executor плана остаются теми же, что у панели/MCP; прямой apply не заменяет эту границу. Устаревший preview или чужая последующая правка — конфликт, а не разрешение перезаписать файл.
+
+После успешного применения сохраните `result.entry_id` квитанции как `$entryId`. Откат вызывает `assistant_rollback` с исходным `plan_id` и этой квитанцией; при конфликте он также откажется затирать чужие изменения:
+
+```powershell
+python -m python.channels.cli.main --project "$project" --state-dir "$state" rollback "$planId" "$entryId"
+```
 
 ## HTTP уже запущенного дока
 
@@ -62,3 +97,9 @@ Invoke-RestMethod "http://127.0.0.1:$($endpoint.port)/init" -Method Post -Header
 Ожидается `ok: true` и корень вашей игры в `project_root`. Для вызова инструмента маршрут — `POST /tools/call`, тело — `{"name":"read","args":{"path":"res://project.godot","start_line":1,"end_line":3}}`, заголовки те же.
 
 Если вызов отклонён, смотрите [коды HTTP, правила ввода и восстановление чата](http-resilience.md).
+
+## Что подтверждают эти примеры
+
+CLI/MCP smoke-check не является доказательством provider/browser live или полной готовности релиза. Независимые byte/SHA pins, старые эталоны и исторические отчёты сохраняются; добавлять исключения или заменять ожидаемое текущим выводом ради зелёного теста нельзя. Синтетический ответ и локальная страница не доказывают работу настоящего сайта провайдера.
+
+Актуальные условия допуска находятся в [разработке и приёмке](development.md), незавершённые проверки — в [PROGRESS](PROGRESS.md), практические сценарии — в [ручном чек-листе](release-manual-checklist.md). Историческое покрытие из [карты документации](README.md) не означает успешного `full`/`release` для сегодняшних исходников и бинарников.
