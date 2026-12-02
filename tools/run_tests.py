@@ -16,8 +16,15 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ("python/modules", "tests/py")
 
 
+def console_print(text):
+    # Child output/JUnit stay UTF-8; only escape characters the parent console
+    # cannot display. Reporting must never replace the actual pytest verdict.
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    print(text.encode(encoding, errors="backslashreplace").decode(encoding))
+
+
 def verdict(status, detail):
-    print(json.dumps({"status": status, "detail": detail}, ensure_ascii=False))
+    console_print(json.dumps({"status": status, "detail": detail}, ensure_ascii=False))
     return 0 if status == "ok" else 1
 
 
@@ -60,12 +67,12 @@ def run_suite(targets, extra=(), timeout=900):
             return "fail", "таймаут pytest"
         output = (done.stdout or "").rstrip()
         if output:
-            print(output)
+            console_print(output)
         if "no module named pytest" in (done.stderr or "").lower():
             return "not_implemented", "нет pytest (см. pyproject.toml, dev-зависимости)"
         status, detail = junit_verdict(report, done.returncode)
         if status != "ok" and done.stderr:
-            print(done.stderr.rstrip())
+            console_print(done.stderr.rstrip())
         return status, detail
 
 

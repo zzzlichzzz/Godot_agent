@@ -39,7 +39,7 @@ def test_reference_walkers_refuse_real_directory_links(tmp_path):
 def test_junction_tag_not_directory_existence_proves_safety(monkeypatch):
     with monkeypatch.context() as scoped:
         scoped.setattr(path_links.os, 'lstat', lambda _: SimpleNamespace(
-            st_reparse_tag=stat.IO_REPARSE_TAG_MOUNT_POINT))
+            st_reparse_tag=0xA0000003))
         assert path_links.is_junction('entry')
         scoped.setattr(path_links.os, 'lstat', lambda _: SimpleNamespace(st_reparse_tag=0))
         assert not path_links.is_junction('entry')
@@ -48,6 +48,16 @@ def test_junction_tag_not_directory_existence_proves_safety(monkeypatch):
         scoped.setattr(path_links.os, 'lstat', denied)
         with pytest.raises(PermissionError):
             path_links.is_junction('entry')
+
+
+@pytest.mark.parametrize('tag,expected', [(None, False), (0, False),
+                                        (0xA0000003, True), (0xA000000C, False)])
+def test_junction_detection_without_windows_stat_constants(monkeypatch, tag, expected):
+    with monkeypatch.context() as scoped:
+        scoped.delattr(stat, 'IO_REPARSE_TAG_MOUNT_POINT', raising=False)
+        info = SimpleNamespace() if tag is None else SimpleNamespace(st_reparse_tag=tag)
+        scoped.setattr(path_links.os, 'lstat', lambda _: info)
+        assert path_links.is_junction('entry') is expected
 
 
 def test_reference_scope_isolates_and_restores_foreign_legacy_names(tmp_path, monkeypatch):

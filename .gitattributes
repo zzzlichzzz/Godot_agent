@@ -1,3 +1,6 @@
+# Captured corpus inputs and audited sources are byte-exact. Never normalize
+# historical LF/CRLF/mixed files according to the native runner's Git defaults.
+* -text
 python/dist/godot_agent_server binary
 python/dist/godot_agent_server.exe binary
 editor/native/linux_setup_process.gd text eol=lf

@@ -1,6 +1,7 @@
 """R-18: pytest exit zero alone is not proof of mandatory coverage."""
 
 import importlib.util
+import io
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -64,3 +65,26 @@ def test_real_pytest_process_obeys_coverage_verdict(tmp_path, monkeypatch, body,
     monkeypatch.setenv('PYTEST_DISABLE_PLUGIN_AUTOLOAD', '1')
     monkeypatch.setenv('PYTEST_ADDOPTS', '-k nothing_selected')
     assert gate.run_suite([path])[0] == status
+
+
+@pytest.mark.parametrize('returncode,child,expected', [
+    (0, '', 'ok'), (0, '<skipped/>', 'needs_live'), (1, '<failure/>', 'fail'),
+])
+def test_legacy_console_never_hides_the_pytest_verdict(monkeypatch, returncode, child, expected):
+    gate = load_gate()
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding='cp1251', errors='strict')
+    monkeypatch.setattr(gate.sys, 'stdout', console)
+
+    def pytest_run(argv, **kwargs):
+        report = next(arg.split('=', 1)[1] for arg in argv if arg.startswith('--junitxml='))
+        Path(report).write_text('<testsuites><testsuite><testcase>' + child +
+                                '</testcase></testsuite></testsuites>', encoding='utf-8')
+        return SimpleNamespace(returncode=returncode, stdout='Проверка 🌿\n', stderr='Ошибка 🧪\n')
+
+    monkeypatch.setattr(gate.subprocess, 'run', pytest_run)
+    assert gate.run_suite(['test_fixture.py'])[0] == expected
+    console.flush()
+    output = raw.getvalue().decode('cp1251')
+    assert 'Проверка \\U0001f33f' in output
+    assert ('Ошибка \\U0001f9ea' in output) == (expected != 'ok')

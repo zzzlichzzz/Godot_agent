@@ -10,4 +10,7 @@ def is_junction(path):
         info = os.lstat(path)
     except FileNotFoundError:
         return False
-    return getattr(info, 'st_reparse_tag', 0) == stat.IO_REPARSE_TAG_MOUNT_POINT
+    # POSIX stat has neither field nor constant. Keep the actual Windows tag
+    # comparison (including synthetic cross-platform checks), never 0 == 0.
+    return getattr(info, 'st_reparse_tag', None) == getattr(
+        stat, 'IO_REPARSE_TAG_MOUNT_POINT', 0xA0000003)
