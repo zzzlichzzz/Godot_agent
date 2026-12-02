@@ -7,6 +7,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from python.kernel.paths import PathPolicy
 from python.modules.code_intel.shared import symbol_index
 from python.substrate.fs.memory_fs import MemoryFileSystem
@@ -22,6 +24,18 @@ def _fs(files):
     return store
 
 
+class FilesOnly:
+    """Original filesystem port, before optional pruned entry enumeration."""
+    def __init__(self, filesystem):
+        self.filesystem = filesystem
+
+    def list_files(self):
+        return self.filesystem.list_files()
+
+    def read_text(self, rel):
+        return self.filesystem.read_text(rel)
+
+
 def test_only_gd_files_are_indexed():
     fs = _fs({"scripts/a.gd": "extends Node\n\nfunc run() -> void:\n\tpass\n",
               "data/levels.json": "{}",
@@ -32,12 +46,18 @@ def test_only_gd_files_are_indexed():
     assert index["skipped"] == []
 
 
-def test_policy_denied_files_are_skipped_not_indexed():
+@pytest.mark.parametrize('entries_capable', [False, True], ids=['files-only', 'pruned-entries'])
+def test_policy_denied_files_are_skipped_not_indexed(entries_capable):
     fs = _fs({"scripts/a.gd": "extends Node\n",
               "addons/other/plugin.gd": "@tool\nextends EditorPlugin\n"})
+    if not entries_capable:
+        fs = FilesOnly(fs)
     index = symbol_index.build(fs, PathPolicy(""))
     assert [entry["rel"] for entry in index["files"]] == ["scripts/a.gd"]
-    assert index["skipped"] == ["addons/other/plugin.gd"]
+    if entries_capable:
+        assert index["skipped"] == []  # No descendants of a denied directory were enumerated.
+    else:
+        assert index["skipped"] == ["addons/other/plugin.gd"]
 
 
 def test_declarations_carry_path_and_sha256():
@@ -83,14 +103,21 @@ def test_unreadable_file_does_not_break_the_index():
     assert index["skipped"] == ["a.gd"]
 
 
-def test_minimal_project_index_is_repeatable():
+@pytest.mark.parametrize('entries_capable', [False, True], ids=['files-only', 'pruned-entries'])
+def test_minimal_project_index_is_repeatable(entries_capable):
     """Один и тот же проект даёт один и тот же индекс (без кэша и без сети)."""
     from python.substrate.fs.disk_fs import DiskFileSystem
 
     fs = DiskFileSystem(str(FIXTURE))
+    if not entries_capable:
+        fs = FilesOnly(fs)
     policy = PathPolicy(str(FIXTURE))
     first = symbol_index.build(fs, policy)
     second = symbol_index.build(fs, policy)
     assert first == second
     assert all(entry["path"].endswith(".gd") for entry in first["files"])
-    assert "addons/other_plugin/plugin.gd" in first["skipped"]
+    assert all(not entry['rel'].startswith('addons/') for entry in first['files'])
+    if entries_capable:
+        assert first['skipped'] == []
+    else:
+        assert "addons/other_plugin/plugin.gd" in first["skipped"]
