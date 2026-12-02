@@ -126,8 +126,10 @@ def execute_profile(args):
                 record("selected-tests", lambda: run_tests.run_suite(args.test))
         else:
             loaded, failed = selfcheck._catalogue()
+            from python.runtime.module_plans import PLANNED_MODULES
             record("discovery", lambda: ("fail", repr(failed)) if failed else
-                   ("ok", "%d module manifests" % len(loaded)))
+                   ("ok", "%d implemented module manifests; %d explicitly planned scaffolds: %s" %
+                    (len(loaded), len(PLANNED_MODULES), ', '.join(PLANNED_MODULES))))
             module_checks(record, sorted(item.spec.id for item in loaded), include_unit=False)
             extra = ["--ignore=" + LIVE, *platform_exclusions(sys.platform)]
             record("all-offline-tests", lambda: run_tests.run_suite(

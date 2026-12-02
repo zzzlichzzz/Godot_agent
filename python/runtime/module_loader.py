@@ -1,14 +1,17 @@
 """runtime/module_loader.py - обнаружение модулей сканированием (R-03, R-05).
 
 Модуль подключается наличием папки `modules/<область>/<фича>/module.py`, а не
-импортом из общего файла. Ошибка импорта одного модуля не мешает остальным:
-она попадает в `failed` и превращается в `disabled` с причиной.
+импортом из общего файла. Явные пустые планы проверяются отдельно (ADR-0107).
+Ошибка импорта одного модуля не мешает остальным: она попадает в `failed`
+и превращается в `disabled` с причиной.
 """
 
 import importlib
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+
+from . import module_plans
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULES_DIR = Path(__file__).resolve().parents[1] / "modules"
@@ -38,6 +41,8 @@ def _short_name(path):
 
 
 def load_one(path):
+    if module_plans.is_planned_path(path):
+        raise RuntimeError('%s: explicitly planned scaffold, not an active module (ADR-0107)' % path)
     root = str(ROOT)
     if root not in sys.path:
         sys.path.insert(0, root)
@@ -61,9 +66,17 @@ def load_one(path):
     return LoadedModule(spec, tools, module, contributions)
 
 def discover(base=None):
-    """Все модули проекта: `(loaded, failed)`; ни один отказ не прерывает обход."""
-    loaded, failed = [], []
+    """Реализованные модули и отказы; пустые явные планы не являются модулями."""
+    try:
+        planned, failed = module_plans.inspect_plans(base or MODULES_DIR)
+    except Exception as exc:
+        return [], [{'module': 'runtime.module_plans', 'provides_tools': (),
+                     'reason': '%s: %s' % (type(exc).__name__, exc)}]
+    excluded = planned | {item['module'] for item in failed}
+    loaded = []
     for path in module_paths(base):
+        if _short_name(path) in excluded:
+            continue
         try:
             loaded.append(load_one(path))
         except Exception as exc:  # Manifest can be intact even when tools.py fails.

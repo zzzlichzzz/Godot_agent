@@ -107,6 +107,19 @@ def test_offline_phase_is_never_complete_acceptance(prepared):
     assert not any(c[0] == 'pytest' and c[1] == ['tests/py/live'] for c in calls)
 
 
+def test_plans_are_visible_but_are_not_counted_as_passing_module_checks(prepared):
+    from python.runtime.module_plans import PLANNED_MODULES
+    gate, calls = prepared
+    report = gate.execute_profile(gate.parser().parse_args(['full', '--phase', 'offline']))
+    discovery = next(check for check in report['checks'] if check['name'] == 'discovery')
+    assert discovery['status'] == 'ok'
+    assert '2 implemented module manifests' in discovery['detail']
+    assert '13 explicitly planned scaffolds' in discovery['detail']
+    assert all(name in discovery['detail'] for name in PLANNED_MODULES)
+    for kind in ('module', 'corpus'):
+        assert [call[1] for call in calls if call[0] == kind] == ['area.first', 'area.second']
+
+
 @pytest.mark.parametrize('status', ['fail', 'needs_live', 'not_implemented'])
 def test_any_incomplete_check_blocks_strict_result(prepared, monkeypatch, status):
     gate, _ = prepared
