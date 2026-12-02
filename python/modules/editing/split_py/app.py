@@ -3,6 +3,7 @@ import errno
 import json
 from python.kernel.errors import AppError
 from python.kernel.limits import READ_TEXT_MAX_BYTES
+from python.formats.walk_order import native_walk_order
 from .domain import arch, core, groups, inventory, plan, refs, walk
 from .ports import FileSystem
 from .tools import ARGS, PLAN_ARGS
@@ -16,7 +17,7 @@ def _addon_root(fs, rel):
         parent = parent.rsplit('/',1)[0] if '/' in parent else ''
 
 def _sources(fs, paths, prefix, policy, donor, donor_raw, eligible=walk.eligible):
-    for path in paths:
+    for path in native_walk_order(paths):
         if not path.startswith(prefix):
             continue
         rel = path[len(prefix):]
@@ -27,7 +28,6 @@ def _sources(fs, paths, prefix, policy, donor, donor_raw, eligible=walk.eligible
         except OSError:
             continue
         yield rel, raw
-
 
 def call(tool, args, ctx):
     if tool == 'split_apply':

@@ -5,6 +5,7 @@ from python.kernel.errors import AppError
 from python.kernel.limits import READ_TEXT_MAX_BYTES
 from python.kernel.paths import normalize_rel
 from python.kernel.schema import validate
+from python.formats.walk_order import native_walk_order
 
 from .domain import core, inventory, refs, text
 from . import plan_io
@@ -23,7 +24,7 @@ def _addon_root(fs, rel):
 
 
 def _sources(fs, paths, prefix, policy, donor, donor_raw):
-    for path in paths:
+    for path in native_walk_order(paths):
         if not path.startswith(prefix):
             continue
         rel = path[len(prefix):]

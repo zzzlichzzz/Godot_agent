@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from python.runtime.bootstrap import build_agent
+from python.runtime.bootstrap import build_agent, default_ports
 from python.substrate.fs.disk_fs import DiskFileSystem
+from python.substrate.fs.godot_io import GodotFiles
 
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT/'fixtures/corpus/editing/split_py'
@@ -50,19 +51,25 @@ def test_c18_provenance_preserves_c17_and_directory():
     assert directory.is_dir() and not list(directory.iterdir())
 
 
-def test_original_hooked_native_refs_null_dispatch(monkeypatch,tmp_path):
+@pytest.mark.parametrize('filesystem', [DiskFileSystem, GodotFiles])
+def test_original_hooked_native_refs_null_dispatch(monkeypatch,tmp_path,filesystem):
     case = next(c for c in CASES if c['id']=='072-plan-refs-null')
     project = ROOT/'fixtures/projects'/case['fixture']
-    original, calls, before = DiskFileSystem.is_file, [], tree(project)
+    original, calls, before = filesystem.is_file, [], tree(project)
     def is_file(fs,rel):
         if rel==case['args']['path'][6:]:
             calls.append(rel)
             if len(calls)%2==0:
                 return False
         return original(fs,rel)
-    monkeypatch.setattr(DiskFileSystem,'is_file',is_file)
+    monkeypatch.setattr(filesystem,'is_file',is_file)
     state = tmp_path/'absent-state'
-    agent = build_agent(project_root=project,profile='headless',state_dir=state)
+    ports = default_ports(project,profile='headless',state_dir=state)
+    if filesystem is DiskFileSystem:
+        ports['fs'] = filesystem(project)
+    else:
+        assert isinstance(ports['fs'], GodotFiles)
+    agent = build_agent(project_root=project,profile='headless',state_dir=state,ports=ports)
     expected = {'ok':True,'result':dict(case['expect']['result'],refs=None)}
     assert agent.call('split_plan',case['args'])==expected
     assert agent.call('split_plan',case['args'])==expected
