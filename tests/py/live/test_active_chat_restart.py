@@ -15,6 +15,10 @@ SERVER = '''from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json, os, sys, threading, time, traceback
 
+# This HTTP fixture is not an updater. The Linux launcher is also copied by
+# updater discovery; reject that invocation before opening any listener.
+if '--agent-update' in sys.argv:
+    sys.exit(64)
 root=Path(os.environ['RESTART_FIXTURE']);port_file=root/'port'
 generation=2 if port_file.exists() else 1
 def record_failure(kind,error,tb):
@@ -99,6 +103,17 @@ func run() -> void:
 '''
 
 
+def install_restart_server(project, *, platform=os.name):
+    (project/'main.py').write_bytes(SERVER.encode('utf-8'))
+    if platform == 'posix':
+        # The real Linux panel requires its bundled executable, not main.py.
+        # PATH below selects the same acceptance interpreter for generation 2.
+        executable = project/'addons/godot_agent/python/dist/godot_agent_server'
+        executable.parent.mkdir(parents=True, exist_ok=True)
+        executable.write_bytes(('#!/usr/bin/env python3\n' + SERVER).encode('utf-8'))
+        executable.chmod(0o755)
+
+
 @pytest.mark.needs_live
 def test_active_chat_restarts_without_resending(isolated_native_project, tmp_path):
     godot = _find_godot()
@@ -107,7 +122,8 @@ def test_active_chat_restarts_without_resending(isolated_native_project, tmp_pat
     # The sandbox has a fresh LOCALAPPDATA; use this interpreter instead of a
     # WindowsApps python launcher that looks up runtimes in the user's profile.
     env = dict(env, RESTART_FIXTURE=str(tmp_path), PATH=str(Path(sys.executable).parent)+os.pathsep+env['PATH'])
-    script = project/'main.py'; script.write_text(SERVER, 'utf-8')
+    install_restart_server(project)
+    script = project/'main.py'
     port_file = tmp_path/'port'; settings=project/'project.godot'; enabled=settings.read_text('utf-8')
     with subprocess.Popen([sys.executable, str(script)],env=env) as initial:
         try:
