@@ -95,6 +95,21 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
                 assert answer['ok'] and 'startup fixture' in str(answer['result']), answer
                 # Exercise the packaged API decoder, not merely source imports/startup.
                 if source == 'panel':
+                    script = project / 'freshness_fixture.gd'
+                    assert not script.exists()
+                    try:
+                        script.write_text('extends Node\nfunc sentinel_before():\n\treturn 1\n')
+                        found = request('/tools/call', {'name':'ask', 'args':{'query':'sentinel_before'}})
+                        assert found['ok'] and 'freshness_fixture.gd' in str(found['result']), found
+                        script.write_text('extends Node\nfunc sentinel_after():\n\treturn 2\n')
+                        changed = request('/tools/call', {'name':'ask', 'args':{'query':'sentinel_after'}})
+                        assert changed['ok'] and 'freshness_fixture.gd' in str(changed['result']), changed
+                        assert 'sentinel_before' not in str(changed['result'])
+                        script.unlink()
+                        deleted = request('/tools/call', {'name':'ask', 'args':{'query':'sentinel_after'}})
+                        assert deleted['ok'] and 'freshness_fixture.gd' not in str(deleted['result']), deleted
+                    finally:
+                        script.unlink(missing_ok=True)
                     classes = {'SyntheticAPI': {'description': 'API fixture ' * 100_000}}
                     raw = json.dumps(classes).encode()
                     assert len(raw) > 1_000_000

@@ -35,6 +35,7 @@ class LibrarianRead:
         self.storage_base = self._state / "context_ask" / key
         self.log_path = self.storage_base / "minilich_brain" / "librarian_log.jsonl"
         self.history_dir = self.storage_base / "agent_history"
+        self._index_state = {}
 
     def _guard_storage(self):
         profile = os.path.normcase(os.path.realpath(self._state))
@@ -77,7 +78,10 @@ class LibrarianRead:
                 self._guard_storage()
                 from python.substrate.fs.project_view import view_addon
                 from .ml_project_index import EXTS
-                with self.view(allow_addons=allow_addons,allow_self_edit=allow_self_edit,indexed=True,suffixes=EXTS | {'.godot'}) as root:
+                with self.view(allow_addons=allow_addons,allow_self_edit=allow_self_edit,indexed=True,suffixes=EXTS | {'.godot'},stable_index=True) as root:
+                    if self.project_view:
+                        from .librarian_index import refresh
+                        self._index_state = refresh(root, self._index_state)
                     return librarian.answer(root, query, budget_chars=budget_chars,
                         addon_dir=view_addon(root,self._project,self.addon_dir), allow_addons=allow_addons,
                         allow_self_edit=allow_self_edit)

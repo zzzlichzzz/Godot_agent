@@ -1,6 +1,7 @@
 """Short-lived Godot-read input for preparers which require a physical tree."""
 from contextlib import contextmanager
 import hashlib
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import RLock
@@ -46,7 +47,9 @@ def exact_inputs(action):
 
 
 @contextmanager
-def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edit=False, indexed=False, suffixes=None):
+def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edit=False, indexed=False, suffixes=None, stable_index=False):
+    if stable_index and (not indexed or action is not None):
+        raise AppError('invalid_input', 'Стабильная идентичность допустима только для полного read-снимка индекса')
     fs = GodotFiles(root, MAX_BYTES)
     policy = PathPolicy(root, allow_addons, allow_self_edit, addon)
     inputs = exact_inputs(action)
@@ -77,18 +80,23 @@ def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edi
                         if parent!=Path('.') and fs.is_dir(parent.as_posix()):
                             rows.append(dict(path=parent.as_posix(),type='dir')); break
         total=0; fingerprint=hashlib.sha256(str(Path(root).resolve()).encode()) if indexed else None
+        if stable_index:
+            scope = [allow_addons, allow_self_edit, str(Path(addon).resolve()),
+                     sorted(suffixes) if suffixes is not None else None]
+            fingerprint.update(b'\0stable-read-index-v1\0' + json.dumps(scope).encode())
         for row in rows:
             rel=row['path']; dest=base/rel
-            if indexed: fingerprint.update(rel.encode()+b'\0'+row['type'].encode()+b'\0')
+            if indexed and not stable_index: fingerprint.update(rel.encode()+b'\0'+row['type'].encode()+b'\0')
             if row['type']=='dir': dest.mkdir(parents=True,exist_ok=True); continue
             data=fs.read_raw(rel); total+=len(data)
-            if indexed: fingerprint.update(hashlib.sha256(data).digest())
+            if indexed and not stable_index: fingerprint.update(hashlib.sha256(data).digest())
             if total>256*1024*1024: raise AppError('unavailable','Снимок проекта превышает лимит байтов')
             dest.parent.mkdir(parents=True,exist_ok=True); dest.write_bytes(data)
         if not indexed:
             yield str(base); return
-        # The reference index keys its cache by absolute root. Give identical input
-        # the same private path, without retaining any project bytes between calls.
+        # Ordinary indexed views remain content-addressed. A caller maintaining
+        # byte-verified deltas may opt into a stable, policy-scoped read identity.
+        # Neither mode retains project bytes between calls.
         global _index_base
         with _index_lock:
             if _index_base is None: _index_base=TemporaryDirectory(prefix='godot-agent-index-')

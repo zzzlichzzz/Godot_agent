@@ -44,6 +44,19 @@ UTF-8, duplicate keys, non-finite numbers и превышение глубины
 Проверки: `tests/py/security/test_api_cache_transfer.py`,
 `tests/py/live/test_api_cache_dock.py`.
 
+### SEC-READ1 — свежесть стабильного read-индекса
+
+Стабильная идентичность снимка библиотекаря разделена по проекту, политике
+addons/self-edit, пути addon и набору суффиксов. Перед каждым ответом изменения
+проверяются по SHA256 реальных байтов нового ограниченного Godot-read снимка,
+а не только размеру/mtime. Затем существующий native-индекс получает точечные
+changed/deleted; отсутствие или порча индекса вызывает полное построение.
+Неизменённый mtime переносится только на byte-identical приватный файл.
+Снимок удаляется и при ошибке; байты проекта между вызовами не остаются.
+Остальные потребители сохраняют content-addressed режим и прежние лимиты.
+Проверки: `tests/py/context/test_librarian_freshness.py`,
+`tests/py/security/test_librarian_index_views.py`.
+
 ## Как это встроено в работу
 
 SEC-04/05 ([ADR-0103](../adr/0103-linux-browser-packages.md)): только явная кнопка дока запускает фиксированный режим `--install-browser-deps` отдельным процессом. Системный исполнитель заново выбирает разрешённый пакет по `/etc/os-release`; HTTP не запускает установку. Аргументы APT заданы кодом, сторонний `PATH` и `APT_CONFIG` не передаются, удаление пакетов запрещено. Тест: `tests/py/security/test_linux_browser_packages.py`.
