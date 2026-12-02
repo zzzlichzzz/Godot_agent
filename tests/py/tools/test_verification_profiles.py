@@ -197,3 +197,12 @@ def test_workflow_routes_do_not_build_linux_on_ordinary_push():
     assert 'tools/verify.py' in text and 'tools/verify.py' in linux
     assert 'check_native_junit.py dock' in linux and 'check_native_junit.py archive' in linux
     assert 'mint_browser_packages.sh' in linux
+
+
+def test_push_quick_cannot_cancel_dispatched_native_acceptance():
+    text = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    group = next(line.strip() for line in text.splitlines() if line.startswith('  group:'))
+    assert '${{ github.event_name }}' in group
+    assert '${{ github.ref }}' in group
+    assert '  cancel-in-progress: true' in text
+    assert '--test tests/py/integration/test_file_refactor.py' in text

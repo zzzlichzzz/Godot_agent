@@ -85,13 +85,15 @@ def run_check(name, cmd):
             verdict = json.loads(lines[-1])
         except ValueError:
             verdict = None
-        if isinstance(verdict, dict) and verdict.get("status"):
+        if (isinstance(verdict, dict) and verdict.get("status")
+                and not (done.returncode and verdict["status"] == "ok")):
             return verdict["status"], verdict.get("detail", "")
     if done.returncode == 0:
         return "not_implemented", "нет вердикта (пустая заготовка)"
     if "No module named" in (done.stderr or ""):
         return "not_implemented", "нет зависимости: %s" % done.stderr.strip().splitlines()[-1]
-    return "fail", "код %d" % done.returncode
+    diagnostic = (done.stderr or done.stdout or "").strip()[-2000:]
+    return "fail", "код %d%s" % (done.returncode, ": " + diagnostic if diagnostic else "")
 
 
 
