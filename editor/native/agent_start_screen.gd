@@ -3389,6 +3389,7 @@ func set_status(text: String, kind: String = "info") -> void:
 
 func show_loading(text: String) -> void:
 	if not is_loading():
+		set_status("")
 		if _sites_view and _sites_view.visible:
 			_return_view = "sites"
 		elif _chats_view and _chats_view.visible:

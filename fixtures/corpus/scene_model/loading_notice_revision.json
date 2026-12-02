@@ -1,0 +1,7 @@
+{
+  "editor/native/agent_start_screen.gd": {
+    "before": [205544, "7df4a933510faffa97bb9dccbbb09b912a1ecd61292191a20d1b7b976614ad03"],
+    "after": [205562, "a1a4a87fab268ad8b0a4255943f177ab6c59e23ba1ed51fe8ac05a101ad53c2d"],
+    "reverse": [[3391, 3392, ""]]
+  }
+}
