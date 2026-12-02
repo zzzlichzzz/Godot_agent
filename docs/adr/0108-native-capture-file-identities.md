@@ -31,3 +31,25 @@ Windows-native C23 `expanded-resource2` захватил обращение `dat
 Общие integration-тесты проверяют same-file identity, неизменность исходного
 fixture, отказ при конфликте и реальную host-семантику без adapter. Полные native
 gates на обеих ОС обязательны; Windows GREEN не заменяет настоящий POSIX symlink.
+
+## Уточнение C22: identity и физический эффект регистра
+
+Linux-прогон `46990758077` выделил три случая, а не отказ всего рефакторинга.
+`q6-native-uppercase-addons` обращается к `ADDONS/foreign/a.bin`, когда capture
+содержит только `addons/foreign/a.bin`. Его adapter восстанавливает именно эту
+same-file identity настоящим hard link в disposable дереве: symlink изменил бы
+само предусловие политики записи. Record/provenance фиксированы; конфликт,
+ссылка вместо regular target и изменившийся вход отвергаются без перезаписи.
+Настоящий prepare всё ещё обязан вернуть прежний policy denial без эффектов.
+
+В `q2-parent-prepare` и `q2-directory-prepare` прежний verifier ошибочно приписывал
+POSIX дополнительный Windows-эффект D9: смену физического регистра общего
+каталога вместе с невыбранными siblings. Такое перемещение требуется только если
+оба имени **до apply** обозначают один настоящий каталог. При отсутствующем
+отдельном POSIX destination применяются ровно сохранённые native file steps.
+Предусловие снимается через filesystem identity до исполнения, не выводится из
+полученного результата. Сырые bytes каждого шага, полный набор фактических файлов,
+исходные Windows assertions и точный inverse остаются обязательными. Защищённые
+невыбранные bytes нельзя заставлять двигаться на POSIX ради Windows-ожидания.
+
+Все 52 record по-прежнему выполняются на обеих ОС; новых platform exclusions нет.

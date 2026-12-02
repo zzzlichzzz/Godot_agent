@@ -9,13 +9,15 @@
 
 import base64
 import json
+import os
 import sys
-import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.dont_write_bytecode = True
+
+from tools.corpus_temp import CorpusDirectory
 
 
 def file_refactor_context(project, state_dir=None):
@@ -142,13 +144,74 @@ def _sync_answer(record, project, state):
     return result.ok(projected)
 
 
+def _file_refactor_case_paths(record):
+    old, new = record['input']['old_path'][6:], record['input']['new_path'][6:]
+    return ((old, new) if (record.get('native_result') or {}).get('is_directory') else
+            (old.rpartition('/')[0], new.rpartition('/')[0]))
+
+
+def _file_refactor_expected_files(initial, record, shared_case_directory):
+    """Captured raw file steps; D9 directory effects require prior shared identity."""
+    expected = dict(initial)
+    case_old, case_new = _file_refactor_case_paths(record)
+    if shared_case_directory:
+        assert case_old != case_new and case_old.casefold() == case_new.casefold()
+        expected = {case_new + rel[len(case_old):] if rel.startswith(case_old + '/') else rel: data
+                    for rel, data in expected.items()}
+    for row in (record.get('native_result') or {}).get('files', []):
+        src, dest = row['path'][6:], row.get('dest', row['path'])[6:]
+        current_src = (case_new + src[len(case_old):] if shared_case_directory
+                       and src.startswith(case_old + '/') else src)
+        if src != dest:
+            expected.pop(current_src, None)
+            if src + '.uid' in initial:
+                expected.pop(current_src + '.uid', None)
+                expected[dest + '.uid'] = initial[src + '.uid']
+        expected[dest] = base64.b64decode(row['after_bytes']['$bytes_base64'], validate=True)
+    return expected
+
+
+def _file_refactor_capture_identity(project, record):
+    """ADR-0108: one captured protected spelling must name the same regular file."""
+    if record.get('id') != 'q6-native-uppercase-addons':
+        return
+    if (record.get('native_call') != 'file_refactor.prepare_file_rename'
+            or record.get('input') != {'old_path': 'res://ADDONS/foreign/a.bin',
+                                      'new_path': 'res://new.bin', 'update_references': True}
+            or record.get('native_kwargs') != {'addon_dir': '<PROJECT>\\addons\\godot_agent'}
+            or record.get('native_original_raw_sha256') !=
+            '54eb7b2855bef62a9a21eae65243b3d05faf1a443e5db86946e81707a7bed75e'):
+        raise ValueError('capture identity shape changed')
+    for rel in ('addons', 'addons/foreign', 'ADDONS', 'ADDONS/foreign'):
+        parent = project / rel
+        try:
+            info = parent.lstat()
+        except FileNotFoundError:
+            continue
+        if parent.is_symlink() or getattr(info, 'st_file_attributes', 0) & 0x400:
+            raise ValueError('capture identity parent linked')
+    target, alias = project / 'addons/foreign/a.bin', project / 'ADDONS/foreign/a.bin'
+    if not target.is_file() or target.is_symlink() or target.read_bytes() != b'x':
+        raise ValueError('capture identity target missing, linked or changed')
+    if alias.is_symlink():
+        raise ValueError('capture identity alias linked')
+    if alias.exists():
+        if not alias.samefile(target):
+            raise ValueError('capture identity conflict')
+        return
+    alias.parent.mkdir(parents=True, exist_ok=True)
+    os.link(target, alias)
+    if not alias.samefile(target):
+        raise ValueError('capture identity was not restored')
+
+
 def file_refactor_corpus_answer(record):
     """Native prepare/raw-byte proof plus the explicitly approved D9 casing effect."""
     from python.kernel import result
     from python.kernel.errors import AppError
     from python.kernel.paths import normalize_rel
     from python.modules.editing.file_refactor.module import MODULE
-    with tempfile.TemporaryDirectory(prefix="c22-corpus-") as work:
+    with CorpusDirectory(prefix="c22-corpus-") as work:
         project, state = Path(work) / "project", str(Path(work) / "state")
         project.mkdir()
         if record.get("oracle") == "our safety behaviour, not native parity":
@@ -163,6 +226,7 @@ def file_refactor_corpus_answer(record):
             path.write_bytes(base64.b64decode(data["bytes_b64"], validate=True))
         if record.get("scenario") == "external_sync":
             return _sync_answer(record, project, state)
+        _file_refactor_capture_identity(project, record)
         initial = _tree(project)
         agent, ctx, _ports = file_refactor_context(project, state)
         try:
@@ -173,26 +237,12 @@ def file_refactor_corpus_answer(record):
         assert _tree(project) == initial, "prepare wrote project bytes"
         answer = {key: value for key, value in prepared.items()
                   if key not in ("plan_id", "digest", "state", "steps_count", "confirm_ttl")}
+        case_old, case_new = _file_refactor_case_paths(record)
+        shared = (case_old != case_new and case_old.casefold() == case_new.casefold()
+                  and (project / case_old).is_dir() and (project / case_new).is_dir()
+                  and (project / case_old).samefile(project / case_new))
+        expected = _file_refactor_expected_files(initial, record, shared)
         applied = MODULE.entrypoints["apply"](prepared, ctx)
-        oracle = record.get("native_result") or {}
-        expected = dict(initial)
-        old, new = record["input"]["old_path"][6:], record["input"]["new_path"][6:]
-        case_old, case_new = ((old, new) if oracle.get("is_directory") else
-                              (old.rpartition("/")[0], new.rpartition("/")[0]))
-        if case_old != case_new and case_old.casefold() == case_new.casefold():
-            expected = {case_new + rel[len(case_old):] if rel.startswith(case_old + "/") else rel: data
-                        for rel, data in expected.items()}
-        for row in oracle.get("files", []):
-            src, dest = row["path"][6:], row.get("dest", row["path"])[6:]
-            current_src = (case_new + src[len(case_old):] if case_old != case_new
-                           and case_old.casefold() == case_new.casefold()
-                           and src.startswith(case_old + "/") else src)
-            if src != dest:
-                expected.pop(current_src, None)
-                if src + ".uid" in initial:
-                    expected.pop(current_src + ".uid", None)
-                    expected[dest + ".uid"] = initial[src + ".uid"]
-            expected[dest] = base64.b64decode(row["after_bytes"]["$bytes_base64"], validate=True)
         assert _tree(project) == expected, "effects differ from native prepared raw bytes"
         rollback = agent.call("write_rollback", {"entry_id": applied["entry_id"]})
         assert rollback["ok"], rollback
@@ -257,7 +307,7 @@ def resource_corpus_answer(record):
     fixture_name = record["fixture"]
     assert isinstance(fixture_name, str) and Path(fixture_name).name == fixture_name and fixture_name not in (".", "..")
     fixture = ROOT / "fixtures/corpus/editing/resource_ops/projects" / fixture_name
-    with tempfile.TemporaryDirectory(prefix="c23-corpus-") as work:
+    with CorpusDirectory(prefix="c23-corpus-") as work:
         project = Path(work) / "project"
         shutil.copytree(fixture, project)
         _resource_capture_identity(project, record)
@@ -347,7 +397,7 @@ def project_text_corpus_answer(record):
     from python.kernel.paths import normalize_rel
     call = record["internal_call"]
     assert call["module_id"] in ("project_text.read", "project_text.tree")
-    with tempfile.TemporaryDirectory(prefix="c25-corpus-") as work:
+    with CorpusDirectory(prefix="c25-corpus-") as work:
         project = Path(work) / "project"
         project.mkdir()
         for rel in record["fixture"]["dirs"]:

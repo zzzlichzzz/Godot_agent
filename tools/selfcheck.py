@@ -87,7 +87,12 @@ def run_check(name, cmd):
             verdict = None
         if (isinstance(verdict, dict) and verdict.get("status")
                 and not (done.returncode and verdict["status"] == "ok")):
-            return verdict["status"], verdict.get("detail", "")
+            detail = verdict.get("detail", "")
+            if done.returncode and verdict["status"] == "fail":
+                diagnostic = (done.stderr or '\n'.join(lines[:-1])).strip()[-2000:]
+                if diagnostic:
+                    detail += ': ' + diagnostic
+            return verdict["status"], detail
     if done.returncode == 0:
         return "not_implemented", "нет вердикта (пустая заготовка)"
     if "No module named" in (done.stderr or ""):

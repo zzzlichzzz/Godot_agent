@@ -55,6 +55,96 @@ def test_native_corpus(entry):
     assert snapshot_diff.file_refactor_answer(record) == snapshot_diff.file_refactor_expected(record)
 
 
+@pytest.mark.parametrize('shared', [False, True])
+def test_captured_effects_require_preexisting_shared_directory_identity(shared):
+    from tools.probe import _file_refactor_expected_files
+    record = json.loads((CORPUS / 'cases/q2-directory-prepare.json').read_bytes())
+    initial = {name: base64.b64decode(value['bytes_b64'], validate=True)
+               for name, value in record['fixture']['files'].items()}
+    cache = 'Chars/.godot/cache.bin' if shared else 'chars/.godot/cache.bin'
+    assert _file_refactor_expected_files(initial, record, shared) == {
+        cache: b'foreign', 'Chars/hero.gd': b'extends Node\r\n',
+        'Chars/hero.gd.uid': b'uid://case\n', 'project.godot': b'config_version=5\n'}
+    assert initial['chars/.godot/cache.bin'] == b'foreign'
+
+
+def test_uppercase_capture_restores_real_file_identity_only_in_disposable_project(tmp_path):
+    from tools.probe import _file_refactor_capture_identity
+    record = json.loads((CORPUS / 'cases/q6-native-uppercase-addons.json').read_bytes())
+    target = tmp_path / 'addons/foreign/a.bin'
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b'x')
+    before = sha((CORPUS / 'cases/q6-native-uppercase-addons.json').read_bytes())
+    _file_refactor_capture_identity(tmp_path, record)
+    alias = tmp_path / 'ADDONS/foreign/a.bin'
+    assert alias.samefile(target) and not alias.is_symlink()
+    assert alias.read_bytes() == target.read_bytes() == b'x'
+    _file_refactor_capture_identity(tmp_path, record)
+    assert sha((CORPUS / 'cases/q6-native-uppercase-addons.json').read_bytes()) == before
+
+
+def test_uppercase_capture_rejects_changed_provenance_before_creation(tmp_path):
+    from tools.probe import _file_refactor_capture_identity
+    record = json.loads((CORPUS / 'cases/q6-native-uppercase-addons.json').read_bytes())
+    record['input']['old_path'] = 'res://elsewhere.bin'
+    with pytest.raises(ValueError, match='capture identity'):
+        _file_refactor_capture_identity(tmp_path, record)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize('existing', [False, True])
+def test_uppercase_capture_rejects_missing_or_changed_target(tmp_path, existing):
+    from tools.probe import _file_refactor_capture_identity
+    record = json.loads((CORPUS / 'cases/q6-native-uppercase-addons.json').read_bytes())
+    if existing:
+        target = tmp_path / 'addons/foreign/a.bin'
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b'changed')
+    before = files(tmp_path)
+    with pytest.raises(ValueError, match='capture identity target'):
+        _file_refactor_capture_identity(tmp_path, record)
+    assert files(tmp_path) == before
+
+
+def test_uppercase_capture_refuses_other_identity_without_overwrite(tmp_path, monkeypatch):
+    import os
+    from tools.probe import _file_refactor_capture_identity
+    record = json.loads((CORPUS / 'cases/q6-native-uppercase-addons.json').read_bytes())
+    target, alias = tmp_path / 'addons/foreign/a.bin', tmp_path / 'ADDONS/foreign/a.bin'
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b'x')
+    if os.name == 'nt':
+        # A Windows directory cannot hold these spellings independently.
+        monkeypatch.setattr(Path, 'samefile', lambda self, other: False)
+    else:
+        alias.parent.mkdir(parents=True)
+        alias.write_bytes(b'foreign')
+    before = files(tmp_path)
+    with pytest.raises(ValueError, match='capture identity conflict'):
+        _file_refactor_capture_identity(tmp_path, record)
+    assert files(tmp_path) == before
+
+
+def test_uppercase_capture_refuses_real_linked_parent(tmp_path):
+    from tests.path_links import create_directory_link, remove_directory_link
+    from tools.probe import _file_refactor_capture_identity
+    record = json.loads((CORPUS / 'cases/q6-native-uppercase-addons.json').read_bytes())
+    project, outside = tmp_path / 'project', tmp_path / 'outside'
+    project.mkdir()
+    (outside / 'foreign').mkdir(parents=True)
+    (outside / 'foreign/a.bin').write_bytes(b'x')
+    link = project / 'addons'
+    create_directory_link(outside, link)
+    try:
+        with pytest.raises(ValueError, match='capture identity parent linked'):
+            _file_refactor_capture_identity(project, record)
+        assert (outside / 'foreign/a.bin').read_bytes() == b'x'
+        assert sorted(p.relative_to(outside).as_posix() for p in outside.rglob('*')) == [
+            'foreign', 'foreign/a.bin']
+    finally:
+        remove_directory_link(link)
+
+
 @pytest.mark.parametrize("raw", [RAW, b"\x00\xff", b"\xef\xbb\xbfline\r\n", b"line\r", b"line\n", b""])
 def test_move_preserves_arbitrary_bytes_and_rollback(tmp_path, raw):
     step = move(raw=raw)
