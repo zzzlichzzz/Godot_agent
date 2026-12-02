@@ -1,4 +1,5 @@
 """Measure the real wait/settle path without a provider session or wall clock."""
+import json
 from importlib import import_module
 
 import pytest
@@ -7,14 +8,16 @@ from tests.py.browser.runtime_cases import Clock, references
 
 
 def wait(use_delivery, monkeypatch, *, first='New answer\n===DONE===', changed=None,
-         change_at=0, generating_until=0, raw=None, height=0, old=False, wrapped=False, stream=None):
+         change_at=0, generating_until=0, raw=None, height=0, old=False, wrapped=False, stream=None,
+         changed_raw=None):
     clock = Clock()
 
     class Driver:
         def execute_script(self, script, *args):
             text = changed if changed is not None and clock.now >= change_at else first
             if script == deepseek_parser.JS_EXTRACT:
-                return dict(text=text, actionRaw=raw, error=None, blockHeight=height)
+                action = changed_raw if changed_raw is not None and clock.now >= change_at else raw
+                return dict(text=text, actionRaw=action, error=None, blockHeight=height)
             if script == deepseek_parser.JS_IS_GENERATING:
                 return clock.now < generating_until
             if 'range.getClientRects()' in script:
@@ -72,6 +75,49 @@ def test_rendered_read_after_done_measures_real_json_not_placeholder(monkeypatch
     before,slow=wait(False,monkeypatch,**opts)
     after,fast=wait(True,monkeypatch,**opts)
     assert before==after and slow.now>=20 and fast.now<1.5 and 2.5 not in fast.sleeps
+
+
+@pytest.mark.parametrize('action', [
+    {'action': 'create_file', 'path': 'res://new.gd', 'content': 'extends Node\n'},
+    {'action': 'patch_file', 'path': 'res://main.gd', 'search': 'old', 'replace': 'new'},
+    {'action': 'plan', 'steps': [
+        {'action': 'create_file', 'path': 'res://new.gd', 'content': 'extends Node\n'}]},
+    {'action': 'transaction', 'operations': [
+        {'action': 'create_file', 'path': 'res://new.gd', 'content': 'extends Node\n'}]},
+])
+def test_complete_write_frame_does_not_wait_for_absent_dom_bytes(monkeypatch, action):
+    text = 'Предлагаю изменение.\n===DONE===\n[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
+    opts = dict(first=text, raw=json.dumps(action, ensure_ascii=False, indent=2), height=155)
+    before, slow = wait(False, monkeypatch, **opts)
+    after, fast = wait(True, monkeypatch, **opts)
+    assert before == after
+    print(f"{action['action']}: reference={slow.now:.1f}s delivery={fast.now:.1f}s")
+    assert fast.now < 1.5 and 2.5 not in fast.sleeps
+
+
+def test_changing_action_is_verified_even_when_prose_is_unchanged(monkeypatch):
+    text = 'Предлагаю изменение.\n===DONE===\n[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
+    first = json.dumps({'action': 'create_file', 'path': 'res://old.gd', 'content': 'old'})
+    final = json.dumps({'action': 'create_file', 'path': 'res://new.gd', 'content': 'new'})
+    result, clock = wait(True, monkeypatch, first=text, raw=first, changed_raw=final, change_at=0.1)
+    assert result['actionRaw'] == final and 2.0 in clock.sleeps
+
+
+@pytest.mark.parametrize('raw', [
+    '{"action":"create_file","content":',
+    '{"action":"create_file","action":"read_file"}',
+    '{"action":"create_file","content":NaN}',
+    '{"action":"unknown_operation"}',
+    '{"action":"create_file","content_ref":"BODY"}',
+    '[]',
+])
+def test_done_does_not_bypass_incomplete_or_ambiguous_action(raw):
+    with references():
+        from python.substrate.llm.parsers.deepseek_completion import complete
+        frame = dict(text='Предлагаю изменение.\n===DONE===\n'
+                     '[color=#888888]— агент предлагает действие (см. ниже) —[/color]',
+                     actionRaw=raw, blockHeight=0)
+        assert not complete(None, frame)
 
 
 def test_wrapped_prose_needs_positive_layout_evidence(monkeypatch):

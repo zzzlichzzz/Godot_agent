@@ -6,8 +6,8 @@ import pytest
 from tests.py.browser.runtime_cases import references
 
 
-@pytest.mark.needs_live
-def test_wrapped_markdown_list_needs_complete_text_and_layout(tmp_path):
+@pytest.fixture
+def browser(tmp_path):
     from selenium import webdriver
     from selenium.webdriver.chrome.service import Service
     chrome = os.environ.get('GODOT_AGENT_CHROME_PATH')
@@ -18,7 +18,14 @@ def test_wrapped_markdown_list_needs_complete_text_and_layout(tmp_path):
     for flag in ('--headless=new','--disable-background-networking','--no-first-run',
                  '--disable-sync','--disable-extensions','--proxy-server=127.0.0.1:1',f'--user-data-dir={tmp_path}/profile'):
         opts.add_argument(flag)
-    with references() as native, webdriver.Chrome(service=Service(driver),options=opts) as browser:
+    with webdriver.Chrome(service=Service(driver),options=opts) as instance:
+        instance.get('about:blank')
+        yield instance
+
+
+@pytest.mark.needs_live
+def test_wrapped_markdown_list_needs_complete_text_and_layout(browser):
+    with references() as native:
         from python.substrate.llm.parsers.deepseek_completion import complete
         parser=native['deepseek_parser'];browser.get('about:blank')
         browser.execute_script('''document.body.innerHTML='<div class="ds-markdown" style="width:280px;font:16px/20px sans-serif"><ol><li></li><li></li></ol><p><strong>===DONE===</strong></p></div>';
@@ -29,3 +36,36 @@ def test_wrapped_markdown_list_needs_complete_text_and_layout(tmp_path):
         assert not complete(browser,dict(first,text=first['text'].replace('1. Literal prefix','Literal prefix',1)))
         browser.execute_script("document.querySelector('.ds-markdown').style.paddingBottom='600px'")
         assert not complete(browser,browser.execute_script(parser.JS_EXTRACT))
+
+
+@pytest.mark.needs_live
+@pytest.mark.parametrize('buttons', [('Копировать', 'Скачать'), ('Скопировано', 'Скачать')])
+def test_action_toolbar_is_explained_without_ignoring_missing_answer(browser, buttons):
+    import json
+    with references() as modules:
+        from python.substrate.llm.parsers.deepseek_completion import complete
+        native = modules['deepseek_parser']
+        raw = json.dumps({'action': 'create_file', 'path': 'res://latency_probe.gd',
+                          'content': 'extends Node\n'}, separators=(',', ':'))
+        browser.execute_script('''document.body.innerHTML=`
+            <style>.ds-markdown {width:760px;font:16px/28px sans-serif}
+            p {margin:0 0 16px}.md-code-block {margin-bottom:16px}
+            .md-code-block-banner-wrap {height:40px;font:13px/40px sans-serif}
+            .md-code-block-banner {display:flex;justify-content:space-between}
+            pre {font:14px/22px monospace;margin:0;padding:16px;overflow:auto}</style>
+            <div class="ds-markdown"><p>Проверка принята.</p>
+            <div class="md-code-block"><div class="md-code-block-banner-wrap">
+            <div class="md-code-block-banner"><span>agent_action</span><div>
+            <span role="button"></span><span role="button"></span></div></div></div>
+            <pre><span></span></pre></div><p>===DONE===</p></div>`.replace(/>\\s+</g,'><');
+            document.querySelector('pre span').textContent=arguments[0];
+            document.querySelectorAll('[role=button]').forEach((x,i)=>x.textContent=arguments[1][i]);
+        ''', raw, buttons)
+        frame = browser.execute_script(native.JS_EXTRACT)
+        assert frame['actionRaw'] == raw and frame['blockHeight'] > 170
+        assert complete(browser, frame)
+        browser.execute_script("document.querySelector('pre span').textContent=arguments[0]", raw[:-8])
+        assert not complete(browser, frame), 'Missing code bytes cannot be explained by toolbar chrome'
+        browser.execute_script("document.querySelector('pre span').textContent=arguments[0]", raw)
+        browser.execute_script("document.querySelector('pre').style.paddingBottom='600px'")
+        assert not complete(browser, browser.execute_script(native.JS_EXTRACT))

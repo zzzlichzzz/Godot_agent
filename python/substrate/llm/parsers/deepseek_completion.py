@@ -2,21 +2,66 @@
 import json
 import re
 from selenium.common.exceptions import WebDriverException
-from parser_base import DONE_MARKER, answer_transfer_incomplete, height_says_incomplete
+from parser_base import DONE_MARKER, _KNOWN_ACTIONS, answer_transfer_incomplete, height_says_incomplete
 from . import deepseek_parser as native
-from .action_spellings import normalize
+from .action_spellings import invalid_constant, normalize, unique
 
 
 PLACEHOLDER = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
 _READ = {'read_file', 'read_function', 'list_files', 'list_scene', 'search_project',
          'ask_librarian', 'gather_context', 'find_symbol_usages', 'analyze_rename'}
+# Completion is not permission to execute. A complete write proposal still goes
+# through the ordinary parser, validation, preview and confirmation pipeline.
+_FRAMED = _READ | _KNOWN_ACTIONS
 # For wrapped prose: require the text actually present in layout to match the
 # extraction and glyph ranges to account for the height (no empty virtual region).
 _WRAPPED = native._BLOCKS_JS + """
 const blocks=__answerBlocks(), el=blocks[blocks.length-1];
 if (!el || el.childElementCount>1024) return false;
 const norm=s=>s.replace(/\\s+/g,' ').trim();
-const visible=norm(el.innerText), expected=norm(arguments[0]), raw=arguments[1];
+let visible=norm(el.innerText), expected=norm(arguments[0]);
+const raw=arguments[1], explained=[];
+// The real action panel includes a toolbar. JS_EXTRACT concatenates its text,
+// while innerText inserts separators. Prove the same exact code and toolbar,
+// and account for their bounded layout rather than discarding arbitrary text.
+if (raw) {
+    const panels=el.querySelectorAll('div.md-code-block');
+    if (panels.length>16) return false;
+    for (const panel of panels) {
+        const pres=panel.querySelectorAll('pre'), banners=panel.querySelectorAll('.md-code-block-banner-wrap');
+        if (pres.length!==1 || banners.length!==1) continue;
+        const pre=pres[0], banner=banners[0];
+        if (pre.textContent.trim()!==raw.trim()) continue;
+        if (explained.length || norm(pre.innerText)!==norm(raw)
+            || banner.querySelector('span')?.textContent.trim()!==arguments[2]) return false;
+        const projection=norm(banner.textContent+' '+raw), actual=norm(panel.innerText);
+        if (!projection || expected.split(projection).length!==2 || visible.split(actual).length!==2) return false;
+        const p=panel.getBoundingClientRect(), b=banner.getBoundingClientRect(), c=pre.getBoundingClientRect();
+        const css=getComputedStyle(pre), pad=parseFloat(css.paddingTop)+parseFloat(css.paddingBottom);
+        const line=parseFloat(css.lineHeight)||1.6*parseFloat(css.fontSize);
+        if (!(p.width>0 && b.height>0 && b.height<=48 && c.height>0 && pad<=48 && line<=64)
+            || Math.abs(p.top-b.top)>8 || Math.abs(b.bottom-c.top)>8 || Math.abs(p.bottom-c.bottom)>8
+            || pre.scrollHeight>pre.clientHeight+2) return false;
+        const walker=document.createTreeWalker(pre,NodeFilter.SHOW_TEXT), ranges=[];
+        let node, count=0;
+        while(node=walker.nextNode()) {
+            if (++count>2048) return false;
+            const range=document.createRange(); range.selectNodeContents(node);
+            for(const r of range.getClientRects()) {
+                if (ranges.length>=4096) return false;
+                if(r.width && r.height) ranges.push([r.top,r.bottom]);
+            }
+        }
+        let edge=c.top, covered=0;
+        for(const [top,bottom] of ranges.sort((a,b)=>a[0]-b[0])) {
+            if (top-edge>32) return false;
+            covered+=Math.max(0,bottom-Math.max(top,edge)); edge=Math.max(edge,bottom);
+        }
+        if (!covered || c.height>covered+pad+line) return false;
+        expected=expected.replace(projection,norm(raw)); visible=visible.replace(actual,norm(raw));
+        explained.push([p.top,p.bottom]);
+    }
+}
 if (visible!==expected && !(raw && visible===norm(arguments[0].replace(raw,()=> arguments[2]+' '+raw)))) {
     // JS_EXTRACT adds markers to lists; Chromium's innerText may omit them.
     // Prove both projections from the same actual items. Never strip a number
@@ -39,7 +84,7 @@ if (visible!==expected && !(raw && visible===norm(arguments[0].replace(raw,()=> 
     if (!items || norm(plain.join(' '))!==visible || norm(numbered.join(' '))!==expected) return false;
 }
 const box=el.getBoundingClientRect(), walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
-const rows=[]; let node,n=0;
+const rows=explained; let node,n=0;
 while(node=walker.nextNode()) {
     if (++n>2048) return false;
     if (!node.textContent.trim()) continue;
@@ -68,10 +113,10 @@ def complete(driver, frame):
         if not isinstance(raw,str) or len(raw)>30000 or text.count(PLACEHOLDER)!=1:
             return False
         try:
-            action=json.loads(raw)
+            action=json.loads(raw, object_pairs_hook=unique, parse_constant=invalid_constant)
             normalize(action)
         except (ValueError,RecursionError):return False
-        if not isinstance(action,dict) or not isinstance(action.get('action'),str) or action['action'] not in _READ:
+        if not isinstance(action,dict) or not isinstance(action.get('action'),str) or action['action'] not in _FRAMED:
             return False
         if answer_transfer_incomplete(raw,text):return False
         material=text.replace(PLACEHOLDER,raw)
