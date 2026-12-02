@@ -38,7 +38,7 @@ def normalize(value, sandbox):
         return sorted(normalize(item, sandbox) for item in value)
     return value
 
-def state(folder, sandbox):
+def state(folder, sandbox, *, capture_logs=False):
     files, dirs = {}, []
     for base, folders, names in os.walk(folder, followlinks=False):
         for name in folders[:]:
@@ -50,7 +50,16 @@ def state(folder, sandbox):
         for name in sorted(names):
             path = Path(base) / name
             if not path.is_symlink():
-                files[path.relative_to(folder).as_posix()] = normalize(path.read_bytes(), sandbox)
+                relative = path.relative_to(folder).as_posix()
+                raw = path.read_bytes()
+                if capture_logs and relative in {
+                        'minilich_brain/librarian_log.jsonl',
+                        'minilich_brain/librarian_log.jsonl.1',
+                        'agent_history/minilich/librarian_log.jsonl',
+                        'agent_history/minilich/librarian_log.jsonl.1'}:
+                    from tests.py.context.log_capture import transport_log_bytes
+                    raw = transport_log_bytes(raw, sandbox)
+                files[relative] = normalize(raw, sandbox)
     return {'files': files, 'dirs': sorted(dirs)}
 
 def attempt(function, *args, **kwargs):
@@ -149,8 +158,8 @@ def observe(case, sandbox, native=None):
     before = state(project, sandbox)
     with references(sandbox, native) as subjects:
         result = attempt(run, subjects, project, sandbox, case, native)
-        storage = state(sandbox/'addon', sandbox)
-        history = state(sandbox/'history', sandbox)
+        storage = state(sandbox/'addon', sandbox, capture_logs=True)
+        history = state(sandbox/'history', sandbox, capture_logs=True)
     after = state(project, sandbox)
     assert before == after or case['operation'] == 'invalidate', 'reference must not write project'
     return normalize({'before':before,'result':result,'project_after':after,

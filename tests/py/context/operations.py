@@ -101,7 +101,9 @@ def run(subjects, project, sandbox, case, native):
                 # Explicit external project parameter: fallback never targets repository.
                 with patch.object(data.history,'get_storage_dir',return_value=None):
                     lib._log_query(str(sandbox/'fallback-project'),record)
-                return {'record_unmutated':record,'fallback':(sandbox/'fallback-project/.agent_history/minilich/librarian_log.jsonl').read_bytes()}
+                from tests.py.context.log_capture import transport_log_bytes
+                raw = (sandbox/'fallback-project/.agent_history/minilich/librarian_log.jsonl').read_bytes()
+                return {'record_unmutated':record,'fallback':transport_log_bytes(raw, sandbox)}
             path = Path(data.storage_dir(root))/lib._LOG_FILE
             if mode.startswith('rotation-'):
                 path.write_bytes(b'x'*int(mode.split('-')[1]))
