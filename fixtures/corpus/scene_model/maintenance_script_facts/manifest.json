@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "source_commit": "8a57a23f4c562e47750797d4b7c8977e30b15fee",
+  "reference": {
+    "commit": "ba0535d4dec43c32750e601a6ca86e377abc6af3",
+    "path": "godot_agent/python/godot_tools/scene_deps.py",
+    "sha256": "dbd502afeca7fa2fe97d49a995438c551d313d1713e6591865ab2bf3b053067b",
+    "bytes": 19866
+  },
+  "capture": "tools/capture_native_script_scope.py; actual pinned native functions; no replacement imports",
+  "script_facts": [
+    {
+      "path": "editor/native/agent_browser_setup.gd",
+      "bytes": 3416,
+      "sha256": "da8613794960b7190c6452f920d8b1541ee7b1119718ee483bcb0198dc56c4b3",
+      "LF": 116,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {
+        "_on_button_pressed": false,
+        "_on_my_event": false
+      }
+    },
+    {
+      "path": "editor/native/agent_navigation_link.gd",
+      "bytes": 4755,
+      "sha256": "a18e2ea2dcc281c29b471e49e3717d84f8b4eb5b725a22113b9a58d32ec98631",
+      "LF": 122,
+      "CRLF": 0,
+      "handlers": [
+        "_on_server_wait_tick",
+        "_on_response",
+        "_on_server_alive"
+      ],
+      "custom_signals": [],
+      "connected": {
+        "_on_button_pressed": false,
+        "_on_my_event": false,
+        "_on_server_wait_tick": false,
+        "_on_response": true,
+        "_on_server_alive": false
+      }
+    },
+    {
+      "path": "editor/native/agent_release_notes.gd",
+      "bytes": 2802,
+      "sha256": "635586c76891f41e7e30d2a2f7a832483b42159208862b9542d8802e3d498b6b",
+      "LF": 80,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {
+        "_on_button_pressed": false,
+        "_on_my_event": false
+      }
+    },
+    {
+      "path": "editor/native/agent_update_offer.gd",
+      "bytes": 2639,
+      "sha256": "35b25ac65e6b44b39e5a43cfba3cccfacd4120a0abbff5f9b2a334b0f77356de",
+      "LF": 92,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [
+        "preference_error",
+        "review_requested"
+      ],
+      "connected": {
+        "_on_button_pressed": false,
+        "_on_my_event": false
+      }
+    },
+    {
+      "path": "editor/native/linux_setup_process.gd",
+      "bytes": 672,
+      "sha256": "860eb00cef7e50c7fb1747ffc81cd160bdcc652e92114119236f80d6e5e7f55a",
+      "LF": 17,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {
+        "_on_button_pressed": false,
+        "_on_my_event": false
+      }
+    }
+  ]
+}

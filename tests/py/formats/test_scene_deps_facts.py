@@ -10,6 +10,7 @@ MANIFEST=json.loads((ROOT/'fixtures/corpus/scene_model/scene_deps/manifest.json'
 MANIFEST['script_facts'] += json.loads((ROOT/'fixtures/corpus/scene_model/t1_script_facts/manifest.json').read_bytes())['script_facts']
 MANIFEST['script_facts'] += json.loads((ROOT/'fixtures/corpus/scene_model/d122_script_facts/manifest.json').read_bytes())['script_facts']
 MANIFEST['script_facts'] += json.loads((ROOT/'fixtures/corpus/scene_model/d134_script_facts/manifest.json').read_bytes())['script_facts']
+MANIFEST['script_facts'] += json.loads((ROOT/'fixtures/corpus/scene_model/maintenance_script_facts/manifest.json').read_bytes())['script_facts']
 
 
 @pytest.mark.parametrize('fact',MANIFEST['script_facts'],ids=lambda c:c['path'])
