@@ -2,6 +2,7 @@
 from importlib import import_module
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import pytest
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -44,3 +45,44 @@ def test_relative_observer_transition_preserves_every_other_byte():
     previous=module.before_relative_observer(current)
     assert previous.replace(module.NEW,b'extends "../native/agent_resource_executor.gd"',1)==current
     assert previous!=current and len(current)==380
+
+
+def test_collection_hook_checks_both_observer_revisions_without_changing_goldens():
+    from tests import conftest as hook
+    fact, _, _ = inputs()
+    original = dict(fact)
+    item = SimpleNamespace(path=ROOT/'tests/py/formats/test_scene_deps_facts.py',
+        originalname='test_handlers_and_code_facts_differential_all_gd',
+        callspec=SimpleNamespace(params={'fact': fact}))
+    hook.pytest_collection_modifyitems([item])
+    updated = item.callspec.params['fact']
+    assert updated['bytes'] == 380
+    assert updated['sha256'] == '0887035095ea1dc5dffb34636bcf3748020d6904bcfd5d8264b2308de64ee405'
+    assert fact == original
+    assert {k:v for k,v in updated.items() if k not in ('bytes','sha256')} == {
+        k:v for k,v in original.items() if k not in ('bytes','sha256')}
+
+
+def script_facts():
+    base = ROOT/'fixtures/corpus/scene_model'
+    return [fact for name in ('scene_deps', 't1_script_facts',
+            'd122_script_facts', 'd134_script_facts')
+        for fact in json.loads((base/name/'manifest.json').read_bytes())['script_facts']]
+
+
+@pytest.mark.parametrize('fact', script_facts(), ids=lambda fact: fact['path'])
+def test_collection_replays_every_source_identity_without_changing_extraction_goldens(fact):
+    import copy
+    import hashlib
+    from tests import conftest as hook
+    original = copy.deepcopy(fact)
+    item = SimpleNamespace(path=ROOT/'tests/py/formats/test_scene_deps_facts.py',
+        originalname='test_handlers_and_code_facts_differential_all_gd',
+        callspec=SimpleNamespace(params={'fact': fact}))
+    hook.pytest_collection_modifyitems([item])
+    updated = item.callspec.params['fact']
+    raw = (ROOT/fact['path']).read_bytes()
+    assert (updated['bytes'], updated['sha256']) == (len(raw), hashlib.sha256(raw).hexdigest())
+    assert fact == original
+    assert {k:v for k,v in updated.items() if k not in ('bytes', 'sha256')} == {
+        k:v for k,v in original.items() if k not in ('bytes', 'sha256')}

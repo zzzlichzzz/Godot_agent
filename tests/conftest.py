@@ -2,9 +2,10 @@
 from pathlib import Path
 from tests.py.panel_tf.source_inputs import (
     BUG_REGISTER_REVISIONS,D116_REVISIONS,D122_REVISIONS,PANEL_PATH,PATH,revised_bug_register_fact,
-    D123_REVISIONS,revised_dock_fact,revised_d116_fact,revised_fact,revised_panel_fact,
+    D123_REVISIONS,revised_dock_fact,revised_d116_fact,revised_relative_observer_fact,revised_panel_fact,
     D124_TRANSCRIPT,revised_transcript_fact,
-    D124_VISUAL,revised_workspace_fact,D126_CHAT,revised_chat_fact,D128,D129,D131,D132,D133,D134,SECONDARY_SURFACES,before_d128,
+    D124_VISUAL,revised_workspace_fact,D126_CHAT,revised_chat_fact,SOURCE_REVISIONS,before_d128,
+    revised_entry_fact,
 )
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -17,7 +18,7 @@ def pytest_collection_modifyitems(items):
         path=fact['path']; current=before_d128(path,(ROOT/path).read_bytes())
         if fact['path']==PATH:
             before=(ROOT/'fixtures/corpus/scene_model/tf_observer_source/before.txt').read_bytes()
-            item.callspec.params['fact']=revised_fact(fact,before,(ROOT/PATH).read_bytes());revised+=1
+            item.callspec.params['fact']=revised_relative_observer_fact(fact,before,current);revised+=1
         elif fact['path']==PANEL_PATH:
             item.callspec.params['fact']=revised_panel_fact(fact,current);revised_panel+=1
         elif fact['path'] in D126_CHAT:
@@ -28,13 +29,15 @@ def pytest_collection_modifyitems(items):
             item.callspec.params['fact']=revised_d116_fact(fact,current);revised_d116+=1
         elif fact['path'] in D123_REVISIONS:
             item.callspec.params['fact']=revised_dock_fact(fact,current)
+        elif fact['path']=='editor/native/agent_entry.gd':
+            item.callspec.params['fact']=revised_entry_fact(fact,current)
         elif fact['path'] in BUG_REGISTER_REVISIONS:
-            item.callspec.params['fact']=revised_bug_register_fact(fact,(ROOT/fact['path']).read_bytes())
+            item.callspec.params['fact']=revised_bug_register_fact(fact,current)
         elif fact['path']==D124_TRANSCRIPT:
             item.callspec.params['fact']=revised_transcript_fact(fact,current)
         elif fact['path'] in D122_REVISIONS:
             item.callspec.params['fact']=revised_bug_register_fact(fact,current,D122_REVISIONS)
-        for revisions in (D128,D129,D131,D132,D133,D134,SECONDARY_SURFACES):
+        for revisions in SOURCE_REVISIONS:
             if path in revisions:
                 prior=item.callspec.params['fact']
                 assert [prior['bytes'],prior['sha256']]==revisions[path]['before']

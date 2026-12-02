@@ -11,10 +11,13 @@ D131 = json.loads((_REVISIONS / 'd131_revision.json').read_bytes())
 D132 = json.loads((_REVISIONS / 'd132_revision.json').read_bytes())
 D133 = json.loads((_REVISIONS / 'd133_revision.json').read_bytes())
 D134 = json.loads((_REVISIONS / 'd134_revision.json').read_bytes())
+POST_D134_MAINTENANCE = json.loads((_REVISIONS / 'post_d134_maintenance_revision.json').read_bytes())
 SECONDARY_SURFACES = json.loads((_REVISIONS / 'secondary_surfaces_revision.json').read_bytes())
 INPUT_HINT = json.loads((_REVISIONS / 'input_hint_revision.json').read_bytes())
 PERMANENT_LIVE_INPUT = json.loads((_REVISIONS / 'permanent_live_input_revision.json').read_bytes())
 API_CACHE_WIRE = json.loads((_REVISIONS / 'api_cache_wire_revision.json').read_bytes())
+SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
+    SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE)
 
 
 def _before_revision(revision, path, current):
@@ -46,7 +49,7 @@ def before_api_cache_wire(path, current):
 
 
 def before_d128(path, current):
-    for revision in (API_CACHE_WIRE, PERMANENT_LIVE_INPUT, INPUT_HINT, SECONDARY_SURFACES, D134, D133, D132, D131, D129, D128):
+    for revision in reversed(SOURCE_REVISIONS):
         current = _before_revision(revision, path, current)
     return current
 
@@ -77,6 +80,12 @@ def before_relative_observer(current):
     if len(previous) != 409 or hashlib.sha256(previous).hexdigest() != NEW_SHA:
         raise ValueError('Original D90 observer revision drifted')
     return previous
+
+
+def revised_relative_observer_fact(fact, before, current):
+    previous = before_relative_observer(current)
+    updated = revised_fact(fact, before, previous)
+    return dict(updated, bytes=len(current), sha256=hashlib.sha256(current).hexdigest())
 
 
 def before_relative_plugin(current):
