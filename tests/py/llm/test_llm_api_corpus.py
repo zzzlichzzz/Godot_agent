@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import pytest
 from tests.py.llm.api_cases import CORPUS, ROOT, observe
+from tests.py.python_maintenance import before_maintenance
 
 MANIFEST = json.loads((CORPUS / 'manifest.json').read_text(encoding='utf-8'))
 
@@ -21,7 +22,7 @@ def test_api_native_corpus(entry, tmp_path):
 @pytest.mark.parametrize('source', list(MANIFEST['sources']), ids=list(MANIFEST['sources']))
 def test_api_references_are_byte_exact(source):
     record = MANIFEST['sources'][source]
-    data = (ROOT / record['destination']).read_bytes()
+    data = before_maintenance(record['destination'], (ROOT / record['destination']).read_bytes())
     assert len(data) == record['pin']['bytes']
     assert hashlib.sha256(data).hexdigest() == record['pin']['sha256']
     assert data.count(b'\n') == record['pin']['LF']

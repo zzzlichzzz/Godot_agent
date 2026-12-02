@@ -1,0 +1,338 @@
+{
+  "python/substrate/llm/parsers/ai_parser.py": {
+    "before": [
+      37004,
+      "20b0cf8749f1089fc1d0b0bb24cfd0b3df554caff95916e84a17806154e465b5"
+    ],
+    "after": [
+      37964,
+      "9c1263a2ce65353a77b5bef34eec5bd80dbf6782f0b6126a21220581b7809165"
+    ],
+    "reverse": [
+      [
+        3,
+        5,
+        "import threading\r\n"
+      ],
+      [
+        91,
+        93,
+        "        let capturedActionRaw = null; // берём ПОСЛЕДНИЙ найденный agent_action блок\r\n"
+      ],
+      [
+        106,
+        110,
+        "                    if (lang === 'agent_action') {\r\n                        capturedActionRaw = rawCode; // последний найденный перезапишет предыдущий\r\n"
+      ],
+      [
+        210,
+        211,
+        "                if (lang === 'agent_action') {\r\n"
+      ],
+      [
+        218,
+        219,
+        "        return { text: fullText, actionRaw: capturedActionRaw, error: null, blockHeight: blockHeight };\r\n"
+      ],
+      [
+        222,
+        224,
+        "    return { text: '', actionRaw: null, error: String(outerErr && outerErr.message || outerErr) };\r\n}\"\"\"\r\n"
+      ],
+      [
+        285,
+        286,
+        "    let actionRaw = null;\r\n"
+      ],
+      [
+        289,
+        298,
+        "        if (lang === 'agent_action') {\r\n            const codeEl = block.querySelector('pre code') || block.querySelector('code');\r\n            if (codeEl) actionRaw = codeEl.textContent || '';\r\n            block.remove();\r\n"
+      ],
+      [
+        301,
+        305,
+        "    return { text: text, actionRaw: actionRaw, error: null };\r\n} catch (e) {\r\n    return { text: '', actionRaw: null, error: String(e && e.message || e) };\r\n}\"\"\"\r\n"
+      ],
+      [
+        637,
+        639,
+        "            \"actionRaw\": raw.get(\"actionRaw\"),\r\n"
+      ],
+      [
+        654,
+        655,
+        "                    return {\"text\": text, \"actionRaw\": action_raw}\n"
+      ]
+    ],
+    "source": {
+      "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+      "after_commit": "0ba5a49e5f408dc078d2a0dcd9a8948ad9ebbc32",
+      "derivation": "exact Git blobs; original acceptance pins unchanged"
+    }
+  },
+  "python/substrate/llm/parsers/qwen_parser.py": {
+    "before": [
+      37217,
+      "e0b888fe57fb584b0cbd7a24cf0f59bde6d5510a7a1cd4a465917eb8926a36fe"
+    ],
+    "after": [
+      37232,
+      "e592e447a4b18f6e7f2e807dc39f597bb1018858cb378c849c1c572686675281"
+    ],
+    "reverse": [
+      [
+        572,
+        573,
+        "                return {\"text\": text, \"actionRaw\": action_raw}\n"
+      ]
+    ],
+    "source": {
+      "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+      "after_commit": "0ba5a49e5f408dc078d2a0dcd9a8948ad9ebbc32",
+      "derivation": "exact Git blobs; original acceptance pins unchanged"
+    }
+  },
+  "python/substrate/llm/parsers/kimi_parser.py": {
+    "before": [
+      25355,
+      "f0db0f5c1da39d24b56a5d1c4591f31a1ca79cbfc908d18e13897f77958e2376"
+    ],
+    "after": [
+      25389,
+      "eab48f109475251eed33040fb99b4bd3d2037a94273f2360f0d5ad2c2a4246f0"
+    ],
+    "reverse": [
+      [
+        335,
+        336,
+        "        return {\"text\": text, \"actionRaw\": action_raw, \"error\": None}\r\n"
+      ],
+      [
+        355,
+        356,
+        "        return {\"text\": text, \"actionRaw\": action_raw}\r\n"
+      ]
+    ],
+    "source": {
+      "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+      "after_commit": "0ba5a49e5f408dc078d2a0dcd9a8948ad9ebbc32",
+      "derivation": "exact Git blobs; original acceptance pins unchanged"
+    }
+  },
+  "python/substrate/llm/parsers/deepseek_parser.py": {
+    "before": [
+      14989,
+      "554b6505d1bc5484261672583c2e5767d0c838a366b915b3a1428abaf7dda971"
+    ],
+    "after": [
+      14818,
+      "4a29aa43172e92eefc8d06440dbf7c6bdce4dd60e05797d1884f11edbc648ba7"
+    ],
+    "reverse": [
+      [
+        19,
+        20,
+        ""
+      ],
+      [
+        92,
+        94,
+        "    var actionRaw = null;\n"
+      ],
+      [
+        99,
+        103,
+        "            var wrap = pre.closest('[class*=\"code-block\"]') || pre.parentElement;\n"
+      ],
+      [
+        105,
+        106,
+        "                if (banner) {\n"
+      ],
+      [
+        109,
+        109,
+        "            }\n            var code = pre.querySelector('code');\n            if (code && code.className) {\n                var m2 = String(code.className).match(/language-([a-z0-9_+#-]+)/i);\n                if (m2) return m2[1].toLowerCase();\n"
+      ],
+      [
+        123,
+        125,
+        "                var head = raw.trim();\n                if (lang === 'agent_action' || (head.charAt(0) === '{' && head.indexOf('\"action\"') !== -1)) {\n"
+      ],
+      [
+        126,
+        127,
+        ""
+      ],
+      [
+        148,
+        148,
+        "                var rawInline = node.textContent || '';\n                var headInline = rawInline.trim();\n                if (headInline.charAt(0) === '{' && headInline.indexOf('\"action\"') !== -1) {\n                    actionRaw = rawInline;\n                    return '\\n[color=#888888]— агент предлагает действие (см. ниже) —[/color]\\n';\n                }\n"
+      ],
+      [
+        162,
+        163,
+        "    return { text: text, actionRaw: actionRaw, error: null, blockHeight: blockHeight };\n"
+      ],
+      [
+        165,
+        166,
+        "}\"\"\".replace(\"__SEL__\", ANSWER_SEL)\n"
+      ]
+    ],
+    "source": {
+      "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+      "after_commit": "0ba5a49e5f408dc078d2a0dcd9a8948ad9ebbc32",
+      "derivation": "exact Git blobs; original acceptance pins unchanged"
+    }
+  },
+  "python/substrate/code_intel/symbol_refactor_part1.py": {
+    "before": [
+      43259,
+      "b83f4ab5504de7a5e97a0b3cd0b08fdfc5243a1bc6ecdcda0bff0d42656bb125"
+    ],
+    "after": [
+      43324,
+      "7bb3df651194a0d63561f5d0600bb8396f438b0d426e8256670a62919a0a1425"
+    ],
+    "reverse": [
+      [
+        267,
+        268,
+        "                       all_target_classes, root_owner):\r\n"
+      ],
+      [
+        308,
+        310,
+        "        return (\"не удалось доказать тип ресивера «%s»: добавь аннотацию типа, \"\r\n                \"и ссылка переименуется сама\" % (prev2_value,))\r\n"
+      ]
+    ],
+    "source": {
+      "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+      "after_commit": "0ba5a49e5f408dc078d2a0dcd9a8948ad9ebbc32",
+      "derivation": "exact Git blobs; original acceptance pins unchanged"
+    }
+  },
+  "python/substrate/code_intel/symbol_refactor_part3.py": {
+    "before": [
+      49533,
+      "93f8c8923703020fdf5a2dc31cc8e18654fa05f7833a86415a29a436758425b7"
+    ],
+    "after": [
+      49563,
+      "3f7849eb1a2bafa07efdcd1c16da9a92ce96e7a84ea5c93c47dc9fe8bf7b8eb2"
+    ],
+    "reverse": [
+      [
+        306,
+        306,
+        "    unverified_references = []\n"
+      ],
+      [
+        388,
+        391,
+        "                if (allow_unverified\n                        and (path, fact[\"start\"], fact[\"end\"]) not in proven_spans):\n"
+      ],
+      [
+        402,
+        403,
+        "                        declaration.get(\"owner\"))\n"
+      ],
+      [
+        405,
+        406,
+        "                         \"column\": fact.get(\"column\"), \"reason\": reason})\n"
+      ],
+      [
+        409,
+        410,
+        "                         \"column\": fact.get(\"column\"),\n"
+      ],
+      [
+        598,
+        600,
+        "        # Счётчики обязаны быть в отчёте: пользователю нужно видеть масштаб\n        # правки, а не только список. unverified_count — сколько мест из\n        # переименованных мы НЕ смогли доказать.\n"
+      ]
+    ],
+    "source": {
+      "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+      "after_commit": "0ba5a49e5f408dc078d2a0dcd9a8948ad9ebbc32",
+      "derivation": "exact Git blobs; original acceptance pins unchanged"
+    }
+  },
+  "python/substrate/llm/api/md_to_bbcode.py": {
+    "before": [
+      10185,
+      "e90a7615a0e6baa97fe516dabb9de576ecaf73521816e715bc79564bed2a8cf3"
+    ],
+    "after": [
+      10231,
+      "855bad51477884acd5163e7dfec0c0e505ae8ae64066b84d3e66542ec61ce1e9"
+    ],
+    "reverse": [
+      [
+        118,
+        119,
+        "def to_bbcode(text):\n"
+      ],
+      [
+        140,
+        141,
+        "            if (lang or \"\").lower() == \"agent_action\":\n"
+      ]
+    ],
+    "source": {
+      "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+      "after_commit": "0ba5a49e5f408dc078d2a0dcd9a8948ad9ebbc32",
+      "derivation": "exact Git blobs; original acceptance pins unchanged"
+    }
+  },
+  "python/runtime/bootstrap.py": {
+    "before": [
+      10421,
+      "6d792f73ecd690224e40c19a1f35d632be61b821a2e8399758f238e6c9eb15df"
+    ],
+    "after": [
+      11526,
+      "90476c021f2b1e177b371a571d1c76f050beabfb0447091baded2ddf5cad18b5"
+    ],
+    "reverse": [
+      [
+        26,
+        28,
+        ""
+      ],
+      [
+        65,
+        66,
+        ""
+      ],
+      [
+        67,
+        73,
+        "    ports = {\"fs\": DiskFileSystem(project_root),\n            \"paths_fs\": ReadOnlyFileSystem(project_root, max_bytes=PATHS_FILE_BYTES),\n"
+      ],
+      [
+        79,
+        80,
+        "            \"writer\": AtomicFileWriter(project_root),\n"
+      ],
+      [
+        84,
+        94,
+        ""
+      ],
+      [
+        95,
+        96,
+        "    install_feature_ports(candidates, DiskFileSystem(project_root, max_bytes=sys.maxsize), ports, registry)\n"
+      ]
+    ],
+    "source": {
+      "before_commit": "7ae19b168d6aadada1c937aa9cfb90b977ecface",
+      "after_commit": "0ba5a49e5f408dc078d2a0dcd9a8948ad9ebbc32",
+      "derivation": "exact Git blobs; original acceptance pins unchanged"
+    }
+  }
+}

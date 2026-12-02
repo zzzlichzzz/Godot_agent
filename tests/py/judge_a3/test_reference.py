@@ -3,10 +3,11 @@ import hashlib
 import json
 import pytest
 from .observations import CORPUS, ROOT, TARGETS, cases, observe
+from tests.py.python_maintenance import before_maintenance
 
 
-def pin(path):
-    raw=path.read_bytes()
+def pin(path, raw=None):
+    raw=path.read_bytes() if raw is None else raw
     return dict(bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest(),
                 LF=raw.count(b'\n'),CRLF=raw.count(b'\r\n'))
 
@@ -16,7 +17,8 @@ def test_verbatim_reference(name):
     manifest=json.loads((CORPUS/'manifest.json').read_text('utf-8'))
     path=ROOT/'python/substrate/code_intel'/(name+'.py')
     assert path.is_file(),'A3 canonical source genuinely absent before transfer'
-    assert pin(path)==manifest['sources'][name]
+    raw=before_maintenance(path.relative_to(ROOT).as_posix(),path.read_bytes())
+    assert pin(path,raw)==manifest['sources'][name]
 
 
 def test_native_corpus_integrity():

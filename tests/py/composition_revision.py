@@ -2,12 +2,13 @@
 import hashlib
 import json
 from pathlib import Path
+from tests.py.python_maintenance import before_maintenance
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def before_d130(path):
-    raw = (ROOT / path).read_bytes()
+    raw = before_maintenance(path, (ROOT / path).read_bytes())
     revisions = json.loads((ROOT / 'fixtures/corpus/runtime/d130_revision.json').read_bytes())
     if path not in revisions:
         return raw

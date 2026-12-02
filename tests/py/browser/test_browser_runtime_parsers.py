@@ -6,6 +6,8 @@ import sys
 import pytest
 
 from tests.py.browser import runtime_cases as runtime
+from tests.py.browser.parser_revision import current_expected
+from tests.py.python_maintenance import before_maintenance
 
 CORPUS = runtime.ROOT / 'fixtures/corpus/browser/runtime'
 MANIFEST = json.loads((CORPUS / 'manifest.json').read_bytes())
@@ -13,7 +15,8 @@ MANIFEST = json.loads((CORPUS / 'manifest.json').read_bytes())
 
 @pytest.mark.parametrize('filename', MANIFEST['native_pins'])
 def test_parser_reference_is_exact_native_bytes(filename):
-    raw = (runtime.ROOT / 'python/substrate/llm/parsers' / (filename + '.py')).read_bytes()
+    path = 'python/substrate/llm/parsers/' + filename + '.py'
+    raw = before_maintenance(path, (runtime.ROOT / path).read_bytes())
     pin = MANIFEST['native_pins'][filename]
     assert len(raw) == pin['bytes']
     assert hashlib.sha256(raw).hexdigest() == pin['sha256']
@@ -28,7 +31,7 @@ def test_integrated_native_observation(entry, monkeypatch, tmp_path):
     assert case['id'] == entry['id']
     monkeypatch.setenv('GODOT_AGENT_CORPUS_DIR', str(tmp_path / 'parser-error-samples'))
     with runtime.references() as modules:
-        assert runtime.observe(case, modules) == entry['expected']
+        assert runtime.observe(case, modules) == current_expected(entry)
 
 
 def test_sanitize_is_used_inside_action_parser(monkeypatch, tmp_path):

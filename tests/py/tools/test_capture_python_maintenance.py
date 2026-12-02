@@ -1,0 +1,53 @@
+"""The capture tool reads only fixed history and rejects changed old pins."""
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+
+ROOT = Path(__file__).resolve().parents[3]
+SPEC = importlib.util.spec_from_file_location('capture_python_maintenance', ROOT / 'tools/capture_python_maintenance.py')
+capture = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(capture)
+
+
+def test_capture_reads_fixed_commits_and_preserves_raw_line_endings(monkeypatch):
+    before = b'raise AssertionError("must not execute")\r\nold\n'
+    after = b'raise AssertionError("must not execute")\r\nnew\nextra\r\n'
+    paths = ('python/runtime/bootstrap.py', 'python/substrate/llm/parsers/kimi_parser.py')
+    monkeypatch.setattr(capture, 'pinned_preimages', lambda: {p: capture.identity(before) for p in paths})
+    reads = []
+    def read_source(commit, path):
+        reads.append((commit, path))
+        return after if commit == capture.AFTER_COMMIT else before
+    result = capture.capture(read_source)
+    assert reads == [(capture.BOOTSTRAP_COMMIT, paths[0]), (capture.AFTER_COMMIT, paths[0]),
+        (capture.BASE_COMMIT, paths[1]), (capture.AFTER_COMMIT, paths[1])]
+    for spec in result.values():
+        lines = after.decode('utf-8').splitlines(True)
+        for start, end, previous in reversed(spec['reverse']):
+            lines[start:end] = [previous]
+        assert ''.join(lines).encode('utf-8') == before
+        assert spec['before'] == capture.identity(before)
+        assert spec['after'] == capture.identity(after)
+
+
+def test_capture_rejects_historical_pin_drift_before_reading_later_source(monkeypatch):
+    path = 'python/runtime/bootstrap.py'
+    monkeypatch.setattr(capture, 'pinned_preimages', lambda: {path: capture.identity(b'old\r\n')})
+    reads = []
+    def read_source(commit, source):
+        reads.append((commit, source))
+        return b'old\n'
+    with pytest.raises(ValueError, match='existing pin'):
+        capture.capture(read_source)
+    assert reads == [(capture.BOOTSTRAP_COMMIT, path)]
+
+
+def test_real_preimages_cover_only_the_eight_reviewed_sources():
+    pins = capture.pinned_preimages()
+    assert set(pins) == {
+        *(f'python/substrate/llm/parsers/{name}.py' for name in capture.PARSERS),
+        *(f'python/substrate/code_intel/{name}.py' for name in capture.REFACTORS),
+        'python/substrate/llm/api/md_to_bbcode.py', 'python/runtime/bootstrap.py'}
+    assert len(pins) == 8
