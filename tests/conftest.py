@@ -1,4 +1,5 @@
-"""Explicit D98/D113/D116 source-input revisions; no old test or business golden is edited."""
+"""Explicit source-input revisions; preserve each manifest's capture boundary."""
+import json
 from pathlib import Path
 from tests.py.panel_tf.source_inputs import (
     BUG_REGISTER_REVISIONS,D116_REVISIONS,D122_REVISIONS,PANEL_PATH,PATH,revised_bug_register_fact,
@@ -9,13 +10,21 @@ from tests.py.panel_tf.source_inputs import (
 )
 
 ROOT=Path(__file__).resolve().parents[1]
+MAINTENANCE_SCRIPT_FACTS={fact['path']:fact for fact in json.loads((
+    ROOT/'fixtures/corpus/scene_model/maintenance_script_facts/manifest.json'
+).read_bytes())['script_facts']}
 
 def pytest_collection_modifyitems(items):
     target=ROOT/'tests/py/formats/test_scene_deps_facts.py';revised=0;revised_panel=0;revised_d116=0
     for item in items:
         if Path(item.path)!=target or getattr(item,'originalname',None)!='test_handlers_and_code_facts_differential_all_gd':continue
         fact=item.callspec.params['fact']
-        path=fact['path']; current=before_d128(path,(ROOT/path).read_bytes())
+        path=fact['path']
+        if path in MAINTENANCE_SCRIPT_FACTS:
+            # These separately captured facts already include the older revisions.
+            assert fact==MAINTENANCE_SCRIPT_FACTS[path],'Maintenance capture fact differs from its frozen manifest'
+            continue
+        current=before_d128(path,(ROOT/path).read_bytes())
         if fact['path']==PATH:
             before=(ROOT/'fixtures/corpus/scene_model/tf_observer_source/before.txt').read_bytes()
             item.callspec.params['fact']=revised_relative_observer_fact(fact,before,current);revised+=1

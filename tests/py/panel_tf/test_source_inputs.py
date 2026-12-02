@@ -66,7 +66,7 @@ def test_collection_hook_checks_both_observer_revisions_without_changing_goldens
 def script_facts():
     base = ROOT/'fixtures/corpus/scene_model'
     return [fact for name in ('scene_deps', 't1_script_facts',
-            'd122_script_facts', 'd134_script_facts')
+            'd122_script_facts', 'd134_script_facts', 'maintenance_script_facts')
         for fact in json.loads((base/name/'manifest.json').read_bytes())['script_facts']]
 
 
@@ -86,3 +86,17 @@ def test_collection_replays_every_source_identity_without_changing_extraction_go
     assert fact == original
     assert {k:v for k,v in updated.items() if k not in ('bytes', 'sha256')} == {
         k:v for k,v in original.items() if k not in ('bytes', 'sha256')}
+
+
+@pytest.mark.parametrize('field,value', [('bytes', 0), ('sha256', '0'*64),
+                                      ('handlers', ['invented_handler'])])
+def test_collection_refuses_rebound_maintenance_capture(field, value):
+    import copy
+    from tests import conftest as hook
+    fact = copy.deepcopy(next(iter(hook.MAINTENANCE_SCRIPT_FACTS.values())))
+    fact[field] = value
+    item = SimpleNamespace(path=ROOT/'tests/py/formats/test_scene_deps_facts.py',
+        originalname='test_handlers_and_code_facts_differential_all_gd',
+        callspec=SimpleNamespace(params={'fact': fact}))
+    with pytest.raises(AssertionError, match='Maintenance capture fact differs'):
+        hook.pytest_collection_modifyitems([item])
