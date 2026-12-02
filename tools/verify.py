@@ -111,7 +111,9 @@ def execute_profile(args):
         item = dict(name=name, status=status, detail=detail,
                     seconds=round(time.monotonic() - started, 2))
         checks.append(item)
-        print(json.dumps(item, ensure_ascii=False), flush=True)
+        # JSON over a console pipe must also work with Windows legacy codepages.
+        # The persisted report below remains human-readable UTF-8.
+        print(json.dumps(item, ensure_ascii=True), flush=True)
         return status == "ok"
 
     offline = args.profile == "quick" or args.phase in ("all", "offline")

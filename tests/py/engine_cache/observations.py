@@ -11,6 +11,7 @@ import itertools
 import json
 import os
 from pathlib import Path
+from tests.path_links import is_junction
 import re
 import shutil
 import socket
@@ -34,7 +35,7 @@ def snapshot(root):
     for base, folders, names in os.walk(root, followlinks=False):
         for name in list(folders):
             path = Path(base)/name
-            assert not path.is_symlink() and not path.is_junction()
+            assert not path.is_symlink() and not is_junction(path)
             dirs.append(path.relative_to(root).as_posix())
         for name in sorted(names):
             path = Path(base)/name

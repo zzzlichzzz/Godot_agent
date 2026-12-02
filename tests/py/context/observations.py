@@ -11,6 +11,7 @@ import sys
 import time
 from types import ModuleType
 from unittest.mock import patch
+from tests.path_links import is_junction
 
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT / 'fixtures/corpus/context/librarian'
@@ -42,7 +43,7 @@ def state(folder, sandbox):
     for base, folders, names in os.walk(folder, followlinks=False):
         for name in folders[:]:
             path = Path(base) / name
-            if path.is_junction() or path.is_symlink():
+            if is_junction(path) or path.is_symlink():
                 folders.remove(name)
             else:
                 dirs.append(path.relative_to(folder).as_posix())
@@ -64,7 +65,9 @@ def references(sandbox, native=None):
     assert ROOT != sandbox and ROOT not in sandbox.parents
     saved = dict(sys.modules)
     aliases = {'text_sanitize', 'project_tools', 'history_manager', 'gd_api_cache',
-               'gd_api_check', 'gd_lint', 'gd_semantic_parser', 'librarian', 'minilich'}
+               'gd_api_check', 'gd_lint', 'gd_semantic_parser', 'librarian', 'minilich',
+               'function_card', 'ml_data', 'ml_project_index', 'ml_train', 'ml_model',
+               'ml_tokenizer', 'ml_github'}
     for name in list(sys.modules):
         if name in aliases or name.startswith(('minilich.', 'python.substrate.context.')) or name == 'python.substrate.llm.runtime_bindings':
             del sys.modules[name]

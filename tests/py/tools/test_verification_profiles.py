@@ -1,6 +1,8 @@
 """Profile scope must not silently turn strict acceptance into a smoke test."""
 
 import importlib.util
+import io
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -69,6 +71,19 @@ def test_quick_only_runs_selected_owners_and_regressions(prepared, monkeypatch):
     assert calls == [('module', 'area.first'), ('unit', 'area.first'),
                      ('corpus', 'area.first'), ('pytest', ['selected/test_case.py'], [])]
     assert [c['name'] for c in result['checks'][:4]] == ['layers', 'limits', 'contract', 'security']
+
+
+def test_json_progress_survives_windows_legacy_stdout(prepared, monkeypatch):
+    gate, _ = prepared
+    monkeypatch.setattr(gate.selfcheck, 'run_check', lambda *a: ('ok', 'проверка 日本語'))
+    raw = io.BytesIO()
+    output = io.TextIOWrapper(raw, encoding='cp1252')
+    monkeypatch.setattr(gate.sys, 'stdout', output)
+    result = gate.execute_profile(gate.parser().parse_args(['quick', '--test', 'fixture']))
+    output.flush()
+    records = [json.loads(line) for line in raw.getvalue().decode('cp1252').splitlines()]
+    assert result['status'] == 'ok' and records[0]['detail'] == 'проверка 日本語'
+    output.detach()
 
 
 @pytest.mark.parametrize('profile', ['full', 'release'])
@@ -153,4 +168,5 @@ def test_workflow_routes_do_not_build_linux_on_ordinary_push():
     assert 'needs: [full-linux, full-windows]' in text
     assert 'contents: read' in text and 'contents: write' not in text
     assert 'tools/verify.py' in text and 'tools/verify.py' in linux
-    assert '==18' in linux and '==1' in linux and 'mint_browser_packages.sh' in linux
+    assert 'check_native_junit.py dock' in linux and 'check_native_junit.py archive' in linux
+    assert 'mint_browser_packages.sh' in linux

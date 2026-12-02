@@ -11,6 +11,7 @@ import socket
 import sys
 from types import SimpleNamespace
 from unittest.mock import patch
+from tests.path_links import is_junction
 
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT / 'fixtures/corpus/project'
@@ -46,7 +47,7 @@ def snapshot(folder):
         for name in list(children):
             path = current / name
             relative = path.relative_to(folder).as_posix()
-            if path.is_symlink() or path.is_junction():
+            if path.is_symlink() or is_junction(path):
                 links.append(relative)
                 children.remove(name)
             else:
@@ -157,7 +158,7 @@ def observe(case, sandbox, native=None):
         leaf.parent.mkdir(parents=True)
         leaf.write_text('CASE_MARKER\n', encoding='utf-8', newline='\n')
     for folder, children, names in os.walk(root, followlinks=False):
-        children[:] = [name for name in children if not (Path(folder) / name).is_junction()]
+        children[:] = [name for name in children if not is_junction(Path(folder) / name)]
         for name in names:
             os.utime(Path(folder) / name, (1000, 1000))
     before = snapshot(sandbox)

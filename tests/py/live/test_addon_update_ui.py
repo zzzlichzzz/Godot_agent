@@ -17,10 +17,10 @@ def test_updater_reads_actual_renamed_addon_version_and_refuses_raw_zip(tmp_path
     addon = project / 'addons' / 'Agent с пробелом'
     native = addon / 'editor' / 'native'
     native.mkdir(parents=True)
-    shutil.copy2(ROOT / 'editor/native/agent_updater.gd', native / 'agent_updater.gd')
-    notes = ROOT / 'editor/native/agent_release_notes.gd'
-    if notes.exists():
-        shutil.copy2(notes, native / notes.name)
+    # Keep the real updater's local preload dependencies in the renamed addon.
+    # Missing dependencies are fixture failures, not a reason to alter production.
+    for name in ('agent_updater.gd', 'agent_release_notes.gd', 'agent_theme.gd'):
+        shutil.copy2(ROOT / 'editor/native' / name, native / name)
     (addon / 'plugin.cfg').write_text('[plugin]\nversion="0.8.0"\nscript="editor/native/agent_entry.gd"\n', encoding='utf-8')
     (project / 'project.godot').write_text('[application]\nconfig/name="Updater test"\n', encoding='utf-8')
     (project / 'probe.gd').write_text('''extends SceneTree
@@ -38,8 +38,14 @@ func _initialize():
     quit(0)
 ''', encoding='utf-8')
     env = dict(os.environ, APPDATA=str(tmp_path / 'userdata'), XDG_DATA_HOME=str(tmp_path / 'userdata'))
-    result = subprocess.run([godot, '--headless', '--path', str(project), '--script', 'res://probe.gd'],
-                            env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=40)
+    try:
+        result = subprocess.run([godot, '--headless', '--path', str(project), '--script', 'res://probe.gd',
+                                 '--quit-after', '100'],
+                                env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=40)
+    except subprocess.TimeoutExpired as error:
+        output = ''.join(part.decode('utf-8', 'replace') if isinstance(part, bytes) else (part or '')
+                         for part in (error.stdout, error.stderr))
+        raise AssertionError(output) from None
     output = result.stdout + result.stderr
     assert result.returncode == 0 and 'UPDATE_UI_OK' in output and 'SCRIPT ERROR' not in output, output
 

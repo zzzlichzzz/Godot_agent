@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import sysconfig
 import threading
 import time
 from urllib.request import build_opener, ProxyHandler, Request
@@ -39,8 +40,15 @@ sys.exit(main(['--project',str(project),'--state',str(state)]))
 def test_console_stop_releases_listener_without_waiting_for_model(tmp_path,busy):
     project=tmp_path/'project';project.mkdir();(project/'project.godot').write_text('config_version=5\n')
     state=tmp_path/'state';state.mkdir();ep=state/'http_endpoint.json'; log=tmp_path/'startup.log'
+    # A Windows venv executable is a launcher plus a child interpreter. This
+    # probe deliberately owns exactly one process in its new console, so start
+    # the actual interpreter while retaining the current environment's packages.
+    interpreter = getattr(sys, '_base_executable', None) or sys.executable
+    env = dict(os.environ)
+    env['PYTHONPATH'] = os.pathsep.join(dict.fromkeys(
+        sysconfig.get_path(name) for name in ('purelib', 'platlib')))
     with log.open('wb') as out:
-        p=subprocess.Popen([sys.executable,'-c',CHILD,str(tmp_path)],stdin=subprocess.PIPE,stdout=out,stderr=out,
+        p=subprocess.Popen([interpreter,'-c',CHILD,str(tmp_path)],stdin=subprocess.PIPE,stdout=out,stderr=out,env=env,
                            creationflags=subprocess.CREATE_NEW_CONSOLE,cwd=Path(__file__).resolve().parents[3])
         def await_ready(check,timeout):
             end=time.monotonic()+timeout

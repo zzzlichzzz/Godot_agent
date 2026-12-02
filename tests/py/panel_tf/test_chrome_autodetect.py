@@ -15,6 +15,7 @@ CHROME_MISSING_MSG = 'Chrome не найден, укажите путь в на�
 
 def _clear_chrome_env(monkeypatch):
     monkeypatch.delenv('GODOT_AGENT_CHROME_PATH', raising=False)
+    monkeypatch.delenv('GODOT_AGENT_CHROMEDRIVER_PATH', raising=False)
 
 
 def _deployed(tmp_path):
