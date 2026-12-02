@@ -226,6 +226,29 @@ def resource_client(project, value, operation="prepare", kwargs=None, state_dir=
         return result.fail(exc)
 
 
+def _resource_capture_identity(project, record):
+    """ADR-0108: transport one Windows-captured file alias, not product policy."""
+    if record.get('id') != 'expanded-resource2':
+        return
+    if (record.get('fixture') != 'schema'
+            or record.get('internal_call') != {'module_id': 'editing.resource_ops', 'entrypoint': 'normalize_action'}
+            or record.get('native_call') != {'module': 'resource_actions', 'function': 'normalize_action'}
+            or record.get('input', {}).get('resource') != 'res://data.TRES'):
+        raise ValueError('capture identity shape changed')
+    target, alias = project / 'data.tres', project / 'data.TRES'
+    if not target.is_file() or target.is_symlink():
+        raise ValueError('capture identity target missing or linked')
+    if alias.exists():
+        if not alias.samefile(target):
+            raise ValueError('capture identity conflict')
+        return
+    # A real, contained relative link preserves the original same-file precondition.
+    # Never guess case in production ports or manufacture an answer from the oracle.
+    alias.symlink_to(target.name)
+    if not alias.samefile(target):
+        raise ValueError('capture identity was not restored')
+
+
 def resource_corpus_answer(record):
     """Full prepare/schema comparison plus exact raw tree non-effect proof."""
     import shutil
@@ -237,6 +260,7 @@ def resource_corpus_answer(record):
     with tempfile.TemporaryDirectory(prefix="c23-corpus-") as work:
         project = Path(work) / "project"
         shutil.copytree(fixture, project)
+        _resource_capture_identity(project, record)
         if record.get("resource_write_scenario") is not None:
             return _resource_write_answer(record, project, Path(work) / "state")
         before = _tree(project)

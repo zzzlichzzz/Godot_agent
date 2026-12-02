@@ -1,7 +1,9 @@
 """C.23 real disk/client/metadata routing; no public resource dispatch."""
 import importlib.util
 import json
+import os
 from pathlib import Path
+import shutil
 from types import SimpleNamespace
 
 import pytest
@@ -15,6 +17,76 @@ RECORDS = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(CORPUS.glob
 def test_native_client(record):
     from tools.probe import resource_corpus_answer
     assert resource_corpus_answer(record) == record["expect"]
+
+
+def test_captured_case_alias_preserves_fixture_identity(tmp_path):
+    from tools.probe import _resource_capture_identity, _tree
+    record = next(r for r in RECORDS if r['id'] == 'expanded-resource2')
+    source = CORPUS / 'projects/schema'
+    before = _tree(source)
+    project = tmp_path / 'copied'
+    shutil.copytree(source, project)
+    _resource_capture_identity(project, record)
+    assert (project / 'data.TRES').samefile(project / 'data.tres')
+    assert (project / 'data.TRES').read_bytes() == before['data.tres']
+    if os.name != 'nt':
+        assert (project / 'data.TRES').is_symlink()
+        assert os.readlink(project / 'data.TRES') == 'data.tres'
+    _resource_capture_identity(project, record)
+    assert _tree(source) == before
+
+
+def test_captured_case_alias_refuses_conflicting_identity(tmp_path, monkeypatch):
+    from tools.probe import _resource_capture_identity, _tree
+    record = next(r for r in RECORDS if r['id'] == 'expanded-resource2')
+    shutil.copytree(CORPUS / 'projects/schema', tmp_path / 'copied')
+    project = tmp_path / 'copied'
+    if os.name != 'nt':
+        (project/'data.TRES').write_bytes(b'conflicting file')
+    else:
+        # A case-insensitive host cannot create two distinct names with this spelling.
+        original = Path.exists
+        monkeypatch.setattr(Path, 'exists', lambda p: True if p == project/'data.TRES' else original(p))
+        monkeypatch.setattr(Path, 'samefile', lambda *args: False)
+    before = _tree(project)
+    with pytest.raises(ValueError, match='capture identity conflict'):
+        _resource_capture_identity(project, record)
+    assert _tree(project) == before
+
+
+@pytest.mark.parametrize('field,value', [
+    ('fixture', 'other'), ('internal_call', {}), ('native_call', {}),
+    ('input', {'resource': 'res://other.TRES'}),
+])
+def test_captured_case_alias_rejects_changed_provenance(tmp_path, field, value):
+    from tools.probe import _resource_capture_identity
+    record = next(r for r in RECORDS if r['id'] == 'expanded-resource2')
+    with pytest.raises(ValueError, match='capture identity shape changed'):
+        _resource_capture_identity(tmp_path, dict(record, **{field: value}))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_captured_case_alias_does_not_invent_missing_target(tmp_path):
+    from tools.probe import _resource_capture_identity
+    record = next(r for r in RECORDS if r['id'] == 'expanded-resource2')
+    with pytest.raises(ValueError, match='capture identity target missing or linked'):
+        _resource_capture_identity(tmp_path, record)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_resource_client_retains_native_case_semantics_without_adapter(tmp_path):
+    from tools.probe import resource_client, _tree
+    record = next(r for r in RECORDS if r['id'] == 'expanded-resource2')
+    project = tmp_path / 'copied'
+    shutil.copytree(CORPUS / 'projects/schema', project)
+    before = _tree(project)
+    answer = resource_client(project, record['input'], 'normalize_action')
+    if os.name == 'nt':
+        assert answer == record['expect']
+    else:
+        assert not (project/'data.TRES').exists()
+        assert answer['ok'] is False and answer['kind'] == 'not_found', answer
+    assert _tree(project) == before
 
 
 def test_tool_less_with_corpus_reaches_snapshot(monkeypatch):
