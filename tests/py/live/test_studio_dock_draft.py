@@ -38,12 +38,12 @@ func run():
         push_error("Expected an unavailable composer");get_tree().quit(4);return
     if not panel._live_note.visible or panel._live_last_sent==panel.input_field.text:
         push_error("Skipped draft was reported as delivered");get_tree().quit(7);return
-    if not await wait_for(func(): return results.back().get("applied")==true):
+    if not await wait_for(func(): return panel._live_last_sent==panel.input_field.text and not panel._live_inflight):
         push_error("Draft never reached the composer after it appeared");get_tree().quit(5);return
     if panel._live_note.visible:
         push_error("Draft warning did not clear after confirmation");get_tree().quit(8);return
     panel.input_field.insert_text_at_caret("\\nстрока 2")
-    if not await wait_for(func(): return results.filter(func(r): return r.get("applied")==true).size()>=2):
+    if not await wait_for(func(): return panel._live_last_sent==panel.input_field.text and not panel._live_inflight):
         push_error("Second edit not acknowledged");get_tree().quit(6);return
     panel.input_field.insert_text_at_caret("?")
     if not await wait_for(func(): return results.back().get("reason")=="history_only"):
@@ -55,7 +55,8 @@ func run():
 
 
 @pytest.mark.needs_live
-def test_late_composer_receives_latest_dock_draft_without_send(local_studio, isolated_native_project, monkeypatch):
+@pytest.mark.parametrize('earlier_ack', [False, True], ids=['normal', 'earlier-ack'])
+def test_late_composer_receives_latest_dock_draft_without_send(local_studio, isolated_native_project, monkeypatch, earlier_ack):
     from python.channels.http.app import create_app
     godot = _find_godot()
     if not godot: pytest.skip('Godot editor required')
@@ -100,7 +101,10 @@ def test_late_composer_receives_latest_dock_draft_without_send(local_studio, iso
         link.write_text(link.read_text('utf-8').replace('127.0.0.1:5000', f'127.0.0.1:{server.server_port}'), 'utf-8')
         probe = project/'addons/entry_probe'; probe.mkdir()
         (probe/'plugin.cfg').write_text('[plugin]\nname="Draft probe"\nscript="check.gd"\n', 'utf-8')
-        (probe/'check.gd').write_text(PROBE, 'utf-8'); settings.write_text(enabled, 'utf-8')
+        # An acknowledgement for an earlier edit must not complete a later one.
+        # Only seed the observer; all current draft requests still use real HTTP.
+        probe_source = PROBE.replace('var results := []', 'var results := [{"applied":true}]') if earlier_ack else PROBE
+        (probe/'check.gd').write_text(probe_source, 'utf-8'); settings.write_text(enabled, 'utf-8')
         thread = Thread(target=server.serve_forever); thread.start()
         try:
             run = subprocess.run([*cmd, '--editor'], env=env, capture_output=True, timeout=55)
