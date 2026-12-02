@@ -308,12 +308,21 @@ static func _export_api_to_server(panel, silent: bool) -> void:
 		panel._view.add_system(panel._t("api_export_sending"))
 	var export_script = load(panel.get_script().resource_path.get_base_dir() + "/agent_api_export.gd")
 	var classes: Dictionary = export_script.export_classes()
+	# Bound both representations; the server retains its global 1 MB HTTP limit.
+	var raw := JSON.stringify(classes).to_utf8_buffer()
+	if raw.size() > 8 * 1024 * 1024:
+		panel._log_error(panel._t("api_export_err"))
+		return
+	var encoded := Marshalls.raw_to_base64(raw.compress(FileAccess.COMPRESSION_GZIP))
+	if encoded.length() > 900000:
+		panel._log_error(panel._t("api_export_err"))
+		return
 	var headers = panel._json_headers()
 	var body = {
 		"project_root": ProjectSettings.globalize_path("res://"),
 		"user_data_dir": OS.get_user_data_dir(),
 		"addon_dir": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),
-		"classes": classes,
+		"classes_gzip_base64": encoded,
 		"godot_version": Engine.get_version_info().get("string", ""),
 	}
 	panel._pending_request_kind = "api_export"

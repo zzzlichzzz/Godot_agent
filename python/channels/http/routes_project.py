@@ -1,5 +1,5 @@
 """Frozen project URL payloads -> public Agent calls; no project writer here."""
-from flask import Blueprint,jsonify,request
+from flask import Blueprint,current_app,jsonify,request
 from python.kernel.errors import AppError
 from .routes_panel import confirm_pending,panel_chat_reply
 from .http_contract import status
@@ -98,8 +98,8 @@ def register_project_routes(app,agent,session,services):
     def api_cache_status():return jsonify(services.cache())
     @bp.post('/project/update_api_cache')
     def update_api_cache():
-        data=request.get_json();classes=data.get('classes')
-        if not isinstance(classes,dict) or not classes:return jsonify(error='Empty or invalid class dictionary',kind='invalid_input'),400
+        from .api_cache_wire import decode_classes
+        data=request.get_json();classes=decode_classes(data,current_app.json.loads)
         return jsonify(services.cache(classes,str(data.get('godot_version',''))))
     @bp.post('/project/check_log')
     def check_log():

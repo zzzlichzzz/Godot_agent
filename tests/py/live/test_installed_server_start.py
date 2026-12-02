@@ -1,6 +1,8 @@
 """Exercise the shipped zero-argument launcher, including a subsequent Explorer launch."""
 import json
 import hashlib
+import base64
+import gzip
 import os
 from pathlib import Path
 import shutil
@@ -91,6 +93,18 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
                 elif token != first_token: pytest.fail('The standalone launcher replaced the panel token')
                 answer = request('/tools/call', {'name':'read', 'args':{'path':'res://marker.txt'}})
                 assert answer['ok'] and 'startup fixture' in str(answer['result']), answer
+                # Exercise the packaged API decoder, not merely source imports/startup.
+                if source == 'panel':
+                    classes = {'SyntheticAPI': {'description': 'API fixture ' * 100_000}}
+                    raw = json.dumps(classes).encode()
+                    assert len(raw) > 1_000_000
+                    updated = request('/project/update_api_cache', dict(
+                        classes_gzip_base64=base64.b64encode(gzip.compress(raw)).decode(),
+                        godot_version='synthetic-installed-cache'))
+                    assert updated['classes_count'] == 1
+                status = request('/project/api_cache_status', {})
+                assert status == dict(has_cache=True, cached_version='synthetic-installed-cache')
+                assert (project / 'marker.txt').read_text('utf-8') == 'startup fixture'
             finally:
                 if endpoint.exists(): request('/server/shutdown', {})
                 try: proc.wait(timeout=15)

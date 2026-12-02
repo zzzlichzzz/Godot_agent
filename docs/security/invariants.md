@@ -31,6 +31,19 @@
 | SEC-23 | C.23 prepare-only: target и dependency проходят одинаковую module-local resolved-identity/casefold политику до подготовки; addons/**, .agent_history, project.godot и escape запрещены независимо от регистра/trusted flags; root plugin.cfg допускается только read-dependency. Реальный fs containment обязателен, generic guards неизменны и остаются вторым барьером. Нет apply, файловых эффектов, transformed/raw bytes или absolute paths в публичном ответе; trusted addon edits не портированы. C.24 отдельно утверждает write/transformer boundary | T: `tests/py/security/test_resource_ops_policy.py` + C.23 integration/corpus |
 | SEC-24 | C.24 D18/D19: BOM отказ invalid_input/load_failed без эффекта; target и все dependencies сохраняют SEC-23 resolved/casefold/real containment до WAL, повторное raw-чтение проверяет policy до IO; resource bytes только pure span transformer и существующая replace_raw WAL-воронка, raw SHA guard/stale repeat apply, one step per target, reverse raw compensation, чужая poststate не перезаписывается; public bytes/abs нет. R-06 cohesion area допускает только warning (8000,8400], >8400 error во всех areas без feature/per-file исключений; остальные hard limits неизменны | T: новые `tests/py/security/test_resource_apply_security.py`, `tests/py/integration/test_resource_ops_apply.py`, `tests/py/integration/test_resource_ops_apply_safety.py`, `tests/py/formats/test_resource_transform.py`, `tests/py/contract/test_resource_ops_area_limits.py`, `tests/py/contract/test_resource_write_client.py`; R-22 mutations |
 
+### SEC-API1 — ограниченная передача справочника API
+
+`/project/update_api_cache` остаётся аутентифицированным non-control POST:
+Origin/Host, project/profile identity и запрет повышения политики неизменны.
+Общий HTTP-лимит — 1 000 000 байт. Альтернативный `classes_gzip_base64` допускает
+до 900 000 символов base64 и ровно один законченный gzip frame с результатом
+не более 8 MiB. Усечение, хвост/второй frame, смесь со старым `classes`, неверный
+UTF-8, duplicate keys, non-finite numbers и превышение глубины strict WireJSON
+отклоняются до сохранения. Старый небольшой словарь совместим. Справочник
+сохраняется существующим атомарным external-profile writer, не в проект.
+Проверки: `tests/py/security/test_api_cache_transfer.py`,
+`tests/py/live/test_api_cache_dock.py`.
+
 ## Как это встроено в работу
 
 SEC-04/05 ([ADR-0103](../adr/0103-linux-browser-packages.md)): только явная кнопка дока запускает фиксированный режим `--install-browser-deps` отдельным процессом. Системный исполнитель заново выбирает разрешённый пакет по `/etc/os-release`; HTTP не запускает установку. Аргументы APT заданы кодом, сторонний `PATH` и `APT_CONFIG` не передаются, удаление пакетов запрещено. Тест: `tests/py/security/test_linux_browser_packages.py`.

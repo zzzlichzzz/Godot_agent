@@ -1,0 +1,7 @@
+{
+  "editor/native/agent_panel_part2.gd": {
+    "before": [66604, "2197899f5a7e200ff3320ad7c894d8dd24f16866937c67faca4a4651c1a7e4ae"],
+    "after": [67007, "c2c5df4066b188f6f4cecbae5678fff688d7b16f4aa5eeb6673abdf71b9bd587"],
+    "reverse": [[310, 319, ""], [324, 325, "\t\t\"classes\": classes,\n"]]
+  }
+}

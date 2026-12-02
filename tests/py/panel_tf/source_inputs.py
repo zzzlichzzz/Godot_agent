@@ -14,6 +14,7 @@ D134 = json.loads((_REVISIONS / 'd134_revision.json').read_bytes())
 SECONDARY_SURFACES = json.loads((_REVISIONS / 'secondary_surfaces_revision.json').read_bytes())
 INPUT_HINT = json.loads((_REVISIONS / 'input_hint_revision.json').read_bytes())
 PERMANENT_LIVE_INPUT = json.loads((_REVISIONS / 'permanent_live_input_revision.json').read_bytes())
+API_CACHE_WIRE = json.loads((_REVISIONS / 'api_cache_wire_revision.json').read_bytes())
 
 
 def _before_revision(revision, path, current):
@@ -37,11 +38,15 @@ def before_input_hint(path, current):
 
 
 def before_permanent_live_input(path, current):
-    return _before_revision(PERMANENT_LIVE_INPUT, path, current)
+    return _before_revision(PERMANENT_LIVE_INPUT, path, before_api_cache_wire(path, current))
+
+
+def before_api_cache_wire(path, current):
+    return _before_revision(API_CACHE_WIRE, path, current)
 
 
 def before_d128(path, current):
-    for revision in (PERMANENT_LIVE_INPUT, INPUT_HINT, SECONDARY_SURFACES, D134, D133, D132, D131, D129, D128):
+    for revision in (API_CACHE_WIRE, PERMANENT_LIVE_INPUT, INPUT_HINT, SECONDARY_SURFACES, D134, D133, D132, D131, D129, D128):
         current = _before_revision(revision, path, current)
     return current
 
