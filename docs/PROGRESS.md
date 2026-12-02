@@ -12,7 +12,6 @@
 
 | Очередь | Исправление и критерий | Статус |
 |---|---|---|
-| 3 | Разобрать 13 discovery-отказов у владельцев, не маскировать незавершённый функционал пустыми manifest | Ожидает |
 | 4 | Исправить подтверждённые корпусом/контрактом расхождения модулей и соседних тестов; тот же RED → GREEN | В работе |
 | 5 | Свежие соответствующие исходникам кандидаты, installed checks, полный Windows/Linux gate; неизменность проверяемого дерева | Ожидает |
 
@@ -88,7 +87,11 @@ Planned-серия с новым проверенным Windows EXE отправ
 
 **Interpreter display приведён к прежним эталонам без изменения business observations.** Два исходных отказа воспроизведены отдельно: A1 `scene-none` отличается только формулировкой встроенного TypeError на None-membership, T1 `split-py-inventory` — только показом пустых AST list-fields. Тестовый helper отображает только точный встроенный TypeError с единственным известным аргументом в pinned-формулировке; остальные классы, аргументы, сообщения и обычные строки остаются прежними. AST клонируется перед отображением, исключаются только пустые list-fields; значения, порядок непустых аргументов, узлы и source positions сохраняются. Отрицательные проверки требуют различать реальные изменения AST/координат, не менять исходные узлы и не нормализовать другие ошибки или обычные данные. Прежние JSON, source pins, runtime и установленный EXE не менялись. Те же исходные тесты сначала **2 failed**, после весь A1/T1 с новой границей — **249 passed**; `release-preparation-reference-display-{red,green}-20261202.xml`. Scoped quick с соседними reference/write-security проверками — **282 passed**, без ошибок/пропусков; layers/limits/contract/security PASS, одно limits warning, `native_complete=false`, `release-preparation-reference-display-quick-20261202.json`.
 
-**Следующее действие:** устранить оставшиеся lazy-binding/index/docs/judge расхождения, не ослабляя origin guards, path policy и прежние goldens. Полная native/release-приёмка и реальные Windows symlink-предусловия по-прежнему обязательны.
+Interpreter-display серия отправлена в `development`: `5c3ac9e12222133ff27c10ad255fb7152591e5bf`; HEAD сверен с remote.
+
+**Lazy-binding guard следует действующему общему обработчику, а не прежнему имени метода.** Историческая проверка разрешала единственный lazy import только в `JudgeRead.judge`, хотя `judge` и `select` уже делегируют одному `_evaluate` под `_LOCK`. Разрешён ровно этот private scope; полный обход production-импортов и отсутствие aliases при создании headless-портов/агента сохранены. Дополнительная AST-граница требует единственного общего вызова у обоих публичных методов, правильного режима single/multiple и единственного импорта внутри блокировки. Мутации раннего/дублированного импорта, снятой блокировки и обхода общего обработчика должны отвергаться. До изменения прежней проверки — **1 failed / 14 passed**, после она, parser observations и соседние isolation/privacy-проверки — **131 passed**; `release-preparation-lazy-binding-{red,green}-20261202.xml`. Scoped quick — **131 passed**, без ошибок/пропусков; layers/limits/contract/security PASS, одно limits warning, `native_complete=false`. Итоговый отчёт после записи результатов — `release-preparation-lazy-binding-quick-final-20261202.json`. Runtime, установленный EXE и frozen fixtures не менялись; полный gate остаётся открытым.
+
+**Следующее действие:** устранить оставшиеся index/docs/judge расхождения, не ослабляя origin guards, path policy и прежние goldens. Полная native/release-приёмка и реальные Windows symlink-предусловия по-прежнему обязательны.
 
 Ручные сценарии и ожидаемые результаты вынесены в [чеклист перед релизом](release-manual-checklist.md); это не выполненная приёмка и не замена оставшимся автоматическим gate.
 
