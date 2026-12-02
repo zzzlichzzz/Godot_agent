@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 from tests.path_links import is_junction
+from tests.py.reference_display import exception_message
 import shutil
 import socket
 import sys
@@ -39,7 +40,7 @@ def call(function, *args, **kwargs):
 
 def normalize(value, sandbox):
     if isinstance(value, BaseException):
-        return {'error': type(value).__name__, 'message': normalize(str(value), sandbox)}
+        return {'error': type(value).__name__, 'message': normalize(exception_message(value), sandbox)}
     if isinstance(value, str):
         return value.replace(str(sandbox).replace('\\', '\\\\'), '<sandbox>').replace(
             str(sandbox), '<sandbox>').replace(sandbox.as_posix(), '<sandbox>')

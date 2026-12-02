@@ -9,6 +9,7 @@ from pathlib import Path
 import socket
 import sys
 from unittest.mock import patch
+from tests.py.reference_display import ast_dump
 
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT / 'fixtures/corpus/transfer/godot_tools'
@@ -55,7 +56,7 @@ CASES = [
 ]
 
 def normalize(value, sandbox):
-    if isinstance(value,ast.AST): return {'AST':ast.dump(value,include_attributes=True)}
+    if isinstance(value,ast.AST): return {'AST':ast_dump(value)}
     if isinstance(value,str): return value.replace(str(sandbox),'<sandbox>').replace(sandbox.as_posix(),'<sandbox>')
     if isinstance(value,bytes): return {'base64':base64.b64encode(value).decode('ascii')}
     if isinstance(value,dict): return {k:normalize(v,sandbox) for k,v in value.items()}
