@@ -15,4 +15,4 @@ def replay(folder):
                 actual = False
             if actual != expected:
                 failures.append('release path: ' + path)
-    return count, len(failures), failures
+    return count, count - len(failures), failures

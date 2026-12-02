@@ -115,6 +115,8 @@ def corpus_routes(compare):
             manifest = Path(folder) / 'manifest.json'
             declared = json.loads(manifest.read_text(encoding='utf-8')) if manifest.is_file() else None
             if isinstance(declared, dict) and declared.get('module') == 'deployment.updates':
+                if only and 'updates' not in only:
+                    return 0, 0, []
                 from tools.addon_release_replay import replay
                 return replay(folder)
             if http_manifest(folder):
