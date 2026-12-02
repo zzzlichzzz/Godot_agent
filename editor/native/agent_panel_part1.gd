@@ -39,7 +39,6 @@ const POLICY_SETTING_FILE := "user://godot_agent_policy.txt"
 # v88.11: живой ввод — текст из поля панели зеркалируется в поле ввода сайта
 # по мере набора (тротлинг-таймер + отдельный HTTPRequest, настройка в
 # «Расширенных»; сервер вставляет текст без отправки).
-const LIVE_INPUT_SETTING_FILE := "user://godot_agent_live_input.txt"
 ## Сколько мест переименования показываем галочками в карточке. Ограничение
 ## только на показ: снятые места адресуются своим id, а не порядковым номером.
 const RENAME_USAGE_LIST_LIMIT := 40
@@ -606,17 +605,16 @@ static func _on_input_field_gui_input(panel, event: InputEvent) -> void:
 		panel._on_send_pressed()
 
 static func _on_live_input_changed(panel) -> void:
-	if panel._live_enabled:
-		panel._live_dirty = true
-		panel._live_retry = 0
-		panel._live_retry_at = 0
-		if panel.input_field.text.is_empty() and panel._live_note: panel._live_note.hide()
+	panel._live_dirty = true
+	panel._live_retry = 0
+	panel._live_retry_at = 0
+	if panel.input_field.text.is_empty() and panel._live_note: panel._live_note.hide()
 
 static func _on_live_input_tick(panel) -> void:
 	if panel._manual_sign_in: return
 	if panel._reloading_page or panel._history_only or panel._needs_reopen or panel._server_down: return
 	if panel._live_chat == "" or panel._live_chat != panel._current_chat_id: return
-	if not panel._live_enabled or not panel._live_dirty or panel._live_inflight: return
+	if not panel._live_dirty or panel._live_inflight: return
 	if not panel.get_node("VBoxContainer").visible: return
 	if Time.get_ticks_msec() < panel._live_retry_at: return
 	if panel._is_network_busy: return  # идёт обмен — конвейер сам вставит финальный промпт
@@ -640,7 +638,7 @@ static func _on_live_input_response(panel, result: int, code: int, _headers: Pac
 	panel._live_inflight = false
 	if (sent.is_empty() or sent.generation != panel._chat_navigation_generation
 			or sent.chat != panel._current_chat_id or sent.seq != panel._live_seq): return
-	if not panel._live_enabled or panel._is_network_busy or panel._history_only or panel._needs_reopen or panel._server_down: return
+	if panel._is_network_busy or panel._history_only or panel._needs_reopen or panel._server_down: return
 	var reply = JSON.parse_string(body.get_string_from_utf8()) if result == HTTPRequest.RESULT_SUCCESS and code == 200 else null
 	if reply is Dictionary and reply.get("ok") == true and reply.get("applied") == true:
 		panel._live_last_sent = sent.text
@@ -663,26 +661,6 @@ static func _on_live_input_response(panel, result: int, code: int, _headers: Pac
 	var note := "live_draft_retry" if retry else ("live_draft_reopen" if reason in ["history_only", "chat_changed"] else "live_draft_local")
 	panel._live_note.text = panel._t(note)
 	panel._live_note.visible = not sent.text.is_empty()
-
-static func _on_live_input_toggled(panel, pressed: bool) -> void:
-	panel._live_enabled = pressed
-	panel._save_live_input_setting(pressed)
-	panel._live_dirty = pressed
-	panel._live_force_send = pressed
-	panel._live_retry = 0
-	panel._live_retry_at = 0
-	if not pressed and panel._live_note: panel._live_note.hide()
-
-static func _load_live_input_setting(_panel) -> bool:
-	if not FileAccess.file_exists(LIVE_INPUT_SETTING_FILE): return true
-	var f = FileAccess.open(LIVE_INPUT_SETTING_FILE, FileAccess.READ)
-	return f == null or f.get_as_text().strip_edges() != "0"
-
-static func _save_live_input_setting(panel, enabled: bool) -> void:
-	var f = FileAccess.open(LIVE_INPUT_SETTING_FILE, FileAccess.WRITE)
-	if f == null:
-		return
-	f.store_string("1" if enabled else "0")
 
 static func _on_safe_rename_toggled(panel, pressed: bool) -> void:
 	panel._safe_rename_enabled = pressed

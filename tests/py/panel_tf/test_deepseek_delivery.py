@@ -105,6 +105,49 @@ def _install_composer(app, monkeypatch, mode, reply):
     return composer
 
 
+def test_deepseek_mirror_types_keyboard_diffs_without_submit(client, cold_tf6, monkeypatch):
+    http, headers, state, _, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
+    composer = _install_composer(app, monkeypatch, 'ok', lambda _: {})
+    from python.substrate.llm.parsers import parser_base
+    monkeypatch.setattr(parser_base.BaseSiteParser, '_focus_input_caret_end', lambda *a: None)
+    keys = []
+
+    def type_keys(*parts):
+        keys.append(parts)
+        if parts == (Keys.SHIFT, Keys.ENTER):
+            composer.value += '\n'
+        else:
+            assert len(parts) == 1 and Keys.ENTER not in parts[0]
+            for char in parts[0]:
+                composer.value = composer.value[:-1] if char == Keys.BACKSPACE else composer.value + char
+
+    monkeypatch.setattr(composer, 'send_keys', type_keys)
+    for seq, text in enumerate(('Черновик\nGodot Ω', 'Черновик\nGodot Ω!', 'Черновик\nмир', ''), 1):
+        response = http.post('/chat/live_input', json=_body(app, state, text=text, seq=seq), headers=headers)
+        assert response.json == {'ok': True, 'applied': True, 'reason': ''}
+        assert composer.value == text
+    assert keys and (Keys.SHIFT, Keys.ENTER) in keys
+    assert ('!',) in keys  # An appended character does not replace the entire draft.
+    assert not composer.insertions and not composer.submits and not composer.attachments
+
+
+@pytest.mark.parametrize('change_route', [False, True])
+def test_mirror_keyboard_failure_does_not_bypass_policy_or_route(client, cold_tf6, monkeypatch, change_route):
+    http, headers, state, _, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
+    composer = _install_composer(app, monkeypatch, 'ok', lambda _: {})
+    from python.substrate.llm.parsers.deepseek_delivery import DeepSeekDelivery
+
+    def fail_keyboard(*_):
+        if change_route: composer.current_url = 'https://chat.deepseek.com/a/chat/s/other'
+        return False
+
+    monkeypatch.setattr(DeepSeekDelivery, '_mirror_type_human', fail_keyboard)
+    monkeypatch.setattr(DeepSeekDelivery, 'ALLOW_MIRROR_JS_FALLBACK', change_route)
+    response = http.post('/chat/live_input', json=_body(app, state, text='draft', seq=1), headers=headers)
+    assert not response.json['applied']
+    assert not composer.insertions and not composer.submits and composer.value == ''
+
+
 @pytest.mark.parametrize('mode', ['ok', 'named', 'route', 'truncated', 'stale', 'unconfirmed', 'old-files', 'wrong-chat', 'no-field'])
 def test_deepseek_first_message_has_bounded_delivery(client, cold_tf6, monkeypatch, mode):
     http, headers, state, _, app = _setup_browser_chat(client, cold_tf6, monkeypatch)

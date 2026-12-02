@@ -131,8 +131,16 @@ class DeepSeekDelivery(PanelFrame, DeepSeekParser):
                 return False
             self._verify_composer(driver, el)
             if not self._insert_text_matches(self._read_input_text(driver, el), text):
-                super().insert_input(driver, el, text)
+                try:
+                    typed = self._mirror_type_human(driver, el, text)
+                except Exception:
+                    typed = False
                 self._verify_composer(driver, el)
+                if not typed:
+                    if not self.ALLOW_MIRROR_JS_FALLBACK:
+                        return False
+                    super().insert_input(driver, el, text)
+                    self._verify_composer(driver, el)
             return self._insert_text_matches(self._read_input_text(driver, el), text)
         except (WebDriverException, _DeliveryUncertainError):
             return False

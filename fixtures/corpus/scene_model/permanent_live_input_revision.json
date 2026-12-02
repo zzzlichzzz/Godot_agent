@@ -1,0 +1,31 @@
+{
+  "editor/native/agent_panel.gd": {
+    "before": [84703, "2f8a32c453b06046b1d2f7942fce04046ee4de7d067db4aca2825766a4d008c6"],
+    "after": [83660, "bc891ee65b47d273565b77c6ca6fa7a37d690300e86d62223bbbd857f2f631f0"],
+    "reverse": [
+      [243, 244, "# по мере набора (тротлинг-таймер + отдельный HTTPRequest, настройка в\n# «Расширенных»; сервер вставляет текст без отправки).\nconst LIVE_INPUT_SETTING_FILE := \"user://godot_agent_live_input.txt\"\n"],
+      [245, 245, "var _live_toggle: CheckBox = null\nvar _live_enabled: bool = true\n"],
+      [532, 532, "\t_live_enabled = _load_live_input_setting()\n"],
+      [547, 547, "\tif advanced_box and _live_toggle == null:\n\t\t_live_toggle = CheckBox.new()\n\t\t_live_toggle.text = _t(\"live_input_toggle\")\n\t\t_live_toggle.tooltip_text = _t(\"live_input_tip\")\n\t\t_live_toggle.button_pressed = _live_enabled\n\t\tadvanced_box.add_child(_live_toggle)\n\t\t_live_toggle.toggled.connect(_on_live_input_toggled)\n"],
+      [913, 913, "\n\n# split_gd: тело — agent_panel_part1.gd\nfunc _on_live_input_toggled(pressed: bool) -> void:\n\tAgentPanelPart1._on_live_input_toggled(self, pressed)\n\n\n# split_gd: тело — agent_panel_part1.gd\nfunc _load_live_input_setting() -> bool:\n\treturn AgentPanelPart1._load_live_input_setting(self)\n\n\n# split_gd: тело — agent_panel_part1.gd\nfunc _save_live_input_setting(enabled: bool) -> void:\n\tAgentPanelPart1._save_live_input_setting(self, enabled)\n"]
+    ]
+  },
+  "editor/native/agent_panel_part1.gd": {
+    "before": [66411, "78b0501d968ceaefbac94ccb91109436f3e045c171b9db74bdc495ecf3b2844b"],
+    "after": [65495, "8cf7ec20701b589f517b7036ff2471be97ec9a0a19d921c58cdda0b92bbf753c"],
+    "reverse": [
+      [41, 41, "const LIVE_INPUT_SETTING_FILE := \"user://godot_agent_live_input.txt\"\n"],
+      [607, 611, "\tif panel._live_enabled:\n\t\tpanel._live_dirty = true\n\t\tpanel._live_retry = 0\n\t\tpanel._live_retry_at = 0\n\t\tif panel.input_field.text.is_empty() and panel._live_note: panel._live_note.hide()\n"],
+      [616, 617, "\tif not panel._live_enabled or not panel._live_dirty or panel._live_inflight: return\n"],
+      [640, 641, "\tif not panel._live_enabled or panel._is_network_busy or panel._history_only or panel._needs_reopen or panel._server_down: return\n"],
+      [663, 663, "\nstatic func _on_live_input_toggled(panel, pressed: bool) -> void:\n\tpanel._live_enabled = pressed\n\tpanel._save_live_input_setting(pressed)\n\tpanel._live_dirty = pressed\n\tpanel._live_force_send = pressed\n\tpanel._live_retry = 0\n\tpanel._live_retry_at = 0\n\tif not pressed and panel._live_note: panel._live_note.hide()\n\nstatic func _load_live_input_setting(_panel) -> bool:\n\tif not FileAccess.file_exists(LIVE_INPUT_SETTING_FILE): return true\n\tvar f = FileAccess.open(LIVE_INPUT_SETTING_FILE, FileAccess.READ)\n\treturn f == null or f.get_as_text().strip_edges() != \"0\"\n\nstatic func _save_live_input_setting(panel, enabled: bool) -> void:\n\tvar f = FileAccess.open(LIVE_INPUT_SETTING_FILE, FileAccess.WRITE)\n\tif f == null:\n\t\treturn\n\tf.store_string(\"1\" if enabled else \"0\")\n"]
+    ]
+  },
+  "editor/native/agent_panel_part4.gd": {
+    "before": [58387, "de15b2bd56af9be1bd5b31fd5e932e812ee628fbc029a88b3baefffdfada268a"],
+    "after": [58242, "f47ac61a72e08fedf67a3a666c174b7f8b75b74a2195613f5bf4c3ede522657d"],
+    "reverse": [
+      [178, 178, "\tif panel._live_toggle:\n\t\tpanel._live_toggle.text = panel._t(\"live_input_toggle\")\n\t\tpanel._live_toggle.tooltip_text = panel._t(\"live_input_tip\")\n"]
+    ]
+  }
+}

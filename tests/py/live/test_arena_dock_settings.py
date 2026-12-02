@@ -1,4 +1,4 @@
-"""The real dock can keep drafts local, still dispatch the turn and show the Direct pick."""
+"""The real dock always mirrors drafts, dispatches once and shows the Direct pick."""
 import pytest
 from flask import request
 
@@ -22,20 +22,17 @@ func run():
     if not await until(func(): return p._current_chat_id!="" and p.get_node("VBoxContainer").visible):
         get_tree().quit(3);return
     p._on_settings_pressed()
-    if not p._live_toggle.is_visible_in_tree() or p._live_toggle.button_pressed:
+    if p._settings_dialog.find_children("*", "BaseButton", true, false).any(func(n): return n.text == p._t("live_input_toggle")):
         get_tree().quit(4);return
-    p._live_toggle.button_pressed = true
     p._settings_dialog.hide()
     p.input_field.text = "mirror this draft"
     p.input_field.text_changed.emit()
     if not await until(func(): return FileAccess.file_exists("user://mirror-observed")):
         get_tree().quit(5);return
-    p._on_settings_pressed()
-    p._live_toggle.button_pressed = false
-    p._settings_dialog.hide()
-    p.input_field.text = "send this only on submit"
+    p.input_field.text = "Черновик\\nGodot Ω"
     p.input_field.text_changed.emit()
-    await get_tree().create_timer(1.2).timeout
+    if not await until(func(): return FileAccess.file_exists("user://second-mirror-observed") and not p._live_inflight):
+        get_tree().quit(7);return
     p.send_button.pressed.emit()
     var view = p._view._chat_container
     if not await until(func(): return view.find_children("*","Label",true,false).any(func(n): return "Arena Direct:" in n.text and "A 35 / B 80" in n.text)):
@@ -45,9 +42,11 @@ func run():
 
 
 @pytest.mark.needs_live
-def test_saved_local_drafts_and_direct_summary(dock_http, monkeypatch):
+@pytest.mark.parametrize('legacy', ['0', None])
+def test_permanent_live_input_and_direct_summary(dock_http, monkeypatch, legacy):
     app, _, state, driver, run_probe = dock_http
-    setting = state/'godot_agent_live_input.txt'; setting.write_text('0', 'utf8')
+    setting = state/'godot_agent_live_input.txt'
+    if legacy is not None: setting.write_text(legacy, 'utf8')
     with app.extensions['native_references'].scope():
         from python.substrate.llm.browser.backends.browser_backend import BrowserBackend
     drafts, sent = [], []
@@ -57,6 +56,7 @@ def test_saved_local_drafts_and_direct_summary(dock_http, monkeypatch):
         if request.path == '/chat/live_input':
             drafts.append(request.json['text'])
             if drafts[-1] == 'mirror this draft': (state/'mirror-observed').touch()
+            if drafts[-1] == 'Черновик\nGodot Ω': (state/'second-mirror-observed').touch()
 
     def answer(backend, prompt, **_):
         sent.append(prompt)
@@ -67,8 +67,9 @@ def test_saved_local_drafts_and_direct_summary(dock_http, monkeypatch):
 
     monkeypatch.setattr(BrowserBackend, 'send', answer)
     run_probe(PROBE)
-    assert 'mirror this draft' in drafts and 'send this only on submit' not in drafts
-    assert len(sent)==1 and sent[0].endswith('send this only on submit') and setting.read_text()=='0'
+    assert 'mirror this draft' in drafts and 'Черновик\nGodot Ω' in drafts
+    assert len(sent)==1 and sent[0].endswith('Черновик\nGodot Ω')
+    assert setting.read_text() == legacy if legacy is not None else not setting.exists()
 
 
 @pytest.mark.needs_live

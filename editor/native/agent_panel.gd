@@ -241,12 +241,8 @@ var _guard_until_msec: int = 0        # до какого момента кно�
 # опрашивает /chat/progress и показывает статус + хвост ответа модели.
 
 # v88.11: живой ввод — текст из поля панели зеркалируется в поле ввода сайта
-# по мере набора (тротлинг-таймер + отдельный HTTPRequest, настройка в
-# «Расширенных»; сервер вставляет текст без отправки).
-const LIVE_INPUT_SETTING_FILE := "user://godot_agent_live_input.txt"
+# по мере набора (тротлинг-таймер + отдельный HTTPRequest; без отправки).
 var _live_timer: Timer = null
-var _live_toggle: CheckBox = null
-var _live_enabled: bool = true
 var _live_dirty: bool = false
 var _live_inflight: bool = false
 # The server can outlive this dock; don't restart its sequence from zero on reload.
@@ -534,7 +530,6 @@ func _ready() -> void:
 		add_child(_progress_timer)
 		_progress_timer.timeout.connect(_on_progress_tick)
 	# v88.11: живой ввод — зеркалирование текста в браузер по мере набора.
-	_live_enabled = _load_live_input_setting()
 	if _live_timer == null:
 		_live_timer = Timer.new()
 		_live_timer.wait_time = 0.35
@@ -550,13 +545,6 @@ func _ready() -> void:
 		_live_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var composer := input_field.get_parent()
 		composer.add_sibling(_live_note)
-	if advanced_box and _live_toggle == null:
-		_live_toggle = CheckBox.new()
-		_live_toggle.text = _t("live_input_toggle")
-		_live_toggle.tooltip_text = _t("live_input_tip")
-		_live_toggle.button_pressed = _live_enabled
-		advanced_box.add_child(_live_toggle)
-		_live_toggle.toggled.connect(_on_live_input_toggled)
 	_safe_rename_enabled = _load_safe_rename_setting()
 	_rename_unverified_enabled = _load_rename_unverified_setting()
 	_rename_mode = _load_rename_mode()
@@ -923,21 +911,6 @@ func _on_live_input_tick() -> void:
 # split_gd: тело — agent_panel_part1.gd
 func _on_live_input_response(_result: int, _code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
 	AgentPanelPart1._on_live_input_response(self, _result, _code, _headers, _body)
-
-
-# split_gd: тело — agent_panel_part1.gd
-func _on_live_input_toggled(pressed: bool) -> void:
-	AgentPanelPart1._on_live_input_toggled(self, pressed)
-
-
-# split_gd: тело — agent_panel_part1.gd
-func _load_live_input_setting() -> bool:
-	return AgentPanelPart1._load_live_input_setting(self)
-
-
-# split_gd: тело — agent_panel_part1.gd
-func _save_live_input_setting(enabled: bool) -> void:
-	AgentPanelPart1._save_live_input_setting(self, enabled)
 
 
 # split_gd: тело — agent_panel_part1.gd
