@@ -32,6 +32,8 @@ def test_cold_start_missing_folder_and_broken_import(tmp_path):
     stage = tmp_path / 'source'
     shutil.copytree(root / 'python', stage / 'python', ignore=shutil.ignore_patterns('dist', '__pycache__', 'tests'))
     shutil.copytree(root / 'contract', stage / 'contract')
+    (stage / 'editor/core').mkdir(parents=True)
+    shutil.copy2(root / 'editor/core/project_file_io.gd', stage / 'editor/core/project_file_io.gd')
     shutil.rmtree(stage / 'python/modules/verification/gd_lint')
     (stage / 'python/modules/project_text/read/tools.py').write_text('raise ImportError("broken feature")\n')
     probe = '''from python.runtime.bootstrap import build_agent
@@ -44,7 +46,9 @@ assert a.disabled()['verification.gd_lint']=='module_missing'
 assert 'broken feature' in a.disabled()['project_text.read']
 assert 'dependency_unavailable' in a.disabled()['scene_model.node_reparent']
 assert a.call('not_shipped',{})['kind']=='unknown_tool'
-assert 'hello.gd' in str(a.call('tree',{})['result'])
+healthy = a.call('tree',{})
+assert healthy['ok'], healthy
+assert 'hello.gd' in str(healthy['result'])
 '''
     subprocess.run([sys.executable, '-B', '-c', probe], cwd=stage, check=True, timeout=40)
 

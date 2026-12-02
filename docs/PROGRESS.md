@@ -72,7 +72,13 @@ A3 metadata-серия отправлена в `development`: `2d17e3d892fb6542c
 
 Финальный scoped-контроль split-серии со стабильным установленным EXE записывается отдельно в `release-preparation-split-order-source-quick-final-20261202.json`; этот профиль остаётся `quick`, а не полным native/release gate.
 
-**Следующее действие:** после финального scoped-контроля и commit/push split-серии в development исправлять оставшиеся контракты, начиная с доказанного missing-asset cold-start fixture; отдельно решить discovery-причину. Полный Windows/Linux/release gate остаётся обязательным; отдельные успехи не разрешают переписывать прежние goldens.
+Split-серия с проверенным Windows EXE отправлена в `development`: `dc23ba5ec5288b9d4b0d726784596d19725ec953`, HEAD сверен с remote; финальный scoped-report PASS с теми же 625/596 unit, 102/107 corpus и 12 selected checks, `native_complete=false`.
+
+**Cold-start fixture восстановлен без изменения production IO.** Тот же исходный cold-start тест сначала не мог вызвать независимый `tree`, потому что его временная поставка содержала python/contract, но не обязательный `editor/core/project_file_io.gd`. В fixture добавлен только настоящий native primitive; прежние удалённый модуль, broken import, dependency-unavailable и unknown-tool assertions сохранены, не заменены test-профилем. Ошибочный ответ `tree` теперь дополнительно печатается при отказе вместо вторичного KeyError. Весь `test_module_composition.py` — **10 passed**, scoped quick вместе с неизменённой исторической module-selector приёмкой — **80 passed**, без ошибок/пропусков, static guards PASS, одно limits warning, `native_complete=false`. Доказательства: исходный `release-preparation-remaining-contracts-red-20261202.xml`, `release-preparation-cold-composition-green-20261202.xml`, итоговый `release-preparation-cold-composition-quick-final-20261202.json`. Runtime, EXE и frozen fixtures этой серией не менялись.
+
+Владелец явно согласовал оформить 13 полностью пустых заготовок как планы, не как реализованные модули. Статический разбор подтвердил отсутствие функций/классов во всех 13 каталогах; это не отключение работающих возможностей и не разрешение замалчивать сломанные MODULE.
+
+**Следующее действие:** оформить ADR до изменения discovery, затем реализовать явную проверяемую границу planned/implemented с отрицательными тестами; оставшиеся контракты и полный Windows/Linux/release gate по-прежнему обязательны. Отдельные успехи не разрешают переписывать прежние goldens.
 
 Ручные сценарии и ожидаемые результаты вынесены в [чеклист перед релизом](release-manual-checklist.md); это не выполненная приёмка и не замена оставшимся автоматическим gate.
 
