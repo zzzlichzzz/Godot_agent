@@ -4,6 +4,17 @@ import json
 from pathlib import Path
 
 
+def fixture_ports(project_root, profile):
+    """Keep production adapters, but API expectations belong to the fixture."""
+    from python.runtime.bootstrap import default_ports
+    from python.substrate.store.api_cache_store import ApiCacheStore
+    ports = default_ports(project_root, profile)
+    cache = ApiCacheStore(project_root)
+    cache.files = ports['fs']
+    ports['api_cache'] = cache
+    return ports
+
+
 def records(paths):
     """A catalog is a list of ordinary records, never an implicit schema bypass."""
     for path in paths:

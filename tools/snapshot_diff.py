@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tools.corpus_replay import corpus_routes, records, selected_folders, super_call_expected
+from tools.corpus_replay import corpus_routes, fixture_ports, records, selected_folders, super_call_expected
 CORPUS_ROOT = ROOT / "fixtures" / "corpus"
 FIXTURES = ROOT / "fixtures" / "projects"
 
@@ -351,7 +351,7 @@ def run_corpus(agent_cache, folder, only=None):
             if str(fixture) not in agent_cache:
                 from python.runtime.bootstrap import build_agent
                 agent_cache[str(fixture)] = build_agent(project_root=fixture,
-                                                        profile="headless")
+                    profile="headless", ports=fixture_ports(fixture, "headless"))
             expect = record.get("expect") or {}
             if folder == CORPUS_ROOT / "context" / "gather" and case_id == "001-all-sections":
                 expect = _context_inventory_expected(expect)
