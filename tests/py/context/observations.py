@@ -68,8 +68,19 @@ def references(sandbox, native=None):
                'gd_api_check', 'gd_lint', 'gd_semantic_parser', 'librarian', 'minilich',
                'function_card', 'ml_data', 'ml_project_index', 'ml_train', 'ml_model',
                'ml_tokenizer', 'ml_github'}
+    def managed(name):
+        return (name in aliases or name.startswith(('minilich.', 'python.substrate.context.'))
+                or name == 'python.substrate.llm.runtime_bindings')
+    def attributes(module):
+        return {key: value for key, value in vars(module).items()
+                if isinstance(value, ModuleType) and managed(value.__name__)}
+    parents = {module: attributes(module) for module in set(saved.values())
+               if isinstance(module, ModuleType)}
+    for parent, values in parents.items():
+        for key in values:
+            vars(parent).pop(key, None)
     for name in list(sys.modules):
-        if name in aliases or name.startswith(('minilich.', 'python.substrate.context.')) or name == 'python.substrate.llm.runtime_bindings':
+        if managed(name):
             del sys.modules[name]
     def offline(*args, **kwargs):
         raise AssertionError('librarian replay forbids network')
@@ -116,6 +127,10 @@ def references(sandbox, native=None):
     finally:
         sys.modules.clear()
         sys.modules.update(saved)
+        for parent, values in parents.items():
+            for key in attributes(parent):
+                vars(parent).pop(key, None)
+            vars(parent).update(values)
 
 def setup(sandbox):
     sandbox = sandbox.resolve()
