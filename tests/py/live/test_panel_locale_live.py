@@ -9,10 +9,10 @@ import shutil
 import subprocess
 
 import pytest
+from .test_ui_bugs_live import import_native_project, isolated_native_project
 
 
 ROOT = Path(__file__).resolve().parents[3]
-PROJECT = ROOT.parents[1]
 GODOT_CANDIDATES = (
     Path(r"D:\vajno\Godot\Godot v4.6.3\Godot_v4.6.3-stable_win64_console.exe"),
     Path(r"D:\vajno\Godot\Godot v4.6\Godot_v4.6-stable_win64_console.exe"),
@@ -39,10 +39,12 @@ def test_agent_panel_locale_and_theme_wrappers_return_part_results():
 
 
 @pytest.mark.needs_live
-def test_real_godot_panel_locale_theme_uid_and_sites_render(tmp_path):
+def test_real_godot_panel_locale_theme_uid_and_sites_render(tmp_path, isolated_native_project):
     binary = _godot_binary()
     if binary is None:
         pytest.skip("Godot binary unavailable")
+    project, env, _ = isolated_native_project
+    import_native_project(project, env, binary)
     probe = tmp_path / "panel_locale_probe.gd"
     out_file = tmp_path / "probe_result.json"
     probe.write_text(f"""extends SceneTree
@@ -104,8 +106,8 @@ func _run() -> void:
 """, encoding="utf-8")
 
     run = subprocess.run(
-        [str(binary), "--headless", "--path", str(PROJECT), "-s", str(probe)],
-        cwd=str(PROJECT),
+        [str(binary), "--headless", "--path", str(project), "-s", str(probe)],
+        cwd=str(project), env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

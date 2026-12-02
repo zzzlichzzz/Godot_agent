@@ -4,9 +4,8 @@ from pathlib import Path
 import shutil
 import subprocess
 import pytest
+from .test_ui_bugs_live import import_native_project, isolated_native_project
 
-ROOT = Path(__file__).resolve().parents[3]
-PROJECT_ROOT = ROOT.parents[1]
 GODOT_CANDIDATES = (
     r'D:\vajno\Godot\Godot v4.6.3\Godot_v4.6.3-stable_win64_console.exe',
     r'D:\vajno\Godot\Godot v4.6.3\Godot_v4.6.3-stable_win64.exe',
@@ -23,10 +22,12 @@ def _find_godot():
     return shutil.which('godot4') or shutil.which('godot')
 
 
-def test_native_scenes_load_without_uid_warnings_and_policy_is_fail_closed(tmp_path):
+def test_native_scenes_load_without_uid_warnings_and_policy_is_fail_closed(tmp_path, isolated_native_project):
     godot = _find_godot()
     if not godot:
         pytest.skip('Godot 4.6 binary not installed')
+    project, env, _ = isolated_native_project
+    import_native_project(project, env, godot)
     probe = tmp_path / 'probe_uid_and_policy.gd'
     probe.write_text("""@tool
 extends SceneTree
@@ -82,7 +83,7 @@ func _init() -> void:
 \tprint("LIVE_UID_AND_POLICY_OK")
 \tquit(0)
 """, encoding='utf-8')
-    res = subprocess.run([godot, '--headless', '--path', str(PROJECT_ROOT), '--script', str(probe)],
+    res = subprocess.run([godot, '--headless', '--path', str(project), '--script', str(probe)], env=env,
                          capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
     combined = (res.stdout or '') + '\n' + (res.stderr or '')
     assert res.returncode == 0, combined

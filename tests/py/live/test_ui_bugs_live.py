@@ -55,6 +55,21 @@ def isolated_native_project(tmp_path):
     return project, env, fixtures
 
 
+def import_native_project(project, env, godot):
+    """Build a fresh project's resource/class cache without starting its plugins."""
+    settings = project / 'project.godot'
+    enabled = settings.read_bytes()
+    try:
+        settings.write_bytes(enabled.split(b'[editor_plugins]', 1)[0])
+        run = subprocess.run([str(godot), '--headless', '--import', '--path', str(project)],
+                             env=env, capture_output=True, text=True, encoding='utf-8',
+                             errors='replace', timeout=90)
+        log = (run.stdout or '') + '\n' + (run.stderr or '')
+        assert run.returncode == 0 and 'SCRIPT ERROR' not in log, log
+    finally:
+        settings.write_bytes(enabled)
+
+
 @pytest.mark.needs_live
 def test_ui_dialogs_signal_cleanup_and_entry_idempotency_live(tmp_path, isolated_native_project):
     godot = _find_godot()

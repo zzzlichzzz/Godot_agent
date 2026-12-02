@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sys
 from unittest.mock import patch
-import _winapi
+from tests.path_links import create_directory_link, remove_directory_link
 from tests.py.context.observations import CORPUS, normalize, references, state
 
 MARK, OWNER = 'OUTSIDE_NATIVE_MARKER', 'DENIED_OWNER_MARKER'
@@ -86,12 +86,12 @@ def replay(sandbox,native=None):
         for rel in ('Addons/vendor/private.gd','Addons/RenamedWrapper/core/private.gd'):
             (root/rel).write_bytes(PRIVATE)
         for target,link in ((outside,'outside_link'),(root/'Addons','addon_link'),(root/'.agent_history','history_link')):
-            _winapi.CreateJunction(str(target),str(root/link))
+            create_directory_link(target,root/link)
         for link,target,directory in ((root/'outside_symlink',outside,True),(root/'private_symlink.gd',outside/'private.gd',False)):
             try:
                 link.symlink_to(target,target_is_directory=directory)
             except OSError as error:
-                assert error.winerror==1314,error
+                assert os.name=='nt' and error.winerror==1314,error
                 skips.append({'case':link.name,'winerror':error.winerror,'reason':'genuine OS privilege gap'})
             else:
                 assert not guard.can_read_project_path(str(link),project)
@@ -162,11 +162,11 @@ def replay(sandbox,native=None):
                 fragments=lib._fragments(project,MARK)
             check('librarian.grep_patterns_output_filter',clean(grep),grep)
             check('librarian.fragments_output_guard',clean(fragments),fragments)
-        _winapi.CreateJunction(str(root/'src'),str(root/'alias'))
+        create_directory_link(root/'src',root/'alias')
         index.build_index(project)
         old=index.semantic_snapshot(project)
-        os.rmdir(root/'alias')
-        _winapi.CreateJunction(str(outside),str(root/'alias'))
+        remove_directory_link(root/'alias')
+        create_directory_link(outside,root/'alias')
         with trace(sandbox,records):
             current=index.semantic_snapshot(project)
             search=index.search(project,'public_symbol')

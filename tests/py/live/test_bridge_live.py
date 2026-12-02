@@ -31,11 +31,10 @@ import pytest
 from python.kernel.schema import validate
 from python.substrate.editor import verbs_catalog
 from python.substrate.editor.client import EditorClient
+from .test_ui_bugs_live import import_native_project, isolated_native_project
 
 #: Корень аддона (`.../addons/godot_agent`).
 ROOT = Path(__file__).resolve().parents[3]
-#: Корень проекта Godot (`res://`) - на уровень выше `addons/`.
-PROJECT = ROOT.parents[1]
 #: Харнесс моста: поднимает сервер и пишет `harness_result.json`.
 PROBE = "res://addons/godot_agent/editor/harness/bridge_probe.gd"
 VERBS = ("editor_ping", "editor_state", "editor_selection")
@@ -76,11 +75,11 @@ def _next_line(lines, timeout):
         return None
 
 
-def _start(binary):
+def _start(binary, project, env):
     """Запустить харнесс и вернуть (процесс, адрес моста, очередь строк, лог)."""
     proc = subprocess.Popen(
-        [str(binary), "--headless", "--path", str(PROJECT), "-s", PROBE],
-        cwd=str(PROJECT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        [str(binary), "--headless", "--path", str(project), "-s", PROBE],
+        cwd=str(project), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, encoding="utf-8", errors="replace", bufsize=1)
     lines: queue.Queue = queue.Queue()
     log: list = []
@@ -102,17 +101,17 @@ def _start(binary):
     proc.wait(timeout=EXIT_TIMEOUT)
     pytest.fail("мост не поднялся:\n" + "\n".join(log))
 
-def _solo(binary, timeout_ms=1200):
+def _solo(binary, project, env, timeout_ms=1200):
     """Одиночный запуск без клиента: харнесс обязан признаться `no_client`.
 
     Возвращает (код выхода, payload из `BRIDGE_RESULT`, весь stdout). Таймаут
     сокращён через `HARNESS_TIMEOUT_MS`, чтобы тест не ждал 20 с.
     """
     run = subprocess.run(
-        [str(binary), "--headless", "--path", str(PROJECT), "-s", PROBE],
-        cwd=str(PROJECT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        [str(binary), "--headless", "--path", str(project), "-s", PROBE],
+        cwd=str(project), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, encoding="utf-8", errors="replace",
-        env=dict(os.environ, HARNESS_TIMEOUT_MS=str(timeout_ms)),
+        env=dict(env, HARNESS_TIMEOUT_MS=str(timeout_ms)),
         timeout=START_TIMEOUT + EXIT_TIMEOUT)
     stdout = run.stdout or ""
     payload = None
@@ -122,11 +121,13 @@ def _solo(binary, timeout_ms=1200):
     return run.returncode, payload, stdout
 
 
-def test_bridge_answers_three_verbs_from_real_godot(tmp_path):
+def test_bridge_answers_three_verbs_from_real_godot(tmp_path, isolated_native_project):
     binary = _binary()
     if binary is None:
         pytest.skip("Godot не найден: живой прогон моста остаётся долгом needs_live")
-    proc, address, lines, log = _start(binary)
+    project, env, _ = isolated_native_project
+    import_native_project(project, env, binary)
+    proc, address, lines, log = _start(binary, project, env)
     client = None
     try:
         port_file = tmp_path / "port.json"
@@ -184,7 +185,7 @@ def test_bridge_answers_three_verbs_from_real_godot(tmp_path):
         # `timeout`: иначе доказательством пришлось бы считать одну и ту же
         # команду, снятую из двух разных прогонов (R-22). Файл харнесс
         # перезаписывает - сверяем и его, а не только stdout.
-        code, solo, stdout = _solo(binary)
+        code, solo, stdout = _solo(binary, project, env)
         assert solo is not None, stdout
         assert code == 1, (code, stdout)
         assert solo["ok"] is False, solo

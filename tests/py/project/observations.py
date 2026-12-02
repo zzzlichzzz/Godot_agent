@@ -11,7 +11,7 @@ import socket
 import sys
 from types import SimpleNamespace
 from unittest.mock import patch
-from tests.path_links import is_junction
+from tests.path_links import is_junction, create_directory_link
 
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT / 'fixtures/corpus/project'
@@ -149,10 +149,9 @@ def observe(case, sandbox, native=None):
     if setup == 'long_line':
         (root / 'long.txt').write_text('PUBLIC_MARKER' * 100 + '\n', encoding='utf-8', newline='\n')
     if setup == 'junction':
-        import _winapi
-        _winapi.CreateJunction(str(outside), str(root / 'outside_link'))
-        _winapi.CreateJunction(str(root / 'Addons'), str(root / 'addon_link'))
-        _winapi.CreateJunction(str(root / 'Addons/RenamedWrapper/core'), str(root / 'agent_link'))
+        create_directory_link(outside, root / 'outside_link')
+        create_directory_link(root / 'Addons', root / 'addon_link')
+        create_directory_link(root / 'Addons/RenamedWrapper/core', root / 'agent_link')
     if setup == 'casing':
         leaf = root / 'CaseDir/InnerDir/item.txt'
         leaf.parent.mkdir(parents=True)
