@@ -68,9 +68,12 @@ class JudgeRead(LibrarianRead):
                     from python.substrate.fs.project_view import view_addon
                     policy=dict(addon_dir=view_addon(root,self._project,self.addon_dir),
                                 allow_addons=allow_addons, allow_self_edit=allow_self_edit)
-                    from python.substrate.llm.parsers.panel_frame import judgment_frame
+                    from python.substrate.llm.parsers.panel_frame import judgment_frame, rejection_diagnostic
                     def evaluate(text):
                         frame, invalid=judgment_frame(text,getattr(self,'file_issue',None))
+                        if invalid is None:
+                            frame=rejection_diagnostic(text,frame,answer_judge.split_net_text_and_action,
+                                                       answer_judge.parse_action_json)
                         result=answer_judge.judge_answer(root,frame,**policy)
                         if invalid:
                             action,message=invalid

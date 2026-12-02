@@ -73,6 +73,25 @@ def lost_boundary(raw):
     return False
 
 
+def rejection_diagnostic(raw, framed, splitter, parser):
+    """Preserve a rejection's real cause only after proving there is no action.
+
+    The caller passes its exact native callables and disables sample persistence
+    while holding its binding lock. No fallback or executable object may reach
+    the native judge through this diagnostic-only route.
+    """
+    if framed != _REJECTED: return framed
+    try:
+        _, body = splitter(raw)
+        if not body: return framed
+        action, error = parser(body)
+    except (ValueError, RecursionError, TypeError):
+        return framed
+    absent = action is None and type(error) is str and bool(error)
+    empty = type(action) is dict and action == {'action': ''} and error is None
+    return raw if absent or empty else framed
+
+
 def judgment_frame(raw, file_issue=None):
     # The legacy judge scans examples for JSON. A finished explanation is ranked
     # as prose; its original text is still used for selection and presentation.

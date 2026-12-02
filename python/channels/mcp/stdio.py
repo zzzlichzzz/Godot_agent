@@ -1,6 +1,7 @@
 """Bounded MCP newline JSON-RPC transport; no network or second dispatcher."""
 import json
 import math
+from contextlib import redirect_stdout
 from pathlib import Path
 import sys
 from .server import McpServer
@@ -24,6 +25,10 @@ def finite_json(raw):
 
 def serve_stdio(agent,input_stream=None,output_stream=None):
     source=input_stream or sys.stdin.buffer;target=output_stream or sys.stdout
+    with redirect_stdout(sys.stderr):
+        _serve(agent,source,target)
+
+def _serve(agent,source,target):
     server=McpServer(agent)
     while True:
         raw=source.readline(MAX_LINE+1)
@@ -45,10 +50,13 @@ def main(argv=None):
     parser=argparse.ArgumentParser(description='Godot Agent MCP over local stdio')
     parser.add_argument('--project',required=True);parser.add_argument('--state',required=True)
     args=parser.parse_args(argv)
+    if callable(getattr(sys.stderr,'reconfigure',None)):
+        sys.stderr.reconfigure(encoding='utf-8',errors='backslashreplace')
     try:
         root=Path(args.project).resolve();state=Path(args.state).resolve();source=Path(__file__).parents[3].resolve()
         if any(state==owner or owner in state.parents for owner in (root,source)):raise ValueError('External profile required')
-        agent=build_agent(str(root),ports=default_ports(str(root),state_dir=str(state),profile='cli'))
+        with redirect_stdout(sys.stderr):
+            agent=build_agent(str(root),ports=default_ports(str(root),state_dir=str(state),profile='cli'))
     except (OSError,ValueError):parser.exit(2,'MCP startup refused: invalid project or external profile\n')
     try:serve_stdio(agent)
     except BrokenPipeError:return 0
