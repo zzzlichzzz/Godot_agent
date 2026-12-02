@@ -164,6 +164,20 @@ def test_platform_exceptions_are_narrow_and_complementary():
         gate.platform_exclusions('darwin')
 
 
+def test_real_windows_sharing_capture_remains_mandatory_on_windows():
+    gate = load_gate()
+    node = ('tests/py/engine_cache/test_history_reference.py::'
+            'test_history_corpus[history-023-busy-real-Windows-file]')
+    assert node in gate.WINDOWS_CASES
+    assert '--deselect=' + node in gate.platform_exclusions('linux')
+    assert not any(node in option for option in gate.platform_exclusions('win32'))
+    portable = 'tests/py/engine_cache/test_history_reference.py::test_save_with_real_open_reader'
+    for platform in ('win32', 'linux'):
+        assert not any('test_history_reference.py' in option and '--ignore=' in option
+                       for option in gate.platform_exclusions(platform))
+        assert '--deselect=' + portable not in gate.platform_exclusions(platform)
+
+
 def test_failed_discovery_blocks_even_when_loaded_modules_pass(prepared, monkeypatch):
     gate, _ = prepared
     monkeypatch.setattr(gate.selfcheck, '_catalogue', lambda: ([], [{'module': 'broken'}]))

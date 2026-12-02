@@ -25,6 +25,9 @@ WINDOWS_CASES = (
     "test_win32_wait_without_exit_proof_is_fail_closed",
     "tests/py/channels_t1/test_stale_endpoint_archive.py::"
     "test_exited_pid_with_retained_handle_does_not_block_startup",
+    # Captured with a real Windows non-sharing handle; POSIX permits replacement.
+    "tests/py/engine_cache/test_history_reference.py::"
+    "test_history_corpus[history-023-busy-real-Windows-file]",
 )
 LINUX_FILES = (LIVE + "/test_linux_owned_browser.py", LIVE + "/test_browser_setup_dock.py")
 

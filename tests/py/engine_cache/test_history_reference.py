@@ -1,5 +1,9 @@
+import json
+import os
+from pathlib import Path
+
 import pytest
-from tests.py.engine_cache.observations import cases,observe
+from tests.py.engine_cache.observations import attempt,cases,observe,references
 
 ROWS=cases('history')
 @pytest.mark.parametrize('row',ROWS,ids=lambda row:row['id'])
@@ -19,3 +23,29 @@ def test_history_corpus(row,tmp_path):
     if row['input']['action']=='batch_failure':
         assert result['first'][0] is False and result['retained']['journal_preserved']
         assert result['retry'][0] is True and result['journal']==[]
+
+
+def test_save_with_real_open_reader(tmp_path):
+    """POSIX replaces an open file; Windows' real reader denies deletion."""
+    sandbox = tmp_path/'reader'
+    project = sandbox/'project'
+    project.mkdir(parents=True)
+    entries = [dict(id='open-reader', type='patch_file', path='res://A.txt', committed=False)]
+    with references(sandbox) as (modules, _):
+        storage = modules['history_manager']
+        storage.set_storage_dir(str(sandbox/'user'))
+        journal = Path(storage._journal_path(str(project)))
+        journal.write_bytes(b'[]')
+        legacy = journal.with_name('journal.json.tmp')
+        legacy.write_bytes(b'foreign-owned')
+        with journal.open('rb') as reader:
+            result = attempt(storage._save_journal, str(project), entries)
+            assert reader.read() == b'[]'
+            if os.name == 'nt':
+                assert isinstance(result, PermissionError), result
+                assert journal.read_bytes() == b'[]'
+            else:
+                assert result is None, result
+                assert json.loads(journal.read_text(encoding='utf-8')) == entries
+        assert legacy.read_bytes() == b'foreign-owned'
+        assert list(journal.parent.glob('.journal-*')) == []
