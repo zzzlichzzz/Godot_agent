@@ -4,6 +4,7 @@ import json
 import pytest
 from .observations import CORPUS, ROOT, TARGETS, cases, observe
 from tests.py.python_maintenance import before_maintenance
+from .reference_revision import canonical, current_expected
 
 
 def pin(path, raw=None):
@@ -42,4 +43,7 @@ def test_native_corpus_integrity():
 @pytest.mark.parametrize('case',cases(),ids=lambda c:c['id'])
 def test_native_parity(case,tmp_path):
     expected=json.loads((CORPUS/'observations'/(case['id']+'.json')).read_text('utf-8'))
-    assert observe(case,tmp_path/'canonical')==expected
+    actual=observe(case,tmp_path/'canonical')
+    expected=current_expected(case,expected)
+    assert actual==expected
+    assert canonical(actual)==canonical(expected)
