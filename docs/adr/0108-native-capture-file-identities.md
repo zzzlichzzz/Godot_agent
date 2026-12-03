@@ -91,3 +91,23 @@ Production `os`, policy и остальные операции не подмен
 явно записывая capability в JUnit; это не доказательство успешного создания.
 Существующие обязательные security-тесты настоящих symlink и их skip-семантика
 не меняются: strict full gate по-прежнему не принимает пропуски за успех.
+
+## Уточнение history atomic-save: newline текстового OS-порта
+
+Шесть фиксированных `history-017`…`history-022` наблюдают настоящую atomic-save
+последовательность Windows: text stream записывает CRLF до fsync/replace. POSIX
+default LF меняет наблюдаемые temporary bytes и их hashes, даже когда алгоритм
+сохранения идентичен. Нельзя менять frozen bytes либо нормализовать результат.
+
+Только adapter этих шести pinned record воспроизводит исходный newline на
+`history_manager.os.fdopen` disposable journal. Проверяются manifest/source
+provenance, полный неизменённый record/input, точный text-open контракт и identity
+настоящего owned tempfile. Сам descriptor, UTF-8 encoding, JSON serialization,
+fsync, replace, ошибки, cleanup и полный observer остаются настоящими. Global OS,
+production defaults, исторические source proof и frozen ответы не меняются.
+
+Отдельный unadapted host тест проверяет реальные LF/CRLF bytes, атомарную замену,
+порядок fsync/replace, сохранность destination при отказе и отсутствие owned
+temps. Существующая проверка настоящего open reader остаётся обязательной.
+Adapter не переносит остальные Windows path/error/case предусловия history;
+эта локальная проверка не означает полного native или release acceptance.

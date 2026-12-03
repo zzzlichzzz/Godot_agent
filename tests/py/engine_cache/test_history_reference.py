@@ -1,14 +1,19 @@
 import json
 import os
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
 from tests.py.engine_cache.observations import attempt,cases,observe,references
+from tests.py.engine_cache.journal_capture import ATOMIC_INPUTS,captured_atomic_journal
 
 ROWS=cases('history')
 @pytest.mark.parametrize('row',ROWS,ids=lambda row:row['id'])
 def test_history_corpus(row,tmp_path):
-    actual=observe(row['input'],tmp_path/row['id'])
+    sandbox=tmp_path/row['id']
+    capture=captured_atomic_journal(row,sandbox) if row['id'] in ATOMIC_INPUTS else nullcontext()
+    with capture:
+        actual=observe(row['input'],sandbox)
     assert actual==row['expected']
     result=actual['result']
     if row['input']['action']=='save':
