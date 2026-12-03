@@ -55,3 +55,22 @@ def test_bounded_history_and_untrusted_prior_rows(tmp_path):
     from python.kernel.errors import AppError
     with pytest.raises(AppError):writer.append(row)
     assert outside.read_text()=='untouched'
+
+
+@pytest.mark.parametrize('outcome', ['ok','destination_changed','incomplete','parse_error',
+    'action_rejected','empty','provider_error','cancelled'])
+def test_receipt_diagnostic_is_one_closed_local_label(tmp_path, outcome):
+    from python.substrate.panel_timings import TimingLog
+    writer = TimingLog(tmp_path/'profile', tmp_path/'project')
+    row = dict(kind='write_report', outcome='final' if outcome=='ok' else 'error', utc_s=123,
+        chars=0, first_text_ms=None, visible_done_ms=None, verify_ms=None, total_ms=40,
+        summary_result=outcome)
+    writer.append(row)
+    assert json.loads(writer.path.read_text()) == [row]
+    before = writer.path.read_bytes()
+    for changes in (dict(summary_result='res://private'), dict(summary_result=['ok']),
+                    dict(summary_result={'text':'private'}), dict(kind='message'),
+                    dict(summary_result='ok', error='private')):
+        with pytest.raises(ValueError):
+            writer.append(dict(row, **changes))
+    assert writer.path.read_bytes() == before

@@ -4,6 +4,9 @@ from pathlib import Path
 
 import pytest
 from tests.py.browser.runtime_cases import references
+# HTTP probes and differential captures can leave different cached package
+# generations. Scope aliases AND package children, without relaxing ownership.
+from tests.py.chat_k1.isolation import isolated_chat_native_generation
 
 
 @pytest.fixture
@@ -39,8 +42,9 @@ def test_wrapped_markdown_list_needs_complete_text_and_layout(browser):
 
 
 @pytest.mark.needs_live
+@pytest.mark.parametrize('done_first', [False, True])
 @pytest.mark.parametrize('buttons', [('Копировать', 'Скачать'), ('Скопировано', 'Скачать')])
-def test_action_toolbar_is_explained_without_ignoring_missing_answer(browser, buttons):
+def test_action_toolbar_is_explained_without_ignoring_missing_answer(browser, buttons, done_first):
     import json
     with references() as modules:
         from python.substrate.llm.parsers.deepseek_completion import complete
@@ -60,7 +64,9 @@ def test_action_toolbar_is_explained_without_ignoring_missing_answer(browser, bu
             <pre><span></span></pre></div><p>===DONE===</p></div>`.replace(/>\\s+</g,'><');
             document.querySelector('pre span').textContent=arguments[0];
             document.querySelectorAll('[role=button]').forEach((x,i)=>x.textContent=arguments[1][i]);
-        ''', raw, buttons)
+            if(arguments[2]) document.querySelector('.ds-markdown').insertBefore(
+                document.querySelector('.ds-markdown > p:last-child'),document.querySelector('.md-code-block'));
+        ''', raw, buttons, done_first)
         frame = browser.execute_script(native.JS_EXTRACT)
         assert frame['actionRaw'] == raw and frame['blockHeight'] > 170
         assert complete(browser, frame)

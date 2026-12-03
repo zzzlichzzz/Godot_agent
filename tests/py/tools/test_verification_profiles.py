@@ -192,6 +192,18 @@ def test_real_windows_sharing_capture_remains_mandatory_on_windows():
         assert '--deselect=' + portable not in gate.platform_exclusions(platform)
 
 
+def test_windows_driver_latency_cases_do_not_hide_portable_cache_tests():
+    gate = load_gate()
+    for mode in ('True', 'False'):
+        node = ('tests/py/live/test_browser_startup_latency.py::'
+                'test_owned_browser_start_and_first_navigation[' + mode + ']')
+        assert node in gate.WINDOWS_CASES
+        assert '--deselect=' + node in gate.platform_exclusions('linux')
+        assert not any(node in flag for flag in gate.platform_exclusions('win32'))
+    for platform in ('linux', 'win32'):
+        assert not any('test_windows_cached_driver.py' in flag for flag in gate.platform_exclusions(platform))
+
+
 def test_failed_discovery_blocks_even_when_loaded_modules_pass(prepared, monkeypatch):
     gate, _ = prepared
     monkeypatch.setattr(gate.selfcheck, '_catalogue', lambda: ([], [{'module': 'broken'}]))

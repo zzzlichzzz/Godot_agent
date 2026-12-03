@@ -99,6 +99,9 @@ class InteractiveGateway(ChatGateway):
                 chrome,driver=browser_paths()
             elif not chrome or not Path(chrome).is_file():
                 raise AppError('unavailable','Chrome не найден, укажите путь в настройках')
+            if sys.platform=='win32' and not driver:
+                from python.substrate.llm.browser.windows_driver import cached_driver
+                driver=cached_driver(chrome)
             self._browser_started=True
             try:owner=ReadOnlyBrowser(chrome,driver)
             except BaseException:self._browser_started=False;raise

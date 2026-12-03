@@ -16,6 +16,7 @@ def install(session, gateway, selected, system):
         with _LOCK:
             record=selected()
             if not url or destination(record, cid) != url or gateway.selected_page.cid != cid:
+                session.report_summary('destination_changed')
                 return None
             gateway.selected_page.require(record,gateway.current_driver())
             prompt = ('Результат сервера после подтверждения изменения. Операция уже применена. '
@@ -23,10 +24,16 @@ def install(session, gateway, selected, system):
                       'не предлагай новых команд и не утверждай, что проверял игру или тип объекта.\n'
                       + json.dumps(facts, ensure_ascii=False))
             reply = gateway.send(prompt, system_text=system)
-            if (reply.get('finish_reason') == 'stop' and reply.get('done') and not reply.get('parse_error')
-                    and (reply.get('action') or {}).get('action') in (None, 'done', 'none')):
-                return reply['text'].strip() or None
-            return None  # Never dispatch an action from a receipt summary.
+            if reply.get('parse_error'):
+                result = 'parse_error'
+            elif (reply.get('action') or {}).get('action') not in (None, 'done', 'none'):
+                result = 'action_rejected'
+            elif reply.get('finish_reason') != 'stop' or not reply.get('done'):
+                result = 'incomplete'
+            else:
+                result = 'ok' if reply['text'].strip() else 'empty'
+            session.report_summary(result)
+            return reply['text'].strip() if result == 'ok' else None  # Never dispatch a receipt action.
 
     session.report_destination = lambda cid: destination(gateway._record, cid)
     session.write_report = report

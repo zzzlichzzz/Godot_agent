@@ -270,7 +270,7 @@ func _build_panel(panel_script_path: String) -> Control:
 	var send_btn := Button.new()
 	send_btn.name = "SendButton"
 	send_btn.text = _menu_title("send", "Отправить")
-	send_btn.size_flags_vertical = Control.SIZE_SHRINK_END
+	send_btn.size_flags_vertical = Control.SIZE_FILL
 	hbox.add_child(send_btn)
 
 	# Кнопка выбора нейросети для открытого чата: какая модель и у какого

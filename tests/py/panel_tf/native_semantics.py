@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from .source_inputs import _before_revision
+from .source_inputs import _before_revision, before_responsiveness
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -11,6 +11,7 @@ TRANSITIONS = json.loads((ROOT/
 
 
 def historical_source(fact, current):
+    current = before_responsiveness(fact['path'], current)
     spec = TRANSITIONS.get(fact['path'])
     if spec is None:
         return current

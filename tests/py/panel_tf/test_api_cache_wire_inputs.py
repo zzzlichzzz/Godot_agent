@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from .source_inputs import API_CACHE_WIRE, _before_revision, before_api_cache_wire
+from .source_inputs import API_CACHE_WIRE, LOADING_NOTICE, _before_revision, before_api_cache_wire, before_responsiveness
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -20,4 +20,4 @@ def test_api_cache_wire_restores_preimage_and_refuses_drift(path):
             before_api_cache_wire(path, raw)
     broken = {path: dict(API_CACHE_WIRE[path], before=[0, '0' * 64])}
     with pytest.raises(ValueError, match='Unexpected source preimage'):
-        _before_revision(broken, path, current)
+        _before_revision(broken, path, _before_revision(LOADING_NOTICE, path, before_responsiveness(path, current)))

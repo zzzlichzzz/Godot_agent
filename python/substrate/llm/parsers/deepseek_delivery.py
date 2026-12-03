@@ -5,7 +5,7 @@ from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.common.keys import Keys
 
 from parser_base import ParserCancelled
-from .deepseek_completion import PLACEHOLDER, complete
+from .deepseek_completion import PLACEHOLDER, complete, without_toolbar
 from .panel_frame import PanelFrame
 from . import deepseek_parser as native
 from .deepseek_parser import DeepSeekParser, _DeliveryUncertainError
@@ -60,7 +60,7 @@ class DeepSeekDelivery(PanelFrame, DeepSeekParser):
                 native.time.sleep(self.POLL_INTERVAL)
                 second = self.extract_answer_snapshot(driver)
                 if second == first and not self.is_generating(driver):
-                    return second
+                    return dict(second, text=without_toolbar(second))
         return super().extract_answer(driver)
 
     def answer_stream(self, driver):
@@ -70,7 +70,7 @@ class DeepSeekDelivery(PanelFrame, DeepSeekParser):
         if '===DONE===' in stream and not stream.rstrip().endswith('===DONE===') and not self.is_generating(driver):
             frame = self.extract_answer_snapshot(driver) or {}
             if frame.get('actionRaw') and complete(driver, frame):
-                return frame['text'].replace(PLACEHOLDER, '').rstrip()
+                return without_toolbar(frame).replace(PLACEHOLDER, '').rstrip()
         return stream
 
     def send_message_and_get_response(self, driver, prompt, *, prefer_url=None, progress_cb=None, cancel_cb=None):

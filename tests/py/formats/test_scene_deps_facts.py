@@ -12,6 +12,9 @@ MANIFEST['script_facts'] += json.loads((ROOT/'fixtures/corpus/scene_model/t1_scr
 MANIFEST['script_facts'] += json.loads((ROOT/'fixtures/corpus/scene_model/d122_script_facts/manifest.json').read_bytes())['script_facts']
 MANIFEST['script_facts'] += json.loads((ROOT/'fixtures/corpus/scene_model/d134_script_facts/manifest.json').read_bytes())['script_facts']
 MANIFEST['script_facts'] += json.loads((ROOT/'fixtures/corpus/scene_model/maintenance_script_facts/manifest.json').read_bytes())['script_facts']
+MANIFEST['script_facts'] += [fact for fact in json.loads((ROOT/
+    'fixtures/corpus/scene_model/responsiveness_script_facts/manifest.json').read_bytes())['script_facts']
+    if fact['path'] == 'editor/native/agent_update_launch.gd']
 
 
 @pytest.mark.parametrize('fact',MANIFEST['script_facts'],ids=lambda c:c['path'])

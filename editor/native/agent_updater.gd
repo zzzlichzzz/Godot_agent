@@ -21,6 +21,7 @@ var _helper := ""
 var _addon := ""
 var _force := false
 var _confirmation: ConfirmationDialog
+var _launcher: Node
 
 
 func get_addon_root() -> String:
@@ -35,7 +36,7 @@ func get_current_version() -> String:
 
 
 func check_for_updates(force: bool = false) -> void:
-	if _pid > 0:
+	if _pid > 0 or is_instance_valid(_launcher):
 		return
 	_force = force
 	if not force and FileAccess.file_exists(CACHE_FILE):
@@ -63,40 +64,39 @@ func _publish(info: Dictionary) -> void:
 
 func start_update(_target_download_url: String = "") -> void:
 	# Never accept an arbitrary URL from UI/cache. Helper selects the fixed-origin asset.
-	if _pid <= 0:
+	if _pid <= 0 and not is_instance_valid(_launcher):
 		_launch("prepare", true)
 
 
 func _launch(operation: String, fresh: bool) -> void:
+	if is_instance_valid(_launcher):
+		return
 	_addon = ProjectSettings.globalize_path(get_addon_root())
+	var filename := "godot_agent_server.exe" if OS.get_name() == "Windows" else "godot_agent_server"
 	if fresh:
 		_job = ProjectSettings.globalize_path("user://agent-updates/job-%s-%s" % [Time.get_ticks_usec(), OS.get_process_id()])
-		if DirAccess.make_dir_recursive_absolute(_job) != OK:
-			update_error.emit("Не удалось создать внешнее состояние обновления")
-			return
-		var filename := "godot_agent_server.exe" if OS.get_name() == "Windows" else "godot_agent_server"
-		var source := _addon.path_join("python/dist/" + filename)
 		_helper = _job.path_join(filename)
-		if DirAccess.copy_absolute(source, _helper) != OK:
-			update_error.emit("Нет bundled updater для этой платформы. Установите полный platform release.")
-			return
-		if OS.get_name() != "Windows":
-			if FileAccess.set_unix_permissions(_helper, 448) != OK:
-				update_error.emit("Не удалось разрешить запуск update helper")
-				return
-	var result_path := _job.path_join("result.json")
-	if FileAccess.file_exists(result_path):
-		DirAccess.remove_absolute(result_path)
 	var args := PackedStringArray(["--agent-update", operation, "--addon", _addon, "--job", _job])
 	if operation == "apply":
 		args.append_array(["--approved", "--digest", str(_latest_release_info.get("digest", "")), "--parent", str(OS.get_process_id())])
-	_pid = OS.create_process(_helper, args, false)
-	if _pid <= 0:
-		update_error.emit("Не удалось запустить доверенный update helper")
-		return
 	_phase = operation
-	set_process(true)
+	_launcher = load(get_script().resource_path.get_base_dir().path_join("agent_update_launch.gd")).new()
+	get_tree().root.add_child(_launcher)
+	_launcher.completed.connect(_on_launch_completed)
 	update_progress.emit("downloading" if operation == "prepare" else "checking", 0, 100)
+	_launcher.start(_addon.path_join("python/dist/" + filename), _helper, _job, args, fresh, operation != "apply")
+
+
+func _on_launch_completed(result: Dictionary) -> void:
+	_launcher = null
+	if result.get("cancelled", false):
+		return
+	if result.has("error"):
+		update_error.emit(str(result["error"]))
+		check_completed.emit(false, {})
+		return
+	_pid = int(result.get("pid", -1))
+	set_process(true)
 
 
 func _process(_delta: float) -> void:
@@ -156,10 +156,16 @@ func _schedule_install() -> void:
 
 func cancel_update() -> void:
 	# No writes are applied before confirmation; do not kill an applying helper.
+	if is_instance_valid(_launcher):
+		_launcher.cancel()
 	if _pid > 0 and _phase in ["check", "prepare"]:
 		OS.kill(_pid)
 		_pid = -1
 		set_process(false)
+
+
+func _exit_tree() -> void:
+	cancel_update()
 
 
 func verify_and_install_zip(_zip_path: String) -> Dictionary:

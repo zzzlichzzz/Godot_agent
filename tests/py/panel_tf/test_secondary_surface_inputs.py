@@ -6,7 +6,7 @@ import pytest
 
 from python.formats import gdscript
 
-from .source_inputs import SECONDARY_SURFACES, _before_revision, before_input_hint
+from .source_inputs import SECONDARY_SURFACES, _before_revision, before_input_hint, before_responsiveness
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -40,7 +40,7 @@ def test_secondary_surface_handler_signal_and_connection_facts_unchanged(path):
 
 def test_secondary_updater_os_calls_and_arguments_unchanged():
     path = 'editor/native/agent_updater.gd'
-    current = (ROOT / path).read_bytes()
+    current = before_responsiveness(path, (ROOT / path).read_bytes())
     previous = _before_revision(SECONDARY_SURFACES, path, current)
     sites = lambda raw: [line for line in raw.splitlines()
                          if re.search(rb'\bOS\.(?:execute|create_process|shell_open|kill)\b', line)]

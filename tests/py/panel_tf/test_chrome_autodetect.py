@@ -151,6 +151,10 @@ def test_without_chrome_env_and_missing_chrome_fails_closed_on_startup_and_chat(
 
 def test_autodetect_sets_env_on_exe_bootstrap_and_app_serve_and_browser_ready(tmp_path, monkeypatch):
     _windows_chrome_capture(monkeypatch)
+    # This modeled startup has no real browser/cache; the cache-hit path has its
+    # own gateway regression and must not depend on this host's Selenium files.
+    from python.substrate.llm.browser import windows_driver
+    monkeypatch.setattr(windows_driver, 'cached_driver', lambda chrome: None)
     _clear_chrome_env(monkeypatch)
     chrome_paths = import_module('python.runtime.chrome_paths')
     fake_chrome = tmp_path / 'detected/chrome.exe'

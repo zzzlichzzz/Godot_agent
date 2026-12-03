@@ -353,6 +353,18 @@ def check_gdscript():
         source = ROOT / name
         if source.exists() and hashlib.sha256(source.read_bytes()).hexdigest() == record[0]:
             native_sites[name] = record
+    # Same ADR-0104 primitives, now off-thread. Require BOTH reviewed sources:
+    # a worker cannot borrow the updater's permission (or vice versa).
+    background_launch_sites = {
+        'editor/native/agent_updater.gd': (
+            '7df2d2a6007e338396417259e4d3caec138a44683443edd152091cde498c365c',
+            {r'OS\.kill': (6942,), r'OS\.shell_open': (8005,)}),
+        'editor/native/agent_update_launch.gd': (
+            'eb8244576d45d75a2f02a4762b1f6f937ab6b631279f4a6491484723b6280161',
+            {r'OS\.create_process': (1847,), r'OS\.kill': (2429,)})}
+    if all((ROOT/name).is_file() and hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == record[0]
+           for name, record in background_launch_sites.items()):
+        native_sites.update(background_launch_sites)
     for base in GD_ROOTS:
         for path in files(base, ".gd"):
             data = path.read_bytes(); text = data.decode("utf-8", "replace")
