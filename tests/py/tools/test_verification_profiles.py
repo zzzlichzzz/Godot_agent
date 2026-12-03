@@ -233,7 +233,9 @@ def test_push_runs_real_portable_public_ask_log_and_link_probes():
     default = ('python/modules/context/ask/tests/test_public.py::'
                'test_real_default_composition_registers_ask_and_returns_map_fragments')
     diagnostic = 'tests/py/context/test_default_ask_diagnostics.py'
-    for target in (default, diagnostic):
+    aliases = ('tests/py/context/test_default_ask_root_alias.py',
+               'tests/py/security/test_scan_root_aliases.py')
+    for target in (default, diagnostic, *aliases):
         assert '--test ' + target in quick, target
 
 
@@ -241,6 +243,8 @@ def test_push_runs_real_portable_public_ask_log_and_link_probes():
     'python/modules/context/ask/tests/test_public.py::'
     'test_real_default_composition_registers_ask_and_returns_map_fragments',
     'tests/py/context/test_default_ask_diagnostics.py',
+    'tests/py/context/test_default_ask_root_alias.py',
+    'tests/py/security/test_scan_root_aliases.py',
 ])
 def test_push_rejects_missing_default_ask_diagnostic_target(tmp_path, monkeypatch, target):
     source = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')

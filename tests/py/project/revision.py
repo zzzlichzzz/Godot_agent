@@ -1,4 +1,4 @@
-"""Byte-checked inverses of reviewed separator and foreign-drive corrections."""
+"""Byte-checked inverses of reviewed root, separator and drive corrections."""
 import hashlib
 
 
@@ -9,11 +9,28 @@ OLD = b"    rel = godot_path[len('res://'):] if godot_path.startswith('res://') 
 NEW = b"    rel = (godot_path[len('res://'):] if godot_path.startswith('res://') else godot_path).replace('\\\\', '/')\r\n"
 DRIVE_AFTER = (102824, 'e8c8664a381b13d8ae2fd270ac55580a5a6cfdcb56edae3ceed34d0fda37af54')
 DRIVE_CONDITION = b"    if rel[1:2] == ':' and not os.path.splitdrive(rel)[0]:\r\n"
+SCAN_AFTER = (102839, '4cb523dc91722950caab0d18757cd750dca8bb66412e56e1525d66b7d2c76427')
+SCAN_OLD = b'        self._rel_dirs = {self.root_identity: ""}\r\n'
+SCAN_NEW = b'        self._rel_dirs = dict.fromkeys(self._canonical_dirs, "")\r\n'
+
+
+def before_scan_root_alias_identity(path, raw):
+    if path != PATH:
+        return raw
+    if (len(raw), hashlib.sha256(raw).hexdigest()) != SCAN_AFTER:
+        raise ValueError('Unexpected project scan-root source endpoint')
+    if raw.count(SCAN_NEW) != 1:
+        raise ValueError('Unexpected project scan-root source endpoint replacements')
+    previous = raw.replace(SCAN_NEW, SCAN_OLD, 1)
+    if (len(previous), hashlib.sha256(previous).hexdigest()) != DRIVE_AFTER:
+        raise ValueError('Unexpected project scan-root source endpoint preimage')
+    return previous
 
 
 def before_foreign_drive_identity(path, raw):
     if path != PATH:
         return raw
+    raw = before_scan_root_alias_identity(path, raw)
     if (len(raw), hashlib.sha256(raw).hexdigest()) != DRIVE_AFTER:
         raise ValueError('Unexpected project drive source endpoint')
     previous = raw

@@ -543,7 +543,7 @@ class _ScanPolicyContext:
             self._canonical_dirs[os.path.normcase(alias)] = self.root
         # res-относительный путь каталога ("" у корня проекта) и карта
         # reparse-точек каталога, посчитанные по одному разу на каталог.
-        self._rel_dirs = {self.root_identity: ""}
+        self._rel_dirs = dict.fromkeys(self._canonical_dirs, "")
         self._reparse = {}
         # Кэш normcase на один каталог: обход идёт каталогами, поэтому
         # normcase(dirpath) считается один раз на каталог, а не на запись.

@@ -58,6 +58,7 @@ jobs:
           --test tests/py/context/test_index_capture.py
           --test tests/py/context/test_search_trace_capture.py
           --test tests/py/context/test_default_ask_diagnostics.py
+          --test tests/py/context/test_default_ask_root_alias.py
           --test tests/py/context/test_librarian_corpus.py
           --test tests/py/browser/test_fixture_platform.py
           --test tests/py/browser/test_browser_runtime_owner.py
@@ -65,6 +66,7 @@ jobs:
           --test tests/py/security/test_browser_b1_guards.py
           --test tests/py/panel_tf/test_chrome_autodetect.py
           --test tests/py/security/test_project_separator_identity.py
+          --test tests/py/security/test_scan_root_aliases.py
           --test tests/py/security/test_project_text_directory_links.py
           --test tests/py/security/test_project_text_entries.py::test_real_junctions_are_neither_yielded_nor_followed
           --test tests/py/project/test_symlink_capture.py
