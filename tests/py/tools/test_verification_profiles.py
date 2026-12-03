@@ -253,3 +253,65 @@ def test_push_rejects_missing_default_ask_diagnostic_target(tmp_path, monkeypatc
     with pytest.raises(AssertionError) as failure:
         test_push_runs_real_portable_public_ask_log_and_link_probes()
     assert target in str(failure.value)
+
+
+def test_push_prepares_pinned_godot_before_default_ask():
+    text = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    quick = text.split('  full-linux:', 1)[0]
+    name = '      - name: Install pinned Godot for genuine default composition\n'
+    assert name in quick, 'missing pinned Godot setup'
+    assert quick.index(name) < quick.index('          python -B tools/verify.py quick')
+    setup = quick.split(name, 1)[1].split('      - ', 1)[0]
+    for required in (
+        'working-directory: ${{ runner.temp }}',
+        'editor=Godot_v4.6.3-stable_linux.x86_64',
+        'curl -fsSL --retry 3 -o godot.zip "https://github.com/godotengine/'
+        'godot-builds/releases/download/4.6.3-stable/$editor.zip"',
+        "echo 'd0bc2113065e481c9c2c2b2c37daa4e8be3fe9e27f0ab9ab0b6096e9a37907f3  godot.zip' | sha256sum -c",
+        'unzip -q godot.zip',
+        'test -x "$editor"',
+        '"$PWD/$editor" --headless --version',
+        'echo "GODOT_AGENT_GODOT_BIN=$PWD/$editor" >> "$GITHUB_ENV"',
+        'echo "GODOT_BIN=$PWD/$editor" >> "$GITHUB_ENV"',
+    ):
+        assert required in setup, required
+    assert setup.index('sha256sum -c') < setup.index('unzip -q')
+    assert setup.index('test -x') < setup.index('--headless --version')
+    assert setup.index('--headless --version') < setup.index('GODOT_AGENT_GODOT_BIN=')
+
+
+@pytest.mark.parametrize('fault', [
+    'missing', 'late', 'checksum', 'unchecked_archive', 'not_executable',
+    'no_probe', 'agent_environment', 'generic_environment', 'source_directory',
+])
+def test_push_rejects_broken_godot_preparation(tmp_path, monkeypatch, fault):
+    source = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    start = source.index('      - name: Install pinned Godot for genuine default composition\n')
+    end = source.index('      - name: Static guards, tooling, transfers and native public ask IO\n', start)
+    setup = source[start:end]
+    if fault == 'missing':
+        broken = source[:start] + source[end:]
+    elif fault == 'late':
+        broken = (source[:start] + source[end:]).replace('\n  full-linux:', '\n' + setup + '\n  full-linux:', 1)
+    else:
+        replacements = {
+            'checksum': ('d0bc2113065e481c9c2c2b2c37daa4e8be3fe9e27f0ab9ab0b6096e9a37907f3', '0' * 64),
+            'unchecked_archive': ('          unzip -q godot.zip\n', ''),
+            'not_executable': ('          test -x "$editor"\n', ''),
+            'no_probe': ('          "$PWD/$editor" --headless --version\n', ''),
+            'agent_environment': ('          echo "GODOT_AGENT_GODOT_BIN=$PWD/$editor" >> "$GITHUB_ENV"\n', ''),
+            'generic_environment': ('          echo "GODOT_BIN=$PWD/$editor" >> "$GITHUB_ENV"\n', ''),
+            'source_directory': ('working-directory: ${{ runner.temp }}', 'working-directory: ${{ github.workspace }}'),
+        }
+        old, new = replacements[fault]
+        assert setup.count(old) == 1
+        changed = setup.replace(old, new, 1)
+        if fault == 'unchecked_archive':
+            changed = changed.replace('          editor=', '          unzip -q godot.zip\n          editor=', 1)
+        broken = source[:start] + changed + source[end:]
+    workflow = tmp_path / '.github/workflows/verification.yml'
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text(broken, encoding='utf-8')
+    monkeypatch.setitem(globals(), 'ROOT', tmp_path)
+    with pytest.raises(AssertionError):
+        test_push_prepares_pinned_godot_before_default_ask()
