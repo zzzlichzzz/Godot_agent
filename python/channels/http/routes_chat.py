@@ -13,6 +13,8 @@ def register_chat_routes(app,agent,session,preview_diffs):
             return jsonify(dict(answer,error=answer.get('message','Request failed'))),status(answer)
         return answer['result']
     register_turns(bp,session,invoke,preview_diffs)
+    from .modeling_consent import register
+    register(bp,session,invoke)
     write_report.register(bp,session)
     @bp.post('/chat/confirm')
     def confirm():
@@ -47,6 +49,7 @@ def register_chat_routes(app,agent,session,preview_diffs):
     def rollback_preview():
         receipt=session.last_receipt
         return jsonify(ok=receipt is not None,plan=receipt,error=None if receipt else 'No committed plan')
+
     @bp.post('/chat/plan/step')
     def plan_step():
         return jsonify(error='Plans are atomic: use explicit /chat/confirm',kind='conflict'),409

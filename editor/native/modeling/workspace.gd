@@ -10,6 +10,10 @@ var sessions: OptionButton
 var port_selector: SpinBox
 var actions: Node
 var publication: Node
+var ai: Node
+var mcp: Node
+var consent: Node
+var chat_source: Callable
 var _elements: Dictionary = {}
 var _materials: Dictionary = {}
 var _selection: Array = []
@@ -29,8 +33,17 @@ func _ready() -> void:
 	actions = load(_directory.path_join("actions.gd")).new()
 	add_child(actions)
 	actions.operations_requested.connect(edit)
+	ai = load(_directory.path_join("ai.gd")).new()
+	ai.workspace = self
+	add_child(ai)
+	mcp = load(_directory.path_join("mcp.gd")).new()
+	mcp.workspace = self
+	add_child(mcp)
 	var files := HFlowContainer.new()
 	add_child(files)
+	consent = load(_directory.path_join("context_consent.gd")).new()
+	consent.workspace = self
+	add_child(consent)
 	_button(files,"Новая модель",_new)
 	sessions = OptionButton.new()
 	sessions.custom_minimum_size.x = 160
@@ -53,6 +66,12 @@ func _ready() -> void:
 	_button(files,"Открыть исходник",publication.choose_open)
 	_button(files,"Сохранить / экспорт",publication.choose_save)
 	_button(files,"Записи / откат",publication.show_records)
+	_button(files,"Создать / доработать с ИИ",ai.ask)
+	_button(files,"AI-черновики",ai.recover)
+	_button(files,"Остановить ИИ",ai.stop)
+	_button(files,"Контекст для MCP",mcp.open)
+	_button(files,"Отозвать MCP",mcp.revoke)
+	consent.add_toggle(files)
 	var tools := HFlowContainer.new()
 	add_child(tools)
 	_button(tools,"Box",func(): edit([{"op":"add","type":"box"}]))
@@ -130,11 +149,15 @@ func _answer(answer: Dictionary) -> bool:
 func _new() -> void:
 	if _working: return
 	_working = true
-	var answer: Dictionary = await client.command("new",{"request_id":client.request_id(),"chat_id":"manual","name":"Новая модель"})
+	var answer: Dictionary = await client.command("new",{"request_id":client.request_id(),"chat_id":selected_chat(),"name":"Новая модель"})
 	_working = false
 	if _answer(answer):
 		_selection.clear()
 		await refresh()
+
+func selected_chat() -> String:
+	var selected: String = str(chat_source.call()) if chat_source.is_valid() else ""
+	return selected if not selected.is_empty() else "manual"
 
 func _connect_server() -> void:
 	if _working: return

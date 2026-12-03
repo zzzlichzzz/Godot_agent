@@ -31,6 +31,7 @@ import editor_context
 import runtime_debug
 import api_keys
 import anthropic_compat
+from python.substrate.llm.api.transport import select as api_transport
 import catalog
 import md_to_bbcode
 import openai_compat as oc
@@ -1109,8 +1110,7 @@ class ApiBackend(object):
         повторялся в каждом месте, откуда уходит запрос (первый вызов и
         дописывание обязаны идти одним и тем же путём)."""
         pid, model = self.provider_id, self.model
-        transport = (anthropic_compat
-                     if providers.transport_for(pid, model) == "anthropic" else oc)
+        transport = api_transport(providers.transport_for(pid,model),oc,anthropic_compat)
         return transport.stream_chat(
             base_url, key, model, messages,
             max_tokens=max_tokens, temperature=self._temperature,

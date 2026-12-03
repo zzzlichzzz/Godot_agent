@@ -101,8 +101,13 @@ def build_http_agent(project,state,session,refs=None):
     from python.runtime.bootstrap import build_agent,default_ports
     from python.substrate.assistant.interactive_gateway import InteractiveGateway
     from python.substrate.llm.api import chat_store
+    from python.substrate.editor.modeling_ai import ModelingAIAuthority
     ports=default_ports(project,'cli',state_dir=state/'rebuild_state')
     session.modeling_manual=ports.get('modeling_manual')
+    # HTTP panel composition is the only profile that exposes the provider draft gate.
+    # CLI/MCP default composition has no such port and therefore cannot invoke it.
+    ports['modeling_ai_authority']=ModelingAIAuthority()
+    session.modeling_ai_authority=ports['modeling_ai_authority']
     def selected():
         explicit,_=session.turn_context.get()
         chat_id=explicit or (refs.state.STATE.get('current_chat_id') if refs is not None else None)

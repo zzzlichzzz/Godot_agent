@@ -3,7 +3,9 @@ from python.kernel.tool_spec import ToolSpec
 
 ARGS = dict(type='object', additionalProperties=False, required=['action'], properties={
     'action':dict(type='string', enum=['list','new','state','read','meshes','batch','undo','redo','close','reopen',
-        'open','publish_prepare','publish_list','publish_preview','publish_confirm','publish_rollback']),
+        'open','publish_prepare','publish_list','publish_preview','publish_confirm','publish_rollback',
+        'draft_accept','draft_reject','draft_list','draft_state','draft_read','draft_meshes','ai_context','bind_chat',
+        'mcp_list','mcp_prepare','mcp_decision']),
     'identity':dict(type='object'), 'request_id':dict(type='string', maxLength=64),
     'expected_revision':dict(type='integer', minimum=0), 'name':dict(type='string', maxLength=256),
     'chat_id':dict(type='string', maxLength=64), 'operations':dict(type='array', minItems=1,maxItems=256,items=dict(type='object')),
@@ -11,6 +13,10 @@ ARGS = dict(type='object', additionalProperties=False, required=['action'], prop
     'discard':dict(type='boolean'), 'path':dict(type='string',maxLength=240),
     'plan_id':dict(type='string',maxLength=64), 'digest':dict(type='string',maxLength=64),
     'approved':dict(type='boolean'), 'side':dict(type='string',enum=['before','after']),
+    'draft_id':dict(type='string',maxLength=64),
+    'connection_id':dict(type='string',minLength=32,maxLength=32),
+    'ticket_id':dict(type='string',minLength=32,maxLength=32),
+    'fields':dict(type='array',minItems=1,maxItems=14,items=dict(type='string',maxLength=32)),
     'offset':dict(type='integer',minimum=0), 'limit':dict(type='integer',minimum=1,maximum=32768)})
 
 TOOLS = (ToolSpec(name='modeling_workspace',

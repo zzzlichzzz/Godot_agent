@@ -1,0 +1,5 @@
+[
+ {"id":"isolated-diagnostics","decision":"none","expect":{"result_state":"DRAFT","draft_parts":1,"working_parts":0,"working_revision":0,"direct":"unavailable","project_unchanged":true}},
+ {"id":"offer-auto-applies","decision":"offer","expect":{"result_state":"APPLIED","draft_parts":1,"working_parts":1,"working_revision":1,"direct":"unavailable","project_unchanged":true}},
+ {"id":"auto-applied-undo","decision":"undo","expect":{"result_state":"APPLIED","draft_parts":1,"working_parts":0,"working_revision":2,"direct":"unavailable","project_unchanged":true}}
+]

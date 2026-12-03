@@ -420,3 +420,57 @@ tests/py/security/test_http_control_envelope.py; synthetic keys, no provider tra
 одного ответа модели не создаёт пакетное разрешение: каждое действие получает
 отдельный тикет и отдельное решение. Разрешение на чтение не подтверждает
 предпросмотр записи.
+### SEC-MODEL4: isolated attempts and authority-scoped automatic completion
+
+`modeling_ai` is a dispatcher-registered, bounded write tool only for an
+explicitly approved process-local provider/MCP scope. Intermediate attempts are
+durable isolated drafts bound to project/chat/session/model and base revision.
+Only explicit `draft_offer` automatically applies a finished draft through the
+common internal workspace completion owner, as one Undo, under the shared lock.
+Scope/selection, identity, exact base, cancellation and expiry are checked before
+the effect. Exhaustion never promotes unfinished work. Completion is reserved
+durably before application; identical recovery uses the original session receipt
+and preserves subsequent manual edits and clean checkpoints without another Undo.
+The tool cannot confirm files, execute project code or mint manual authority.
+Context-transmission consent remains separate and discloses automatic completion.
+An explicit native “Без запросов в этом чате” choice may supply the usual exact
+context decisions without repeated dialogs. It is in-memory, bound to the current
+chat/working identity/port and pinned per-transport recipient; a changed binding
+or recipient stops it. A generation check rejects late prepare/approval results
+after the choice changes. It is never enabled by project/model/tool-result data.
+Coverage: `test_modeling_ai.py`, `test_modeling_turn.py`,
+`test_modeling_completion.py` in `tests/py/integration/` and the security suite.
+
+### SEC-MODEL5: MCP connection metadata is not context consent
+
+The MCP modeling resource discloses only server-generated connection metadata
+before a separate native `mcp_prepare`/`mcp_decision`. These workspace actions
+require manual authority. JSON, clientInfo, session metadata and a different
+connection cannot mint or inherit that authority. The native preview discloses
+the exact selected fields/IDs/revision, connection and external-client-controlled
+onward transmission; images remain disabled.
+
+The approved grant is bound to project/chat/model/session/source digest and one
+live connection, expires after 120 seconds without retry extension, and allows
+eight distinct draft commands with a terminal offer/reject slot reserved. Cached
+request bodies replay; changed-body reuse conflicts. Interrupted private effects
+retry through the same session idempotency owner, never a second executor.
+Stale geometry, expiry, revocation and disconnect prevent new draft effects.
+MCP context approval is not general manual authority or game-file confirmation.
+Per the user's 2026-12-04 policy, explicit completed `draft_offer` auto-applies
+through the same workspace owner as the panel loop, without a second model-edit
+dialog. Publication retains its own full preview, explicit confirmation and
+shared WAL/funnel. Cached receipts may replay after later manual changes; they
+do not authorize fresh edits or disclose newly changed context.
+While the user-selected current-chat no-prompts mode remains active, the native
+UI may prepare/decide a new bounded MCP cycle after expiry. This is a new ticket,
+not extension by reads/retries. Revocation, chat/model/port/recipient changes and
+closing the UI stop renewal. No recipient change silently inherits the choice;
+no images, general file authority or publication consent is added.
+
+Negative coverage: `tests/py/security/test_modeling_mcp_security.py`;
+integration/replay/budget coverage: `tests/py/integration/test_modeling_mcp.py`.
+Native choice/generation/recipient/chat/identity/port coverage:
+`tests/godot/modeling/context_consent.gd` via `test_modeling_native_workspace.py`.
+Actual external MCP no-dialog cycles and real-expiry renewal:
+`tests/py/live/test_modeling_mcp_native.py` (opt-in, installed EXE and real Godot).

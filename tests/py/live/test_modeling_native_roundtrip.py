@@ -18,6 +18,10 @@ ROOT=Path(__file__).resolve().parents[3]
     ('manual_roundtrip','MODELING_NATIVE_HTTP_ROUNDTRIP_OK'),
     ('publication_roundtrip','MODELING_NATIVE_PUBLICATION_OK')])
 def test_native_numeric_gizmo_history_recovery_through_installed_server(tmp_path,scenario,success_marker):
+    run_native_roundtrip(tmp_path,scenario,success_marker)
+
+
+def run_native_roundtrip(tmp_path,scenario,success_marker,*,provider_config=None):
     executable=os.environ.get('GODOT_AGENT_TEST_SERVER_EXE')
     godot=os.environ.get('GODOT_AGENT_GODOT_BIN')
     if not executable or not godot:
@@ -32,6 +36,11 @@ def test_native_numeric_gizmo_history_recovery_through_installed_server(tmp_path
     marker.write_bytes(b'UNTOUCHED\r\n')
     shutil.copyfile(ROOT/f'tests/godot/modeling/{scenario}.gd',project/'probe.gd')
     env=dict(os.environ,APPDATA=str(tmp_path/'roaming'),LOCALAPPDATA=str(tmp_path/'local'))
+    if provider_config:
+        private=state/'api_config'
+        private.mkdir(parents=True)
+        (private/'api_keys.json').write_text(json.dumps(provider_config),encoding='utf-8')
+        env['GODOT_AGENT_CONFIG_DIR']=str(private)
     imported=subprocess.run([godot,'--headless','--editor','--path',str(project),'--import'],
         capture_output=True,text=True,encoding='utf-8',errors='replace',env=env,timeout=120)
     assert imported.returncode==0,imported.stdout+imported.stderr
@@ -47,12 +56,30 @@ def test_native_numeric_gizmo_history_recovery_through_installed_server(tmp_path
             assert endpoint.exists(),'owned installed server did not start'
             port=json.loads(endpoint.read_text('utf-8'))['port']
             token=(state/'godot_agent_token.txt').read_text('utf-8').strip()
+            chat_id=''
+            if provider_config:
+                data=json.dumps(dict(kind='api',**provider_config['defaults'])).encode('utf-8')
+                req=Request(f'http://127.0.0.1:{port}/chats/new',data=data,
+                    headers={'X-Agent-Token':token,'Content-Type':'application/json'},method='POST')
+                with http.open(req,timeout=20) as response:
+                    created=json.load(response)
+                assert created.get('ok'), 'configured provider chat unavailable; no provider request made'
+                chat_id=created['current_id']
+                probe_request=Request(f'http://127.0.0.1:{port}/api/test',
+                    data=json.dumps(provider_config['defaults']).encode('utf-8'),
+                    headers={'X-Agent-Token':token,'Content-Type':'application/json'},method='POST')
+                with http.open(probe_request,timeout=60) as response:
+                    readiness=json.load(response)
+                (tmp_path/'provider-readiness.json').write_text(json.dumps(readiness),encoding='utf-8')
+                assert readiness.get('ok'),str(readiness.get('error','provider probe failed'))[:700]
             screenshot=tmp_path/'native-roundtrip.png'
             (project/'connection.json').write_text(json.dumps(dict(port=port,token=token,
+                chat_id=chat_id,evidence=str(tmp_path/'provider-evidence.json'),
                 screenshot=str(screenshot),viewport_screenshot=str(tmp_path/'model-only.png'))),encoding='utf-8')
             try:
                 probe=subprocess.run([godot,'--editor','--rendering-method','gl_compatibility','--path',str(project),'--script','probe.gd'],
-                    capture_output=True,text=True,encoding='utf-8',errors='replace',env=env,timeout=75)
+                    capture_output=True,text=True,encoding='utf-8',errors='replace',env=env,
+                    timeout=180 if provider_config else 75)
             except subprocess.TimeoutExpired as error:
                 output=(error.stdout or b'')+(error.stderr or b'')
                 if isinstance(output,bytes):

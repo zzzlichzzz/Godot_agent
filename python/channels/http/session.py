@@ -15,6 +15,8 @@ class HttpSession:
         self.report_ticket=None;self.report_destination=lambda _cid: None
         self.clock=None;self.timing_writer=None
         self.turns=TurnControl()
+        self.modeling_context_ticket=None
+        self.modeling_ai_authority=None
 
     def bind_turn_chat(self, chat_id):
         _, snapshot = self.turn_context.get()

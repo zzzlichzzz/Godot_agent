@@ -38,7 +38,19 @@ def test_packaged_core_sources_match_and_runtime_uses_own_project(tmp_path):
         'python/substrate/store/os_lease.py','python/runtime/bootstrap.py',
         'python/runtime/modeling_bindings.py','python/runtime/composition.py',
         'python/runtime/http_services.py','python/channels/http/routes_modeling.py',
-        'python/channels/http/app.py')]
+        'python/channels/http/app.py','python/channels/http/exe_bootstrap.py',
+        'python/channels/http/modeling_consent.py',
+        'python/channels/http/read_consent.py','python/channels/http/routes_chat.py',
+        'python/channels/http/session.py','python/substrate/editor/modeling_ai.py',
+        'python/substrate/store/modeling_drafts.py',
+        'python/substrate/assistant/modeling_recipient.py','python/substrate/llm/recipient.py',
+        'python/substrate/assistant/interactive_gateway.py','python/substrate/assistant/chat_gateway.py',
+        'python/modules/assistant/write/operations/modeling.py',
+        'python/modules/assistant/write/operations/common_tool_defs.py',
+        'python/modules/assistant/write/operations/tools_assistant_turn.py',
+        'python/modules/assistant/write/operations/turn.py',
+        'contract/capabilities/assistant_turn.json','contract/capabilities/modeling_ai.json',
+        'contract/capabilities/modeling_skill.json')]
     for source in sources:
         if 'tests' in source.parts:
             continue
@@ -80,6 +92,8 @@ def test_packaged_core_sources_match_and_runtime_uses_own_project(tmp_path):
             assert Path(call('/init', {})['project_root']).resolve() == project.resolve()
             tools = call('/tools/list')['tools']
             assert any(t['name']=='modeling_workspace' for t in tools)
+            assert any(t['name']=='modeling_ai' for t in tools)
+            assert call('/tools/call',dict(name='modeling_skill',args=dict(command='discover')))['ok']
             assert call('/tools/call',dict(name='modeling_workspace',args=dict(action='list')))['kind']=='unavailable'
             result = call('/tools/call', {'name':'read','args':{'path':'res://marker.txt'}})
             assert result['ok'] and 'MODELING-PACKAGED-SMOKE' in str(result['result'])

@@ -15,6 +15,11 @@ func _ready() -> void:
 	add_child(_http)
 
 func request(args: Dictionary) -> Dictionary:
+	return await post("/modeling/manual",args)
+
+func post(path: String,args: Dictionary,seconds: float = 30.0) -> Dictionary:
+	if path not in ["/modeling/manual","/modeling/context/prepare","/modeling/context/decision","/chat","/chat/stop"]:
+		return {"ok":false,"kind":"denied","message":"Недопустимый маршрут modeling UI."}
 	if busy:
 		return {"ok": false, "kind": "unavailable", "message": "Дождитесь текущей операции."}
 	busy = true
@@ -22,7 +27,8 @@ func request(args: Dictionary) -> Dictionary:
 	var project := ProjectSettings.globalize_path("res://").simplify_path().trim_suffix("/")
 	var headers := AgentServer.json_headers()
 	headers.append("X-Modeling-Project: " + project.sha256_text())
-	var error := _http.request(AgentServer.local_url("/modeling/manual",local_port), headers,
+	_http.timeout = clampf(seconds,1.0,125.0)
+	var error := _http.request(AgentServer.local_url(path,local_port), headers,
 		HTTPClient.METHOD_POST, JSON.stringify(args))
 	var answer: Dictionary = {}
 	if error == OK:
@@ -40,13 +46,13 @@ func request(args: Dictionary) -> Dictionary:
 func command(action: String, extra: Dictionary = {}) -> Dictionary:
 	var args := extra.duplicate(true)
 	args["action"] = action
-	if action not in ["new", "list", "open"]:
+	if action not in ["new", "list", "open", "mcp_list"]:
 		args["identity"] = identity.duplicate(true)
-	if action in ["batch", "undo", "redo", "close", "reopen", "publish_prepare", "publish_confirm", "publish_rollback"]:
+	if action in ["batch", "undo", "redo", "close", "reopen", "publish_prepare", "publish_confirm", "publish_rollback","bind_chat","mcp_prepare"]:
 		args["expected_revision"] = revision
 		args["request_id"] = request_id()
 	var answer := await request(args)
-	if answer.get("ok", false) and action in ["new", "batch", "undo", "redo", "close", "reopen", "open", "publish_confirm", "publish_rollback"]:
+	if answer.get("ok", false) and action in ["new", "batch", "undo", "redo", "close", "reopen", "open", "publish_confirm", "publish_rollback","bind_chat"]:
 		var result: Dictionary = answer["result"]
 		identity = result["identity"]
 		revision = int(result["summary"]["revision"])

@@ -29,7 +29,18 @@
           "publish_list",
           "publish_preview",
           "publish_confirm",
-          "publish_rollback"
+          "publish_rollback",
+          "draft_accept",
+          "draft_reject",
+          "draft_list",
+          "draft_state",
+          "draft_read",
+          "draft_meshes",
+          "ai_context",
+          "bind_chat",
+          "mcp_list",
+          "mcp_prepare",
+          "mcp_decision"
         ]
       },
       "identity": {
@@ -94,6 +105,29 @@
           "before",
           "after"
         ]
+      },
+      "draft_id": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "connection_id": {
+        "type": "string",
+        "minLength": 32,
+        "maxLength": 32
+      },
+      "ticket_id": {
+        "type": "string",
+        "minLength": 32,
+        "maxLength": 32
+      },
+      "fields": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 14,
+        "items": {
+          "type": "string",
+          "maxLength": 32
+        }
       },
       "offset": {
         "type": "integer",

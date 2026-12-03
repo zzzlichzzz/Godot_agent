@@ -154,6 +154,7 @@ class Draft(Session):
         self.draft_id = ident(draft_id)
         self.owner_identity = dict(self.identity)
         self.identity = dict(self.identity, draft_id=self.draft_id)
+        self._base_document = deepcopy(document)
         self.base_digest = digest(document)
 
     def reject(self, identity):

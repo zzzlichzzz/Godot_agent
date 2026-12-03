@@ -29,10 +29,12 @@ func _draw() -> void:
 	_ends.clear()
 	if not enabled or not is_instance_valid(camera) or camera.is_position_behind(pivot):
 		return
-	_origin = camera.unproject_position(pivot)
+	var render_size: Vector2 = camera.get_viewport().get_visible_rect().size
+	var display_scale: Vector2 = size / render_size.max(Vector2.ONE)
+	_origin = camera.unproject_position(pivot) * display_scale
 	_world_length = maxf(.05, camera.global_position.distance_to(pivot) * .18)
 	for axis in range(3):
-		var end := camera.unproject_position(pivot + AXES[axis] * _world_length)
+		var end := camera.unproject_position(pivot + AXES[axis] * _world_length) * display_scale
 		_ends.append(end)
 		draw_line(_origin, end, COLORS[axis], 3.0, true)
 		draw_circle(end, 7, COLORS[axis])

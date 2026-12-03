@@ -49,7 +49,7 @@ class ChatGateway:
     def _new_title(self, store, prompt):
         return store.title_from_prompt(prompt)
 
-    def send(self, prompt, *, system_text=None, provider=None, model=None, max_chars=200000):
+    def send(self, prompt, *, system_text=None, provider=None, model=None, max_chars=200000, cancel_cb=None):
         if not self.project_root.is_dir():
             raise AppError('not_found', 'корень проекта не найден')
         self._guard_storage()
@@ -84,7 +84,7 @@ class ChatGateway:
                     backend = ApiBackend(self._record, str(self.storage_base), system_text_provider=lambda: fixed)
                     from python.substrate.llm.parsers.response_safety import api_reply, guarded_parser
                     with guarded_parser(parser_base):
-                        reply = backend.send(prompt)
+                        reply = backend.send(prompt, cancel_cb=cancel_cb) if cancel_cb is not None else backend.send(prompt)
                         value = api_reply(parser_base, reply, max_chars)
                     return self._redact(value, api_keys.redact)
             finally:

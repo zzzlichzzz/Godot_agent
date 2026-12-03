@@ -71,7 +71,10 @@ class ModelingStore:
                            hint='Не перезаписывайте recovery; сохраните диагностическую копию.') from None
 
     def load(self, session_id):
-        path, intent = self._path(session_id), self._path(session_id, '.intent')
+        return self._load(self._path(session_id))
+
+    def _load(self, path):
+        intent = path[:-5]+'.intent'
         if os.path.exists(intent):
             # The durable record authorizes only a previously validated private
             # workspace transition. It cannot contain or apply a game-file plan.
@@ -93,13 +96,16 @@ class ModelingStore:
         return hashlib.sha256(encode(value)).hexdigest() if value is not None else None
 
     def save(self, session_id, before_digest, checkpoint):
-        path, intent = self._path(session_id), self._path(session_id, '.intent')
-        current = self.load(session_id)
+        self._save(self._path(session_id), before_digest, checkpoint)
+
+    def _save(self, path, before_digest, checkpoint):
+        intent = path[:-5]+'.intent'
+        current = self._load(path)
         if self.digest(current)!=before_digest:
             raise AppError('conflict', 'Состояние изменено другим клиентом.')
         raw = encode(checkpoint)
-        files = [os.path.join(self.root,n) for n in os.listdir(self.root)] if os.path.isdir(self.root) else []
-        total = sum(os.path.getsize(p) for p in files if p.endswith(('.json','.intent')) and os.path.isfile(p))
+        files = [os.path.join(directory,n) for directory,_,names in os.walk(self.root) for n in names]
+        total = sum(os.path.getsize(p) for p in files if p.endswith(('.json','.intent','.tmp')) and os.path.isfile(p))
         # Reserve the intent and the next checkpoint before either is allocated.
         if total+2*len(raw)+2048>MAX_TOTAL:
             raise AppError('unavailable', 'Исчерпан лимит recovery 256 MiB; закройте сохранённые сессии.')
@@ -110,7 +116,7 @@ class ModelingStore:
 
     def _atomic(self, path, payload):
         raw = encode(dict(sha256=self.digest(payload), payload=payload))
-        os.makedirs(self.root, exist_ok=True)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         staged = path+'.tmp'
         try:
             with open(staged, 'wb') as handle:

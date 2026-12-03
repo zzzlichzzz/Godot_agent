@@ -521,6 +521,8 @@ def base_url_for(provider_id, rec=None):
 def models_url(provider_id):
     """Адрес списка моделей или "" — если у провайдера его нет."""
     base = base_url_for(provider_id)
+    if base.endswith('/responses'):
+        base=base[:-len('/responses')]
     path = str((get_provider(provider_id) or {}).get("models_path") or "")
     if not base or not path:
         return ""
@@ -574,6 +576,8 @@ def transport_for(provider_id, model=""):
     нас уже есть и работают, но живьём с этими сервисами никто не проверял — они
     и помечены «не проверено».
     """
+    if base_url_for(provider_id).endswith('/responses'):
+        return 'responses'
     p = get_provider(provider_id) or {}
     kind = p.get("transport")
     if kind == "agentrouter":

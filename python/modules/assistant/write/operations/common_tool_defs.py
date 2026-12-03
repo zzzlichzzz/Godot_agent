@@ -23,9 +23,14 @@ APPLY_RESULT={'type':'object','properties':{'state':{'type':'string','enum':['RE
     'plan_id':ID,'entry_id':{'type':'string'},'result':{'type':'object','additionalProperties':True}},
     'required':['state','plan_id','entry_id','result'],'additionalProperties':False}
 
-TURN_RESULT={'type':'object','properties':{'state':{'type':'string','enum':['final','pending_confirmation','pending_read']},
-    'text':{'type':'string'},'action':{'type':['object','null'],'additionalProperties':True},
-     'plan':dict(PLAN_RESULT,type=['object','null']),'turns_used':{'type':'integer','minimum':1,'maximum':8}},
+MODELING_CONTEXT={'type':'object','additionalProperties':False,'required':['ticket_id'],
+    'properties':{'ticket_id':{'type':'string','pattern':'^[A-Za-z0-9_-]{16,64}$'}}}
+
+TURN_RESULT={'type':'object','properties':{'state':{'type':'string','enum':['final','pending_confirmation',
+    'pending_read','modeling_applied','modeling_draft']}, 'text':{'type':'string'},
+    'action':{'type':['object','null'],'additionalProperties':True},
+     'plan':dict(PLAN_RESULT,type=['object','null']), 'proposal':{'type':['object','null'],
+         'additionalProperties':True}, 'turns_used':{'type':'integer','minimum':1,'maximum':8}},
     'required':['state','text','action','plan','turns_used'],'additionalProperties':False}
 
 ERRORS=('invalid_input','not_found','denied','stale_plan','conflict','unavailable','internal')

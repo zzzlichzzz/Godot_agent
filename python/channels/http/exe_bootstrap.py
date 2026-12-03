@@ -41,6 +41,11 @@ def main(argv=None):
             if sys.platform!='linux' or len(args)!=2: return 2
             from python.runtime.chrome_paths import install_browser_packages
             return install_browser_packages(args[1])
+        # Diagnostic text may contain provider-localized errors. Preserve the
+        # console encoding but never let an unencodable glyph abort a request.
+        for stream in (sys.stdout,sys.stderr):
+            if callable(getattr(stream,'reconfigure',None)):
+                stream.reconfigure(errors='backslashreplace')
         project,state,port=_configuration(args)
         ensure_token(project,state)
         configure_chrome_env()

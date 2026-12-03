@@ -181,9 +181,16 @@ func _build_modeling() -> void:
 		push_error("[Godot Agent] Modeling workspace unavailable")
 		return
 	_modeling = script.new()
+	_modeling.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_modeling.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_modeling.chat_source = Callable(self,"_modeling_chat")
 	EditorInterface.get_editor_main_screen().add_child(_modeling)
 	_modeling.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_modeling.hide()
+
+func _modeling_chat() -> String:
+	var value = _dock.get("_current_chat_id") if is_instance_valid(_dock) else null
+	return value if value is String else ""
 
 func _build_dock() -> void:
 	if _dock != null:

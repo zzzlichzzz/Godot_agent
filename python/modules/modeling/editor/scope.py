@@ -1,0 +1,53 @@
+"""Explicit provider context and selection preservation, independent of transport."""
+from copy import deepcopy
+from .domain.document import ELEMENT_KEYS, fail, ident, validate
+from .domain.query import descendants, read
+from .session import digest
+
+
+def context(document, ids, fields):
+    doc = validate(document)
+    if not isinstance(ids, list) or len(ids)>100:
+        fail('Select at most 100 context IDs.')
+    ids = [ident(value) for value in ids]
+    if (not isinstance(fields, list) or not 1<=len(fields)<=len(ELEMENT_KEYS)
+            or any(not isinstance(f,str) or f not in ELEMENT_KEYS for f in fields) or len(set(fields))!=len(fields)):
+        fail('Select explicit supported context fields.')
+    read(doc, 'elements', ids=ids, fields=['id'])
+    selected = sorted(descendants(doc, ids))
+    if len(selected)>100:
+        fail('Selected subtree exceeds 100 context IDs; select a smaller scope.')
+    rows = read(doc, 'elements', ids=selected, fields=sorted(fields))['items']
+    material_ids = sorted({e['material'] for e in doc['elements'] if e['id'] in selected and e['material']})
+    materials = read(doc, 'materials', ids=material_ids)['items'] if 'material' in fields else []
+    return dict(revision=doc['revision'], source_digest=digest(doc), ids=selected,
+                fields=sorted(fields), summary=read(doc), elements=rows, materials=materials,
+                additions=True, images=False)
+
+
+def check_scope(base, candidate, ids):
+    base, candidate = validate(base), validate(candidate)
+    selected = {ident(value) for value in ids}
+    old = {e['id']:e for e in base['elements']}
+    new = {e['id']:e for e in candidate['elements']}
+    if not selected <= old.keys():
+        fail('Unknown scope ID.', 'denied')
+    for key in ('schema_version','model_id','units'):
+        if base[key]!=candidate[key]:
+            fail('Proposal changed immutable scope metadata.', 'denied')
+    if selected!=old.keys() and base['name']!=candidate['name']:
+        fail('Model name lies outside the selected scope.', 'denied')
+    for id, row in old.items():
+        if id not in selected and new.get(id)!=row:
+            fail('Proposal changed an element outside the approved scope.', 'denied')
+    added = new.keys()-old.keys()
+    for id in added:
+        parent = new[id]['parent']
+        if parent is not None and parent not in selected and parent not in added:
+            fail('New element parent lies outside the approved scope.', 'denied')
+    protected = {e['material'] for e in old.values() if e['id'] not in selected and e['material']}
+    previous_materials = {m['id']:m for m in base['materials']}
+    current_materials = {m['id']:m for m in candidate['materials']}
+    if any(current_materials.get(id)!=previous_materials[id] for id in protected):
+        fail('Shared material lies outside the approved scope.', 'denied')
+    return deepcopy(candidate)

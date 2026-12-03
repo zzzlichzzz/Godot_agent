@@ -6,6 +6,7 @@
 
 import json
 import math
+from python.kernel.errors import AppError
 
 PROTOCOL_VERSION = "2024-11-05"
 PARSE_ERROR = -32700
@@ -24,10 +25,11 @@ GUIDE = (
 
 
 class McpServer:
-    def __init__(self, agent, name="godot-agent", version="0.1.0"):
+    def __init__(self, agent, name="godot-agent", version="0.1.0",modeling=None):
         self._agent = agent
         self._name = name
         self._version = version
+        self._modeling=modeling
 
     def handle(self, request):
         """JSON-RPC запрос → ответ; уведомления дают None (ответа нет)."""
@@ -49,12 +51,24 @@ class McpServer:
         if method == "ping":
             return answer(request_id, {})
         if method == "initialize":
+            if self._modeling:self._modeling.start(request.get('params',{}).get('clientInfo',{}))
             return answer(request_id, {
                 "protocolVersion": PROTOCOL_VERSION,
-                "capabilities": {"tools": {}},
+                "capabilities": dict(tools={},**({'resources':{}} if self._modeling else {})),
                 "serverInfo": {"name": self._name, "version": self._version},
                 "instructions": GUIDE,
             })
+        if method=='resources/list' and self._modeling:
+            return answer(request_id,dict(resources=[dict(uri='godot-agent://modeling/connection',
+                name='Modeling MCP connection',mimeType='application/json',
+                description='Connection ID; exact project context only after separate native approval.')]))
+        if method=='resources/read' and self._modeling:
+            if request.get('params',{}).get('uri')!='godot-agent://modeling/connection':
+                return error(request_id,INVALID_PARAMS,'Unknown resource')
+            try:value=self._modeling.resource()
+            except AppError as exc:value=dict(available=False,error=exc.payload())
+            return answer(request_id,dict(contents=[dict(uri='godot-agent://modeling/connection',
+                mimeType='application/json',text=json.dumps(value,ensure_ascii=True))]))
         if method == "tools/list":
             return answer(request_id, {"tools": self._agent.tools()})
         if method == "tools/call":
@@ -67,7 +81,11 @@ class McpServer:
         arguments = params.get('arguments', {})
         if not isinstance(arguments, dict):
             return error(request_id, INVALID_PARAMS, "arguments должен быть объектом")
-        answer_payload = self._agent.call(params["name"], arguments)
+        try:
+            if params['name']=='modeling_ai' and self._modeling:
+                with self._modeling.scope():answer_payload=self._agent.call(params['name'],arguments)
+            else:answer_payload = self._agent.call(params["name"], arguments)
+        except AppError as exc:answer_payload=dict(ok=False,**exc.payload())
         return answer(request_id, {
             "content": [{"type": "text",
                          "text": json.dumps(answer_payload, ensure_ascii=False)}],

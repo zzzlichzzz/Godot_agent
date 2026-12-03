@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import sys
 import threading
+from contextvars import ContextVar
 from python.kernel.errors import AppError
 from python.substrate.assistant.chat_gateway import ChatGateway
 from python.substrate.assistant.native_bindings import NativeBindings
@@ -26,6 +27,13 @@ class InteractiveGateway(ChatGateway):
         self._selection=selection;self._progress=progress;self.approved_read=approved_read;self._cancel=threading.Event()
         self._owned_browser=None;self._browser_context={};self._browser_started=False;self._implicit_id=None
         self._mirror_held=set();self._bind_chat=bind_chat;self.read_batch=None
+        self._modeling_cancel=ContextVar('modeling_provider_cancel',default=None)
+
+    def send_modeling(self,text,*,system_text,check_cancelled):
+        """Use the existing provider/parser, adding only turn-local cancellation."""
+        token=self._modeling_cancel.set(check_cancelled)
+        try:return self.send(text,system_text=system_text)
+        finally:self._modeling_cancel.reset(token)
 
     def _new_title(self, store, prompt):
         # The panel store names the chat from the first redacted, visible user message.
@@ -43,8 +51,9 @@ class InteractiveGateway(ChatGateway):
             rec=self._record
             browser=(rec is not None and rec.get('kind')!='api') or os.environ.get('GODOT_AGENT_CHAT_MODE')=='browser'
             if not browser:
+                options=dict(cancel_cb=self._cancelled) if self._modeling_cancel.get() is not None else {}
                 reply=super().send(text,system_text=system_text,provider=provider or (self._record or {}).get('provider'),
-                                   model=model or (self._record or {}).get('model'),max_chars=max_chars)
+                                    model=model or (self._record or {}).get('model'),max_chars=max_chars,**options)
                 if self._record and self._record.get('kind')!='api':
                     updated=chat_store.update_chat(str(self.storage_base),self._record['id'],kind='api')
                     self._record=updated or dict(self._record,kind='api')
@@ -140,6 +149,16 @@ class InteractiveGateway(ChatGateway):
 
     def current_chat_id(self):
         return (self._record or {}).get('id') or self._implicit_id
+
+    def selected_chat_id(self):
+        """Current native selection, without initiating a provider request."""
+        selected=self._selection() if self._selection else self._record
+        return (selected or {}).get('id')
+
+    def modeling_recipient(self,chat_id):
+        from .modeling_recipient import describe
+        selected=self._selection() if self._selection else self._record
+        return describe(selected,chat_id)
 
     def queue_reads(self,actions,errors=()):
         # The model proposed one series. Every action still needs its own ticket.
@@ -271,7 +290,9 @@ class InteractiveGateway(ChatGateway):
             parser_base._strip_done_marker=strip;parser_base._save_corpus_sample=sample
             api_keys.redact(log.getvalue());log.close()
 
-    def _cancelled(self):return self._cancel.is_set() or getattr(self,'turn_cancelled',lambda:False)()
+    def _cancelled(self):
+        modeling=self._modeling_cancel.get()
+        return self._cancel.is_set() or getattr(self,'turn_cancelled',lambda:False)() or bool(modeling and modeling())
 
     def _check_cancelled(self):
         if self._cancelled():raise AppError('unavailable','Ожидание остановлено.')

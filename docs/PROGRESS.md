@@ -4,6 +4,82 @@
 
 **Ближайший ручной шаг:** на временной копии проекта, не в рабочей игре, пройти [пять сценариев в панели](d137-retest.md). Для расхождения записать номер сценария, время, ожидаемый и фактический результат. Автоматические прогоны не заменяют проверку настоящего сайта модели.
 
+## Моделирование: этап 4, ИИ/MCP без повторных запросов — 4 декабря 2026
+
+В `development` добавлены progressive modeling skill, ограниченный panel-loop,
+durable изолированные drafts и настоящий внешний MCP через общий dispatcher.
+Завершённый явный `draft_offer` применяется общим workspace-owner одним Undo;
+исчерпание раундов не превращает незаконченную попытку в изменение модели.
+Повтор после сбоя между working/draft commit возвращает прежнюю квитанцию,
+не добавляет Undo и не затирает последующую ручную правку/clean checkpoint.
+Устаревший/чужой/закрытый scope, отмена и изменённое тело retry дают отказ.
+
+Повторное замечание пользователя воспроизведено: после удаления acceptance-диалога
+оставался context-диалог каждого цикла. Добавлен явный native-переключатель
+**«Без запросов в этом чате»**: разрешение только в памяти текущих чата, модели,
+порта и закреплённого получателя. По нему UI выдаёт обычные точные context tickets
+без повторных диалогов; MCP после срока получает новый ограниченный цикл.
+Чтение/retry не продлевает прежние 120 секунд/8 команд. Смена привязки/получателя,
+выключение или закрытие прекращают режим и отменяют AI/отзывают MCP; поздний
+prepare не включает его заново. Изображения, произвольные команды и файловая
+публикация не разрешаются. Save/export и rollback сохраняют отдельную воронку.
+OpenCode permissions глобально не расширялись; это исправление native UX.
+
+Регрессии completion сначала выявили повторный dirty-write из-за list/tuple
+нормализации checkpoint; сравнение теперь через стабильный store digest.
+После исправлений quick по пяти владельцам — **39 selected passed**, все
+module/unit/corpus/guards PASS, без skips, `native_complete=false`:
+`modeling-stage4-autoapply-20261204/quick-corrected.json` во внешнем test-root.
+Новый native-тест дополнительно проверяет смену chat/port/session/recipient,
+поколение выбора и отсутствие наследования автосогласия.
+
+Расширенный прогон дал **67 selected passed**, но весь профиль остался FAIL:
+AI corpus завершился `WinError 145` при удалении своего временного каталога.
+Runner переведён на существующий строгий `CorpusDirectory`: только ограниченный
+retry временных Windows delete-pending ошибок, без ignore-errors и без изменения
+эталонов. Новая регрессия RED→GREEN вводит 145 на каждой первой очистке и требует
+реального удаления всех трёх каталогов; полный cleanup-набор — **7 passed**.
+Предыдущий расширенный прогон также имел единичный PermissionError у private
+`.intent.tmp` и source-stability FAIL из-за параллельного изменения документации;
+8 отдельных повторов всех 7 MCP-тестов прошли. Это не доказывает устранения
+исходного transient IO-отказа; его не переименовываем в PASS.
+
+**Итоговый расширенный quick: PASS, 74 selected passed**, без skips/errors,
+все module/unit/corpus/guards PASS, source-stability без нарушения,
+`native_complete=false`. Отчёт:
+`modeling-stage4-autoapply-20261204/quick-unattended-verified.json` во внешнем
+test-root. Включены Responses/unicode/cleanup-регрессии и проверки установленного
+EXE: packaged-core, native main-screen/workspace/roundtrip, export и crash/recovery.
+
+Windows-кандидат собран в `modeling-stage4-autoapply-build-20261204`; packaged-core
+на кандидате PASS. Установлен с backup/fsynced intent/receipt в
+`modeling-stage4-autoapply-20261204/installation`. SHA256 candidate и установленного
+`python/dist/godot_agent_server.exe`:
+`ef80d16457501274c7b5c74caa1b1f3f0715b1f8d0b9f0010f5f5fab5adf403c`.
+Последующие UI-изменения не входят в add-data этого EXE; серверные исходники
+после сборки не менялись. Нативные проверки используют текущие editor-файлы.
+
+**Настоящий внешний MCP + установленный EXE + Godot 4.6.3: PASS (1 тест)**,
+внешний `modeling-mcp-unattended-r2-20261204`. Проверены 8 независимых деталей,
+XYZ 1.2/0.8/0.8 м ±1 мм, minY=0, автоматическое применение без context/acceptance
+диалогов, один Undo, selected-only обручи и точная сохранность ручного transform
+крышки, отдельно подтверждённые source+scene, Godot load/instantiate, затем
+реальное истечение срока и новый автоматический ticket без clock/authority double.
+`native-evidence.json`: `DONE`, `no_context_dialogs`, `automatic_renewal`,
+`automatic_apply`, `one_step_undo`, `manual_lid_preserved`, `scene_loaded` true;
+`images_sent` false. PNG рабочей вкладки просмотрен, переключатель доступен.
+Ранний unattended-r1 остался FAIL: optional MCP был unavailable до целевого
+reconnect, rendezvous не уложился в срок. Точная причина начального startup-отказа
+не установлена; успешный r2 не переименовывает его в PASS и не закрывает cold-start долг.
+
+**Встроенный настоящий panel/provider-loop и вся M01–M17 не приняты.** Xingchi
+ранее вернул HTTP 403 стороннему клиенту; подмена клиента/заголовков не добавлялась.
+MCP evidence не выдаётся за встроенную API-приёмку. Следующий шаг: прогнать
+обновлённый `provider_roundtrip.gd` с разрешённым пользователем настоящим
+провайдером и пройти оставшиеся M01–M17/отказы по `modeling-editor-task.md`.
+Linux/full/оба нативных gate/release и независимый аудит этой серией не заявляются;
+`main`, релизная линия, чужие сервисы и артефакты не затрагивались.
+
 ## Моделирование: этап 3, проверка публикации — 3 декабря 2026
 
 На базе `8d764f9` добавлены детерминированный export DTO из общего geometry-owner,

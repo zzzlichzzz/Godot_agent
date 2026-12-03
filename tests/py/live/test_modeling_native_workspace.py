@@ -23,6 +23,9 @@ func check_workspace():
     assert(screen.viewport.view.own_world_3d)
     assert(screen.viewport.camera.current)
     assert(screen.viewport.gizmo != null)
+    assert(is_instance_valid(screen.ai.client))
+    await load("res://context_consent.gd").check(screen)
+    assert(load("res://addons/godot_agent/editor/native/modeling/proposal.gd").can_instantiate())
     var data=JSON.parse_string(FileAccess.get_file_as_string("res://mesh.json"))
     screen.viewport.add_meshes(data.items,{"default":{"color":[.5,.3,.1,1]}},{})
     assert(screen.viewport.parts.get_child_count()==1)
@@ -51,6 +54,7 @@ def test_native_workspace_scripts_and_isolated_scene(tmp_path):
     shutil.copytree(ROOT/'editor',destination/'editor',ignore=shutil.ignore_patterns('*.uid','__pycache__'))
     (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Modeling isolated UI test"\n',encoding='utf-8')
     (project/'probe.gd').write_text(PROBE,encoding='utf-8')
+    shutil.copyfile(ROOT/'tests/godot/modeling/context_consent.gd',project/'context_consent.gd')
     (project/'mesh.json').write_text(json.dumps(dict(items=core.meshes(doc,['body'])['meshes'],
         element=doc['elements'][0],material=doc['materials'][0])),encoding='utf-8')
     env=dict(os.environ,APPDATA=str(tmp_path/'profile'),LOCALAPPDATA=str(tmp_path/'local-profile'))

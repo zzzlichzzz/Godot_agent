@@ -18,6 +18,8 @@ var _projection := "Перспектива"
 
 func _ready() -> void:
 	stretch = true
+	_limit_resolution()
+	resized.connect(_limit_resolution)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	custom_minimum_size = Vector2(240,240)
@@ -51,6 +53,10 @@ func _ready() -> void:
 	gizmo.cancelled.connect(cancel_preview)
 	gizmo.committed.connect(func(kind, axis, amount): transformed.emit(kind,axis,amount))
 	_update_camera()
+
+func _limit_resolution() -> void:
+	# Only an isolated <=1024px viewport is rendered, including large/HiDPI UI.
+	stretch_shrink = maxi(1,ceili(maxf(size.x,size.y)/1024.0))
 
 func clear() -> void:
 	gizmo.cancel()
@@ -167,9 +173,12 @@ func _gui_input(event: InputEvent) -> void:
 			distance = clampf(distance * (.85 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.18),.05,1000000)
 			_update_camera()
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			var origin := camera.project_ray_origin(event.position)
-			var end := origin + camera.project_ray_normal(event.position) * camera.far
-			var hit := view.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,end))
+			var world := view.find_world_3d()
+			if world == null: return
+			var point: Vector2 = event.position * Vector2(view.size) / size.max(Vector2.ONE)
+			var origin := camera.project_ray_origin(point)
+			var end := origin + camera.project_ray_normal(point) * camera.far
+			var hit := world.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,end))
 			if not hit.is_empty(): selected.emit(str(hit["collider"].get_meta("modeling_id","")))
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
 		if event.shift_pressed:

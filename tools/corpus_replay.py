@@ -118,6 +118,12 @@ def corpus_routes(compare):
             prepare_checkout_fixtures(ROOT)
             manifest = Path(folder) / 'manifest.json'
             declared = json.loads(manifest.read_text(encoding='utf-8')) if manifest.is_file() else None
+            if isinstance(declared,dict) and declared.get('module') in ('modeling.skill','modeling.ai'):
+                selector='modeling_skill' if declared['module']=='modeling.skill' else 'modeling_ai'
+                if only and selector not in only:
+                    return 0,0,[]
+                from tools.modeling_ai_replay import replay
+                return replay(folder,compare)
             if isinstance(declared,dict) and declared.get('module')=='publication.files':
                 if only and 'files' not in only:
                     return 0,0,[]

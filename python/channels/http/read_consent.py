@@ -9,14 +9,18 @@ from .http_contract import invalid
 
 
 def register_turns(bp, session, invoke, preview_diffs):
-    def run(text, chat, snap, limit, step=1, approved=None):
+    def run(text, chat, snap, limit, step=1, approved=None, modeling=None):
         key=request.get_json().get('turn_id')
         token=session.turns.begin(key)
         turn=session.turn_context.set((chat,snap))
         consent=session.approved_read.set(approved)
         outcome='error';session.start_turn(approved is not None)
         try:
-            result=None if session.turns.cancelled() else invoke('assistant_turn',dict(text=text,max_turns=limit))
+            turn_args=dict(text=text,max_turns=limit)
+            if modeling is not None:turn_args['modeling']=modeling
+            from .modeling_consent import approved_turn
+            with approved_turn(session,modeling,chat):
+                result=None if session.turns.cancelled() else invoke('assistant_turn',turn_args)
             if isinstance(result,dict):outcome=result['state']
             owner,_=session.turn_context.get()
         finally:
@@ -63,7 +67,8 @@ def register_turns(bp, session, invoke, preview_diffs):
         limit=body.get('max_turns',8)
         if type(limit) is not int or not 1<=limit<=8:return invalid('max_turns: ожидается целое число от 1 до 8.')
         with session.lock:
-            if session.pending is not None:return jsonify(error='Resolve the pending preview first',kind='conflict'),409
+            if session.pending is not None:
+                return jsonify(error='Resolve the pending preview first',kind='conflict'),409
             cid=body.get('chat_id')
             if cid is not None and not isinstance(cid,str):return jsonify(error='Invalid chat_id',kind='invalid_input'),400
             from python.runtime.http_services import normalize_editor_snapshot
@@ -72,7 +77,9 @@ def register_turns(bp, session, invoke, preview_diffs):
             session.ticket=session.report_ticket=None
             gateway=getattr(session,'gateway',None)
             if gateway is not None:gateway.clear_read_batch()
-            return run(text,(cid or '').strip() or None,{'scene':snap.get('scene',{})},limit)
+            modeling=body.get('modeling')
+            return run(text,(cid or '').strip() or None,{'scene':snap.get('scene',{})},limit,
+                       modeling=modeling)
 
     @bp.post('/chat/read/decision')
     def read_decision():

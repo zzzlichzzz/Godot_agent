@@ -23,13 +23,13 @@ def finite_json(raw):
         elif isinstance(value,list):pending.extend((item,depth+1) for item in value)
     return body
 
-def serve_stdio(agent,input_stream=None,output_stream=None):
+def serve_stdio(agent,input_stream=None,output_stream=None,modeling=None):
     source=input_stream or sys.stdin.buffer;target=output_stream or sys.stdout
     with redirect_stdout(sys.stderr):
-        _serve(agent,source,target)
+        _serve(agent,source,target,modeling)
 
-def _serve(agent,source,target):
-    server=McpServer(agent)
+def _serve(agent,source,target,modeling=None):
+    server=McpServer(agent,modeling=modeling)
     while True:
         raw=source.readline(MAX_LINE+1)
         if not raw:break
@@ -47,6 +47,7 @@ def _serve(agent,source,target):
 def main(argv=None):
     import argparse
     from python.runtime.bootstrap import build_agent,default_ports
+    from python.runtime.mcp_services import modeling_bridge
     parser=argparse.ArgumentParser(description='Godot Agent MCP over local stdio')
     parser.add_argument('--project',required=True);parser.add_argument('--state',required=True)
     args=parser.parse_args(argv)
@@ -56,10 +57,14 @@ def main(argv=None):
         root=Path(args.project).resolve();state=Path(args.state).resolve();source=Path(__file__).parents[3].resolve()
         if any(state==owner or owner in state.parents for owner in (root,source)):raise ValueError('External profile required')
         with redirect_stdout(sys.stderr):
-            agent=build_agent(str(root),ports=default_ports(str(root),state_dir=str(state),profile='cli'))
+            ports=default_ports(str(root),state_dir=str(state),profile='cli')
+            agent=build_agent(str(root),ports=ports)
+            modeling=modeling_bridge(agent,ports)
     except (OSError,ValueError):parser.exit(2,'MCP startup refused: invalid project or external profile\n')
-    try:serve_stdio(agent)
+    try:serve_stdio(agent,modeling=modeling)
     except BrokenPipeError:return 0
+    finally:
+        if modeling:modeling.close()
     return 0
 
 if __name__=='__main__':raise SystemExit(main())

@@ -67,6 +67,9 @@ def call(args,ctx):
     except AppError as error:
         if error.kind!='unavailable':raise
         gateway=ctx.port('chat_gateway')
+    if args.get('modeling') is not None:
+        from .modeling import run
+        return run(args,ctx,gateway)
     text=args['text'];parts=[];repair=Correction(args.get('max_turns',8))
     consent=getattr(gateway,'approved_read',None)
     prompt=system_prompt(ctx,preview=True,on_demand=consent is not None)

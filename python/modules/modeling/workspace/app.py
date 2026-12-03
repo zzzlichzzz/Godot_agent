@@ -1,7 +1,9 @@
 """Manual tool: one authority check, lock and shared core for every client."""
 from python.kernel.errors import AppError
-from .commands import execute, state
+from .commands import execute
 from .publication import publication
+from .proposals import context, decision, bind_chat, inspect
+from .external import execute as external
 
 
 def call(tool, args, ctx):
@@ -10,6 +12,15 @@ def call(tool, args, ctx):
     ctx.port('modeling_manual').require()
     core, store = ctx.port('modeling_core'), ctx.port('modeling_store')
     with store.locked():
+        if args.get('action') in ('mcp_list','mcp_prepare','mcp_decision'):
+            return external(args,core,store,ctx)
+        if args.get('action')=='bind_chat':return bind_chat(args,core,store)
+        if args.get('action') in ('draft_list','draft_state','draft_read','draft_meshes'):
+            return inspect(args,core,store,ctx)
+        if isinstance(args, dict) and args.get('action') in ('draft_accept','draft_reject'):
+            return decision(args, core, store, ctx)
+        if isinstance(args, dict) and args.get('action')=='ai_context':
+            return context(args, core, store)
         if isinstance(args,dict) and (str(args.get('action','')).startswith('publish_') or args.get('action')=='open'):
             return publication(args,core,store,ctx)
         return execute(args, core, store)

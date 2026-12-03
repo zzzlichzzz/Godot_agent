@@ -39,3 +39,33 @@ def test_real_owned_corpus_directory_is_removed():
         folder = Path(work)
         (folder / 'raw.bin').write_bytes(b'\x00\xff\r\n')
     assert not folder.exists()
+
+
+def test_modeling_ai_corpus_retries_delete_pending_and_removes_every_tree(monkeypatch, tmp_path):
+    from pathlib import Path
+    import tempfile
+    from tools import corpus_temp, modeling_ai_replay
+    attempts, delays = {}, []
+    original_remove = corpus_temp.CorpusDirectory._rmtree
+    original_retry = corpus_temp.cleanup_with_retry
+    monkeypatch.setattr(tempfile, 'tempdir', str(tmp_path))
+    monkeypatch.setattr(corpus_temp.time, 'sleep', delays.append)
+    monkeypatch.setattr(corpus_temp, 'cleanup_with_retry',
+                        lambda cleanup: original_retry(cleanup, platform='nt'))
+
+    def remove(cls, name, *args, **kwargs):
+        attempts[name] = attempts.get(name, 0) + 1
+        if attempts[name] == 1:
+            error = OSError('Windows directory still has delete-pending entries')
+            error.winerror = 145
+            raise error
+        return original_remove(name, *args, **kwargs)
+
+    monkeypatch.setattr(corpus_temp.CorpusDirectory, '_rmtree', classmethod(remove))
+    folder = Path(__file__).resolve().parents[3] / 'fixtures/corpus/modeling/ai'
+    result = modeling_ai_replay.replay(folder,
+        lambda actual, expected, path: '' if actual == expected else repr(actual))
+    assert result == (3, 3, [])
+    assert len(attempts) == 3 and set(attempts.values()) == {2}
+    assert delays == [0.05] * 3
+    assert not any(Path(name).exists() for name in attempts)
