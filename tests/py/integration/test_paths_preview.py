@@ -52,7 +52,8 @@ def test_actual_native_corpus_is_exact_and_idempotent(tmp_path, case_path):
 
 def test_extension_and_addon_filters_are_not_convenience_search(tmp_path):
     fixtures = ROOT / "fixtures/projects/corpus/editing/paths_preview"
-    assert {p.relative_to(ROOT / "fixtures/projects").as_posix() for p in fixtures.rglob("*.gd") if p.is_file()} == {
+    assert {p.relative_to(ROOT / "fixtures/projects").as_posix() for p in fixtures.rglob("*")
+            if p.is_file() and p.suffix.lower() == ".gd"} == {
         p for p in MANIFEST["inputs"] if p.lower().endswith(".gd")}
     source = ROOT / "fixtures/projects/corpus/editing/paths_preview/basic"
     project = tmp_path / "project"

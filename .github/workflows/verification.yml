@@ -38,6 +38,8 @@ jobs:
         run: >-
           python -B tools/verify.py quick
           --test tests/py/tools
+          --test tests/py/integration/test_paths_preview.py
+          --test tests/py/integration/test_paths_preview_fixture_scope.py
           --test tests/py/integration/test_file_refactor.py
           --test tests/py/integration/test_file_refactor_sync_decisions.py
           --test tests/py/integration/test_file_refactor_transfer_primitives.py
