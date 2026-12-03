@@ -58,6 +58,8 @@ jobs:
           --test tests/py/project/test_symlink_capture.py
           --test tests/py/project/test_settings_path_capture.py
           --test tests/py/project/test_project_settings_reference.py
+          --test tests/py/project/test_security_path_capture.py
+          --test tests/py/project/test_project_tools_security.py
           --test tests/py/engine_cache/test_history_journal_capture.py
           --test tests/py/engine_cache/test_history_reference.py::test_save_with_real_open_reader
           --test tests/py/transfer_t1/test_native_tools.py

@@ -125,3 +125,27 @@ Canonical action, capabilities, hashes, UUID, editor-required marker и весь
 normalization, same-file identity, genuine project bytes/hash, preview и
 неизменность проекта. Ошибки, отказы, другие project records, generic
 normalization, runtime IO и native scope этим решением не изменяются.
+
+## Уточнение project/security: абсолютные metadata paths без переноса policy
+
+Для 102 точных pinned security inputs разрешён обратимый перенос только
+`result.classification.absolute_path` и/или строкового `result.resolve`, когда
+соответствующий slot заранее объявлен для input. Registry задаёт полный suffix;
+полный manifest pin, authoritative row и типизированный record проверяются до
+переноса. Настоящие classify/resolve/access/read и неизменённый observer
+выполняются первыми; полный reverse roundtrip обязателен.
+
+Capability flags, trust, classification kind/booleans/error, исходный path,
+read/write/reference decisions, policy-read payload/errors и snapshots не
+переносятся. В частности, empty/NUL inputs сохраняют настоящий invalid/denial
+результат: transport строкового resolve не делает такой путь допустимым.
+Никакие error messages, исключения, относительные resource paths или opaque
+path-shaped payload не нормализуются этим adapter.
+
+Отдельные unadapted host executions проверяют genuine абсолютные пути до prefix
+normalization, физические file/directory identities либо явно отсутствующий
+target, настоящие policy decisions/read payload и отсутствие эффектов. Для NUL
+нельзя требовать физического target; обязательны исходный NUL, invalid
+classification и все три отказа. Прежняя symlink-privilege capture и отдельные
+genuine containment tests не меняются. Нет filesystem emulation, изменений
+production IO, frozen bytes, source proofs, generic normalization или scope.
