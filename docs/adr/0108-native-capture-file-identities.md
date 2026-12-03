@@ -111,3 +111,37 @@ production defaults, исторические source proof и frozen ответ�
 temps. Существующая проверка настоящего open reader остаётся обязательной.
 Adapter не переносит остальные Windows path/error/case предусловия history;
 эта локальная проверка не означает полного native или release acceptance.
+
+## Уточнение project security: case identity и legacy NUL-порт
+
+Native Linux `47057931961` на `c760bf4` дал 85 failures/2705 PASS: прежний
+metadata-only adapter не воспроизводил исходную identity у 27 inputs и Windows
+поведение legacy `realpath` у одного NUL input. Это не separator-различия.
+Их нельзя скрывать case-folding transport, новой нормализацией ошибок или правкой
+frozen classification, capability, policy либо before/after снимков.
+
+Для точных pinned security 025–048, 102, 110, 111 adapter материализует только
+объявленные case aliases настоящими относительными symlink внутри disposable
+проекта. На case-insensitive host проверяется уже существующая same-file identity.
+Alias существует лишь во время единственного whitelisted read-only observation
+call и удаляется в `finally` до after snapshot. Исходные targets/bytes и полный
+снимок до/после обязаны совпадать; конфликты, отсутствующая цель, чужой input,
+повторный вызов и не принадлежащий тесту sandbox отвергаются без перезаписи.
+Последовательности `SRC/PUBLIC.GD` требуют отдельных доказанных aliases для
+каталога и leaf; они не выводятся из полученного runtime ответа.
+
+Только для точного security-101 NUL input module-local OS view воспроизводит
+captured lexical `realpath` на единственном заранее известном NUL-аргументе.
+Global OS и все остальные вызовы делегируются настоящему host. Classifier всё
+ещё отвергает NUL до path resolution; read/write/reference остаются false,
+никакой файл с NUL не открывается и не создаётся. Это вход legacy OS-порта,
+а не превращение error result в ожидаемую строку.
+
+Проверяются полные manifest/row/record pins и typed input. Настоящие policy/read
+функции и полный frozen comparison остаются прежними; ADR-0109 по-прежнему
+переносит только separators уже полученной metadata. Отдельные unadapted host
+проверки снимают реальные path/physical-identity предусловия до вызова, сохраняют
+отказ при отсутствующем имени и настоящую host NUL-семантику, raw reads/hashes,
+policy решения и отсутствие эффектов. Assert этих probes выполняется вне
+observer `attempt`, чтобы реальная причина не терялась за `seen == []`.
+Все исходные security и host containment проверки обязательны на обеих ОС.

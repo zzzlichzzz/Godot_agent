@@ -8,6 +8,7 @@ import pytest
 from tests.py.project.capability_capture import CAPTURE_ID, captured_symlink_privilege
 from tests.py.project.observations import cases, load, observe
 from tests.py.project.security_path_capture import PATH_SUFFIXES, transport_security_metadata
+from tests.py.project.security_input_capture import CAPTURE_IDS, captured_security_inputs
 
 ROWS = cases('security')
 
@@ -18,7 +19,8 @@ def test_project_security_corpus(row, tmp_path):
     sandbox = tmp_path / 'sandbox'
     capture = (captured_symlink_privilege(row, case, sandbox)
                if row['id'] == CAPTURE_ID else nullcontext())
-    with capture:
+    with capture, (captured_security_inputs(row, case, sandbox)
+                   if row['id'] in CAPTURE_IDS else nullcontext()):
         actual = observe(case['input'], sandbox)
     if row['id'] in PATH_SUFFIXES:
         native = actual

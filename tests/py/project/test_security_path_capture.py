@@ -232,48 +232,72 @@ def test_real_host_path_identity_policy_and_no_effects(row, tmp_path, monkeypatc
 
     def inspect(modules, case, root, sandbox):
         before = snapshot(sandbox)
+        spelling = case['path']
+        relative = (spelling[6:] if spelling.startswith('res://') else spelling).replace('\\', '/')
+        try:
+            measured = os.path.realpath(os.path.join(str(root), relative))
+        except ValueError as error:
+            measured = error
         result = genuine(modules, case, root, sandbox)
-        classified = result['classification']
-        target = sandbox.joinpath(*capture.PATH_SUFFIXES[row['id']].split('/'))
-        if row['id'] in capture.CLASSIFICATION_IDS:
-            assert classified['absolute_path'] == str(target.resolve())
-            assert os.path.isabs(classified['absolute_path'])
-            if row['id'] == 'security-105-missing': assert not target.exists()
-            else: assert Path(classified['absolute_path']).samefile(target)
-        else:
-            assert classified['absolute_path'] == '' and classified['kind'] == 'invalid'
-            if row['id'] == 'security-101-nul': assert '\x00' in case['path']
-        if row['id'] in capture.RESOLVE_IDS:
-            assert result['resolve'] == str(target)
-            assert os.path.isabs(result['resolve'])
-        else:
-            assert classified['is_history'] is True
-            assert isinstance(result['resolve'], ValueError)
-        if case.get('setup') == 'junction':
-            assert (root / case['path'][6:]).samefile(target)
-        allowed = classified['in_project'] and not classified['is_history']
-        if classified['is_agent']:
-            allowed = allowed and case.get('trust', 'valid') == 'valid' and case.get('allow_self_edit', False)
-        elif classified['is_addon']:
-            allowed = allowed and case.get('trust', 'valid') == 'valid' and case.get('allow_addons', False)
-        assert result['read'] is bool(allowed) and result['reference'] is bool(allowed)
-        assert result['write'] is bool(allowed and not classified['is_project_settings'])
-        if not allowed:
-            assert isinstance(result['policy_read'], ValueError)
-        elif not target.is_file():
-            assert isinstance(result['policy_read'], FileNotFoundError)
-        else:
-            raw = target.read_bytes()
-            assert hashlib.sha256(raw).hexdigest() == before['files'][capture.PATH_SUFFIXES[row['id']]]
-            assert result['policy_read'] == (target.read_text(encoding='utf-8-sig', errors='replace'), False)
-            assert target.read_bytes() == raw
-        assert snapshot(sandbox) == before
-        seen.append(True)
+        seen.append((result, case, root, sandbox, before, measured, snapshot(sandbox)))
         return result
 
     monkeypatch.setattr(operations, 'run_operation', inspect)
     actual = reference.observe(reference.load(row)['input'], tmp_path / 'sandbox')
-    assert seen == [True]
+    assert len(seen) == 1, actual
+    result, case, root, sandbox, before, measured, after = seen[0]
+    classified = result['classification']
+    invalid = not case['path'] or '\x00' in case['path']
+    trusted = case.get('trust', 'valid') == 'valid'
+    if invalid:
+        assert classified['absolute_path'] == '' and classified['kind'] == 'invalid'
+        assert not any(classified[key] for key in
+            ('in_project', 'is_history', 'is_agent', 'is_addon', 'is_project_settings'))
+        if '\x00' in case['path']: assert 'NUL' in classified['error']
+        allowed, settings, history, target = False, False, False, None
+    else:
+        assert isinstance(measured, str) and classified['absolute_path'] == measured
+        assert os.path.isabs(measured)
+        target = Path(measured)
+        canonical = os.path.relpath(measured, str(root)).replace(os.sep, '/')
+        assert classified['path'] == ('res://' if canonical == '.' else 'res://' + canonical)
+        if target.exists(): assert Path(classified['absolute_path']).samefile(target)
+        else: assert not os.path.exists(classified['absolute_path'])
+        history = canonical.casefold() == '.agent_history' or canonical.casefold().startswith('.agent_history/')
+        settings = os.path.normcase(measured) == os.path.normcase(os.path.realpath(root / 'project.godot'))
+        addon = canonical.casefold() == 'addons' or canonical.casefold().startswith('addons/')
+        agent_root = os.path.normcase(os.path.realpath(root / 'Addons/RenamedWrapper/core'))
+        identity = os.path.normcase(measured)
+        agent = trusted and (identity == agent_root or identity.startswith(agent_root + os.sep))
+        assert classified['in_project'] is True and classified['agent_root_valid'] is trusted
+        for key, value in (('is_history', history), ('is_project_settings', settings),
+                           ('is_addon', addon), ('is_agent', agent)):
+            assert classified[key] is bool(value)
+        assert classified['kind'] == ('history' if history else 'project_settings' if settings else
+                                      'agent' if agent else 'addon' if addon else 'project')
+        allowed = not history and (trusted and case.get('allow_self_edit', False) if agent else
+                    trusted and case.get('allow_addons', False) if addon else True)
+        if case.get('setup') == 'junction': assert (root / case['path'][6:]).samefile(target)
+    assert result['read'] is bool(allowed) and result['reference'] is bool(allowed)
+    assert result['write'] is bool(allowed and not settings)
+    if history:
+        assert isinstance(result['resolve'], ValueError)
+    elif isinstance(measured, ValueError):
+        assert '\x00' in case['path'] and isinstance(result['resolve'], ValueError)
+        assert str(result['resolve']) == str(measured)
+    else:
+        assert result['resolve'] == measured and os.path.isabs(measured)
+    if not allowed:
+        assert isinstance(result['policy_read'], ValueError)
+    elif not target.is_file():
+        assert isinstance(result['policy_read'], FileNotFoundError)
+    else:
+        raw = target.read_bytes()
+        key = os.path.relpath(target, sandbox).replace(os.sep, '/')
+        assert hashlib.sha256(raw).hexdigest() == before['files'][key]
+        assert result['policy_read'] == (target.read_text(encoding='utf-8-sig', errors='replace'), False)
+        assert target.read_bytes() == raw
+    assert after == before == snapshot(sandbox)
     assert actual['before'] == actual['after']
 
 
