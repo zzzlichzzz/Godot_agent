@@ -1,8 +1,9 @@
 """SEC-24: pointer exclusion before traversal; exact old list_files is frozen."""
 import os
-import subprocess
 
 import pytest
+
+from tests.path_links import create_directory_link, is_junction
 
 
 def test_disk_and_memory_preserve_empty_directories(tmp_path):
@@ -19,6 +20,7 @@ def test_disk_and_memory_preserve_empty_directories(tmp_path):
 
 
 def test_real_junctions_are_neither_yielded_nor_followed(tmp_path):
+    """Keep genuine Windows junctions and exercise real POSIX directory links."""
     from python.substrate.fs.disk_fs import DiskFileSystem
     root = tmp_path / "project"
     root.mkdir()
@@ -26,9 +28,10 @@ def test_real_junctions_are_neither_yielded_nor_followed(tmp_path):
     for index, target in enumerate(targets):
         target.mkdir(parents=True)
         (target / "a.txt").write_bytes(b"secret")
-        done = subprocess.run(["cmd", "/c", "mklink", "/J", str(root / ("alias" + str(index))), str(target)],
-                              capture_output=True, shell=False)
-        assert done.returncode == 0, done.stderr
+        link = root / ("alias" + str(index))
+        create_directory_link(target, link)
+        assert os.path.samefile(target, link)
+        assert is_junction(link) if os.name == "nt" else link.is_symlink()
     entries = DiskFileSystem(root).list_entries()
     assert entries and not any(row["path"].startswith("alias") for row in entries)
     from tools.probe import project_text_client
