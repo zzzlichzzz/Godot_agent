@@ -44,6 +44,8 @@ def test_bundled_mcp_starts_and_only_previews(executable, tmp_path):
     nested = project / 'nested'
     nested.mkdir()
     (nested / 'syntax_fixture.py').write_bytes(b'\ndef bad(:\n')
+    outside = tmp_path / 'outside-private.gd'
+    outside.write_bytes(b'packaged outside sentinel\n')
     before = tree(project)
     messages = [
         {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {'protocolVersion': '2024-11-05'}},
@@ -52,13 +54,17 @@ def test_bundled_mcp_starts_and_only_previews(executable, tmp_path):
             'action': {'action': 'create_file', 'path': 'res://new.txt', 'content': 'preview only'}}}},
         {'jsonrpc': '2.0', 'id': 4, 'method': 'tools/call', 'params': {'name': 'verify', 'arguments': {
             'path': 'res://nested/syntax_fixture.py'}}},
+        {'jsonrpc': '2.0', 'id': 5, 'method': 'tools/call', 'params': {'name': 'read', 'arguments': {
+            'path': 'res://nested\\syntax_fixture.py'}}},
+        {'jsonrpc': '2.0', 'id': 6, 'method': 'tools/call', 'params': {'name': 'read', 'arguments': {
+            'path': 'res://..\\outside-private.gd'}}},
     ]
     process = subprocess.run([str(executable), '--mcp', '--project', str(project), '--state', str(state)],
                              input=''.join(json.dumps(m) + '\n' for m in messages), capture_output=True,
                              text=True, encoding='utf-8', timeout=120)
     assert process.returncode == 0, process.stderr
     replies = [json.loads(line) for line in process.stdout.splitlines() if line.strip()]
-    assert [r['id'] for r in replies] == [1, 2, 3, 4]
+    assert [r['id'] for r in replies] == [1, 2, 3, 4, 5, 6]
     assert replies[1]['result']['tools']
     preview = json.loads(replies[2]['result']['content'][0]['text'])
     assert preview['ok'] and preview['result']['diffs'][0]['after'] == 'preview only'
@@ -66,4 +72,11 @@ def test_bundled_mcp_starts_and_only_previews(executable, tmp_path):
     assert checked['ok'] and checked['result']['checked'] is True, checked
     assert checked['result']['problems'] == [
         'python syntax: invalid syntax (res://nested/syntax_fixture.py, line 2)'], checked
+    read = json.loads(replies[4]['result']['content'][0]['text'])
+    assert read['ok'] and read['result']['path'] == 'res://nested/syntax_fixture.py', read
+    assert read['result']['content'] == '\ndef bad(:\n', read
+    denied = json.loads(replies[5]['result']['content'][0]['text'])
+    assert denied['ok'] is False and denied.get('kind') == 'denied', denied
+    assert 'packaged outside sentinel' not in process.stdout
+    assert outside.read_bytes() == b'packaged outside sentinel\n'
     assert tree(project) == before

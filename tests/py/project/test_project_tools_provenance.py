@@ -3,6 +3,7 @@ import hashlib
 import json
 
 from tests.py.project.observations import CORPUS, FIXTURES, ROOT
+from tests.py.project.revision import before_separator_identity
 
 
 def test_project_references_preserve_pinned_bytes_and_eol():
@@ -12,6 +13,7 @@ def test_project_references_preserve_pinned_bytes_and_eol():
     }
     for name, value in expected.items():
         raw = (ROOT / 'python/substrate/project' / name).read_bytes()
+        raw = before_separator_identity('python/substrate/project/' + name, raw)
         assert (len(raw), hashlib.sha256(raw).hexdigest(), raw.count(b'\n'), raw.count(b'\r\n')) == value
 
 
