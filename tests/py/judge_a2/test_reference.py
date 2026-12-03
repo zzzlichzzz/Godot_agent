@@ -1,10 +1,12 @@
 """New A2 tests call canonical functions against the twice-observed native oracle."""
 import hashlib
 import json
+import os
 
 import pytest
 
 from .observations import CORPUS, ROOT, TARGETS, cases, observe
+from .action_path_capture import PATH_SUFFIXES, transport_action_metadata
 
 
 def pin(path):
@@ -42,4 +44,10 @@ def test_native_corpus_integrity():
 def test_native_parity(case, tmp_path):
     expected = json.loads((CORPUS/'observations'/(case['id']+'.json')).read_text('utf-8'))
     actual = observe(case, tmp_path/'canonical')
+    if case['id'] in PATH_SUFFIXES:
+        native = actual
+        actual = transport_action_metadata(case, native, source_separator=os.sep,
+                                           target_separator='\\')
+        assert transport_action_metadata(case, actual, source_separator='\\',
+                                         target_separator=os.sep) == native
     assert actual == expected

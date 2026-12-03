@@ -62,6 +62,9 @@ jobs:
           --test tests/py/transfer_t1/test_plan_path_capture.py
           --test tests/py/judge_a1/test_reference.py
           --test tests/py/judge_a1/test_runtime_path_capture.py
+          --test tests/py/judge_a2/test_action_path_capture.py
+          --test tests/py/judge_a2/test_reference.py::test_verbatim_reference
+          --test tests/py/judge_a2/test_reference.py::test_native_corpus_integrity
           --test python/modules/context/ask/tests/test_public.py::test_native_append_is_profile_local_crlf_and_payload_idempotent
           --test python/modules/context/ask/tests/test_public.py::test_native_strict_rotation_is_exercised_through_public_ask
           --test python/modules/context/ask/tests/test_public.py::test_legacy_history_junction_outside_profile_is_denied

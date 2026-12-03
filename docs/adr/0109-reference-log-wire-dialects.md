@@ -69,3 +69,22 @@ root/suffix, отсутствующий cursor или error вместо envelop
 normalization, same-file identity там, где файл существует, cursor offset и
 содержимое/error payload. Windows capture не подменяет POSIX семантику журнала;
 все прежние A1 cases, source pins и полные native gates остаются обязательными.
+
+## Уточнение A2: абсолютный metadata slot нормализованных scene/resource actions
+
+Для 16 точных pinned A2 inputs из `scene_actions`/`resource_actions` разрешён
+обратимый перенос только `result.normalized[1]` и `result.normalized_again[1]`.
+Это абсолютные пути disposable файлов, не canonical action, resource path,
+digest, подготовленный preview, UUID, expected hash или authority для apply.
+Registry заранее задаёт полный относительный suffix каждого input; проверяются
+полные manifest/catalog/observation pins, полный типизированный input и форма
+обоих двухэлементных carriers. Настоящие normalize/prepare и обычный observer
+выполняются первыми. Reverse roundtrip обязан восстановить весь observation;
+любая порча payload остаётся видимой полному frozen сравнению.
+
+Отдельные unadapted host проверки проверяют оба genuine абсолютных пути до
+prefix normalization, существующий same-file target либо явно отложенный
+отсутствующий target, повторную normalization, previews и неизменность project.
+Generic normalization, IO, source proofs и frozen bytes не меняются. Остальные
+A2 inputs, в частности file-refactor case-only identity, этим решением не
+охватываются; ни scoped GREEN, ни metadata transport не заменяют native gates.
