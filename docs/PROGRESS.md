@@ -10,7 +10,7 @@
 
 Последнее native scoped подтверждение isolation-fix `203929a`: Linux push `47101624839`, job `144236574744`, **3098 passed**, восемь прежних host deselections, две warnings, без failures/errors/skips; настоящий pinned Godot 4.6.3 запущен, `native_complete=false`. Предыдущий полный `47091128653` остаётся FAIL на `646b3e0`: **28 Linux assertion-отказов** (24 history, 2 A2 case-identity, 2 project casing). Шесть общих fixture setup errors исправлены последующей scoped-серией, не повторным full. Конечный failure index: `native-evidence-47091128653-_vupyv_y/failure-index.json` во внешнем корне результатов; сбор evidence завершён, повторять collector/dispatch не нужно.
 
-Разбор конечной очереди выполнен в отдельной release-копии: две storage-строки подтверждены Linux push, остальные 22 history и четыре case-identity/casing воспроизведены и исправлены на границе тестового ввода/metadata (ниже). Frozen inputs, наблюдения и pins сохранены; общий bounded quick — **2349 passed**. Исправления отправлены в `release/0.10.1` (`b17f5a9`) и отдельно вперёд в `development` (`605ba7b`), без переноса новых development-документов в кандидат. Разделение CI full-build и release-проверки закоммиченных бинарников проверено локально. Следующее действие — оба полных native gate на новом точном SHA; прежний провал не переобъявляется успехом. Linux binary sync, exact-artifact release и formal provider/manual acceptance остаются `pending`. Runtime и установленный Windows EXE этими тестовыми/CI-сериями не меняются.
+Разбор конечной очереди выполнен в отдельной release-копии: две storage-строки подтверждены Linux push, остальные 22 history и четыре case-identity/casing воспроизведены и исправлены на границе тестового ввода/metadata (ниже). Frozen inputs, наблюдения и pins сохранены; общий bounded quick — **2349 passed**. Исправления отправлены в `release/0.10.1` (`b17f5a9`) и отдельно вперёд в `development` (`605ba7b`), без переноса новых development-документов в кандидат. Разделение CI full-build и release-проверки закоммиченных бинарников проверено локально. Последующие полные native результаты и отдельный runtime-fix описаны ниже; старый провал не переобъявляется успехом. Тестовые/CI-серии сами по себе runtime и Windows EXE не меняли.
 
 Проверка новой CI-маршрутизации: RED — один отказ из-за отсутствия `release/**`; затем scoped `quick --test tests/py/tools/test_verification_profiles.py` — **42 passed**, без failures/errors/skips, layers/limits/contract/security PASS, одно прежнее limits warning, `native_complete=false`. Отчёт: `release-branch-policy-quick-20261203.json` во внешнем корне результатов. После проверки изменена только поясняющая документация; тесты/сборки ради этого не повторялись.
 
@@ -44,9 +44,9 @@ bootstrap pins и отказывает на любое другое измене
 **2 failed** на старом EXE, затем **2 passed** на новом кандидате и **2 passed**
 после его journaled установки. Проверены точное восстановление и настоящий
 later-edit conflict; профиль/token сохраняются, порт 5000 не используется.
-Установленный локальный Windows EXE: 46365172 bytes,
+Проверенный тогда локальный Windows EXE: 46365172 bytes,
 SHA256 `4884999ee0723516212500d8a3d5c94a421f332c2d4e5b67cfe4ac1417c17f3b`.
-Linux файл пока взят из предыдущего full, не подтверждает новый runtime-fix.
+Это промежуточный кандидат; финальные native-сборки этой правки указаны ниже.
 
 Bounded quick с настоящим Godot 4.6.3: `assistant.write`, `editing.write_apply`,
 `editing.rollback` — **49/44/25 unit**, **4/16/4 corpus**,
@@ -54,12 +54,46 @@ Bounded quick с настоящим Godot 4.6.3: `assistant.write`, `editing.wri
 limits warning, `native_complete=false`. Отчёт
 `release-frozen-policy-with-godot-quick-20261203.json` во внешнем корне результатов.
 Первый quick без переменной пути Godot сохранён как FAIL, не засчитан.
-После проверки обновлена только поясняющая документация. Следующее действие —
-новые exact-SHA native gates и синхронизация поставляемых binaries; прежний
-успешный full не приписывается новому runtime-fix.
-Exact-artifact release и formal real-provider/manual acceptance остаются `pending`.
+После проверки обновлена только поясняющая документация. Runtime-fix отправлен
+как `3783670`; отдельно перенесён в development как `b0911ce` через detached
+worktree. Его affected quick также PASS; development-бинарники сохранены, поскольку
+там уже другой runtime. Прежний успешный full не приписывается новой правке.
 В исходном `development` активны чужие modeling-правки: не переключать/не менять
 их рабочую копию и не выполнять в ней очередной cherry-pick.
+
+### Синхронизация native-сборок runtime-fix
+
+Новый `full` на точном `3783670dc337ba950aeacd171679ccb4cb94ff07`:
+[run 47128382342](https://github.com/zzzlichzzz/Godot_agent/actions/runs/47128382342)
+— оба native gate и Strict verification PASS. Windows: **12343 offline + 113
+native/live**, Linux: **12329 offline + 115 native/live**, без ошибок/пропусков.
+Оба отчёта содержат одинаковый source fingerprint и `native_complete=true`;
+проверены official artifact digests, report/source/binary identities, PE/ELF,
+Linux 0755, 19 dock и один archive JUnit. Evidence собрано один раз во внешнем
+`release-native-evidence-47128382342`; повторный collector не нужен.
+
+Из этого full journaled-установлены и сверены обе поставляемые сборки:
+
+- Windows: **30687618 bytes**, SHA256
+  `dd40ee468e2568549a4cf12b5085a30e06788bee81747a243dac43aeb0690e9e`.
+- Linux: **41034088 bytes**, SHA256
+  `6c1ecbe73cb7fef78b58b9257f1dc0ec04af2ade9b06151ff7c6b39fae196135`,
+  Git mode `100755`.
+
+Проверка именно установленного Windows EXE на временном проекте с настоящим
+Godot 4.6.3 и собственным ephemeral портом — **8 стадий PASS**: auth/read/verify,
+отказ без эффектов, stale-plan conflict, WAL до записи, отсутствие обхода consent,
+подтверждённая запись, новый процесс с прежним token, точный rollback и owned
+shutdown. Отчёт: `installed-release-0.10.1-3783670dc337-dd40ee468e25/installed-check.json`
+во внешнем корне результатов. Старый failed installed-check сохранён.
+
+Следующее действие — `release` обоих native gate на commit с этими binaries,
+без пересборки, затем финальные platform ZIP и проверка их точных bytes и
+установки/обновления/отката. Дальнейшие результаты сохраняются во внешнем
+readiness ledger, чтобы не менять проверенный состав пакета ради отметки статуса.
+**Exact-artifact release и formal real-provider/manual acceptance ещё pending.**
+Обязательны [ручной чеклист](release-manual-checklist.md) и все пять D137;
+synthetic/backend CI их не заменяют. Перенос в main, тег и публикация не разрешены.
 
 ## History: два storage-result пути — 3 декабря 2026
 
