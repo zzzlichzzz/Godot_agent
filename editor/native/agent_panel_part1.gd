@@ -297,8 +297,7 @@ static func _apply_panel_theme(panel) -> void:
 	# Поле ввода и кнопка отправки.
 	T.style_input(panel.input_field)
 	if panel.send_button:
-		T.style_button(panel.send_button, "accent", false)
-		panel.send_button.icon = T.icon(&"ArrowRight")
+		panel._refresh_composer_button()
 
 	# Кнопка выбора нейросети и инструменты из «Дополнительно».
 	if panel.chat_model_btn:
@@ -396,15 +395,14 @@ static func _escape_bbcode(panel, text: String) -> String:
 
 static func _set_ui_busy(panel, busy: bool) -> void:
 	panel._is_network_busy = busy
-	panel.send_button.disabled = busy or panel._reloading_page or panel._history_only or panel._needs_reopen or panel._server_down
-	if panel._bar_btn_reload: panel._bar_btn_reload.disabled = panel.send_button.disabled
+	if not busy: panel._stop_requested = false
+	panel._refresh_composer_button()
 	panel.reinit_button.disabled = busy
 	if panel._log_errors_button: panel._log_errors_button.disabled = busy
 	if panel._api_export_button: panel._api_export_button.disabled = busy
 	panel.input_field.editable = not busy
 	if panel.confirm_button: panel.confirm_button.disabled = busy
 	if panel.reject_button: panel.reject_button.disabled = busy
-	panel.send_button.text = panel._t("sending") if busy else panel._t("send")
 	# Живая трансляция: опрашиваем статус только пока идёт запрос.
 	if busy:
 		if panel._live_note: panel._live_note.hide()
@@ -412,14 +410,12 @@ static func _set_ui_busy(panel, busy: bool) -> void:
 			panel._view.reset_live()
 		if panel._progress_timer and panel._progress_timer.is_stopped():
 			panel._progress_timer.start()
-		panel._show_stop_button()
 	else:
 		if panel._progress_timer:
 			panel._progress_timer.stop()
 		if panel._view:
 			panel._view.hide_status()
 		panel._progress_inflight = false
-		panel._hide_stop_button()
 		if panel.input_field and panel.input_field.is_visible_in_tree():
 			panel.input_field.call_deferred("grab_focus")
 			panel.input_field.queue_redraw()
@@ -495,8 +491,7 @@ static func _on_server_state_changed(panel, running: bool) -> void:
 		panel._recover_button.visible = not running or panel._needs_reopen or panel._history_only
 		panel._recover_button.text = panel._t("srv_resume_chat" if running else "srv_restart_chat")
 	if panel.send_button:
-		panel.send_button.disabled = panel._is_network_busy or panel._reloading_page or not running or panel._needs_reopen or panel._history_only
-		if panel._bar_btn_reload: panel._bar_btn_reload.disabled = panel.send_button.disabled
+		panel._refresh_composer_button()
 	if panel._start_screen and panel._start_screen.has_method("set_server_running"):
 		panel._start_screen.set_server_running(running)
 
@@ -509,36 +504,38 @@ static func _on_open_server_folder_pressed(panel) -> void:
 	else:
 		panel._notify("Открыл папку сервера: " + exe, "info")
 
-static func _show_stop_button(panel) -> void:
-	# Кнопка «Стоп» для ОБЫЧНОЙ обработки запроса (не путать с остановкой плана).
-	if panel._stop_button == null:
-		panel._stop_button = Button.new()
-		panel._stop_button.pressed.connect(panel._on_stop_pressed)
-		if panel.send_button and panel.send_button.get_parent():
-			panel.send_button.get_parent().add_child(panel._stop_button)
-		else:
-			panel.add_child(panel._stop_button)
-		# Текст и иконка были захардкожены по-русски и не переводились.
-		var T = panel._T()
-		if T:
-			T.style_button(panel._stop_button, "error")
-			panel._stop_button.icon = T.first_icon(["Stop", "Pause"])
-	panel._stop_button.text = panel._t("stop_btn")
-	panel._stop_button.tooltip_text = panel._t("stop_tip")
-	panel._stop_button.visible = true
-	panel._stop_button.disabled = false
+static func _refresh_composer_button(panel) -> void:
+	var button: Button = panel.send_button
+	if button == null: return
+	var busy: bool = panel._is_network_busy
+	var cancellable: bool = busy and not panel._active_chat_turn.is_empty()
+	var blocked: bool = panel._reloading_page or panel._history_only or panel._needs_reopen or panel._server_down
+	button.text = panel._t("stopping" if panel._stop_requested else "stop_btn") if cancellable else panel._t("sending" if busy else "send")
+	button.tooltip_text = panel._t("stop_tip") if cancellable else ""
+	# Reopening is required for sending, not for stopping the turn already in flight.
+	button.disabled = panel._server_down or panel._stop_requested if cancellable else busy or blocked
+	button.size_flags_vertical = Control.SIZE_FILL
+	var T = panel._T()
+	if T:
+		button.custom_minimum_size.y = T.px(44)
+		T.style_button(button, "error" if cancellable else "accent", false)
+		button.icon = T.first_icon(["Stop", "Pause"]) if cancellable else T.icon(&"ArrowRight")
+	if panel._bar_btn_reload: panel._bar_btn_reload.disabled = busy or blocked
 
-static func _hide_stop_button(panel) -> void:
-	if panel._stop_button:
-		panel._stop_button.visible = false
+static func _on_composer_pressed(panel) -> void:
+	if panel.send_button.disabled: return
+	if panel._is_network_busy:
+		panel._on_stop_pressed()
+	else:
+		panel._on_send_pressed()
 
 static func _on_stop_pressed(panel) -> void:
 	# Основной http_request занят самим запросом /chat — шлём остановку
 	# отдельным одноразовым HTTPRequest. Сервер прервёт ожидание ответа,
 	# и текущий запрос вернётся с пометкой [Остановлено].
-	if panel._stop_button:
-		panel._stop_button.disabled = true
-		panel._stop_button.text = panel._t("stopping")
+	if not panel._is_network_busy or panel._active_chat_turn.is_empty() or panel._stop_requested: return
+	panel._stop_requested = true
+	panel._refresh_composer_button()
 	if not panel._active_chat_turn.is_empty():
 		# Progress/live input may occupy ServerLink's short-request slot.
 		var turn: String = panel._active_chat_turn
@@ -556,16 +553,6 @@ static func _on_stop_pressed(panel) -> void:
 			panel._on_short_stop_response(0, 0)
 			panel._log_error("Не удалось остановить ожидание. Повторите остановку.")
 		return
-	if panel._link == null:
-		if panel._stop_button:
-			panel._stop_button.disabled = false
-			panel._stop_button.text = panel._t("stop_btn")
-		return
-	var stopped: bool = panel._link.post_now("chat_stop", CHAT_STOP_URL, panel._policy_json({}))
-	if not stopped:
-		if panel._stop_button:
-			panel._stop_button.disabled = false
-			panel._stop_button.text = panel._t("stop_btn")
 
 static func _refresh_chat_model_btn(panel) -> void:
 	# Подпись кнопки = нейросеть и провайдер ОТКРЫТОГО чата.

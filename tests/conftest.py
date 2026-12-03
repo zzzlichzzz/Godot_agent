@@ -8,7 +8,7 @@ from tests.py.panel_tf.source_inputs import (
     D123_REVISIONS,revised_dock_fact,revised_d116_fact,revised_relative_observer_fact,revised_panel_fact,
     D124_TRANSCRIPT,revised_transcript_fact,
     D124_VISUAL,revised_workspace_fact,D126_CHAT,revised_chat_fact,SOURCE_REVISIONS,before_d128,
-    revised_entry_fact,
+    revised_entry_fact, RESPONSIVENESS,
 )
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -51,6 +51,11 @@ def pytest_collection_modifyitems(items):
         elif fact['path'] in D122_REVISIONS:
             item.callspec.params['fact']=revised_bug_register_fact(fact,current,D122_REVISIONS)
         for revisions in SOURCE_REVISIONS:
+            # Preserve the former acceptance input. The outer responsiveness
+            # proof is reversed by historical_source; new semantics have their
+            # own independent manifest, not a replacement of these goldens.
+            if revisions is RESPONSIVENESS:
+                continue
             if path in revisions:
                 prior=item.callspec.params['fact']
                 assert [prior['bytes'],prior['sha256']]==revisions[path]['before']

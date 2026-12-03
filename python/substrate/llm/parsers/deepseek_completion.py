@@ -103,6 +103,20 @@ return box.height>0 && covered>=0.65*box.height && box.bottom-edge<=64;
 """
 
 
+def without_toolbar(frame):
+    """Candidate projection only; use it after complete() proves the real layout."""
+    text = frame.get('text') or ''
+    if not frame.get('actionRaw') or text.count(PLACEHOLDER) != 1:
+        return text
+    before, _, after = text.partition(PLACEHOLDER)
+    heading = before.rstrip().rsplit('\n', 1)[-1]
+    label = frame.get('actionLabel') or 'agent_action'
+    if (not heading.startswith(label) or len(heading) > 300
+            or '[' in heading or ']' in heading or not before.endswith(heading+'\n')):
+        return text
+    return before[:-(len(heading)+1)] + PLACEHOLDER + after
+
+
 def complete(driver, frame):
     text = frame.get('text') or ''
     raw = frame.get('actionRaw')
@@ -120,13 +134,15 @@ def complete(driver, frame):
             return False
         if answer_transfer_incomplete(raw,text):return False
         material=text.replace(PLACEHOLDER,raw)
-        text=text.replace(PLACEHOLDER,'').rstrip()
+        text=without_toolbar(frame).replace(PLACEHOLDER,'').rstrip()
     marker = text.rstrip().rsplit('\n',1)[-1].strip()
     # innerText is plain, but JS_EXTRACT preserves Markdown emphasis. Require
     # the entire last line and a matching wrapper, never a quoted substring.
     if marker != DONE_MARKER and not any(marker == f'[{tag}]{DONE_MARKER}[/{tag}]' for tag in ('code','b','i')):
         return False
-    if not height_says_incomplete(material,frame.get('blockHeight')):
+    # Never discard a toolbar-looking prose line on string resemblance alone.
+    # Even a short frame must prove the exact banner, code bytes and layout.
+    if without_toolbar(frame) == frame['text'] and not height_says_incomplete(material,frame.get('blockHeight')):
         return True
     # Only remove formatting emitted by JS_EXTRACT (literal brackets are escaped there).
     visible=re.sub(r'\[/?(?:b|i|code|font_size(?:=20)?)\]', '', frame['text'])
