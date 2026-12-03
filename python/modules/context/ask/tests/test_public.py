@@ -7,7 +7,10 @@ import sys
 import pytest
 
 from tests.py.context.observations import CORPUS, ROOT, references, setup, state
-from tests.py.context.ask_composition import headless_agent, headless_ports, isolated_activation
+from tests.py.context.ask_composition import (
+    assert_native_log_lines, headless_agent, headless_ports, isolated_activation,
+)
+from tests.path_links import create_directory_link
 
 CATALOG = json.loads((CORPUS / "catalog.json").read_bytes())
 ANSWERS = [row for row in CATALOG if row["operation"] == "answer"
@@ -114,7 +117,7 @@ def test_native_append_is_profile_local_crlf_and_payload_idempotent(public):
     two = agent.call("ask", {"query": "take_damage", "budget_chars": 6000})
     assert one == two and one["ok"]
     raw = adapter.log_path.read_bytes()
-    assert raw.count(b"\n") == raw.count(b"\r\n") == 2
+    assert_native_log_lines(raw, 2)
     records = [json.loads(line) for line in raw.decode("utf-8").splitlines()]
     assert records[0] == records[1]
     assert records[0]["query"] == "take_damage" and records[0]["chars"] == len(one["result"])
@@ -145,7 +148,7 @@ def test_native_strict_rotation_is_exercised_through_public_ask(public, size, ro
         raw = adapter.log_path.read_bytes()
         assert raw[:size] == initial
         appended = raw[size:]
-    assert appended.endswith(b"\r\n") and appended.count(b"\n") == 1
+    assert_native_log_lines(appended, 1)
     assert json.loads(appended)["query"] == "take_damage"
     assert state(project, sandbox) == before
 
@@ -182,13 +185,12 @@ def test_adapter_refuses_profile_storage_inside_project_before_any_write(public)
 
 
 def test_legacy_history_junction_outside_profile_is_denied(public):
-    import _winapi
     agent, subjects, sandbox, project, _profile, adapter = public
     outside = sandbox / "outside-history"
     outside.mkdir()
     (outside / "private-marker").write_bytes(b"outside history must not be read or written")
     adapter.storage_base.mkdir(parents=True)
-    _winapi.CreateJunction(str(outside), str(adapter.storage_base / "agent_history"))
+    create_directory_link(outside, adapter.storage_base / "agent_history")
     before = state(project, sandbox)
     outside_before = state(outside, sandbox)
     history_override = subjects["history"]._STORAGE_OVERRIDE
@@ -225,12 +227,11 @@ def test_missing_project_is_typed_not_found_without_creating_storage(public):
 
 
 def test_physical_junction_outside_project_is_denied_through_public_ask(public):
-    import _winapi
     agent, _subjects, sandbox, project, _profile, adapter = public
     outside = sandbox / "outside"
     outside.mkdir()
     (outside / "private.gd").write_bytes(b"func outside_secret_marker():\n\treturn 17\n")
-    _winapi.CreateJunction(str(outside), str(project / "outside-link"))
+    create_directory_link(outside, project / "outside-link")
     before = state(project, sandbox)
     answer = agent.call("ask", {"query": "res://outside-link/private.gd"})
     assert answer["ok"] is False and answer["kind"] == "denied"

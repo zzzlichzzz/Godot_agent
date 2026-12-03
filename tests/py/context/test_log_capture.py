@@ -47,6 +47,8 @@ def test_pinned_native_writer_and_reversible_capture(tmp_path, monkeypatch, sepa
     expected_capture = (json.dumps(dict(record, ts='fixed', root=base + '\\' + relative),
                                    ensure_ascii=False) + '\r\n').encode('utf-8')
     assert wire == expected_native
+    from tests.py.context.ask_composition import assert_native_log_lines
+    assert_native_log_lines(wire, 1, newline=newline.encode('ascii'))
     captured = transport_log_bytes(wire, base, source_separator=separator, source_newline=newline)
     assert captured == expected_capture
     assert transport_log_bytes(captured, base, source_separator='\\', source_newline='\r\n',
@@ -83,3 +85,23 @@ def test_project_lookalike_log_remains_raw(tmp_path):
     (tmp_path / 'librarian_log.jsonl').write_bytes(raw)
     assert state(tmp_path, tmp_path)['files']['librarian_log.jsonl'] == {
         'base64': base64.b64encode(raw).decode('ascii')}
+
+
+@pytest.mark.parametrize('raw,newline,count,valid', [
+    (b'{}\n', b'\n', 1, True),
+    (b'{}\r\n', b'\r\n', 1, True),
+    (b'{}\n{}\n', b'\n', 2, True),
+    (b'{}\r\n{}\r\n', b'\r\n', 2, True),
+    (b'{}\n', b'\r\n', 1, False),
+    (b'{}\r\n', b'\n', 1, False),
+    (b'{}\r\n{}\n', b'\r\n', 2, False),
+    (b'{}', b'\n', 1, False),
+    (b'{}\n{}\n', b'\n', 1, False),
+])
+def test_public_native_log_assertion_rejects_foreign_mixed_or_missing_endings(raw, newline, count, valid):
+    from tests.py.context.ask_composition import assert_native_log_lines
+    if valid:
+        assert_native_log_lines(raw, count, newline=newline)
+    else:
+        with pytest.raises(AssertionError):
+            assert_native_log_lines(raw, count, newline=newline)

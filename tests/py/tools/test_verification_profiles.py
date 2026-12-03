@@ -206,3 +206,14 @@ def test_push_quick_cannot_cancel_dispatched_native_acceptance():
     assert '${{ github.ref }}' in group
     assert '  cancel-in-progress: true' in text
     assert '--test tests/py/integration/test_file_refactor.py' in text
+
+
+def test_push_runs_real_portable_public_ask_log_and_link_probes():
+    text = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    quick = text.split('  full-linux:', 1)[0]
+    for name in ('test_native_append_is_profile_local_crlf_and_payload_idempotent',
+                 'test_native_strict_rotation_is_exercised_through_public_ask',
+                 'test_legacy_history_junction_outside_profile_is_denied',
+                 'test_physical_junction_outside_project_is_denied_through_public_ask'):
+        assert '--test python/modules/context/ask/tests/test_public.py::' + name in quick
+    assert 'test_real_default_composition_registers_ask_and_returns_map_fragments' not in quick

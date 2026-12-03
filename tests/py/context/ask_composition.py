@@ -1,7 +1,17 @@
 """Headless public-ask integration composition; never a production module edge."""
 from contextlib import contextmanager
+import os
 import sys
 from types import ModuleType
+
+
+def assert_native_log_lines(raw, count, *, newline=None):
+    """Require the actual host dialect, never accept arbitrary line endings."""
+    newline = os.linesep.encode('ascii') if newline is None else newline
+    assert newline in (b'\n', b'\r\n')
+    assert raw.endswith(newline)
+    assert raw.count(b'\n') == count
+    assert raw.count(b'\r\n') == (count if newline == b'\r\n' else 0)
 
 
 @contextmanager
