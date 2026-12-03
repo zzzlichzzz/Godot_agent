@@ -79,6 +79,9 @@ jobs:
           --test tests/py/project/test_project_tools_security.py
           --test tests/py/engine_cache/test_history_journal_capture.py
           --test tests/py/engine_cache/test_history_reference.py::test_save_with_real_open_reader
+          --test tests/py/engine_cache/test_storage_path_capture.py
+          --test tests/py/engine_cache/test_history_reference.py::test_history_corpus[history-001-storage-project]
+          --test tests/py/engine_cache/test_history_reference.py::test_history_corpus[history-004-storage-user]
           --test tests/py/transfer_t1/test_native_tools.py
           --test tests/py/transfer_t1/test_plan_path_capture.py
           --test tests/py/judge_a1/test_reference.py

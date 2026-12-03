@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from tests.py.engine_cache.observations import attempt,cases,observe,references
 from tests.py.engine_cache.journal_capture import ATOMIC_INPUTS,captured_atomic_journal
+from tests.py.engine_cache.storage_path_capture import STORAGE_SUFFIXES,transport_storage_metadata
 
 ROWS=cases('history')
 @pytest.mark.parametrize('row',ROWS,ids=lambda row:row['id'])
@@ -14,6 +15,8 @@ def test_history_corpus(row,tmp_path):
     capture=captured_atomic_journal(row,sandbox) if row['id'] in ATOMIC_INPUTS else nullcontext()
     with capture:
         actual=observe(row['input'],sandbox)
+    if row['id'] in STORAGE_SUFFIXES:
+        actual=transport_storage_metadata(row,actual,source_separator=os.sep,target_separator='\\')
     assert actual==row['expected']
     result=actual['result']
     if row['input']['action']=='save':
