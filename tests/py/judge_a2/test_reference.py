@@ -2,12 +2,14 @@
 import hashlib
 import json
 import os
+from contextlib import nullcontext
 
 import pytest
 
 from .observations import CORPUS, ROOT, TARGETS, cases, observe
 from .action_path_capture import PATH_SUFFIXES, transport_action_metadata
 from .refactor_path_capture import FILES as REFACTOR_FILES, transport_refactor_metadata
+from .case_identity_capture import ALIASES, captured_case_identity, transport_case_metadata
 
 
 def pin(path):
@@ -44,7 +46,9 @@ def test_native_corpus_integrity():
 @pytest.mark.parametrize('case', cases(), ids=lambda value: value['id'])
 def test_native_parity(case, tmp_path):
     expected = json.loads((CORPUS/'observations'/(case['id']+'.json')).read_text('utf-8'))
-    actual = observe(case, tmp_path/'canonical')
+    capture = captured_case_identity(case, tmp_path/'canonical') if case['id'] in ALIASES else nullcontext()
+    with capture:
+        actual = observe(case, tmp_path/'canonical')
     if case['id'] in PATH_SUFFIXES:
         native = actual
         actual = transport_action_metadata(case, native, source_separator=os.sep,
@@ -57,4 +61,8 @@ def test_native_parity(case, tmp_path):
                                              target_separator='\\')
         assert transport_refactor_metadata(case, actual, source_separator='\\',
                                            target_separator=os.sep) == native
+    elif case['id'] in ALIASES:
+        native = actual
+        actual = transport_case_metadata(case, native, source_separator=os.sep, target_separator='\\')
+        assert transport_case_metadata(case, actual, source_separator='\\', target_separator=os.sep) == native
     assert actual == expected

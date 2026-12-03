@@ -31,16 +31,17 @@ def _canonical(value):
                       separators=(',', ':'))
 
 
-def _validate(row, record):
+def _validate(row, record, *, identities=None, group='settings'):
+    identities = PATH_IDS if identities is None else identities
     raw = (CORPUS / 'manifest.json').read_bytes()
     if hashlib.sha256(raw).hexdigest() != MANIFEST_SHA256:
         raise ValueError('changed project settings capture manifest')
     if not isinstance(row, dict) or not isinstance(row.get('id'), str) or \
-            row['id'] not in PATH_IDS:
+            row['id'] not in identities:
         raise ValueError('unknown project settings metadata capture')
     captured = [item for item in json.loads(raw)['cases'] if item['id'] == row['id']]
     if len(captured) != 1 or _canonical(row) != _canonical(captured[0]) or \
-            row.get('group') != 'settings' or row.get('file') != row['id'] + '.json':
+            row.get('group') != group or row.get('file') != row['id'] + '.json':
         raise ValueError('changed project settings capture identity')
     raw = (CORPUS / row['file']).read_bytes()
     pin = {'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest(),

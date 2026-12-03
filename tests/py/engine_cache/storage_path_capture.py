@@ -18,9 +18,10 @@ def _canonical(value):
                       separators=(',', ':'))
 
 
-def _validate(record):
+def _validate(record, *, identities=None):
+    identities = STORAGE_SUFFIXES if identities is None else identities
     if not isinstance(record, dict) or not isinstance(record.get('id'), str) or \
-            record['id'] not in STORAGE_SUFFIXES:
+            record['id'] not in identities:
         raise ValueError('unknown history storage metadata capture')
     raw = (CORPUS/'manifest.json').read_bytes()
     if hashlib.sha256(raw).hexdigest() != MANIFEST_SHA256:
