@@ -25,6 +25,11 @@ def _valid(row):
     if not isinstance(row, dict):
         return False
     fields = {'kind','outcome','utc_s','total_ms','chars',*times}
+    if 'summary_result' in row:
+        fields.add('summary_result')
+        if (row.get('kind') not in ('write_report','rename_report') or
+                row['summary_result'] not in ('ok','destination_changed','incomplete','parse_error',
+                    'action_rejected','empty','provider_error','cancelled')):return False
     if 'arena' in row:
         fields.update(('arena','arena_posts'))
         events,posts=row['arena'],row.get('arena_posts')

@@ -417,10 +417,10 @@ static func _on_short_response(panel, id: String, result: int, code: int,
 		_:
 			push_warning("[Godot Agent] Неизвестный короткий запрос: " + id)
 
-static func _on_short_stop_response(panel, _result: int, _code: int) -> void:
-	if panel._stop_button:
-		panel._stop_button.disabled = false
-		panel._stop_button.text = panel._t("stop_btn")
+static func _on_short_stop_response(panel, result: int, code: int) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		panel._stop_requested = false
+	panel._refresh_composer_button()
 
 static func _on_progress_response(panel, _result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	panel._progress_inflight = false
@@ -889,8 +889,7 @@ static func _apply_chatbar_texts(panel) -> void:
 static func _on_language_changed(panel) -> void:
 	# Обновляем подписи панели сразу, без перезагрузки плагина.
 	panel.name = panel._t("dock_title")
-	if panel.send_button and not panel._is_network_busy:
-		panel.send_button.text = panel._t("send")
+	panel._refresh_composer_button()
 	if panel.input_field:
 		panel.input_field.placeholder_text = panel._t("input_placeholder")
 		panel._T().fit_input_hint.call_deferred(panel.input_field)

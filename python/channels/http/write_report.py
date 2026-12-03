@@ -56,9 +56,11 @@ def register(bp, session):
                 if not session.turns.cancelled():
                     answer = session.write_report(cid, url, facts)
             except Exception:
-                pass  # Provider/navigation failure after commit must not invite a write retry.
+                session.report_summary('provider_error')  # A fixed label, never exception text.
             finally:
-                if session.turns.finish(token): answer = None
+                if session.turns.finish(token):
+                    answer = None
+                    session.report_summary('cancelled')
                 session.finish_turn('final' if answer else 'error')
                 session.turn_context.reset(turn)
             if answer:

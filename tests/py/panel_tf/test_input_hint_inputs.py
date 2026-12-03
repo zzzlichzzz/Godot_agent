@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from .source_inputs import INPUT_HINT, _before_revision, before_input_hint
+from .source_inputs import INPUT_HINT, _before_revision, before_input_hint, before_permanent_live_input
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -21,4 +21,4 @@ def test_input_hint_preimage_and_drift_refusal(path):
             before_input_hint(path, raw)
     broken = {path: dict(INPUT_HINT[path], before=[0, '0' * 64])}
     with pytest.raises(ValueError, match='Unexpected source preimage'):
-        _before_revision(broken, path, current)
+        _before_revision(broken, path, before_permanent_live_input(path, current))

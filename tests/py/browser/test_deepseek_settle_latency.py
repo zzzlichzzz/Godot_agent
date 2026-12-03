@@ -77,6 +77,20 @@ def test_rendered_read_after_done_measures_real_json_not_placeholder(monkeypatch
     assert before==after and slow.now>=20 and fast.now<1.5 and 2.5 not in fast.sleeps
 
 
+@pytest.mark.parametrize('toolbar', ['agent_actionКопироватьСкачать', 'agent_actionСкопированоСкачать'])
+def test_done_before_actual_action_toolbar_does_not_add_twenty_seconds(monkeypatch, toolbar):
+    mark = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
+    text = 'Проверю файлы.\n===DONE===\n'+toolbar+'\n'+mark
+    raw = '{"action":"list_files","max_depth":2}'
+    before, slow = wait(False, monkeypatch, first=text, raw=raw, height=180, wrapped=True)
+    after, fast = wait(True, monkeypatch, first=text, raw=raw, height=180, wrapped=True)
+    assert before['actionRaw'] == after['actionRaw'] == raw
+    assert after['text'] == 'Проверю файлы.\n===DONE===\n'+mark
+    assert slow.now >= 20 and fast.now < 1.5 and 2.5 not in fast.sleeps
+    _, guarded = wait(True, monkeypatch, first=text, raw=raw, height=180)
+    assert guarded.now >= 20, 'Toolbar-looking prose alone is not completion evidence'
+
+
 @pytest.mark.parametrize('action', [
     {'action': 'create_file', 'path': 'res://new.gd', 'content': 'extends Node\n'},
     {'action': 'patch_file', 'path': 'res://main.gd', 'search': 'old', 'replace': 'new'},

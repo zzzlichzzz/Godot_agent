@@ -71,7 +71,7 @@ var _plan_chain_id: String = ""
 var _plan_total: int = 0
 var _plan_index: int = 0
 var _plan_stop_button: Button = null
-var _stop_button: Button = null
+var _stop_requested: bool = false
 var _plan_rollback_chain_id: String = ""
 var _plan_rollback_force_next: bool = false
 
@@ -465,8 +465,8 @@ func _ready() -> void:
 		confirm_button.visible = false
 	if reject_button:
 		reject_button.visible = false
-	if not send_button.pressed.is_connected(_on_send_pressed):
-		send_button.pressed.connect(_on_send_pressed)
+	if not send_button.pressed.is_connected(_on_composer_pressed):
+		send_button.pressed.connect(_on_composer_pressed)
 	if not http_request.request_completed.is_connected(_on_request_completed):
 		http_request.request_completed.connect(_on_request_completed)
 	if confirm_button and not confirm_button.pressed.is_connected(_on_confirm_pressed):
@@ -867,13 +867,13 @@ func _on_open_server_folder_pressed() -> void:
 
 
 # split_gd: тело — agent_panel_part1.gd
-func _show_stop_button() -> void:
-	AgentPanelPart1._show_stop_button(self)
+func _refresh_composer_button() -> void:
+	AgentPanelPart1._refresh_composer_button(self)
 
 
 # split_gd: тело — agent_panel_part1.gd
-func _hide_stop_button() -> void:
-	AgentPanelPart1._hide_stop_button(self)
+func _on_composer_pressed() -> void:
+	AgentPanelPart1._on_composer_pressed(self)
 
 
 # split_gd: тело — agent_panel_part1.gd

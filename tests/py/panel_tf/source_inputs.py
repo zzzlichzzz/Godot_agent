@@ -17,8 +17,9 @@ INPUT_HINT = json.loads((_REVISIONS / 'input_hint_revision.json').read_bytes())
 PERMANENT_LIVE_INPUT = json.loads((_REVISIONS / 'permanent_live_input_revision.json').read_bytes())
 API_CACHE_WIRE = json.loads((_REVISIONS / 'api_cache_wire_revision.json').read_bytes())
 LOADING_NOTICE = json.loads((_REVISIONS / 'loading_notice_revision.json').read_bytes())
+RESPONSIVENESS = json.loads((_REVISIONS / 'responsiveness_revision.json').read_bytes())
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
-    SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE)
+    SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE, RESPONSIVENESS)
 
 
 def _before_revision(revision, path, current):
@@ -46,7 +47,12 @@ def before_permanent_live_input(path, current):
 
 
 def before_api_cache_wire(path, current):
-    return _before_revision(API_CACHE_WIRE, path, _before_revision(LOADING_NOTICE, path, current))
+    return _before_revision(API_CACHE_WIRE, path, _before_revision(LOADING_NOTICE, path,
+        before_responsiveness(path, current)))
+
+
+def before_responsiveness(path, current):
+    return _before_revision(RESPONSIVENESS, path, current)
 
 
 def before_d128(path, current):

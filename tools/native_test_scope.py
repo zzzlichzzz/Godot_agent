@@ -28,6 +28,10 @@ WINDOWS_CASES = (
     'test_exited_pid_with_retained_handle_does_not_block_startup',
     'tests/py/engine_cache/test_history_reference.py::'
     'test_history_corpus[history-023-busy-real-Windows-file]',
+    'tests/py/live/test_browser_startup_latency.py::'
+    'test_owned_browser_start_and_first_navigation[True]',
+    'tests/py/live/test_browser_startup_latency.py::'
+    'test_owned_browser_start_and_first_navigation[False]',
     *NTFS_WINDOWS_CASES,
 )
 LINUX_FILES = (LIVE + '/test_linux_owned_browser.py', LIVE + '/test_browser_setup_dock.py')

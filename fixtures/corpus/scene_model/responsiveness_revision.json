@@ -1,0 +1,212 @@
+{
+  "editor/native/agent_entry.gd": {
+    "before": [
+      25090,
+      "3531677b91b1f45c254a9581e1c81fa0c98d52ca6a04e1ccbf3380b25a3394ac"
+    ],
+    "after": [
+      25084,
+      "c138040e30e81329d1b47baa6f16dfdb055c6f93492fcad7c006f065a739bca1"
+    ],
+    "reverse": [
+      [
+        234,
+        235,
+        "\tsend_btn.size_flags_vertical = Control.SIZE_SHRINK_END\n"
+      ]
+    ],
+    "before_commit": "831e6a5eb995d2a396d15eee32b9aabf77fe843e"
+  },
+  "editor/native/agent_panel.gd": {
+    "before": [
+      83660,
+      "bc891ee65b47d273565b77c6ca6fa7a37d690300e86d62223bbbd857f2f631f0"
+    ],
+    "after": [
+      83690,
+      "fb799e495bff100756df54073ee56d6f3cb640d37e729418c021277d3bb499f9"
+    ],
+    "reverse": [
+      [
+        73,
+        74,
+        "var _stop_button: Button = null\n"
+      ],
+      [
+        467,
+        469,
+        "\tif not send_button.pressed.is_connected(_on_send_pressed):\n\t\tsend_button.pressed.connect(_on_send_pressed)\n"
+      ],
+      [
+        869,
+        871,
+        "func _show_stop_button() -> void:\n\tAgentPanelPart1._show_stop_button(self)\n"
+      ],
+      [
+        874,
+        876,
+        "func _hide_stop_button() -> void:\n\tAgentPanelPart1._hide_stop_button(self)\n"
+      ]
+    ],
+    "before_commit": "831e6a5eb995d2a396d15eee32b9aabf77fe843e"
+  },
+  "editor/native/agent_panel_part1.gd": {
+    "before": [
+      65495,
+      "8cf7ec20701b589f517b7036ff2471be97ec9a0a19d921c58cdda0b92bbf753c"
+    ],
+    "after": [
+      64887,
+      "a4509480a05062093560eb9dc6a95fcaedbac8d2608139fe12a31d80c61b42d8"
+    ],
+    "reverse": [
+      [
+        299,
+        300,
+        "\t\tT.style_button(panel.send_button, \"accent\", false)\n\t\tpanel.send_button.icon = T.icon(&\"ArrowRight\")\n"
+      ],
+      [
+        397,
+        399,
+        "\tpanel.send_button.disabled = busy or panel._reloading_page or panel._history_only or panel._needs_reopen or panel._server_down\n\tif panel._bar_btn_reload: panel._bar_btn_reload.disabled = panel.send_button.disabled\n"
+      ],
+      [
+        405,
+        405,
+        "\tpanel.send_button.text = panel._t(\"sending\") if busy else panel._t(\"send\")\n"
+      ],
+      [
+        412,
+        412,
+        "\t\tpanel._show_stop_button()\n"
+      ],
+      [
+        418,
+        418,
+        "\t\tpanel._hide_stop_button()\n"
+      ],
+      [
+        493,
+        494,
+        "\t\tpanel.send_button.disabled = panel._is_network_busy or panel._reloading_page or not running or panel._needs_reopen or panel._history_only\n\t\tif panel._bar_btn_reload: panel._bar_btn_reload.disabled = panel.send_button.disabled\n"
+      ],
+      [
+        506,
+        523,
+        "static func _show_stop_button(panel) -> void:\n\t# Кнопка «Стоп» для ОБЫЧНОЙ обработки запроса (не путать с остановкой плана).\n\tif panel._stop_button == null:\n\t\tpanel._stop_button = Button.new()\n\t\tpanel._stop_button.pressed.connect(panel._on_stop_pressed)\n\t\tif panel.send_button and panel.send_button.get_parent():\n\t\t\tpanel.send_button.get_parent().add_child(panel._stop_button)\n\t\telse:\n\t\t\tpanel.add_child(panel._stop_button)\n\t\t# Текст и иконка были захардкожены по-русски и не переводились.\n\t\tvar T = panel._T()\n\t\tif T:\n\t\t\tT.style_button(panel._stop_button, \"error\")\n\t\t\tpanel._stop_button.icon = T.first_icon([\"Stop\", \"Pause\"])\n\tpanel._stop_button.text = panel._t(\"stop_btn\")\n\tpanel._stop_button.tooltip_text = panel._t(\"stop_tip\")\n\tpanel._stop_button.visible = true\n\tpanel._stop_button.disabled = false\n"
+      ],
+      [
+        524,
+        530,
+        "static func _hide_stop_button(panel) -> void:\n\tif panel._stop_button:\n\t\tpanel._stop_button.visible = false\n"
+      ],
+      [
+        535,
+        538,
+        "\tif panel._stop_button:\n\t\tpanel._stop_button.disabled = true\n\t\tpanel._stop_button.text = panel._t(\"stopping\")\n"
+      ],
+      [
+        555,
+        555,
+        "\tif panel._link == null:\n\t\tif panel._stop_button:\n\t\t\tpanel._stop_button.disabled = false\n\t\t\tpanel._stop_button.text = panel._t(\"stop_btn\")\n\t\treturn\n\tvar stopped: bool = panel._link.post_now(\"chat_stop\", CHAT_STOP_URL, panel._policy_json({}))\n\tif not stopped:\n\t\tif panel._stop_button:\n\t\t\tpanel._stop_button.disabled = false\n\t\t\tpanel._stop_button.text = panel._t(\"stop_btn\")\n"
+      ]
+    ],
+    "before_commit": "831e6a5eb995d2a396d15eee32b9aabf77fe843e"
+  },
+  "editor/native/agent_panel_part3.gd": {
+    "before": [
+      63294,
+      "8db4964d2769d2c86ec3f9d0ebd7157740e715c1e4e8897ecf0242a65976c9c8"
+    ],
+    "after": [
+      63240,
+      "44e228b496db20e7ab78c67aafa9bb17955737171a5232aae1b3ae415d5a313c"
+    ],
+    "reverse": [
+      [
+        419,
+        423,
+        "static func _on_short_stop_response(panel, _result: int, _code: int) -> void:\n\tif panel._stop_button:\n\t\tpanel._stop_button.disabled = false\n\t\tpanel._stop_button.text = panel._t(\"stop_btn\")\n"
+      ],
+      [
+        891,
+        892,
+        "\tif panel.send_button and not panel._is_network_busy:\n\t\tpanel.send_button.text = panel._t(\"send\")\n"
+      ]
+    ],
+    "before_commit": "831e6a5eb995d2a396d15eee32b9aabf77fe843e"
+  },
+  "editor/native/agent_updater.gd": {
+    "before": [
+      8212,
+      "8ab01069ab51818b9a2478dd63cc7a869429af12f565486e0c683c830f9ba4a9"
+    ],
+    "after": [
+      8080,
+      "7df2d2a6007e338396417259e4d3caec138a44683443edd152091cde498c365c"
+    ],
+    "reverse": [
+      [
+        23,
+        24,
+        ""
+      ],
+      [
+        38,
+        39,
+        "\tif _pid > 0:\n"
+      ],
+      [
+        66,
+        67,
+        "\tif _pid <= 0:\n"
+      ],
+      [
+        71,
+        73,
+        ""
+      ],
+      [
+        74,
+        75,
+        ""
+      ],
+      [
+        77,
+        77,
+        "\t\tif DirAccess.make_dir_recursive_absolute(_job) != OK:\n\t\t\tupdate_error.emit(\"Не удалось создать внешнее состояние обновления\")\n\t\t\treturn\n\t\tvar filename := \"godot_agent_server.exe\" if OS.get_name() == \"Windows\" else \"godot_agent_server\"\n\t\tvar source := _addon.path_join(\"python/dist/\" + filename)\n"
+      ],
+      [
+        78,
+        78,
+        "\t\tif DirAccess.copy_absolute(source, _helper) != OK:\n\t\t\tupdate_error.emit(\"Нет bundled updater для этой платформы. Установите полный platform release.\")\n\t\t\treturn\n\t\tif OS.get_name() != \"Windows\":\n\t\t\tif FileAccess.set_unix_permissions(_helper, 448) != OK:\n\t\t\t\tupdate_error.emit(\"Не удалось разрешить запуск update helper\")\n\t\t\t\treturn\n\tvar result_path := _job.path_join(\"result.json\")\n\tif FileAccess.file_exists(result_path):\n\t\tDirAccess.remove_absolute(result_path)\n"
+      ],
+      [
+        81,
+        92,
+        "\t_pid = OS.create_process(_helper, args, false)\n\tif _pid <= 0:\n\t\tupdate_error.emit(\"Не удалось запустить доверенный update helper\")\n"
+      ],
+      [
+        93,
+        98,
+        "\t_phase = operation\n"
+      ],
+      [
+        99,
+        99,
+        "\tupdate_progress.emit(\"downloading\" if operation == \"prepare\" else \"checking\", 0, 100)\n"
+      ],
+      [
+        158,
+        160,
+        ""
+      ],
+      [
+        164,
+        168,
+        ""
+      ]
+    ],
+    "before_commit": "831e6a5eb995d2a396d15eee32b9aabf77fe843e"
+  }
+}

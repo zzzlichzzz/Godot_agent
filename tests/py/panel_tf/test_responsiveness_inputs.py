@@ -1,0 +1,55 @@
+"""New independent facts and an exact outer proof; old captures remain read-only."""
+import copy
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from python.formats import gdscript
+from .source_inputs import RESPONSIVENESS, before_responsiveness
+
+
+ROOT = Path(__file__).resolve().parents[3]
+MANIFEST = json.loads((ROOT/
+    'fixtures/corpus/scene_model/responsiveness_script_facts/manifest.json').read_bytes())
+
+
+@pytest.mark.parametrize('fact', MANIFEST['script_facts'], ids=lambda fact: fact['path'])
+def test_current_facts_match_independently_pinned_reference(fact):
+    raw = (ROOT/fact['path']).read_bytes()
+    assert [len(raw), hashlib.sha256(raw).hexdigest()] == [fact['bytes'], fact['sha256']]
+    assert (raw.count(b'\n'), raw.count(b'\r\n')) == (fact['LF'], fact['CRLF'])
+    text = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+    assert gdscript.handlers(text) == fact['handlers']
+    assert sorted(gdscript.custom_signals(text)) == fact['custom_signals']
+    assert {name: gdscript.method_connected(text, name) for name in fact['connected']} == fact['connected']
+
+
+@pytest.mark.parametrize('path', RESPONSIVENESS)
+@pytest.mark.parametrize('mutation', ['append', 'same-size', 'newline', 'reverse', 'preimage'])
+def test_outer_proof_fails_closed_on_any_unreviewed_change(path, mutation, monkeypatch):
+    raw = (ROOT/path).read_bytes()
+    spec = copy.deepcopy(RESPONSIVENESS[path])
+    if mutation == 'append':
+        raw += b'X'
+    elif mutation == 'same-size':
+        raw = bytes([raw[0] ^ 1]) + raw[1:]
+    elif mutation == 'newline':
+        raw = raw.replace(b'\n', b'\r\n', 1)
+    elif mutation == 'reverse':
+        spec['reverse'][0][2] += 'X'
+    else:
+        spec['before'][1] = '0'*64
+    monkeypatch.setitem(RESPONSIVENESS, path, spec)
+    with pytest.raises(ValueError, match='Unexpected source (input|preimage)'):
+        before_responsiveness(path, raw)
+
+
+def test_capture_is_reproducible_from_frozen_git_and_independent_reference():
+    import subprocess
+    from tools.capture_responsiveness_inputs import capture
+    revisions, manifest = capture(lambda commit, path: subprocess.check_output(
+        ['git', 'show', commit+':'+path], cwd=ROOT), lambda path: (ROOT/path).read_bytes())
+    assert revisions == RESPONSIVENESS
+    assert manifest == MANIFEST

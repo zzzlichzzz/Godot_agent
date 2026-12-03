@@ -199,7 +199,17 @@ def classify(site, adapter, raw, text, action, parser):
                 if invalid or (action is not None and action != actual and action != parse_action(parser, source)[0]):
                     return raw, text, None, 'action differs from terminal block', False
                 action = actual
-            return raw, text, action, error, False
+            # Rebuild the dedicated DOM card, not the extractor's placeholder.
+            # Keep a marker only if it was actually present, including the known
+            # DONE-before-card order; appending a fence must not bury that marker.
+            before, _, tail = raw.partition(mark)
+            before, tail = before.rstrip(), tail.strip()
+            last = before.rsplit('\n', 1)[-1]
+            if not tail and last in _DONE:
+                before, tail = before[:-len(last)].rstrip(), last
+            framed = (before+'\n```agent_action\n'+body.rstrip()+'\n```').lstrip()
+            if tail: framed += '\n'+tail
+            return framed, before, action, error, False
         if mark in raw:
             from ..api.md_to_bbcode import escape
             blocks=iter(frame.get('actionBlocks') or [frame['actionRaw']])

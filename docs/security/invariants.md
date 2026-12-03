@@ -63,11 +63,23 @@ SEC-04/05 ([ADR-0103](../adr/0103-linux-browser-packages.md)): только яв
 
 Режим `--check-browser-deps` возвращает только код состояния. Для проверки версий он может вызвать системные `/usr/bin/chromium` и `/usr/bin/chromedriver` с `--version`; привилегии и установка не запрашиваются.
 
+SEC-05/16 (ADR-0104): фоновая подготовка update helper допускает только проверенную
+пару `agent_updater.gd` + `agent_update_launch.gd`: exact SHA256 обоих файлов и
+byte-offset каждого OS-эффекта. Worker копирует установленный executable во
+внешний job, запускает прежний фиксированный argv и при отмене check/prepare
+останавливает только только что созданного ребёнка. Одобренный apply не отменяется;
+код из ZIP не запускается, согласие/preview/digest не обходятся. Проверки:
+`test_background_update_sites.py`, `test_addon_update_store.py`, реальный dock
+`test_update_launch_lifecycle.py` и `test_plugin_startup.py`.
+
 SEC-13/D125: отдельный журнал диагностики ходов хранит только числовые метрики,
 закрытый тип хода и исход; при разрешённом чтении — имя инструмента из списка
 и до пяти меток результата, например `directory` или `empty`. Для Arena допустимы счётчики POST потока, число вариантов, локальные оценки и закрытые метки выбора A/B. В нём нет текста, путей, URL, chat/ticket ID или
 параметров инструмента. Только ограниченная история во внешнем профиле, без
 отправки по сети. Проверка: `test_panel_turn_timings.py`.
+Для receipt-summary разрешена только одна локальная `summary_result` из восьми
+закрытых меток: ok, destination_changed, parse_error, action_rejected, incomplete,
+empty, provider_error, cancelled. Она не содержит ответа модели или текста ошибки.
 
 Дополнение SEC-11/D119: типизированный `assistant_plan.operations` готовит тот же
 immutable preview, что и `assistant_plan.action`. Смешанный или неизвестный

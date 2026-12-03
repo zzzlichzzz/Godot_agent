@@ -7,12 +7,15 @@ import pytest
 
 from python.formats import gdscript
 from .native_semantics import ROOT, TRANSITIONS, historical_source
+from .source_inputs import before_responsiveness
 
 
 @pytest.mark.parametrize('path', TRANSITIONS)
 def test_current_native_semantics_match_frozen_independent_reference(path):
     fact = TRANSITIONS[path]['after']
-    raw = (ROOT/path).read_bytes()
+    # Preserve this exact intermediate acceptance; latest facts are independently
+    # captured and checked in test_responsiveness_inputs, never rebound here.
+    raw = before_responsiveness(path, (ROOT/path).read_bytes())
     assert (len(raw), hashlib.sha256(raw).hexdigest()) == (fact['bytes'], fact['sha256'])
     assert (raw.count(b'\n'), raw.count(b'\r\n')) == (fact['LF'], fact['CRLF'])
     text = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
