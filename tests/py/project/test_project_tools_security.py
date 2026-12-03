@@ -1,6 +1,9 @@
-"""Native containment/access observations; junctions real, UNC OS seam explicit."""
+"""Native containment/access observations; capture OS inputs are explicit."""
+from contextlib import nullcontext
+
 import pytest
 
+from tests.py.project.capability_capture import CAPTURE_ID, captured_symlink_privilege
 from tests.py.project.observations import cases, load, observe
 
 ROWS = cases('security')
@@ -9,7 +12,11 @@ ROWS = cases('security')
 @pytest.mark.parametrize('row', ROWS, ids=[row['id'] for row in ROWS])
 def test_project_security_corpus(row, tmp_path):
     case = load(row)
-    actual = observe(case['input'], tmp_path / 'sandbox')
+    sandbox = tmp_path / 'sandbox'
+    capture = (captured_symlink_privilege(row, case, sandbox)
+               if row['id'] == CAPTURE_ID else nullcontext())
+    with capture:
+        actual = observe(case['input'], sandbox)
     assert actual == case['expected']
     assert actual['before'] == actual['after'], 'path observation wrote fixture bytes'
     if case['input']['kind'] == 'path':
@@ -19,5 +26,5 @@ def test_project_security_corpus(row, tmp_path):
         if result['classification']['is_project_settings']:
             assert result['write'] is False
     else:
-        # This environment has no symlink privilege; not a successful symlink proof.
+        # This capture lacks privilege; it is not a successful host symlink proof.
         assert actual['result']['winerror'] == 1314

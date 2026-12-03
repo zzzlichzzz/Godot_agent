@@ -51,6 +51,7 @@ jobs:
           --test tests/py/security/test_browser_b1_guards.py
           --test tests/py/panel_tf/test_chrome_autodetect.py
           --test tests/py/security/test_project_separator_identity.py
+          --test tests/py/project/test_symlink_capture.py
           --test python/modules/context/ask/tests/test_public.py::test_native_append_is_profile_local_crlf_and_payload_idempotent
           --test python/modules/context/ask/tests/test_public.py::test_native_strict_rotation_is_exercised_through_public_ask
           --test python/modules/context/ask/tests/test_public.py::test_legacy_history_junction_outside_profile_is_denied
