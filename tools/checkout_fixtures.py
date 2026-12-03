@@ -1,6 +1,6 @@
 """Restore captured inputs that Git cannot represent, without changing evidence.
 
-The four byte/hash pairs already occur in frozen source manifests. The two
+The byte/hash pairs already occur in frozen source manifests. The two
 empty directories are occupied-target inputs of the original split corpora.
 Only these fixed paths are prepared; existing conflicts and links are refused.
 """
@@ -16,6 +16,16 @@ FILES = {
     **{
         'fixtures/projects/corpus/editing/split_gd/skip_dirs/' + folder + '/ref.gd':
             (b'.ping() donor.gd\n', '2c23b0ea749c2853458e6b950d5bee24445b818194658cef27d75cc076584300')
+        for folder in ('.git', '.venv', '__pycache__')
+    },
+    **{
+        'fixtures/projects/corpus/editing/paths_preview/basic/' + folder + '/ref.gd':
+            (b'# preload("res://assets/item.gd")\n', 'bab024a18f752ee5fe132eba1681ece63b728f63cc0f072569e01158c4c3f45b')
+        for folder in ('.git', '__pycache__')
+    },
+    **{
+        'fixtures/projects/corpus/editing/split_py/skip_dirs/' + folder + '/ref.py':
+            (b'import donor\n', '098c9dbbbe083a072816ae566e5fbdf8136bf49cfbc5b9ef1409bc053d93b58f')
         for folder in ('.git', '.venv', '__pycache__')
     },
 }

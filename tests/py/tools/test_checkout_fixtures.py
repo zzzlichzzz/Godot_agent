@@ -2,6 +2,7 @@
 
 import hashlib
 import importlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -18,6 +19,16 @@ FILES = {
     **{
         'fixtures/projects/corpus/editing/split_gd/skip_dirs/' + folder + '/ref.gd':
             (b'.ping() donor.gd\n', '2c23b0ea749c2853458e6b950d5bee24445b818194658cef27d75cc076584300')
+        for folder in ('.git', '.venv', '__pycache__')
+    },
+    **{
+        'fixtures/projects/corpus/editing/paths_preview/basic/' + folder + '/ref.gd':
+            (b'# preload("res://assets/item.gd")\n', 'bab024a18f752ee5fe132eba1681ece63b728f63cc0f072569e01158c4c3f45b')
+        for folder in ('.git', '__pycache__')
+    },
+    **{
+        'fixtures/projects/corpus/editing/split_py/skip_dirs/' + folder + '/ref.py':
+            (b'import donor\n', '098c9dbbbe083a072816ae566e5fbdf8136bf49cfbc5b9ef1409bc053d93b58f')
         for folder in ('.git', '.venv', '__pycache__')
     },
 }
@@ -43,6 +54,21 @@ def test_prepare_restores_exact_captured_bytes_and_empty_directories(tmp_path):
         assert list((tmp_path / name).iterdir()) == []
     owner.prepare(tmp_path)
     assert owner.fingerprint(tmp_path) == before
+
+
+@pytest.mark.parametrize('module', ['paths_preview', 'split_gd', 'split_py'])
+def test_transport_covers_every_untracked_input_of_frozen_editing_manifests(module):
+    owner = transport()
+    tracked = set(subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT)
+                  .decode('utf-8').split('\0'))
+    manifest = json.loads((ROOT / 'fixtures/corpus/editing' / module / 'manifest.json').read_bytes())
+    omitted = {'fixtures/projects/' + name: fact for name, fact in manifest['inputs'].items()
+               if 'fixtures/projects/' + name not in tracked}
+    assert omitted, 'regression must exercise captured inputs absent from Git'
+    for name, fact in omitted.items():
+        raw, sha = owner.FILES[name]
+        assert {'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest()} == fact
+        assert sha == fact['sha256']
 
 
 @pytest.mark.parametrize('kind', ['wrong_bytes', 'wrong_type', 'nonempty_directory'])
