@@ -45,3 +45,18 @@
 ослабляются. Обязательность результата PR-check на GitHub требует отдельной
 настройки защиты `main` владельцем репозитория; YAML сам не запрещает прямой push.
 Ни один зелёный прогон не гарантирует отсутствия всех возможных ошибок.
+
+## Уточнение 2026-12-03: единая нативная область pytest
+
+`tools/native_test_scope.py` — один явный реестр foreign-platform identities
+для полного профиля и каждого вызова `tools/run_tests.py`, включая module unit
+lane. Иначе ошибочно считать один и тот же Windows-only случай обязательным
+на Linux внутри module quick, но чужим в полном pytest. Пустой результат после
+deselection по-прежнему FAIL; skip/xfail и отсутствующие prerequisites не скрываются.
+
+Восемь конкретных NTFS alias/directory-case параметров требуют действительного
+same-file/same-directory поведения Windows и остаются обязательными в Windows
+gate. Это не исключение их файлов или функциональности: реальные portable
+сценарии на обеих ОС измеряют identity до эффекта, проверяют alias/anchor receipt,
+сырой inverse и отказ directory-case primitive без общего физического каталога.
+Утверждения оригинальных восьми случаев и frozen captures не меняются.

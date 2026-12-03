@@ -14,33 +14,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_tests
 import selfcheck
 from checkout_fixtures import fingerprint as fixture_fingerprint, prepare as prepare_checkout_fixtures
+from tools.native_test_scope import WINDOWS_CASES, LINUX_FILES, platform_exclusions
 
 ROOT = Path(__file__).resolve().parents[1]
 LIVE = "tests/py/live"
-# These cases are mandatory on the other native job, not missing prerequisites.
-WINDOWS_CASES = (
-    "tests/py/channels_t1/test_stale_endpoint_archive.py::"
-    "test_win32_access_denied_treats_pid_as_live_fail_closed",
-    "tests/py/channels_t1/test_stale_endpoint_archive.py::"
-    "test_win32_wait_without_exit_proof_is_fail_closed",
-    "tests/py/channels_t1/test_stale_endpoint_archive.py::"
-    "test_exited_pid_with_retained_handle_does_not_block_startup",
-    # Captured with a real Windows non-sharing handle; POSIX permits replacement.
-    "tests/py/engine_cache/test_history_reference.py::"
-    "test_history_corpus[history-023-busy-real-Windows-file]",
-)
-LINUX_FILES = (LIVE + "/test_linux_owned_browser.py", LIVE + "/test_browser_setup_dock.py")
-
-
-def platform_exclusions(platform):
-    if platform == "win32":
-        return ["--ignore=" + path for path in LINUX_FILES]
-    if platform == "linux":
-        return ["--ignore=" + LIVE + "/test_console_shutdown.py",
-                *("--deselect=" + case for case in WINDOWS_CASES)]
-    raise ValueError("full/release require native Windows or Linux")
-
-
 def source_identity():
     """Ignore generated candidate binaries, never read ignored secrets."""
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT).decode().strip()

@@ -106,6 +106,31 @@ def test_completed_alias_with_patches_has_no_anchor_receipt_and_keeps_casing(tmp
     assert (root / "view.gd").read_bytes() == b'const A=load("res://hero.gd")\r\n'
 
 
+def test_real_host_sync_receipt_and_raw_inverse(tmp_path):
+    root, (agent, ctx, ports) = project(tmp_path)
+    raw = b'\xef\xbb\xbfextends Node\r\n'
+    reference = b'const A=load("res://hero.gd")\r\n'
+    (root / 'hero.gd').write_bytes(raw)
+    (root / 'view.gd').write_bytes(reference)
+    os.rename(root / 'hero.gd', root / 'Hero.gd')
+    lower, upper = root / 'hero.gd', root / 'Hero.gd'
+    shared = lower.exists() and os.path.samefile(lower, upper)
+    assert ports['writer'].same_file('hero.gd', 'Hero.gd') is shared
+    report = app.sync({'old_path': 'res://hero.gd', 'new_path': 'res://Hero.gd'}, ctx)
+    assert report['anchor_already_completed'] is shared
+    steps = ports['journal'].read(report['plan_id'])[0]['plan']['steps']
+    expected = [('replace_raw', 'res://view.gd')]
+    if not shared:
+        expected.append(('move', 'res://Hero.gd'))
+    assert sorted((step['op'], step['target']) for step in steps) == sorted(expected)
+    assert upper.read_bytes() == raw
+    assert (root / 'view.gd').read_bytes() == reference.replace(b'hero.gd', b'Hero.gd')
+    assert agent.call('write_rollback', {'entry_id': report['entry_id']})['ok']
+    name = 'Hero.gd' if shared else 'hero.gd'
+    assert {path.name: path.read_bytes() for path in root.iterdir() if path.is_file()} == {
+        name: raw, 'view.gd': reference}
+
+
 def test_p1_unplanned_reference_and_foreign_uid_are_untouched(tmp_path):
     root, (_agent, ctx, ports) = project(tmp_path)
     (root / "old.gd").write_bytes(b"extends Node\r\n")

@@ -13,6 +13,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from tools.native_test_scope import platform_exclusions
+
 TARGETS = ("python/modules", "tests/py")
 
 
@@ -50,12 +54,15 @@ def junit_verdict(path, returncode):
 
 
 def run_suite(targets, extra=(), timeout=900):
+    extra = tuple(extra)
+    native = platform_exclusions(sys.platform) if sys.platform in ("win32", "linux") else ()
+    native = [option for option in native if option not in extra]
     env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
     # Внешний -k/-m не должен незаметно превращать полный набор в выборочный.
     env.pop("PYTEST_ADDOPTS", None)
     with tempfile.TemporaryDirectory(prefix="agent-tests-", dir=env.get("RUNNER_TEMP")) as work:
         report = Path(work) / "tests.xml"
-        argv = [sys.executable, "-B", "-m", "pytest", *map(str, targets), *extra,
+        argv = [sys.executable, "-B", "-m", "pytest", *map(str, targets), *native, *extra,
                 "-o", "xfail_strict=true", "--junitxml=" + str(report),
                 "--basetemp=" + str(Path(work) / "pytest")]
         try:

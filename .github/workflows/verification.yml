@@ -39,6 +39,8 @@ jobs:
           python -B tools/verify.py quick
           --test tests/py/tools
           --test tests/py/integration/test_file_refactor.py
+          --test tests/py/integration/test_file_refactor_sync_decisions.py
+          --test tests/py/integration/test_file_refactor_transfer_primitives.py
           --test tests/py/context/test_log_capture.py
           --test tests/py/context/test_index_capture.py
           --test tests/py/context/test_search_trace_capture.py

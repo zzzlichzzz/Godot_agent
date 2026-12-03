@@ -69,6 +69,31 @@ def test_directory_case_changes_actual_segments_and_inverse_bytes(tmp_path, old,
     assert (tmp_path / old).resolve().relative_to(tmp_path.resolve()).as_posix() == old
 
 
+@pytest.mark.parametrize('old,new', [('chars', 'Chars'), ('chars/items', 'Chars/Items')])
+def test_directory_case_requires_real_shared_identity(tmp_path, old, new):
+    directory = tmp_path / old
+    directory.mkdir(parents=True)
+    raw = b'\xef\xbb\xbfraw\r\n\x00\xff\rlf\n'
+    (directory / 'payload.bin').write_bytes(raw)
+    (tmp_path / 'foreign.uid').write_bytes(b'foreign\r\n')
+    before = files(tmp_path)
+    writer = AtomicFileWriter(tmp_path)
+    target = tmp_path / new
+    shared = target.is_dir() and directory.samefile(target)
+    assert writer.same_directory(old, new) is shared
+    if not shared:
+        with pytest.raises(ValueError, match='один существующий каталог'):
+            writer.rename_dir_case(old, new)
+        assert files(tmp_path) == before and not target.exists()
+    else:
+        writer.rename_dir_case(old, new)
+        assert writer.actual_rel(new) == new
+        assert (target / 'payload.bin').read_bytes() == raw
+        assert (tmp_path / 'foreign.uid').read_bytes() == b'foreign\r\n'
+        writer.rename_dir_case(new, old)
+        assert files(tmp_path) == before and writer.actual_rel(old) == old
+
+
 def test_dir_case_never_becomes_a_content_directory_move(tmp_path):
     (tmp_path / "chars").mkdir()
     (tmp_path / "chars/hero.bin").write_bytes(b"raw")
