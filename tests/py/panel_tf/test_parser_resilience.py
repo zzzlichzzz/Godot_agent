@@ -117,6 +117,26 @@ def test_unusual_write_fence_keeps_literal_content_and_only_previews(fence, labe
     assert len(sent) == 1 and session.ticket is None and physical(project) == before
 
 
+def test_mismatched_reference_line_count_is_corrected_before_preview(api_conversation):
+    project, session, replies, sent, post = api_conversation
+    content = 'extends Node\n'
+    action = {'action':'create_file', 'path':'res://mini_game.gd',
+              'content_ref':'SCRIPT', 'content_ref_lines':3}
+    damaged = ('```agent_action\n'+json.dumps(action)+'\n===SCRIPT===\n'+content+
+               '===END_SCRIPT===\n```\n===DONE===')
+    corrected = dict(action)
+    corrected.pop('content_ref')
+    corrected.pop('content_ref_lines')
+    corrected['content'] = content
+    replies.extend([damaged, '```agent_action\n'+json.dumps(corrected)+'\n```\n===DONE==='])
+    before = physical(project)
+    response = post(max_turns=2)
+    assert response.status_code == 200 and response.json.get('pending_confirmation'), response.json
+    assert len(sent) == 2 and 'Пришли одно исправленное предложение целиком' in sent[1]
+    assert response.json['preview']['diffs'][0]['after'] == content
+    assert session.ticket is None and physical(project) == before
+
+
 @pytest.mark.parametrize('body', [
     '{"action":null}', '{"action":[]}', '{"action":{}}',
     '{"action":"plan","steps":[false]}',

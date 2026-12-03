@@ -74,3 +74,37 @@ def test_terminal_card_without_a_marker_does_not_invent_done(client, cold_tf6, m
                                                   text, text, action, parser_base)
     assert actual == action and not error and not literal
     assert not parser_base._has_done_marker(raw) and '===DONE===' not in visible
+
+
+def test_card_followed_by_commentary_requests_a_corrected_terminal_action(client, cold_tf6, monkeypatch):
+    http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
+    cid = app.extensions['native_references'].state.STATE['current_chat_id']
+    before = physical(project)
+    action = dict(action='create_file', path='res://mini_game.gd', content='extends Node\n')
+    mark = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
+    attempts = []
+
+    def answer(prompt):
+        attempts.append(prompt)
+        if len(attempts) == 1:
+            # A dedicated DOM action is present, but explanatory text after its
+            # card means it is not a terminal protocol block. It must be retried,
+            # never silently downgraded to a completed prose answer.
+            return dict(text='Начну со скрипта.\n'+mark+'\nСоздам сцену после твоего подтверждения.\n===DONE===',
+                        actionRaw=json.dumps(action, ensure_ascii=False))
+        return dict(text='Исправленный конечный вариант.\n'+mark+'\n===DONE===',
+                    actionRaw=json.dumps(action, ensure_ascii=False))
+
+    composer = _install_composer(app, monkeypatch, 'route', answer)
+
+    def post(path, **fields):
+        response = http.post(path, json=_body(app, state, **fields), headers=headers)
+        assert response.status_code == 200, response.json
+        return response.json
+
+    proposal = post('/chat', chat_id=cid, prompt='Создай мини-игру и сначала предложи скрипт.')
+    assert proposal.get('pending_confirmation'), proposal
+    assert len(attempts) == len(composer.submits) == 2
+    assert 'Границы команды' in composer.submits[1]
+    assert physical(project) == before
+    assert proposal['preview'] and proposal['preview']['plan_id']
