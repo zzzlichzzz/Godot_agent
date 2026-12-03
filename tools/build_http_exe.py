@@ -23,7 +23,7 @@ def main():
         if 'tests' in rel.parts or 'dist' in rel.parts or '__pycache__' in rel.parts:continue
         command+=['--add-data',str(path)+os.pathsep+str(rel.parent)]
         command+=['--hidden-import','.'.join(rel.with_suffix('').parts)]
-    for name in ('core/project_file_io','core/structural_overlay','core/resource_publication_observer',
+    for name in ('core/project_file_io','core/structural_overlay','core/resource_publication_observer','core/modeling_scene_io',
                  'native/agent_scene_executor','native/agent_resource_executor','native/agent_project_settings_executor'):
         path=Path('editor')/(name+'.gd');command+=['--add-data',str(ROOT/path)+os.pathsep+str(path.parent)]
     command+=['--add-data',str(ROOT/'contract/capabilities')+os.pathsep+'contract/capabilities',

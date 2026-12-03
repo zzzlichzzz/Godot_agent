@@ -25,10 +25,17 @@ def test_packaged_core_sources_match_and_runtime_uses_own_project(tmp_path):
     from PyInstaller.archive.readers import CArchiveReader
     archive = CArchiveReader(str(executable))
     sources=list((ROOT/'python/modules/modeling').rglob('*.py'))
+    sources+=list((ROOT/'python/modules/publication').rglob('*.py'))
     sources += [ROOT/name for name in (
+        'editor/core/modeling_scene_io.gd','python/substrate/engine/modeling_scene.py',
+        'python/substrate/engine/godot_executable.py','python/substrate/fs/godot_io.py',
+        'python/kernel/wal_log.py','python/modules/editing/write_apply/domain/core.py',
+        'python/modules/editing/write_apply/ports.py','python/modules/editing/write_apply/module.py',
+        'contract/capabilities/modeling_workspace.json',
         'python/substrate/fs/modeling_identity.py',
         'python/substrate/editor/modeling_manual.py','python/substrate/store/modeling_store.py',
-        'python/substrate/store/workspace_lock.py','python/runtime/bootstrap.py',
+        'python/substrate/store/workspace_lock.py','python/substrate/store/lock.py',
+        'python/substrate/store/os_lease.py','python/runtime/bootstrap.py',
         'python/runtime/modeling_bindings.py','python/runtime/composition.py',
         'python/runtime/http_services.py','python/channels/http/routes_modeling.py',
         'python/channels/http/app.py')]

@@ -5,6 +5,7 @@
 - `backups` — сырые байты до правки (`put`, `get`, `token`, `exists`);
 - `lock` — эксклюзивный лок проекта (`acquire`, `release`).
 """
+from ..shared import funnel, script_edits
 
 
 class ProjectWriter(object):
@@ -40,3 +41,10 @@ class ProjectLock(object):
 
     def release(self):
         raise NotImplementedError
+
+
+class FilePlanFunnel:
+    """Only the existing path/preflight implementation, never a second executor."""
+    guard_path = staticmethod(funnel.guard_path)
+    preflight = staticmethod(funnel.preflight)
+    rel_of = staticmethod(script_edits.rel_of)

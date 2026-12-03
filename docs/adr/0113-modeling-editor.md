@@ -147,10 +147,42 @@ Cancel/timeout фиксируют поколение, поздние ответ�
 ## Сохранение, эффекты и восстановление
 
 Source и `.tscn` готовятся детерминированно из одной проверенной revision/digest.
+Межобластной consumer не импортирует `editing.shared`: cohesive internal-only
+`publication.files` публикует stateless port `file_publication` для UTF-8 outputs,
+постраничного полного preview, digest-bound решения и вызова уже существующих
+`write_apply`/`write_rollback`. Выделение необходимо по проверенному R-06: до него
+добавление фасада в `editing` дало 8580 строк при жёстком потолке 8400. Лимит и
+исключения не меняются. `editing.write_apply` экспортирует только узкий
+`file_plan_funnel` (existing path/preflight helpers), не второй executor. Чистое
+решение по состоянию WAL переезжает без изменения правил в `kernel.wal_log`,
+а старый domain export сохраняется для клиентов. Port использует те же lock, WAL,
+path policy и backup receipts, а не второй executor. Сам по себе port не даёт
+manual scope; `modeling.workspace` проверяет native authority, текущую сессию и
+source digest до передачи решения. PREPARED хранит неизменяемые preimages и все
+mkdir/create/replace_raw; TTL считается от создания, а не от дописывания WAL.
 Экспорт: Node3D root, группы, отдельные MeshInstance3D, pivot и материалы; без
 камер/света/gizmo/чатов/скриптов. Ручные правки сцены не импортируются в исходник.
 Preview показывает все файлы, старые/новые хеши, создание/замену и отсутствие
 roundtrip; отказ оставляет байты игры неизменными. Новый re-export — новый preview.
+Повторное открытие того же model ID в том же project/chat сохраняет индекс
+файловых квитанций для просмотра и отдельно подтверждаемого rollback. Это не
+переносит старое согласие на запись: confirm требует прежние session/revision/
+source digest, поэтому после reopen старый PREPARED/confirm остаётся stale.
+Чужой chat не получает этот индекс; старый session handle не становится валидным.
+
+Данные экспорта формирует `modeling_core`: тот же validated document и те же
+локальные indexed meshes, без второй реализации примитивов. Объявленный platform
+port `modeling_scene` только собирает allowlisted Node3D/MeshInstance3D/ArrayMesh/
+StandardMaterial3D через Godot в пустом собственном scratch-проекте без autoload.
+Ни игровой путь, ни script/resource/class из входных данных он не принимает.
+ResourceSaver пишет только фиксированный scratch-файл; в файловую воронку
+возвращаются байты, а не полномочия на запись. Stable resource IDs назначаются из
+ID модели; непубличный runtime-random `unique_id` в сгенерированных node headers
+не переносится в результат (stable gamodel IDs сохраняются в metadata).
+Group frame и отдельный pivot-node детали сохраняют affine/shear и шарнир;
+mesh остаётся локальным, а не запекается в world. Лимит полученной сцены не выше
+существующего `READ_TEXT_MAX_BYTES`, timeout сборки 30 секунд, один job на port;
+превышение — явная ошибка до PREPARED, не увеличение глобальных лимитов.
 
 Публикация **только** общим `editing.shared.funnel` через writer/journal/backups/
 lock и digest-bound подтверждение. Используются существующие create/replace_raw,

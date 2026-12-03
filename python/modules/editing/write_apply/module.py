@@ -6,6 +6,7 @@
 from python.kernel.module_spec import ModuleSpec
 
 from . import app
+from .ports import FilePlanFunnel
 
 MODULE = ModuleSpec(
     id="editing.write_apply",
@@ -16,4 +17,5 @@ MODULE = ModuleSpec(
     requires=("editing.write_preview", "editing.rollback"),
     capabilities=("editing.write_apply",),
     entrypoints={"call": app.call},
+    port_factories={"file_plan_funnel": lambda _fs: FilePlanFunnel()},
 )

@@ -6,6 +6,7 @@ from .domain.operations import apply_batch
 from .domain.query import read, world_matrices, placements
 from .session import Session
 from .checkpoint import checkpoint, restore, reopen
+from .export import export_spec
 
 
 class ModelingCore:
@@ -21,6 +22,7 @@ class ModelingCore:
     checkpoint = staticmethod(checkpoint)
     restore = staticmethod(restore)
     reopen = staticmethod(reopen)
+    export_spec = staticmethod(export_spec)
 
     @staticmethod
     def apply(document, operations, request_id):

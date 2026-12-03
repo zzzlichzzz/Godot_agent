@@ -59,8 +59,9 @@ changed/deleted; отсутствие или порча индекса вызы�
 
 ### SEC-MODEL2 — ручное рабочее пространство
 
-`modeling_workspace` (`effects=write`) меняет только приватный checkpoint вне
-игры, никогда game files или согласие на их запись. Перед каждым вызовом нужен
+Геометрические действия `modeling_workspace` (`effects=write`) меняют только
+приватный checkpoint вне игры; файловая публикация отдельно подчиняется SEC-MODEL3.
+Перед каждым вызовом нужен
 process-local manual scope от аутентифицированного native-маршрута, не поле JSON.
 Model loop/MCP/direct tools call его не получают; маршрут жёстко выбирает один
 зарегистрированный инструмент и использует общий dispatcher. Scope снимается и
@@ -71,6 +72,41 @@ Recovery сверяет digests и сообщает corrupt/conflict, а не с
 Dirty close без явного discard запрещён. Имена — данные, ID — не файловые пути.
 Проверки: `tests/py/security/test_modeling_workspace_security.py`,
 `tests/py/integration/test_modeling_workspace.py`.
+
+### SEC-MODEL3 — исходник и экспорт через общую файловую воронку
+
+`modeling_workspace` open/publish-действия доступны только в том же manual scope.
+Core валидирует исходник до mesh allocation; `modeling_scene` принимает data-only
+DTO, использует отдельный пустой Godot-проект и allowlist встроенных классов.
+ResourceSaver пишет только фиксированный scratch-файл, никогда игру. Нет script,
+autoload, внешних ресурсов, входных executable/resource paths или Python-write fallback.
+Политика пути проверяется до сериализатора. Пара UTF-8 source+scene с лимитом
+каждого не выше существующего READ_TEXT_MAX_BYTES — один неизменяемый план;
+включены все mkdir/preimages/digests и постранично доступные полные before/after.
+Внутренний `file_publication` принадлежит `publication.files`, использует общий
+funnel/WAL/backups/project lock, а не второй executor. USER_CONFIRMED требует
+native-решения, digest и неизменённой session/revision/source. Данные, имена и
+provider output не создают scope/consent. Отказ не пишет игру. TTL от PREPARED
+не продлевается чтением/дописью WAL. Повтор COMMITTED возвращает старую квитанцию,
+не выполняя create/replace снова. Intent существует до эффекта; частичный сбой
+и restart обслуживает существующий recovery. Apply/rollback при чужой правке
+возвращают конфликт и сохраняют байты, новые каталоги удаляются лишь по receipts.
+Проверки: `tests/py/security/test_modeling_publication_security.py`,
+`tests/py/integration/test_modeling_publication.py`,
+`tests/py/live/test_modeling_export.py` (реальный Godot, отдельная live-проверка).
+
+### SEC-LOCK1 — гибель процесса не даёт права отбирать чужой лок
+
+Общий FileLock удерживает системную cross-process аренду до конца apply/rollback.
+PID и время в маркере — диагностика, не полномочие на удаление. Только под
+системной арендой допустим атомарный перехват маркера нового протокола; legacy,
+повреждённый/будущий маркер остаётся конфликтом. Чужой release ничего не удаляет,
+удаление диагностического маркера не снимает аренду живого владельца. После
+гибели нового владельца ядро освобождает аренду, recovery проходит прежний WAL
+с проверками pre/postimage, без force и повторного неподтверждённого apply.
+См. [ADR-0114](../adr/0114-crash-safe-project-lock.md).
+Проверки: `tests/py/security/test_project_lock_security.py` и отдельный реальный
+Windows/Godot/EXE `tests/py/live/test_modeling_publication_crash.py`.
 
 ### SEC-MODEL1 — внутреннее геометрическое ядро
 

@@ -4,6 +4,71 @@
 
 **Ближайший ручной шаг:** на временной копии проекта, не в рабочей игре, пройти [пять сценариев в панели](d137-retest.md). Для расхождения записать номер сценария, время, ожидаемый и фактический результат. Автоматические прогоны не заменяют проверку настоящего сайта модели.
 
+## Моделирование: этап 3, проверка публикации — 3 декабря 2026
+
+На базе `8d764f9` добавлены детерминированный export DTO из общего geometry-owner,
+изолированный Godot serializer и source+scene publication. Исходник открывается
+с новой session identity; совпавшие project/chat/model сохраняют файловые
+квитанции, но не старое право confirm. UI предлагает полный before/after с
+проверкой SHA256, отдельные confirm/refuse и rollback, Save/Discard/Cancel.
+Это **не завершение всей функции**: навык, durable AI drafts, настоящий
+panel/provider-loop, основной plugin lifecycle и M01–M17 пока не приняты.
+
+Чистый exporter сохраняет локальные affine/shear, группы, отдельные детали и
+hinge pivot; box/cylinder mesh берёт у прежнего владельца. `modeling_scene`
+строит только allowlisted native классы в пустом собственном scratch-проекте,
+не принимает game paths/scripts/resources. Scene bytes ограничены прежними
+4 MiB, serializer — 30 секундами и одним процессом на port. Independent Godot
+load/instantiate проверяет численные world/hinge примеры, материалы, нормали,
+нечётный cylinder, детерминизм и инертные имена.
+
+`publication.files` — internal-only owner prepare/preview/decision orchestration,
+не второй executor. Вынесен по ADR-0113: добавление façade в editing превышало
+неизменённый hard cap 8400. `editing.write_apply` предоставляет узкий
+`file_plan_funnel`; эффекты и восстановление остаются у общего WAL/apply/rollback.
+Имеются mkdir compensation, raw-byte preimages, immutable creation-time TTL,
+идемпотентный prepare без повторного Godot и COMMITTED replay без новой записи.
+Подготовка читает preimages через прежний bounded fs, не broad-budget writer.
+Стражи, pins и исходный bootstrap не ослаблены. SEC-MODEL3 и ADR актуализированы.
+
+Python 3.11 quick: publication.files, modeling.editor, modeling.workspace,
+editing.write_apply, editing.rollback плюс core/workspace/publication integration,
+security, frozen-policy, cleanup/package-docs — **262 selected passed**;
+unit 2/180/25/44/25, corpus 3/7/3/16/4, guards PASS, без skips/errors,
+`native_complete=false`. Отчёт: `modeling-stage3-20261203/quick-publication.json`.
+Ранний guard FAIL (cycle/SEC-03/editing-size) устранён разделением владельцев,
+общим engine resolver и owned Popen, без расширения исключений. Backend RED→GREEN:
+compensation, повтор prepare, bounded preimage, сохранение receipt при reopen.
+
+Свежий lease-кандидат собран в `modeling-stage3-final-lease-build-20261203`.
+Пакетный/native/export/cleanup набор — **8 passed** на кандидате. Отдельный
+настоящий Windows Job Object crash/restart сценарий — **1 passed**: после убийства
+собственного процесса между двумя файловыми эффектами новый процесс получил свежий
+endpoint, восстановил точные исходные байты обоих файлов и записал `ROLLED_BACK` в
+WAL. Предыдущий прогон до OS lease честно завершался `lock_busy` и оставлял
+частично изменённый source; это RED→GREEN, а не переименованный PASS.
+
+Именно этот кандидат установлен в development EXE с backup/intent/receipt в
+`modeling-stage3-20261203/installation-final-lease`. SHA256 candidate и
+установленного файла: `1765a1a26ee04e7e65b7dd157d0c7e5e824fe49865fe760bbe933f56a19c1353`.
+Отдельный прогон на установленном EXE — **9 passed** (8 сценариев плюс crash/restart)
+в `modeling-stage3-final-lease-installed-20261203`; PNG просмотрен: предупреждения,
+полные hash, обе панели и кнопки доступны в пределах 1120×760.
+Native scenario проверяет отказ без effects, обе записи, clean scene instantiate,
+source reopen с новой session identity, stale confirm и отдельно подтверждённый
+rollback replacement, затем исходного create с удалением только своих каталогов.
+Это scripted native Window, не доказательство main-tab lifecycle или provider-loop.
+OS-kill/restart во время пары production writes теперь принят для этого временного
+проекта и установленного EXE; это не закрывает cold-start долг, независимый аудит
+или остальные M01–M17.
+
+Следующий этап: progressive skill и ограниченный draft-only маршрут в существующем
+panel tool-loop, без расширения файловых прав. Начать с независимого теста discovery/
+progressive load и неизвестного/отключённого навыка; `assistant/write/operations/turn.py`
+сохраняет закрытый allowlist, одного ToolSpec недостаточно для model execution.
+Crash/live и весь M01–M17 остаются отдельной обязательной приёмкой, а не
+предполагаемым PASS этой серии.
+
 ## Моделирование: этап 2, промежуточная ручная вертикаль — 3 декабря 2026
 
 После этапа 1 добавлены журналируемый `modeling.workspace` и экран через активный

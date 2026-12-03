@@ -9,6 +9,7 @@ var status: Label
 var sessions: OptionButton
 var port_selector: SpinBox
 var actions: Node
+var publication: Node
 var _elements: Dictionary = {}
 var _materials: Dictionary = {}
 var _selection: Array = []
@@ -22,6 +23,9 @@ func _ready() -> void:
 	_directory = get_script().resource_path.get_base_dir()
 	client = load(_directory.path_join("client.gd")).new()
 	add_child(client)
+	publication = load(_directory.path_join("publication.gd")).new()
+	publication.workspace = self
+	add_child(publication)
 	actions = load(_directory.path_join("actions.gd")).new()
 	add_child(actions)
 	actions.operations_requested.connect(edit)
@@ -46,10 +50,9 @@ func _ready() -> void:
 		_build_tree(); viewport.clear(); inspector.display({},{})
 		status.text = "Выбран локальный порт %d. Предыдущий черновик сохранён для восстановления на прежнем сервере; подключитесь явно." % int(value))
 	_button(files,"Закрыть модель",_close)
-	for text in ["Открыть исходник", "Сохранить / экспорт"]:
-		var unavailable := _button(files,text,func(): pass)
-		unavailable.disabled = true
-		unavailable.tooltip_text = "Следующий этап: подтверждаемая файловая транзакция. Сейчас доступно только локальное восстановление черновика."
+	_button(files,"Открыть исходник",publication.choose_open)
+	_button(files,"Сохранить / экспорт",publication.choose_save)
+	_button(files,"Записи / откат",publication.show_records)
 	var tools := HFlowContainer.new()
 	add_child(tools)
 	_button(tools,"Box",func(): edit([{"op":"add","type":"box"}]))
@@ -206,8 +209,9 @@ func refresh() -> void:
 	viewport.clear()
 	viewport.add_meshes(all_meshes,_materials,hidden)
 	_working = false
-	status.text = "%s · ревизия %d · %d деталей · %d треугольников%s. Локальное восстановление активно; файлы игры не записаны." % [
-		state["summary"]["name"],client.revision,state["summary"]["parts"],state["summary"]["triangles"]," · НЕ СОХРАНЕНО" if state["dirty"] else ""]
+	status.text = "%s · ревизия %d · %d деталей · %d треугольников%s. %s" % [
+		state["summary"]["name"],client.revision,state["summary"]["parts"],state["summary"]["triangles"]," · НЕ СОХРАНЕНО" if state["dirty"] else "",
+		"Доступно локальное восстановление." if state.get("source_path","").is_empty() else "Исходник: " + state["source_path"]]
 	await _show_selection()
 
 func _build_tree() -> void:
@@ -306,15 +310,26 @@ func _focus() -> void:
 func _close() -> void:
 	if _working or client.identity.is_empty(): return
 	var dialog := ConfirmationDialog.new()
-	dialog.dialog_text = "Закрыть текущую модель? Несохранённый черновик будет закрыт без записи файлов. Отмена оставит его активным."
+	dialog.dialog_text = "Закрыть текущую модель? Save: полный preview и подтверждение пары файлов. Discard: закрыть без сохранения. Cancel: оставить активной."
 	dialog.ok_button_text = "Discard — закрыть без сохранения"
-	dialog.confirmed.connect(func():
-		var answer: Dictionary = await client.command("close",{"discard":true})
-		if _answer(answer):
-			client.identity.clear(); _selection.clear(); _elements.clear()
-			_build_tree(); viewport.clear(); inspector.display({},{})
-			status.text = "Модель закрыта. Файлы игры не изменены.")
+	dialog.cancel_button_text = "Cancel — продолжить редактирование"
+	dialog.add_button("Save — сохранить и закрыть",true,"save")
+	dialog.custom_action.connect(func(action):
+		if action == "save":
+			dialog.hide(); dialog.queue_free()
+			publication.choose_save(func(): await _finish_close(false)))
+	dialog.confirmed.connect(func(): await _finish_close(true))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
 	dialog.popup_centered()
+
+func _finish_close(discard: bool) -> void:
+	if _working: return
+	_working = true
+	var answer: Dictionary = await client.command("close",{"discard":discard})
+	_working = false
+	if _answer(answer):
+		client.identity.clear(); _selection.clear(); _elements.clear()
+		_build_tree(); viewport.clear(); inspector.display({},{})
+		status.text = "Модель закрыта. " + ("Без сохранения в игру." if discard else "Исходник и сцена сохранены.")

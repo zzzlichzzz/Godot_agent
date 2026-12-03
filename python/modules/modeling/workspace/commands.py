@@ -42,7 +42,7 @@ def state(core, checkpoint, session):
     raw = checkpoint['session']
     return dict(identity=session.identity, summary=core.read(session.document),
                 dirty=checkpoint['dirty'], can_undo=bool(raw['undo']), can_redo=bool(raw['redo']),
-                recovered=checkpoint.get('recovered', False))
+                recovered=checkpoint.get('recovered', False),source_path=checkpoint.get('source_path',''))
 
 
 def create(args, core, store):

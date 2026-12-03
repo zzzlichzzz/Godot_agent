@@ -40,13 +40,13 @@ func request(args: Dictionary) -> Dictionary:
 func command(action: String, extra: Dictionary = {}) -> Dictionary:
 	var args := extra.duplicate(true)
 	args["action"] = action
-	if action not in ["new", "list"]:
+	if action not in ["new", "list", "open"]:
 		args["identity"] = identity.duplicate(true)
-	if action in ["batch", "undo", "redo", "close", "reopen"]:
+	if action in ["batch", "undo", "redo", "close", "reopen", "publish_prepare", "publish_confirm", "publish_rollback"]:
 		args["expected_revision"] = revision
 		args["request_id"] = request_id()
 	var answer := await request(args)
-	if answer.get("ok", false) and action not in ["list", "state", "read", "meshes"]:
+	if answer.get("ok", false) and action in ["new", "batch", "undo", "redo", "close", "reopen", "open", "publish_confirm", "publish_rollback"]:
 		var result: Dictionary = answer["result"]
 		identity = result["identity"]
 		revision = int(result["summary"]["revision"])

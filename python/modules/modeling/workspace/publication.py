@@ -1,0 +1,110 @@
+"""Workspace binding; declared publication/funnel ports own file policy and effects."""
+from hashlib import sha256
+from python.kernel.limits import READ_TEXT_MAX_BYTES
+from python.kernel.paths import normalize_rel
+from .commands import fail, get, opaque, state
+
+FIELDS = {
+    'open':{'request_id','chat_id','path'},
+    'publish_prepare':{'identity','expected_revision','request_id','path'},
+    'publish_list':{'identity'},
+    'publish_preview':{'identity','plan_id','digest','path','side','offset','limit'},
+    'publish_confirm':{'identity','expected_revision','request_id','plan_id','digest','approved'},
+    'publish_rollback':{'identity','expected_revision','request_id','plan_id','digest'},
+}
+
+
+def source_path(value):
+    if (not isinstance(value,str) or not value.startswith('res://') or not value.endswith('.gamodel.json')
+            or len(value)>240 or normalize_rel(value[6:])!=value[6:]):
+        fail('Выберите нормализованный res://-путь с расширением .gamodel.json (до 240 символов).')
+    return value
+
+
+def opened(args, core, store, ctx, files):
+    target = source_path(args['path'])
+    request, chat = opaque(args['request_id']), opaque(args['chat_id'])
+    document = core.parse(files.read(ctx,target))
+    old = store.load(document['model_id'])
+    creation = dict(request_id=request,chat_id=chat,action='open',path=target,
+                    source_sha256=sha256(core.serialize(document)).hexdigest())
+    if old and old.get('creation')==creation:
+        return state(core,old,core.restore(old['session']))
+    if old and not old['session']['closed']:
+        fail('Эта модель уже открыта; используйте Восстановить.', 'conflict')
+    active = [id for id in store.ids() if not store.load(id)['session']['closed']]
+    if len(active)>=8:
+        fail('Лимит: 8 рабочих сессий. Закройте ненужные.', 'unavailable')
+    session_id = 'session_'+sha256((store.project_id+':'+chat+':'+request).encode()).hexdigest()[:32]
+    session = core.session(document,dict(project_id=store.project_id,chat_id=chat,session_id=session_id,
+                                          model_id=document['model_id']))
+    checkpoint = dict(session=core.checkpoint(session),dirty=False,
+        creation=creation,source_path=target,
+        saved_digest=sha256(core.serialize(document)).hexdigest())
+    if old and old['session']['identity']['chat_id']==chat:
+        checkpoint['publications'] = old.get('publications',{})
+    store.save(document['model_id'],store.digest(old) if old else None,checkpoint)
+    return state(core,checkpoint,session)
+
+
+def publication(args, core, store, ctx):
+    action = args.get('action')
+    if action not in FIELDS or set(args)!={'action'}|FIELDS[action]:
+        fail('Неверные поля файлового действия моделирования.')
+    files = ctx.port('file_publication')
+    if action=='open':
+        return opened(args,core,store,ctx,files)
+    before, session = get(args,core,store)
+    plans = dict(before.get('publications',{}))
+    if action=='publish_list':
+        return dict(items=[files.info(ctx,id,p['digest'],p['owner']) for id,p in plans.items()])
+    if action in ('publish_prepare','publish_confirm','publish_rollback'):
+        opaque(args['request_id'])
+        if type(args['expected_revision']) is not int or args['expected_revision']!=session.document['revision']:
+            fail('Документ изменён после отображения; перечитайте его.', 'stale_plan')
+    if action=='publish_prepare':
+        target = source_path(args['path'])
+        scene_path = target[:-len('.gamodel.json')]+'.tscn'
+        files.check_path(ctx,target)
+        files.check_path(ctx,scene_path)
+        source = core.serialize(session.document)
+        if len(source)>READ_TEXT_MAX_BYTES:
+            fail('Исходник превышает существующий файловый лимит; экспорт не запускался.')
+        owner = dict(tool='modeling_workspace',identity=session.identity,revision=session.document['revision'],
+                     source_sha256=sha256(source).hexdigest())
+        for id, previous in plans.items():
+            if previous.get('request_id')==args['request_id']:
+                if previous['owner']!=owner or previous['path']!=target:
+                    fail('Request ID уже связан с другой публикацией.', 'conflict')
+                result = files.info(ctx,id,previous['digest'],owner)
+                result.pop('state')
+                return result
+        def validate_previous(path, raw):
+            if path==target and core.parse(raw)['model_id']!=session.identity['model_id']:
+                fail('В целевом исходнике другая модель; выберите новый путь.', 'conflict')
+        if len(plans)>=256 and not any(p.get('request_id')==args['request_id'] for p in plans.values()):
+            fail('Индекс публикаций сессии исчерпан; переоткройте сохранённый исходник.', 'unavailable')
+        scene = ctx.port('modeling_scene').serialize(core.export_spec(session.document))
+        preview = files.prepare(ctx,{target:source,scene_path:scene},owner,args['request_id'],validate_previous)
+        plans[preview['plan_id']] = dict(digest=preview['digest'],owner=owner,path=target,request_id=args['request_id'])
+        after = dict(before,publications=plans)
+        store.save(session.identity['model_id'],store.digest(before),after)
+        return preview
+    plan = plans.get(args['plan_id'])
+    if not plan or plan['digest']!=args['digest']:
+        fail('План не принадлежит этой рабочей модели или digest изменён.', 'conflict')
+    owner = plan['owner']
+    if action=='publish_preview':
+        return files.preview(ctx,args['plan_id'],args['digest'],owner,args['path'],args['side'],args['offset'],args['limit'])
+    if action=='publish_confirm':
+        if owner['identity']!=session.identity or owner['source_sha256']!=sha256(core.serialize(session.document)).hexdigest():
+            fail('После preview модель изменена или переоткрыта; постройте новый план.', 'stale_plan')
+        receipt = files.confirm(ctx,args['plan_id'],args['digest'],owner,args['approved'])
+        if receipt['state']!='COMMITTED':
+            return dict(state(core,before,session),receipt=receipt)
+        after = dict(before,dirty=False,source_path=plan['path'],saved_digest=owner['source_sha256'])
+    else:
+        receipt = files.rollback(ctx,args['plan_id'],args['digest'],owner)
+        after = dict(before,dirty=True)
+    store.save(session.identity['model_id'],store.digest(before),after)
+    return dict(state(core,after,session),receipt=receipt)

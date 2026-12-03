@@ -1,0 +1,5 @@
+[
+  {"id":"refusal","approved":false,"rollback":false,"expect":{"state":"REJECTED","paths_after":[],"unchanged_before_confirm":true,"preview_bytes_match":true,"prepared_retry_same":true}},
+  {"id":"confirmed-pair","approved":true,"rollback":false,"expect":{"state":"COMMITTED","paths_after":["published/a.txt","published/b.txt"],"unchanged_before_confirm":true,"preview_bytes_match":true,"prepared_retry_same":true}},
+  {"id":"exact-rollback","approved":true,"rollback":true,"expect":{"state":"ROLLED_BACK","paths_after":[],"unchanged_before_confirm":true,"preview_bytes_match":true,"prepared_retry_same":true}}
+]

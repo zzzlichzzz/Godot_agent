@@ -14,7 +14,10 @@ ROOT=Path(__file__).resolve().parents[3]
 
 
 @pytest.mark.needs_live
-def test_native_numeric_gizmo_history_recovery_through_installed_server(tmp_path):
+@pytest.mark.parametrize('scenario,success_marker',[
+    ('manual_roundtrip','MODELING_NATIVE_HTTP_ROUNDTRIP_OK'),
+    ('publication_roundtrip','MODELING_NATIVE_PUBLICATION_OK')])
+def test_native_numeric_gizmo_history_recovery_through_installed_server(tmp_path,scenario,success_marker):
     executable=os.environ.get('GODOT_AGENT_TEST_SERVER_EXE')
     godot=os.environ.get('GODOT_AGENT_GODOT_BIN')
     if not executable or not godot:
@@ -27,7 +30,7 @@ def test_native_numeric_gizmo_history_recovery_through_installed_server(tmp_path
     (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Modeling roundtrip"\n',encoding='utf-8')
     marker=project/'untouched.txt'
     marker.write_bytes(b'UNTOUCHED\r\n')
-    shutil.copyfile(ROOT/'tests/godot/modeling/manual_roundtrip.gd',project/'probe.gd')
+    shutil.copyfile(ROOT/f'tests/godot/modeling/{scenario}.gd',project/'probe.gd')
     env=dict(os.environ,APPDATA=str(tmp_path/'roaming'),LOCALAPPDATA=str(tmp_path/'local'))
     imported=subprocess.run([godot,'--headless','--editor','--path',str(project),'--import'],
         capture_output=True,text=True,encoding='utf-8',errors='replace',env=env,timeout=120)
@@ -58,10 +61,12 @@ def test_native_numeric_gizmo_history_recovery_through_installed_server(tmp_path
                 raise
             output=probe.stdout+probe.stderr
             (tmp_path/'godot.log').write_text(output,encoding='utf-8')
-            assert probe.returncode==0 and 'MODELING_NATIVE_HTTP_ROUNDTRIP_OK' in output,output
+            assert probe.returncode==0 and success_marker in output,output
             assert 'SCRIPT ERROR' not in output and 'Parse Error' not in output,output
             assert screenshot.is_file() and screenshot.stat().st_size>1000
             assert marker.read_bytes()==b'UNTOUCHED\r\n'
+            if scenario=='publication_roundtrip':
+                assert not (project/'models').exists(),'confirmed rollback must remove only its own new paths'
         finally:
             stop_owned_runtime(proc,state,http)
         assert proc.returncode==0

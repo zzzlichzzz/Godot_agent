@@ -6,8 +6,7 @@ APPLYING → COMMITTED`, `ROLLING_BACK → ROLLED_BACK`, `EXPIRED`.
 """
 
 from python.kernel.errors import AppError
-from python.kernel.write_plan import CONFIRM_TTL
-from python.modules.editing.shared import plan_log
+from python.kernel.wal_log import decide_apply
 
 
 def validate_request(args):
@@ -21,40 +20,3 @@ def validate_request(args):
                            hint="Возьмите plan_id и digest из ответа `write_preview`")
         result[name] = value.strip()
     return result
-
-
-def decide_apply(entries, digest, created_at, now, ttl=CONFIRM_TTL):
-    """Что делать с планом: `{"reuse": запись}` или `{"plan": план}`.
-
-    Исключения: `not_found` — плана нет или истёк (`details.state`);
-    `stale_plan` — digest не тот; `conflict` — отказ по состоянию
-    (`details.reason`: `already_rolled_back`, `plan_state:<STATE>`).
-    """
-    plan = plan_log.plan_of(entries)
-    if plan is None:
-        raise AppError("not_found", "план не найден",
-                       hint="Постройте план заново (`write_preview`)")
-    state = plan_log.state_of(entries)
-    if plan.get("digest") != digest:
-        raise AppError("stale_plan", "digest не совпадает с планом",
-                       details={"expected": plan.get("digest"), "got": digest},
-                       hint="Подтверждайте ровно тот план, который показан")
-    if state == "COMMITTED":
-        record = plan_log.committed_entry(entries)
-        if record is None or not isinstance(record.get("result"), dict):
-            raise AppError("internal", "COMMITTED без результата")
-        return {"reuse": record}
-    if state in ("ROLLING_BACK", "ROLLED_BACK"):
-        raise AppError("conflict", "план уже откатывается или откачен",
-                       details={"reason": "already_rolled_back", "state": state})
-    if state == "APPLYING":
-        raise AppError("conflict", "план уже применяется",
-                       details={"reason": "plan_state:%s" % state})
-    if state == "EXPIRED":
-        raise AppError("not_found", "срок подтверждения истёк",
-                       details={"state": state}, hint="Постройте план заново")
-    if plan_log.is_expired(created_at, now, ttl):
-        raise AppError("not_found", "срок подтверждения истёк",
-                       details={"state": "EXPIRED", "ttl": int(ttl)},
-                       hint="Постройте план заново (`write_preview`)")
-    return {"plan": plan}

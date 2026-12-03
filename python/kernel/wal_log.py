@@ -7,6 +7,7 @@
 """
 
 from python.kernel.write_plan import CONFIRM_TTL, STATES
+from python.kernel.errors import AppError
 
 
 def state_of(entries):
@@ -61,3 +62,35 @@ def committed_entry(entries):
 def is_expired(created_at, now, ttl=CONFIRM_TTL):
     """План старше `confirm_ttl` секунд применять нельзя (ADR-0005)."""
     return bool(created_at) and float(now) - float(created_at) > float(ttl)
+
+
+def decide_apply(entries, digest, created_at, now, ttl=CONFIRM_TTL):
+    """Common pure WAL decision, formerly editing.write_apply.domain.core."""
+    plan = plan_of(entries)
+    if plan is None:
+        raise AppError("not_found", "план не найден",
+                       hint="Постройте план заново (`write_preview`)")
+    state = state_of(entries)
+    if plan.get("digest") != digest:
+        raise AppError("stale_plan", "digest не совпадает с планом",
+                       details={"expected": plan.get("digest"), "got": digest},
+                       hint="Подтверждайте ровно тот план, который показан")
+    if state == "COMMITTED":
+        record = committed_entry(entries)
+        if record is None or not isinstance(record.get("result"), dict):
+            raise AppError("internal", "COMMITTED без результата")
+        return {"reuse": record}
+    if state in ("ROLLING_BACK", "ROLLED_BACK"):
+        raise AppError("conflict", "план уже откатывается или откачен",
+                       details={"reason": "already_rolled_back", "state": state})
+    if state == "APPLYING":
+        raise AppError("conflict", "план уже применяется",
+                       details={"reason": "plan_state:%s" % state})
+    if state == "EXPIRED":
+        raise AppError("not_found", "срок подтверждения истёк",
+                       details={"state": state}, hint="Постройте план заново")
+    if is_expired(created_at, now, ttl):
+        raise AppError("not_found", "срок подтверждения истёк",
+                       details={"state": "EXPIRED", "ttl": int(ttl)},
+                       hint="Постройте план заново (`write_preview`)")
+    return {"plan": plan}
