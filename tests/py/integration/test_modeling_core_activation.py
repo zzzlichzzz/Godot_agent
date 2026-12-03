@@ -20,7 +20,8 @@ def test_real_discovery_and_core_port_without_editor(tmp_path):
     assert core.read(document)['triangles'] == 12
     assert core.diagnose(document)['valid']
     assert core.meshes(document, ['b'])['meshes'][0]['id'] == 'b'
-    assert not any(t['name'].startswith('modeling') for t in agent.tools())
+    assert found[0].spec.provides_tools == ()  # the pure core, unlike workspace, has no tools
+    assert agent.call('modeling_workspace',dict(action='list'))['kind'] == 'unavailable'
 
 
 def test_reference_lane_executes_all_independent_cases():

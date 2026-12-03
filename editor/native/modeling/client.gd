@@ -1,0 +1,60 @@
+@tool
+extends Node
+## Separate bounded transport, sharing the existing server/token, never its queue.
+signal busy_changed(value: bool)
+var identity: Dictionary = {}
+var revision: int = 0
+var busy := false
+var local_port := 5000
+var _http: HTTPRequest
+
+func _ready() -> void:
+	_http = HTTPRequest.new()
+	_http.timeout = 30.0
+	_http.body_size_limit = 16 * 1024 * 1024
+	add_child(_http)
+
+func request(args: Dictionary) -> Dictionary:
+	if busy:
+		return {"ok": false, "kind": "unavailable", "message": "Дождитесь текущей операции."}
+	busy = true
+	busy_changed.emit(true)
+	var project := ProjectSettings.globalize_path("res://").simplify_path().trim_suffix("/")
+	var headers := AgentServer.json_headers()
+	headers.append("X-Modeling-Project: " + project.sha256_text())
+	var error := _http.request(AgentServer.local_url("/modeling/manual",local_port), headers,
+		HTTPClient.METHOD_POST, JSON.stringify(args))
+	var answer: Dictionary = {}
+	if error == OK:
+		var response: Array = await _http.request_completed
+		var parsed = JSON.parse_string(response[3].get_string_from_utf8())
+		if response[0] == HTTPRequest.RESULT_SUCCESS and parsed is Dictionary:
+			answer = parsed
+	if answer.is_empty():
+		answer = {"ok": false, "kind": "unavailable", "message":
+			"Сервер недоступен или ответ слишком велик. Проверьте сервер в панели ИИ Агента; повторите явно. Черновик не заменён пустой моделью."}
+	busy = false
+	busy_changed.emit(false)
+	return answer
+
+func command(action: String, extra: Dictionary = {}) -> Dictionary:
+	var args := extra.duplicate(true)
+	args["action"] = action
+	if action not in ["new", "list"]:
+		args["identity"] = identity.duplicate(true)
+	if action in ["batch", "undo", "redo", "close", "reopen"]:
+		args["expected_revision"] = revision
+		args["request_id"] = request_id()
+	var answer := await request(args)
+	if answer.get("ok", false) and action not in ["list", "state", "read", "meshes"]:
+		var result: Dictionary = answer["result"]
+		identity = result["identity"]
+		revision = int(result["summary"]["revision"])
+	return answer
+
+func request_id() -> String:
+	return "ui_" + Crypto.new().generate_random_bytes(16).hex_encode()
+
+func _exit_tree() -> void:
+	if is_instance_valid(_http):
+		_http.cancel_request()

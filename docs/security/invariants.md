@@ -57,6 +57,21 @@ changed/deleted; отсутствие или порча индекса вызы�
 Проверки: `tests/py/context/test_librarian_freshness.py`,
 `tests/py/security/test_librarian_index_views.py`.
 
+### SEC-MODEL2 — ручное рабочее пространство
+
+`modeling_workspace` (`effects=write`) меняет только приватный checkpoint вне
+игры, никогда game files или согласие на их запись. Перед каждым вызовом нужен
+process-local manual scope от аутентифицированного native-маршрута, не поле JSON.
+Model loop/MCP/direct tools call его не получают; маршрут жёстко выбирает один
+зарегистрированный инструмент и использует общий dispatcher. Scope снимается и
+при исключении. Identity project/chat/model/session и expected revision проверяет
+общий владелец; старый клиент/reopen не получают force. Полный пакет валидируется
+на копии, intent fsync предшествует checkpoint, повтор не создаёт второй undo.
+Recovery сверяет digests и сообщает corrupt/conflict, а не создаёт пустую модель.
+Dirty close без явного discard запрещён. Имена — данные, ID — не файловые пути.
+Проверки: `tests/py/security/test_modeling_workspace_security.py`,
+`tests/py/integration/test_modeling_workspace.py`.
+
 ### SEC-MODEL1 — внутреннее геометрическое ядро
 
 `modeling.editor` не регистрирует публичных инструментов, не пишет проект,

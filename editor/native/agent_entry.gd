@@ -32,6 +32,7 @@ var _dock: Control = null
 var _debugger: EditorDebuggerPlugin = null
 var _entered: bool = false
 var _menu_added: bool = false
+var _modeling: Control = null
 
 # Подписки на сигналы редактора живут в отдельном модуле: у него одна
 # причина существования, и в точке входа ему не место.
@@ -91,6 +92,7 @@ func _enter_tree() -> void:
 	_build_context_menus()
 	_build_debugger()
 	_build_dock()
+	_build_modeling()
 	_ensure_fs_dock_connected()
 	call_deferred("_promote_dock_tab")
 	call_deferred("_report_entry_ready")
@@ -132,6 +134,9 @@ func _exit_tree() -> void:
 	if not _entered:
 		return
 	_entered = false
+	if is_instance_valid(_modeling):
+		_modeling.queue_free()
+		_modeling = null
 	if Engine.has_meta(_ENTRY_META) and Engine.get_meta(_ENTRY_META) == self:
 		Engine.remove_meta(_ENTRY_META)
 	if _signals_integration != null:
@@ -157,6 +162,29 @@ func _exit_tree() -> void:
 ##
 ## Сцена строится кодом, без привязки к абсолютным путям res://addons/…:
 ## папку аддона пользователь может как угодно назвать и переложить.
+func _has_main_screen() -> bool:
+	return true
+
+func _get_plugin_name() -> String:
+	return "Моделирование" if str(EditorInterface.get_editor_settings().get_setting("interface/editor/editor_language")).begins_with("ru") else "Modeling"
+
+func _get_plugin_icon() -> Texture2D:
+	return EditorInterface.get_base_control().get_theme_icon("MeshInstance3D", "EditorIcons")
+
+func _make_visible(value: bool) -> void:
+	if is_instance_valid(_modeling):
+		_modeling.visible = value
+
+func _build_modeling() -> void:
+	var script = load(_addon_path().path_join("modeling/workspace.gd"))
+	if script == null:
+		push_error("[Godot Agent] Modeling workspace unavailable")
+		return
+	_modeling = script.new()
+	EditorInterface.get_editor_main_screen().add_child(_modeling)
+	_modeling.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_modeling.hide()
+
 func _build_dock() -> void:
 	if _dock != null:
 		return

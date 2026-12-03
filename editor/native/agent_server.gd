@@ -77,6 +77,7 @@ const ROUTES := {
 	"/minilich/github_fetch": "minilich_github",
 	"/minilich/set": "minilich_set",
 	"/minilich/status": "minilich_status",
+	"/modeling/manual": "modeling_manual",
 	"/project/api_cache_status": "api_cache_status",
 	"/project/check_log": "check_log",
 	"/project/refactor/file/apply": "refactor_file_apply",
@@ -168,6 +169,14 @@ static func route(name: String) -> String:
 ## Полный адрес маршрута.
 static func url(path: String) -> String:
 	return BASE + path
+
+
+## Explicit loopback-only endpoint for independently configured local workspaces.
+## Does not change chat transport, project token, autostart, or permissions.
+static func local_url(path: String, port: int) -> String:
+	if port < 1 or port > 65535 or not path.begins_with("/") or path.begins_with("//") or "\r" in path or "\n" in path:
+		return ""
+	return "http://127.0.0.1:%d%s" % [port,path]
 
 
 ## Адрес по имени маршрута: url_for("chat").

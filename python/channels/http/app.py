@@ -7,6 +7,7 @@ from .auth import ProjectAuth
 from .wire_json import WireJSON
 from . import http_contract, native_fields
 from .routes_chat import register_chat_routes
+from .routes_modeling import register_modeling_routes
 from .routes_panel import register_panel_routes;from .routes_project import register_project_routes
 from python.runtime.panel_services import PanelServices
 
@@ -22,6 +23,7 @@ def create_app(project_root,state_dir,agent=None,native_routes=True):
     if refs:native_fields.bind(app,refs)
     services=PanelServices(project,state)
     register_chat_routes(app,agent,session,services.preview_diffs)
+    register_modeling_routes(app,agent,session)
     register_panel_routes(app,agent,session,services);register_project_routes(app,agent,session,services)
     @app.get('/health')
     def health():return jsonify(ok=True,name='Godot_Agent_Server',write_confirmation_required=True,provider_live_verified=False)

@@ -24,6 +24,22 @@ def install_feature_ports(loaded, fs, ports, registry):
     for name, value in ready.items():
         if any(owner not in disabled for owner, _ in factories[name]):
             ports[name] = value
+    _install_modeling_ports(loaded, fs, ports, registry)
+
+
+def _install_modeling_ports(loaded, fs, ports, registry):
+    names = {'modeling_manual', 'modeling_store'}
+    owners = [item.spec.id for item in loaded
+              if names.intersection(item.spec.requires_ports)
+              and item.spec.id not in registry.disabled()]
+    if not owners:
+        return
+    try:
+        from python.runtime.modeling_bindings import install
+        install(fs, ports)
+    except Exception as exc:
+        registry.mark_failures([{'module': owner,
+            'reason': 'modeling platform unavailable: '+type(exc).__name__} for owner in owners])
 
 
 def activation_order(loaded, failures, inventory, registry, disabled, godot, profile):

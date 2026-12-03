@@ -86,6 +86,23 @@ def bounds(doc, ids=None, space='world'):
     return dict(min=low, max=high, size=a.sub(high, low), center=a.mul(a.add(low, high), .5))
 
 
+def placements(doc, ids):
+    doc = validate(doc)
+    selected = read(doc, 'elements', ids=ids, fields=['id'], limit=100)
+    if selected['next_offset'] is not None:
+        fail('Read at most 100 placements per page.')
+    worlds = world_matrices(doc)
+    rows = {e['id']:e for e in doc['elements']}
+    result = []
+    for selected_row in selected['items']:
+        id = selected_row['id']
+        effective = worlds[id]
+        result.append(dict(id=id, basis=effective[0], origin=effective[1],
+                           pivot_world=a.point(effective, rows[id]['pivot']),
+                           bounds=bounds(doc, [id]), descendant_ids=sorted(descendants(doc,[id]))))
+    return dict(revision=doc['revision'], items=result)
+
+
 def read(doc, view='summary', ids=None, subtree=None, fields=None, offset=0, limit=100):
     doc = validate(doc)
     integer(offset, 0, 1000000)

@@ -1,0 +1,5 @@
+[
+ {"id":"rename-restart","steps":[{"action":"batch","operations":[{"op":"rename","name":"Lid"}]}],"expect":{"name":"Lid","revision":1,"dirty":true,"can_undo":true,"can_redo":false,"outside_scope":"unavailable","project_unchanged":true}},
+ {"id":"one-step-undo","steps":[{"action":"batch","operations":[{"op":"rename","name":"A"},{"op":"rename","name":"B"}]},{"action":"undo"}],"expect":{"name":"Chest","revision":2,"dirty":true,"can_undo":false,"can_redo":true,"outside_scope":"unavailable","project_unchanged":true}},
+ {"id":"monotonic-redo","steps":[{"action":"batch","operations":[{"op":"rename","name":"A"}]},{"action":"undo"},{"action":"redo"}],"expect":{"name":"A","revision":3,"dirty":true,"can_undo":true,"can_redo":false,"outside_scope":"unavailable","project_unchanged":true}}
+]

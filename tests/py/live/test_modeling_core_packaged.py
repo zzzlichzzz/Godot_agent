@@ -6,8 +6,10 @@ from pathlib import Path
 import subprocess
 import time
 from urllib.request import Request, build_opener, ProxyHandler
+from urllib.error import HTTPError
 
 import pytest
+from tests.py.live.modeling_runtime import stop_owned_runtime
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -22,7 +24,15 @@ def test_packaged_core_sources_match_and_runtime_uses_own_project(tmp_path):
     assert executable.is_file() and Path(godot).is_file()
     from PyInstaller.archive.readers import CArchiveReader
     archive = CArchiveReader(str(executable))
-    for source in (ROOT/'python/modules/modeling').rglob('*.py'):
+    sources=list((ROOT/'python/modules/modeling').rglob('*.py'))
+    sources += [ROOT/name for name in (
+        'python/substrate/fs/modeling_identity.py',
+        'python/substrate/editor/modeling_manual.py','python/substrate/store/modeling_store.py',
+        'python/substrate/store/workspace_lock.py','python/runtime/bootstrap.py',
+        'python/runtime/modeling_bindings.py','python/runtime/composition.py',
+        'python/runtime/http_services.py','python/channels/http/routes_modeling.py',
+        'python/channels/http/app.py')]
+    for source in sources:
         if 'tests' in source.parts:
             continue
         key = source.relative_to(ROOT).as_posix()
@@ -48,7 +58,11 @@ def test_packaged_core_sources_match_and_runtime_uses_own_project(tmp_path):
             request = Request('http://127.0.0.1:'+str(port)+path,
                               None if data is None else json.dumps(data).encode(),
                               headers={'X-Agent-Token':token,'Content-Type':'application/json'})
-            with http.open(request, timeout=15) as response:
+            try:
+                response=http.open(request, timeout=15)
+            except HTTPError as error:
+                response=error
+            with response:
                 return json.load(response)
         try:
             until = time.monotonic()+60
@@ -58,17 +72,12 @@ def test_packaged_core_sources_match_and_runtime_uses_own_project(tmp_path):
             assert call('/health')['ok']
             assert Path(call('/init', {})['project_root']).resolve() == project.resolve()
             tools = call('/tools/list')['tools']
-            assert not any(t['name'].startswith('modeling') for t in tools)
+            assert any(t['name']=='modeling_workspace' for t in tools)
+            assert call('/tools/call',dict(name='modeling_workspace',args=dict(action='list')))['kind']=='unavailable'
             result = call('/tools/call', {'name':'read','args':{'path':'res://marker.txt'}})
             assert result['ok'] and 'MODELING-PACKAGED-SMOKE' in str(result['result'])
             assert hashlib.sha256(marker.read_bytes()).hexdigest() == before
         finally:
-            if endpoint.exists() and proc.poll() is None:
-                call('/server/shutdown', {})
-            try:
-                proc.wait(timeout=20)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.wait(timeout=10)
+            stop_owned_runtime(proc,state,http)
         assert proc.returncode == 0
         assert not endpoint.exists()

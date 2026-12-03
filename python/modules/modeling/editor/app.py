@@ -3,8 +3,9 @@ from .domain.document import new_document, validate
 from .serialization import canonical, parse
 from .domain.mesh import diagnostics, transformed
 from .domain.operations import apply_batch
-from .domain.query import read, world_matrices
+from .domain.query import read, world_matrices, placements
 from .session import Session
+from .checkpoint import checkpoint, restore, reopen
 
 
 class ModelingCore:
@@ -15,7 +16,11 @@ class ModelingCore:
     serialize = staticmethod(canonical)
     parse = staticmethod(parse)
     read = staticmethod(read)
+    placements = staticmethod(placements)
     session = staticmethod(Session)
+    checkpoint = staticmethod(checkpoint)
+    restore = staticmethod(restore)
+    reopen = staticmethod(reopen)
 
     @staticmethod
     def apply(document, operations, request_id):

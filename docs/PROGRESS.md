@@ -4,6 +4,74 @@
 
 **Ближайший ручной шаг:** на временной копии проекта, не в рабочей игре, пройти [пять сценариев в панели](d137-retest.md). Для расхождения записать номер сценария, время, ожидаемый и фактический результат. Автоматические прогоны не заменяют проверку настоящего сайта модели.
 
+## Моделирование: этап 2, промежуточная ручная вертикаль — 3 декабря 2026
+
+После этапа 1 добавлены журналируемый `modeling.workspace` и экран через активный
+`plugin.cfg → editor/native/agent_entry.gd`: viewport с настоящими mesh, дерево,
+инспектор, локальный gizmo-preview с одной операцией при отпускании, история,
+камеры, материалы и общие geometry-команды. Экран использует публичный main-screen
+API; приватная перестановка вкладок не применяется. **Фактические регистрация,
+порядок вкладок и полный lifecycle настоящего включённого плагина пока не приняты.**
+Проверенный native-сценарий создаёт собственное окно с production workspace,
+а не выдаётся за такую проверку плагина. Промежуточное руководство —
+[modeling-editor.md](modeling-editor.md).
+
+Рабочие сессии восстанавливаются из ограниченных внешних checkpoints с CAS,
+fsync intent до публикации и OS-released advisory lock. Reopen меняет session ID;
+ошибки/порча не подменяются пустой моделью. Доступ к изменениям рабочего документа
+требует process-local manual scope: аутентифицированный native-route вызывает
+фиксированный зарегистрированный tool через общий dispatcher. Произвольный tool
+вызов не получает эти полномочия. Видимый loopback-порт и case-preserving hash
+физического проекта предотвращают ошибочное подключение к другому получателю;
+hash не является согласием. Namespace recovery использует того же владельца
+идентичности. Отказ необязательного platform binding изолирован от core/read.
+Upstream `b0911ce` сохранён отдельно; bootstrap соответствует его pinned bytes,
+frozen pins/стражи не менялись ради моделирования.
+
+Новые регрессии сначала дали RED: locked-child bypass (этап 1), case-fold identity,
+неизолированный optional import, пустой viewport из-за clip range и разрешение
+редактирования после чтения ещё не показанной ревизии. Исправления находятся у
+владельцев. Native refresh принимает mutation revision только после согласованной
+загрузки всех страниц и mesh; ошибочное чтение сохраняет предыдущий снимок.
+
+Профиль Python 3.11.16 `tools/verify.py quick --module modeling.editor --module
+modeling.workspace` с обеими module/tests, core activation, workspace/HTTP/binding
+integration, обеими modeling security, frozen-policy и frozen-policy-revision
+проверками, cleanup и package-docs — **240 selected passed**, 177 editor-unit, 25 workspace-unit,
+7 editor + 3 workspace corpus; guards PASS, без skips/errors,
+`native_complete=false`. Отчёт: внешний
+`modeling-stage1-20261203/workspace-publish-quick.json`.
+
+Свежий Windows candidate: внешний `modeling-stage2-isolated-build-20261203`.
+`test_modeling_core_packaged.py`, `test_modeling_native_workspace.py`,
+`test_modeling_native_roundtrip.py` и `test_modeling_runtime_cleanup.py` —
+**6 passed на кандидате и 6 passed на установленном EXE**, настоящий Godot 4.6.3,
+отдельные project/state/ports.
+Проверены критичные packaged source bytes, недоступность обходного tool-вызова,
+числовой ввод, gizmo, undo/redo, второй клиент, восстановление и видимые пиксели
+модели; просмотрен `native-roundtrip.png`. Изображения остаются локальными.
+Кандидат установлен в development EXE с внешними backup/intent/receipt;
+SHA256 кандидата и установленного файла:
+`a7f185afc61327ef04c357829be389636476478c22d31a92c089ed2248348620`.
+Установленный файл проверен отдельным прогоном `modeling-stage2-installed-20261203`.
+Install records: `modeling-stage1-20261203/installation-stage2-isolated`.
+
+Ранние isolated startup попытки не уложились в прежний deadline и остаются FAIL;
+последующий GREEN их не переименовывает и не закрывает общий cold-start долг.
+При позднем запуске собственные workers завершены через их authenticated
+shutdown; тестовая очистка усилена проверкой owned Popen/PID tree. Чужие процессы,
+пользовательский порт 5000 и release-worktree не останавливались/не изменялись.
+
+**Этап 2 целиком и M01–M17 не закрыты.** Open/save/export и Save в dirty-close
+пока недоступны; нет publication funnel UI, загружаемого навыка, durable AI drafts,
+panel/provider-loop и полной lifecycle-проверки. В пользовательской конфигурации
+есть provider credentials/default model (проверено только наличие, без вывода
+значений); доступность настоящего провайдера запросом не проверялась, контекст ему
+не передавался. Независимый аудит не объявлен пройденным. Следующее воспроизводимое
+действие: добавить независимый Godot load/instantiate тест детерминированного
+экспорта сундука и реализовать source+scene prepare в существующую файловую
+воронку, не прямую запись; затем открыть Save/Discard/Cancel и продолжить этапы 3–7.
+
 ## Моделирование: этап 1 — 3 декабря 2026
 
 На базе `767d799` реализован `modeling.editor`: чистая геометрия, строгий v1
