@@ -151,6 +151,18 @@ ADS/drive colon запрещён до native prepare и повторно в delt
 файла остаётся данными. Native executors/50 aliases/K1 bytes не меняются.
 Тесты: `tests/py/security/test_t1_write_confirmation.py`, новые transfer_t1
 write/turn cases и `assistant/write/tests/test_core.py`; no network/credentials.
+
+Frozen onefile policy привязана к стабильному пути установленного аддона из
+`sys.executable`, не к одноразовому extraction-каталогу bundled resources.
+Source-launch сохраняет прежний `AGENT_DIR`; cache/planner/resource roots не
+подменяются. После перезапуска разрешён только прежний явно подтверждённый план
+того же проекта, deployment и флагов политики. Смена проекта/deployment/прав,
+отсутствие consent и чужая последующая правка по-прежнему блокируют эффекты;
+установленный аддон защищён от self-edit даже вне extraction-root.
+Тесты: `tests/py/security/test_frozen_policy.py`, настоящий двухпроцессный
+`tests/py/live/test_installed_restart_rollback.py` на временном проекте и
+собственном ephemeral порту. Старые квитанции с transient policy не переписываются.
+
 ## SEC-T1-PARENTS — подтверждённый footprint и receipt-owned каталоги
 
 - Только отсутствующие родители из validated native file deltas становятся

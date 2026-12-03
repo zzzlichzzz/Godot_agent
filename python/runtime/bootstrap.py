@@ -126,9 +126,10 @@ def build_agent(project_root=None, profile="headless", ports=None, settings=None
     """Собрать агента под профиль. Профиль выбирает адаптеры, не модули."""
     if profile not in PROFILES:
         raise ValueError("неизвестный профиль: %r (есть %s)" % (profile, PROFILES))
+    from python.runtime.exe_binding import policy_agent_dir
     root = resolve_project_root(project_root)
     policy = PathPolicy(root, allow_addons=allow_addons,
-                        allow_self_edit=allow_self_edit, agent_dir=AGENT_DIR)
+                        allow_self_edit=allow_self_edit, agent_dir=policy_agent_dir(AGENT_DIR))
     settings = settings or {}
     registry = Registry()
     loaded = _plan(registry, settings, profile)
