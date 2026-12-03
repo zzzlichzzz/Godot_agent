@@ -26,10 +26,10 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.11'
       - name: Install verification dependencies
@@ -117,10 +117,10 @@ jobs:
     env:
       VERIFY_PROFILE: ${{ inputs.profile || 'full' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.11'
       - name: Install build and verification dependencies
@@ -144,6 +144,7 @@ jobs:
           "GODOT_AGENT_CHROME_PATH=$chrome" >> $env:GITHUB_ENV
           "GODOT_AGENT_CHROMEDRIVER_PATH=$driver" >> $env:GITHUB_ENV
       - name: Build and verify the installed Windows candidate
+        if: env.VERIFY_PROFILE == 'full'
         shell: pwsh
         run: |
           python tools/build_http_exe.py --candidate --work "$env:RUNNER_TEMP/candidate"
@@ -153,16 +154,27 @@ jobs:
           Copy-Item -LiteralPath $candidate -Destination $installed
           if ((Get-FileHash $candidate).Hash -ne (Get-FileHash $installed).Hash) { throw 'Installed candidate mismatch' }
           "GODOT_AGENT_TEST_SERVER_EXE=$installed" >> $env:GITHUB_ENV
+      - name: Verify the committed Windows release binary
+        if: env.VERIFY_PROFILE == 'release'
+        shell: pwsh
+        run: |
+          git diff --exit-code HEAD -- python/dist/godot_agent_server.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Release binary differs from the committed file' }
+          $installed = Join-Path $env:GITHUB_WORKSPACE 'python/dist/godot_agent_server.exe'
+          if (-not (Test-Path -LiteralPath $installed -PathType Leaf)) { throw 'Committed Windows server missing' }
+          (Get-FileHash $installed -Algorithm SHA256).Hash.ToLowerInvariant()
+          "GODOT_AGENT_TEST_SERVER_EXE=$installed" >> $env:GITHUB_ENV
       - name: Run complete strict project acceptance on Windows
         run: python -B tools/verify.py "$env:VERIFY_PROFILE" --report "$env:RUNNER_TEMP/windows-verification.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
           name: windows-verification-evidence
+          archive: true
           if-no-files-found: warn
           path: |
             ${{ runner.temp }}/windows-verification.json
-            ${{ runner.temp }}/candidate/dist/godot_agent_server.exe
+            ${{ github.workspace }}/python/dist/godot_agent_server.exe
 
   accepted:
     name: Strict verification
