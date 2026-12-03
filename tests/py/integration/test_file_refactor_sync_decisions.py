@@ -1,4 +1,5 @@
 """D13 red pins: unchanged C.21 default, proven NTFS alias, no zero-step WAL."""
+import hashlib
 import os
 
 import pytest
@@ -106,27 +107,33 @@ def test_completed_alias_with_patches_has_no_anchor_receipt_and_keeps_casing(tmp
     assert (root / "view.gd").read_bytes() == b'const A=load("res://hero.gd")\r\n'
 
 
-def test_real_host_sync_receipt_and_raw_inverse(tmp_path):
+@pytest.mark.parametrize('destination', ['Hero.gd', 'renamed.gd'])
+def test_real_host_sync_receipt_and_raw_inverse(tmp_path, destination):
     root, (agent, ctx, ports) = project(tmp_path)
     raw = b'\xef\xbb\xbfextends Node\r\n'
     reference = b'const A=load("res://hero.gd")\r\n'
     (root / 'hero.gd').write_bytes(raw)
     (root / 'view.gd').write_bytes(reference)
-    os.rename(root / 'hero.gd', root / 'Hero.gd')
-    lower, upper = root / 'hero.gd', root / 'Hero.gd'
+    os.rename(root / 'hero.gd', root / destination)
+    lower, upper = root / 'hero.gd', root / destination
     shared = lower.exists() and os.path.samefile(lower, upper)
-    assert ports['writer'].same_file('hero.gd', 'Hero.gd') is shared
-    report = app.sync({'old_path': 'res://hero.gd', 'new_path': 'res://Hero.gd'}, ctx)
+    assert ports['writer'].same_file('hero.gd', destination) is shared
+    report = app.sync({'old_path': 'res://hero.gd', 'new_path': 'res://' + destination}, ctx)
     assert report['anchor_already_completed'] is shared
     steps = ports['journal'].read(report['plan_id'])[0]['plan']['steps']
     expected = [('replace_raw', 'res://view.gd')]
     if not shared:
-        expected.append(('move', 'res://Hero.gd'))
+        expected.append(('move', 'res://hero.gd'))
     assert sorted((step['op'], step['target']) for step in steps) == sorted(expected)
+    moves = [step for step in steps if step['op'] == 'move']
+    assert moves == ([] if shared else [{
+        'op': 'move', 'target': 'res://hero.gd',
+        'payload': {'dest': 'res://' + destination, 'already_moved': True},
+        'expected_hash': hashlib.sha256(raw).hexdigest(), 'compensates': 'move'}])
     assert upper.read_bytes() == raw
-    assert (root / 'view.gd').read_bytes() == reference.replace(b'hero.gd', b'Hero.gd')
+    assert (root / 'view.gd').read_bytes() == reference.replace(b'hero.gd', destination.encode('ascii'))
     assert agent.call('write_rollback', {'entry_id': report['entry_id']})['ok']
-    name = 'Hero.gd' if shared else 'hero.gd'
+    name = destination if shared else 'hero.gd'
     assert {path.name: path.read_bytes() for path in root.iterdir() if path.is_file()} == {
         name: raw, 'view.gd': reference}
 
