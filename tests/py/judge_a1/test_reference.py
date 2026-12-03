@@ -1,10 +1,12 @@
 """New A1 tests: real canonical calls compared to twice-recorded native cases."""
 import hashlib
 import json
+import os
 
 import pytest
 
 from .observations import CORPUS, ROOT, TARGETS, cases, observe
+from .runtime_path_capture import PATH_IDS, transport_runtime_metadata
 
 
 def _pin(path):
@@ -49,4 +51,10 @@ def test_native_corpus_integrity():
 def test_native_parity(case, tmp_path):
     expected = json.loads((CORPUS/'observations'/(case['id']+'.json')).read_text('utf-8'))
     actual = observe(case, tmp_path/'canonical')
+    if case['id'] in PATH_IDS:
+        native = actual
+        actual = transport_runtime_metadata(
+            case, native, source_separator=os.sep, target_separator='\\')
+        assert transport_runtime_metadata(
+            case, actual, source_separator='\\', target_separator=os.sep) == native
     assert actual == expected

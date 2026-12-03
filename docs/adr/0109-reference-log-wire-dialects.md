@@ -48,3 +48,24 @@ diff, resource paths и прочего payload остаются видимыми
 Отдельный unadapted host тест проверяет настоящий абсолютный путь, same-file
 identity и неизменность проекта. Нет новых exclusions; source-pin assertions и
 все T1 cases остаются обязательными. Scoped GREEN не заменяет complete native gate.
+
+## Уточнение A1: runtime envelopes и log cursor metadata
+
+В Windows capture 18 точных A1 inputs для `request`/`finalize`/`log` содержат
+native абсолютные пути disposable проекта и журнала. Исторический Linux full
+`47031701495` отличается в этих полях только separators. Для этой группы
+разрешён перенос ровно двух явно указанных slots на input: `pending.project_root`
+и `pending.log_cursor.path` в request/envelopes либо `initial.path`/`cursor.path`
+в log observation. Разрешены только suffix `project` и `user/logs/godot.log`.
+
+Перед переносом проверяются полные pins A1 manifest/catalog, полный input и pin
+неизменённого observation. Source-pin assertions и полное сравнение сохраняются.
+Настоящий runtime и обычный observer выполняются до переноса; reverse roundtrip
+обязан вернуть весь native observation. Generic normalization, IO, capability,
+token/report/log payload и frozen bytes не изменяются. Незнакомый input, другой
+root/suffix, отсутствующий cursor или error вместо envelope отвергается.
+
+Отдельные unadapted host проверки проверяют genuine абсолютные paths до prefix
+normalization, same-file identity там, где файл существует, cursor offset и
+содержимое/error payload. Windows capture не подменяет POSIX семантику журнала;
+все прежние A1 cases, source pins и полные native gates остаются обязательными.
