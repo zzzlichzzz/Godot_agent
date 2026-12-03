@@ -1,21 +1,20 @@
 {
   "editor/native/agent_entry.gd": {
     "before": [
-      25090,
-      "3531677b91b1f45c254a9581e1c81fa0c98d52ca6a04e1ccbf3380b25a3394ac"
+      26062,
+      "5618495aa8afb82270d0c110fbf73f781830f5d8b216bba52b8c0c2f426f0ca8"
     ],
     "after": [
-      25084,
-      "c138040e30e81329d1b47baa6f16dfdb055c6f93492fcad7c006f065a739bca1"
+      26056,
+      "f8d50e3d03d318326898f97e886311a3b04fc1e15ed29ca6a9b8db8e8010e411"
     ],
     "reverse": [
       [
-        234,
-        235,
+        262,
+        263,
         "\tsend_btn.size_flags_vertical = Control.SIZE_SHRINK_END\n"
       ]
-    ],
-    "before_commit": "831e6a5eb995d2a396d15eee32b9aabf77fe843e"
+    ]
   },
   "editor/native/agent_panel.gd": {
     "before": [

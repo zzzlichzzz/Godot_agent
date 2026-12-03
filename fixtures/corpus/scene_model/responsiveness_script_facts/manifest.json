@@ -11,10 +11,10 @@
   "script_facts": [
     {
       "path": "editor/native/agent_entry.gd",
-      "bytes": 25084,
-      "sha256": "c138040e30e81329d1b47baa6f16dfdb055c6f93492fcad7c006f065a739bca1",
-      "LF": 521,
-      "CRLF": 515,
+      "bytes": 26056,
+      "sha256": "f8d50e3d03d318326898f97e886311a3b04fc1e15ed29ca6a9b8db8e8010e411",
+      "LF": 549,
+      "CRLF": 511,
       "handlers": [
         "_on_menu_id",
         "_on_fs_files_moved",
@@ -383,6 +383,112 @@
       "custom_signals": [
         "completed"
       ],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/agent_server.gd",
+      "bytes": 14232,
+      "sha256": "f78aadaea6e793cef195a1e43cb13d310ff6c35977bbb553f8401bd1d6dc1e06",
+      "LF": 262,
+      "CRLF": 243,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {
+        "_on_button_pressed": false,
+        "_on_my_event": false
+      }
+    },
+    {
+      "path": "editor/core/modeling_scene_io.gd",
+      "bytes": 7258,
+      "sha256": "f90104d081a18f66fbe40ecc4eaff71c2467f6e77d56bc17aa480f5e524780de",
+      "LF": 190,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/modeling/actions.gd",
+      "bytes": 4003,
+      "sha256": "3bcd830eb6d85210b820a37ecf80ea9ac28845d7149dd1c7c29d8af1604e65ea",
+      "LF": 90,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [
+        "operations_requested"
+      ],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/modeling/client.gd",
+      "bytes": 2480,
+      "sha256": "909beb81bf9ace107b75e65a7d4552e708ff4d1701a402bc4b244769d221109b",
+      "LF": 60,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [
+        "busy_changed"
+      ],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/modeling/gizmo.gd",
+      "bytes": 2452,
+      "sha256": "ba28910c56354de87c878fad7eece23b8d3ce13944149e037d54231cd9277f16",
+      "LF": 76,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [
+        "cancelled",
+        "committed",
+        "previewed"
+      ],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/modeling/inspector.gd",
+      "bytes": 5514,
+      "sha256": "796d50a0fb8dbde0ac5a1c5c709a5f1886bf0127eb5af64bf710f109789f7cfa",
+      "LF": 113,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [
+        "operations_requested"
+      ],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/modeling/publication.gd",
+      "bytes": 11088,
+      "sha256": "daa98aa10650924382ac7f584ecd5bdf28545aefaf074dc6a194a0f15c549f14",
+      "LF": 209,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/modeling/viewport.gd",
+      "bytes": 7578,
+      "sha256": "7119c6066d1b51a0643f4393aba979d8ab1c30929ce4c017dd356e2185d7b0e8",
+      "LF": 196,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [
+        "selected",
+        "transformed"
+      ],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/modeling/workspace.gd",
+      "bytes": 15502,
+      "sha256": "e3da2753ad086bf741f9db4ec34f25f8e0c9d82770bffb1a6656a4199aefc9e6",
+      "LF": 335,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
       "connected": {}
     }
   ]

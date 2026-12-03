@@ -29,12 +29,24 @@ Chrome с 21,00 до 1,53 с; первая навигация — 0,66 с. Пр�
 46 368 544 байта. Реальный запуск кандидата — **1 passed**; установленный
 файл совпал по SHA256, его Godot/standalone проверка — **1 passed**, а
 restart/rollback и later-edit conflict на ephemeral-портах — **2 passed**.
-Порт 5000 не использовался.
+Порт 5000 использовался только дочерним Godot/standalone запуском в disposable
+проекте; чужой listener не занимался и не останавливался. Restart/rollback
+проверялся на собственных ephemeral-портах.
 
 Эти результаты не меняют ручной FAIL и не заменяют полный/native/release gate.
 Release-коммит `8348d21` отправлен в `release/0.10.1`; этот forward-port
 сохраняет modeling-изменения development и не переносит release-бинарник.
 Перенос в main, tag и публикация не разрешены.
+
+Forward-port `8348d21` применён к development базе `a85622f` как `ecab8b7`;
+source-preservation overlay отдельно фиксирует development-варианты entry/server,
+а восемь добавленных modeling GDScript имеют независимые текущие extraction facts.
+Бинарный артефакт development сохранён. Первый агрегированный прогон нашёл
+несовместимость только в disposable fixture host-порта; fixture теперь меняет
+только bind-константу. Повторный focused quick: **1064 passed**, без
+failures/errors/skips, `native_complete=false`; отчёт
+`responsiveness-forward-development-v3.json`. Полные/native gates и ручная
+приёмка остаются открытыми.
 
 ## Моделирование: этап 3, проверка публикации — 3 декабря 2026
 

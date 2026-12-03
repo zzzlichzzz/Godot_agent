@@ -17,8 +17,9 @@ def addon_identity(addon):
         if path.relative_to(addon).as_posix() == 'editor/native/agent_server.gd':
             # dock_http rewrites this port via read_text/write_text (also EOLs).
             data = path.read_text('utf-8').encode('utf-8')
-            assert data.count(b'127.0.0.1:') == 1
-            data = re.sub(rb'127\.0\.0\.1:[0-9]+', b'127.0.0.1:5000', data)
+            data, changed = re.subn(rb'(?m)^(const HOST := "127\.0\.0\.1:)[0-9]+("\r?)$',
+                rb'\g<1>5000\2', data)
+            assert changed == 1, 'only the server bind port is fixture-specific'
         result[path.relative_to(addon)] = hashlib.sha256(data).hexdigest()
     return result
 

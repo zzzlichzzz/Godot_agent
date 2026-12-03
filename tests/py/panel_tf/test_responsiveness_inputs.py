@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from python.formats import gdscript
-from .source_inputs import RESPONSIVENESS, before_responsiveness
+from .source_inputs import DEVELOPMENT_MODELING, RESPONSIVENESS, before_development_modeling, before_responsiveness
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -46,10 +46,39 @@ def test_outer_proof_fails_closed_on_any_unreviewed_change(path, mutation, monke
         before_responsiveness(path, raw)
 
 
-def test_capture_is_reproducible_from_frozen_git_and_independent_reference():
+def test_development_capture_is_reproducible_from_frozen_git_and_independent_reference():
     import subprocess
-    from tools.capture_responsiveness_inputs import capture
-    revisions, manifest = capture(lambda commit, path: subprocess.check_output(
+    from tools.capture_development_responsiveness import capture
+    revisions, modeling, manifest = capture(lambda commit, path: subprocess.check_output(
         ['git', 'show', commit+':'+path], cwd=ROOT), lambda path: (ROOT/path).read_bytes())
     assert revisions == RESPONSIVENESS
+    assert modeling == DEVELOPMENT_MODELING
     assert manifest == MANIFEST
+
+
+@pytest.mark.parametrize('mutation', ['append', 'same-size', 'newline', 'reverse', 'preimage'])
+def test_development_modeling_preimage_fails_closed(mutation, monkeypatch):
+    path = 'editor/native/agent_entry.gd'
+    raw = before_responsiveness(path, (ROOT/path).read_bytes())
+    spec = copy.deepcopy(DEVELOPMENT_MODELING)
+    if mutation == 'append':
+        raw += b'X'
+    elif mutation == 'same-size':
+        raw = bytes([raw[0] ^ 1]) + raw[1:]
+    elif mutation == 'newline':
+        raw = raw.replace(b'\n', b'\r\n', 1)
+    elif mutation == 'reverse':
+        spec[path]['reverse'][0][2] += 'X'
+    else:
+        spec[path]['before'][1] = '0'*64
+    monkeypatch.setitem(DEVELOPMENT_MODELING, path, spec[path])
+    with pytest.raises(ValueError, match='Unexpected source (input|preimage)'):
+        before_development_modeling(path, raw)
+
+
+@pytest.mark.parametrize('path', DEVELOPMENT_MODELING)
+def test_development_modeling_overlay_reverses_to_release_baseline(path):
+    current = before_responsiveness(path, (ROOT/path).read_bytes())
+    previous = before_development_modeling(path, current)
+    assert [len(current), hashlib.sha256(current).hexdigest()] == DEVELOPMENT_MODELING[path]['after']
+    assert [len(previous), hashlib.sha256(previous).hexdigest()] == DEVELOPMENT_MODELING[path]['before']
