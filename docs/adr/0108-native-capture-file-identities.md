@@ -53,3 +53,19 @@ POSIX дополнительный Windows-эффект D9: смену физи�
 невыбранные bytes нельзя заставлять двигаться на POSIX ради Windows-ожидания.
 
 Все 52 record по-прежнему выполняются на обеих ОС; новых platform exclusions нет.
+
+## Уточнение D13: completed external leaf-case anchor
+
+`sync-leaf-case` содержит только физическое имя `src/A.gd` после внешнего
+rename. На Windows старое `src/a.gd` всё ещё обозначает тот же файл; на POSIX
+оно отсутствует. Frozen native effects и original bytes не содержат нового
+internal поля `anchor_already_completed`. Прежний adapter ошибочно выводил
+ожидание этого поля только из ID record, независимо от реального предусловия.
+
+Теперь ожидание снимается до sync через настоящую same-file identity старого
+и нового имени. При доказанном alias по-прежнему запрещён anchor receipt;
+rollback восстанавливает patches, сохраняя уже опубликованный внешний регистр.
+Без alias POSIX обязан записать настоящий anchor receipt и восстановить исходные
+имена при rollback. Полные captured effects и точные исходные bytes/names
+проверяются в обеих ветках; из результата runtime это предусловие не выводится.
+Все 52 record остаются обязательными на обеих ОС, frozen ответы не меняются.

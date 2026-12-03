@@ -36,13 +36,13 @@ def cases(folder):
             if path.name != "manifest.json"]
 
 
-def file_refactor_answer(record):
+def file_refactor_answer(record, *, capture_facts=None):
     from tools.probe import file_refactor_corpus_answer
-    answer = file_refactor_corpus_answer(record)
+    answer = file_refactor_corpus_answer(record, capture_facts=capture_facts)
     return answer if answer.get("ok") else {key: answer[key] for key in ("ok", "kind", "message")}
 
 
-def file_refactor_expected(record):
+def file_refactor_expected(record, *, capture_facts=None):
     """Only D4's approved absolute/raw omissions and lexicographic item ordering."""
     if record.get("oracle") == "our safety behaviour, not native parity":
         return {"ok": True, "result": record["expect"]}
@@ -50,10 +50,15 @@ def file_refactor_expected(record):
         projected = dict(record["native_result"])
         projected["entry_id"] = "<ENTRY>" if projected["entry_id"] else None
         projected["changed_paths"] = sorted(projected["changed_paths"])
-        projected["anchor_already_completed"] = record["id"] == "sync-leaf-case"
+        completed = False
+        if record['id'] == 'sync-leaf-case':
+            if not isinstance(capture_facts, dict) or type(capture_facts.get('completed_alias')) is not bool:
+                raise ValueError('missing pre-apply alias proof')
+            completed = capture_facts['completed_alias']
+        projected["anchor_already_completed"] = completed
         if record["id"] == "sync-empty-directory":
             projected.update(entry_id=None, file_count=0)
-        elif record["id"] == "sync-leaf-case":
+        elif completed:
             projected["file_count"] -= 1  # D13.2 excludes the completed file anchor.
         return {"ok": True, "result": projected}
     if not record["native_ok"]:
@@ -333,7 +338,9 @@ def run_corpus(agent_cache, folder, only=None):
             continue
         touched += 1
         if internal_refactor:
-            problem = _difference(file_refactor_answer(record), file_refactor_expected(record), "")
+            capture_facts = {}
+            answer = file_refactor_answer(record, capture_facts=capture_facts)
+            problem = _difference(answer, file_refactor_expected(record, capture_facts=capture_facts), "")
         elif internal:
             from tools.probe import project_text_corpus_answer, resource_corpus_answer
             clients = {"resource": resource_corpus_answer, "project_text": project_text_corpus_answer}

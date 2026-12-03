@@ -96,13 +96,24 @@ def _safety_answer(record, project, state):
     return {"ok": True, "result": proof}
 
 
-def _sync_answer(record, project, state):
+def _sync_capture_completed(record, writer):
+    """Captured leaf-case receipt semantics require an actual pre-apply alias."""
+    if record['id'] != 'sync-leaf-case':
+        return False
+    return writer.same_file(record['input']['old_path'][6:],
+                            record['input']['new_path'][6:])
+
+
+def _sync_answer(record, project, state, capture_facts=None):
     """Actual sync and raw inverse proof; an absent service cannot pass its corpus."""
     from python.kernel import result
     from python.kernel.errors import AppError
     from python.modules.editing.file_refactor.module import MODULE
     agent, ctx, ports = file_refactor_context(project, state)
     initial = _tree(project)
+    completed = _sync_capture_completed(record, ports['writer'])
+    if capture_facts is not None:
+        capture_facts['completed_alias'] = completed
     try:
         answer = MODULE.entrypoints["sync"](record["input"], ctx)
     except AppError as exc:
@@ -114,7 +125,6 @@ def _sync_answer(record, project, state):
     expected = {rel: base64.b64decode(data["$bytes_base64"], validate=True)
                 for rel, data in record["native_effects"].items()}
     assert _tree(project) == expected, "sync effects differ from native raw bytes"
-    completed = record["id"] == "sync-leaf-case"
     assert answer["anchor_already_completed"] is completed
     assert isinstance(answer["patches"], list) and isinstance(answer["moved"], list)
     if answer["plan_id"] is None:
@@ -127,6 +137,8 @@ def _sync_answer(record, project, state):
         assert steps, "D13 zero-step plan created"
         if completed:
             assert all(step["op"] == "replace_raw" for step in steps), "completed alias has anchor receipt"
+        elif record['id'] == 'sync-leaf-case':
+            assert any(step['op'] == 'move' for step in steps), "uncompleted anchor lacks receipt"
     if answer["entry_id"]:
         rollback = agent.call("write_rollback", {"entry_id": answer["entry_id"]})
         assert rollback["ok"], rollback
@@ -205,7 +217,7 @@ def _file_refactor_capture_identity(project, record):
         raise ValueError('capture identity was not restored')
 
 
-def file_refactor_corpus_answer(record):
+def file_refactor_corpus_answer(record, *, capture_facts=None):
     """Native prepare/raw-byte proof plus the explicitly approved D9 casing effect."""
     from python.kernel import result
     from python.kernel.errors import AppError
@@ -225,7 +237,7 @@ def file_refactor_corpus_answer(record):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(base64.b64decode(data["bytes_b64"], validate=True))
         if record.get("scenario") == "external_sync":
-            return _sync_answer(record, project, state)
+            return _sync_answer(record, project, state, capture_facts)
         _file_refactor_capture_identity(project, record)
         initial = _tree(project)
         agent, ctx, _ports = file_refactor_context(project, state)

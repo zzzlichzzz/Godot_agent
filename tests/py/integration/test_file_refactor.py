@@ -52,7 +52,9 @@ def test_native_corpus(entry):
     from tools import snapshot_diff
     record = json.loads((CORPUS / entry["file"]).read_bytes())
     assert sha((CORPUS / entry["file"]).read_bytes()) == entry["sha256"]
-    assert snapshot_diff.file_refactor_answer(record) == snapshot_diff.file_refactor_expected(record)
+    capture_facts = {}
+    answer = snapshot_diff.file_refactor_answer(record, capture_facts=capture_facts)
+    assert answer == snapshot_diff.file_refactor_expected(record, capture_facts=capture_facts)
 
 
 @pytest.mark.parametrize('shared', [False, True])

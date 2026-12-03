@@ -19,4 +19,6 @@ def test_external_sync_corpus(card):
     assert hashlib.sha256(native).hexdigest() == card["native_raw_sha256"]
     record = json.loads(raw)
     assert record["scenario"] == "external_sync"
-    assert snapshot_diff.file_refactor_answer(record) == snapshot_diff.file_refactor_expected(record)
+    capture_facts = {}
+    answer = snapshot_diff.file_refactor_answer(record, capture_facts=capture_facts)
+    assert answer == snapshot_diff.file_refactor_expected(record, capture_facts=capture_facts)
