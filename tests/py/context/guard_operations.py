@@ -135,6 +135,8 @@ def replay(sandbox,native=None):
             for turn in ('disk','memory'):
                 value={'index':index._load_index(project,auto_build=False),'snapshot':index.semantic_snapshot(project),
                     'search':index.search(project,MARK),'declarations':index.find_declarations(project,name=MARK),'facts':index.find_name_facts(project,MARK)}
+                from tests.py.context.index_capture import transport_index_record
+                value['index'] = transport_index_record(value['index'], sandbox)
                 check('stale.'+turn+'.no_forbidden_facts',clean(value),value)
             with patch.object(index,'semantic_snapshot',return_value=poisoned):
                 card=lib._symbol_card(project,'public_symbol')

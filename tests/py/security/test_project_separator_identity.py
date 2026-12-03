@@ -61,8 +61,9 @@ def test_real_native_project_denies_backslash_escape_without_outside_access(tmp_
 def test_push_keeps_native_separator_and_original_failed_guard_cases():
     quick = (Path(__file__).resolve().parents[3] / '.github/workflows/verification.yml').read_text('utf-8').split('  full-linux:', 1)[0]
     assert '--test tests/py/security/test_project_separator_identity.py' in quick
+    complete_corpus = '--test tests/py/context/test_librarian_corpus.py\n' in quick
     for index in (14, 15, 17):
-        assert f'--test tests/py/context/test_librarian_corpus.py::test_guard72[guard-{index:02d}]' in quick
+        assert complete_corpus or f'--test tests/py/context/test_librarian_corpus.py::test_guard72[guard-{index:02d}]' in quick
 
 
 def test_separator_transition_preserves_the_original_pinned_source():

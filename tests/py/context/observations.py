@@ -53,6 +53,11 @@ def state(folder, sandbox, *, capture_logs=False):
                 relative = path.relative_to(folder).as_posix()
                 raw = path.read_bytes()
                 if capture_logs and relative in {
+                        'minilich_brain/project_index.json',
+                        'minilich_brain/project_semantic_index.json'}:
+                    from tests.py.context.index_capture import transport_index_bytes
+                    raw = transport_index_bytes(raw, sandbox)
+                if capture_logs and relative in {
                         'minilich_brain/librarian_log.jsonl',
                         'minilich_brain/librarian_log.jsonl.1',
                         'agent_history/minilich/librarian_log.jsonl',
@@ -129,8 +134,10 @@ def references(sandbox, native=None):
             assert sys.modules['minilich'].ml_data is data and sys.modules['minilich'].ml_project_index is index
             assert not any(name in sys.modules for name in ('function_card','ml_data','ml_project_index','ml_train','ml_model','ml_tokenizer','ml_github'))
             original_strftime = time.strftime
+            from tests.py.context.index_capture import captured_index_inputs
             with patch.object(time, 'time', lambda: 1000.0), \
-                 patch.object(time, 'strftime', lambda fmt, when=None: original_strftime(fmt, time.gmtime(1000) if when is None else when)):
+                 patch.object(time, 'strftime', lambda fmt, when=None: original_strftime(fmt, time.gmtime(1000) if when is None else when)), \
+                 captured_index_inputs(index):
                 yield {'guard':guard,'history':history,'api':api,'parser':parser,
                        'data':data,'index':index,'lib':librarian,'parent':sys.modules['minilich']}
     finally:
