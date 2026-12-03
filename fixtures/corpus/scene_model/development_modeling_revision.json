@@ -1,0 +1,56 @@
+{
+  "editor/native/agent_entry.gd": {
+    "before": [
+      25090,
+      "3531677b91b1f45c254a9581e1c81fa0c98d52ca6a04e1ccbf3380b25a3394ac"
+    ],
+    "after": [
+      26431,
+      "24455f8b9c805459687decf263c8f815cf7ea80963f3c2a076ac622382a8c967"
+    ],
+    "reverse": [
+      [
+        33,
+        37,
+        "var _menu_added: bool = false\r\n"
+      ],
+      [
+        95,
+        97,
+        "\t_build_dock()\r\n"
+      ],
+      [
+        137,
+        142,
+        "\t_entered = false\r\n"
+      ],
+      [
+        167,
+        198,
+        "func _build_dock() -> void:\r\n"
+      ]
+    ]
+  },
+  "editor/native/agent_server.gd": {
+    "before": [
+      13801,
+      "18ef90712921a576f8b9068d4dbebedd0a5bdb90c499a6924fb64ba7a7a54d44"
+    ],
+    "after": [
+      14232,
+      "f78aadaea6e793cef195a1e43cb13d310ff6c35977bbb553f8401bd1d6dc1e06"
+    ],
+    "reverse": [
+      [
+        78,
+        80,
+        "\t\"/minilich/status\": \"minilich_status\",\r\n"
+      ],
+      [
+        169,
+        179,
+        "static func url(path: String) -> String:\r\n\treturn BASE + path\r\n"
+      ]
+    ]
+  }
+}

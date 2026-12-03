@@ -137,13 +137,16 @@ def project_context(result):
 
 
 def _context_inventory_expected(expect):
-    """D119: exact additive inventory since the 27-tool headless snapshot."""
+    """Project the 27-tool fixture to the pinned development tool inventory."""
     result = expect["result"]
     sections = result["sections"]
     tools = sections["tools"]
     added = {"ask": "read", "assistant_confirm": "write", "assistant_plan": "write",
              "assistant_rollback": "write", "assistant_turn": "write", "chat": "read",
-             "judge": "read", "tree": "read"}
+             "judge": "read", "tree": "read", "graphics_ai": "write",
+             "graphics_skill": "read", "graphics_workspace": "write",
+             "modeling_ai": "write", "modeling_skill": "read",
+             "modeling_workspace": "write"}
     inventory = dict(tools, count=tools["count"] + len(added),
                      names=sorted([*tools["names"], *added]), effects={**tools["effects"], **added})
     return dict(expect, result=dict(result, sections=dict(sections, tools=inventory)))

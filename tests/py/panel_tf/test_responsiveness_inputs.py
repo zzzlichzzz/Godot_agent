@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from python.formats import gdscript
-from .source_inputs import RESPONSIVENESS, SERVER_LAUNCH, before_responsiveness, before_server_launch
+from .source_inputs import (DEVELOPMENT_MODELING, RESPONSIVENESS, SERVER_LAUNCH,
+    before_development_modeling, before_responsiveness, before_server_launch)
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -20,8 +21,6 @@ LAUNCH_MANIFEST = json.loads((ROOT/
 @pytest.mark.parametrize('fact', MANIFEST['script_facts'], ids=lambda fact: fact['path'])
 def test_current_facts_match_independently_pinned_reference(fact):
     raw = (ROOT/fact['path']).read_bytes()
-    # The saved responsiveness capture is the intermediate 6c2ad1d layer for
-    # files that received a later launch/live-input overlay.
     if fact['path'] in SERVER_LAUNCH:
         raw = before_server_launch(fact['path'], raw)
     assert [len(raw), hashlib.sha256(raw).hexdigest()] == [fact['bytes'], fact['sha256']]
@@ -52,14 +51,42 @@ def test_outer_proof_fails_closed_on_any_unreviewed_change(path, mutation, monke
         before_responsiveness(path, raw)
 
 
-def test_capture_is_reproducible_from_frozen_git_and_independent_reference():
+def test_development_capture_is_reproducible_from_frozen_git_and_independent_reference():
     import subprocess
-    from tools.capture_responsiveness_inputs import capture
-    revisions, manifest = capture(lambda commit, path: subprocess.check_output(
-        ['git', 'show', commit+':'+path], cwd=ROOT), lambda path: before_server_launch(path,
-            (ROOT/path).read_bytes()))
+    from tools.capture_development_responsiveness import capture
+    revisions, modeling, manifest = capture(lambda commit, path: subprocess.check_output(
+        ['git', 'show', commit+':'+path], cwd=ROOT), lambda path: (ROOT/path).read_bytes())
     assert revisions == RESPONSIVENESS
+    assert modeling == DEVELOPMENT_MODELING
     assert manifest == MANIFEST
+
+
+@pytest.mark.parametrize('mutation', ['append', 'same-size', 'newline', 'reverse', 'preimage'])
+def test_development_modeling_preimage_fails_closed(mutation, monkeypatch):
+    path = 'editor/native/agent_entry.gd'
+    raw = before_responsiveness(path, (ROOT/path).read_bytes())
+    spec = copy.deepcopy(DEVELOPMENT_MODELING)
+    if mutation == 'append':
+        raw += b'X'
+    elif mutation == 'same-size':
+        raw = bytes([raw[0] ^ 1]) + raw[1:]
+    elif mutation == 'newline':
+        raw = raw.replace(b'\n', b'\r\n', 1)
+    elif mutation == 'reverse':
+        spec[path]['reverse'][0][2] += 'X'
+    else:
+        spec[path]['before'][1] = '0'*64
+    monkeypatch.setitem(DEVELOPMENT_MODELING, path, spec[path])
+    with pytest.raises(ValueError, match='Unexpected source (input|preimage)'):
+        before_development_modeling(path, raw)
+
+
+@pytest.mark.parametrize('path', DEVELOPMENT_MODELING)
+def test_development_modeling_overlay_reverses_to_release_baseline(path):
+    current = before_responsiveness(path, (ROOT/path).read_bytes())
+    previous = before_development_modeling(path, current)
+    assert [len(current), hashlib.sha256(current).hexdigest()] == DEVELOPMENT_MODELING[path]['after']
+    assert [len(previous), hashlib.sha256(previous).hexdigest()] == DEVELOPMENT_MODELING[path]['before']
 
 
 @pytest.mark.parametrize('fact', LAUNCH_MANIFEST['script_facts'], ids=lambda fact: fact['path'])
@@ -100,3 +127,13 @@ def test_server_launch_capture_is_reproducible_from_frozen_git_and_independent_r
         ['git', 'show', commit+':'+path], cwd=ROOT), lambda path: (ROOT/path).read_bytes())
     assert revisions == SERVER_LAUNCH
     assert manifest == LAUNCH_MANIFEST
+
+
+@pytest.mark.parametrize('path', ['editor/native/agent_entry.gd', 'editor/native/agent_server.gd',
+    'editor/native/modeling/actions.gd', 'editor/native/graphics/client.gd'])
+def test_capture_rejects_unreviewed_development_source(path):
+    import subprocess
+    from tools.capture_development_responsiveness import capture
+    with pytest.raises(ValueError, match='(differs|drifted)'):
+        capture(lambda commit, name: subprocess.check_output(['git', 'show', commit+':'+name], cwd=ROOT),
+            lambda name: (ROOT/name).read_bytes() + (b'X' if name == path else b''))
