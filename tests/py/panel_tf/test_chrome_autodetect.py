@@ -13,6 +13,24 @@ from python.channels.http import exe_bootstrap
 CHROME_MISSING_MSG = 'Chrome не найден, укажите путь в настройках'
 
 
+@pytest.fixture(autouse=True)
+def no_native_linux_browser_in_capture_tests(monkeypatch):
+    """These are modeled HTTP/capture tests, never native browser launch probes."""
+    from python.substrate.llm.browser import linux_owner, linux_packages
+    def unexpected(*args, **kwargs):
+        raise AssertionError('offline capture attempted the native Linux browser path')
+    monkeypatch.setattr(linux_packages, 'browser_paths', unexpected)
+    monkeypatch.setattr(linux_owner, 'LinuxBrowser', unexpected)
+
+
+def _windows_chrome_capture(monkeypatch):
+    from python.runtime import chrome_paths
+    from python.substrate.assistant import interactive_gateway
+    # Replace only the modules' platform inputs, never the shared sys module.
+    monkeypatch.setattr(chrome_paths, 'sys', SimpleNamespace(platform='win32'))
+    monkeypatch.setattr(interactive_gateway, 'sys', SimpleNamespace(platform='win32'))
+
+
 def _clear_chrome_env(monkeypatch):
     monkeypatch.delenv('GODOT_AGENT_CHROME_PATH', raising=False)
     monkeypatch.delenv('GODOT_AGENT_CHROMEDRIVER_PATH', raising=False)
@@ -103,6 +121,7 @@ def test_detect_chrome_reads_hklm_app_paths_when_standard_absent(tmp_path, monke
 
 
 def test_without_chrome_env_and_missing_chrome_fails_closed_on_startup_and_chat(tmp_path, monkeypatch):
+    _windows_chrome_capture(monkeypatch)
     _clear_chrome_env(monkeypatch)
     chrome_paths = import_module('python.runtime.chrome_paths')
     monkeypatch.setattr(chrome_paths, 'detect_chrome_path', lambda *a, **kw: None)
@@ -131,6 +150,7 @@ def test_without_chrome_env_and_missing_chrome_fails_closed_on_startup_and_chat(
 
 
 def test_autodetect_sets_env_on_exe_bootstrap_and_app_serve_and_browser_ready(tmp_path, monkeypatch):
+    _windows_chrome_capture(monkeypatch)
     _clear_chrome_env(monkeypatch)
     chrome_paths = import_module('python.runtime.chrome_paths')
     fake_chrome = tmp_path / 'detected/chrome.exe'
@@ -222,3 +242,34 @@ def test_linux_driver_service_failure_offers_packages_on_the_real_chat_response(
     data = response.get_json()
     assert 'ChromeDriver' in data['error'] and '/private/path' not in data['error']
     assert data.get('browser_setup') == {'id':'mint22', 'packages':'chromium'}, data
+
+
+@pytest.mark.parametrize('name', [
+    'test_without_chrome_env_and_missing_chrome_fails_closed_on_startup_and_chat',
+    'test_autodetect_sets_env_on_exe_bootstrap_and_app_serve_and_browser_ready',
+])
+def test_windows_chrome_capture_is_local_with_linux_inputs(tmp_path, monkeypatch, name):
+    import sys
+    from python.runtime import chrome_paths
+    from python.substrate.assistant import interactive_gateway
+    from python.substrate.llm.browser import linux_owner, linux_packages
+    platform = sys.platform
+    gateway_input = SimpleNamespace(platform='linux')
+    path_input = SimpleNamespace(platform='linux')
+    monkeypatch.setattr(interactive_gateway, 'sys', gateway_input)
+    monkeypatch.setattr(chrome_paths, 'sys', path_input)
+    calls = []
+    def unexpected(*args, **kwargs):
+        calls.append(True)
+        raise AssertionError('Windows capture used a native Linux browser dependency')
+    monkeypatch.setattr(linux_packages, 'browser_paths', unexpected)
+    monkeypatch.setattr(linux_owner, 'LinuxBrowser', unexpected)
+    globals()[name](tmp_path, monkeypatch)
+    assert calls == []
+    assert sys.platform == platform
+    assert gateway_input.platform == path_input.platform == 'linux'
+
+
+def test_push_keeps_chrome_capture_and_no_native_launch_regressions():
+    quick = (Path(__file__).resolve().parents[3] / '.github/workflows/verification.yml').read_text('utf-8').split('  full-linux:', 1)[0]
+    assert '--test tests/py/panel_tf/test_chrome_autodetect.py' in quick

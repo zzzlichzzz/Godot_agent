@@ -44,6 +44,7 @@ jobs:
           --test tests/py/browser/test_browser_runtime_owner.py
           --test tests/py/unit/test_browser_b1_facade.py
           --test tests/py/security/test_browser_b1_guards.py
+          --test tests/py/panel_tf/test_chrome_autodetect.py
           --test tests/py/security/test_project_separator_identity.py
           --test tests/py/context/test_librarian_corpus.py::test_guard72[guard-14]
           --test tests/py/context/test_librarian_corpus.py::test_guard72[guard-15]
