@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from tests.path_links import create_directory_link, remove_directory_link
+from tests.py.chat_k1.isolation import isolated_chat_native_generation
 from tests.py.project.observations import references, snapshot
 
 
