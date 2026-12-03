@@ -109,3 +109,19 @@ prefix normalization, same-file identity, raw before bytes/hash, повторн�
 подготовку и неизменность проекта, включая BOM/CRLF. Нет filesystem model,
 новых exclusions или замены generic normalization; полные native gates и
 остальные A3 cases остаются обязательными.
+
+## Уточнение project/settings: абсолютный metadata path подготовленного проекта
+
+Для 15 точных pinned settings inputs разрешён обратимый перенос только
+`result.project_file` с suffix `project/project.godot`. Полный manifest pin
+сохраняет source proofs и pins всех records; перед переносом проверяются точная
+manifest row и полный типизированный record. Настоящие normalize/prepare и
+неизменённый observer выполняются первыми. Reverse roundtrip обязан вернуть
+весь observation; error вместо подготовленного settings результата отвергается.
+
+Canonical action, capabilities, hashes, UUID, editor-required marker и весь
+остальной payload не меняются и остаются видимыми полному frozen сравнению.
+Отдельные unadapted host проверки проверяют настоящий абсолютный путь до prefix
+normalization, same-file identity, genuine project bytes/hash, preview и
+неизменность проекта. Ошибки, отказы, другие project records, generic
+normalization, runtime IO и native scope этим решением не изменяются.

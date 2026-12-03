@@ -1,7 +1,9 @@
 """Strict settings intents/prepare only; no Godot get/set/confirm/undo integration."""
+import os
 import pytest
 
 from tests.py.project.observations import cases, load, observe
+from tests.py.project.settings_path_capture import PATH_IDS, transport_settings_metadata
 
 ROWS = cases('settings')
 
@@ -10,6 +12,12 @@ ROWS = cases('settings')
 def test_project_settings_corpus(row, tmp_path):
     case = load(row)
     actual = observe(case['input'], tmp_path / 'sandbox')
+    if row['id'] in PATH_IDS:
+        transported = transport_settings_metadata(row, case, actual,
+            source_separator=os.sep, target_separator='\\')
+        assert transport_settings_metadata(row, case, transported,
+            source_separator='\\', target_separator=os.sep) == actual
+        actual = transported
     assert actual == case['expected']
     assert actual['before'] == actual['after'], 'prepare wrote project.godot'
     result = actual['result']
