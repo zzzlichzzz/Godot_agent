@@ -1,10 +1,12 @@
 """New tests call the real canonical facade against twice-frozen native behavior."""
 import hashlib
 import json
+import os
 import pytest
 from .observations import CORPUS, ROOT, TARGETS, cases, observe
 from tests.py.python_maintenance import before_maintenance
 from .reference_revision import canonical, current_expected
+from .symbol_path_capture import PATH_SUFFIXES, transport_symbol_metadata
 
 
 def pin(path, raw=None):
@@ -44,6 +46,10 @@ def test_native_corpus_integrity():
 def test_native_parity(case,tmp_path):
     expected=json.loads((CORPUS/'observations'/(case['id']+'.json')).read_text('utf-8'))
     actual=observe(case,tmp_path/'canonical')
+    if case['id'] in PATH_SUFFIXES:
+        native=actual
+        actual=transport_symbol_metadata(case,native,source_separator=os.sep,target_separator='\\')
+        assert canonical(transport_symbol_metadata(case,actual,source_separator='\\',target_separator=os.sep))==canonical(native)
     expected=current_expected(case,expected)
     assert actual==expected
     assert canonical(actual)==canonical(expected)

@@ -88,3 +88,24 @@ prefix normalization, существующий same-file target либо явн�
 Generic normalization, IO, source proofs и frozen bytes не меняются. Остальные
 A2 inputs, в частности file-refactor case-only identity, этим решением не
 охватываются; ни scoped GREEN, ни metadata transport не заменяют native gates.
+
+## Уточнение A3: абсолютные metadata paths в подготовленных symbol patches
+
+Для 33 точных pinned A3 inputs разрешён перенос только `absolute` в двух
+списках `result.prepare_rename.files`/`result.prepare_rename_again.files`.
+Registry заранее объявляет полный упорядоченный набор project-relative suffix
+каждого input; количество carriers, их resource paths, корень и suffix должны
+совпасть. Полные manifest/catalog/observation pins и типизированный input
+проверяются до переноса; неизвестный input либо error вместо плана отвергается.
+
+Настоящие find/analyze/prepare и неизменённый observer выполняются первыми.
+Обратный перенос обязан вернуть весь native observation, включая JSON types.
+Остальные payload, source proofs, frozen bytes и прежняя D131 report migration
+не меняются: hashes, raw bytes, diffs, resource paths, `file_rename`, references, warnings
+и public previews остаются видимыми полному и canonical frozen сравнению.
+
+Отдельные unadapted host проверки проверяют каждый genuine абсолютный путь до
+prefix normalization, same-file identity, raw before bytes/hash, повторную
+подготовку и неизменность проекта, включая BOM/CRLF. Нет filesystem model,
+новых exclusions или замены generic normalization; полные native gates и
+остальные A3 cases остаются обязательными.
