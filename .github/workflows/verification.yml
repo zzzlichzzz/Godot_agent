@@ -80,6 +80,7 @@ jobs:
           --test tests/py/judge_a1/test_reference.py
           --test tests/py/judge_a1/test_runtime_path_capture.py
           --test tests/py/judge_a2/test_action_path_capture.py
+          --test tests/py/judge_a2/test_refactor_path_capture.py
           --test tests/py/judge_a2/test_reference.py::test_verbatim_reference
           --test tests/py/judge_a2/test_reference.py::test_native_corpus_integrity
           --test tests/py/judge_a3/test_symbol_path_capture.py

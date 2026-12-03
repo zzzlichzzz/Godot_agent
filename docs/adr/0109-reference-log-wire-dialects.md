@@ -89,6 +89,29 @@ Generic normalization, IO, source proofs и frozen bytes не меняются. 
 A2 inputs, в частности file-refactor case-only identity, этим решением не
 охватываются; ни scoped GREEN, ни metadata transport не заменяют native gates.
 
+## Уточнение A2 file-refactor: metadata без case-only identity
+
+Для 13 точных pinned `file_refactor` inputs разрешён обратимый перенос только
+`absolute` в reference hits и `absolute`/`dest_absolute` в обоих подготовленных
+списках `result.prepared.files`/`result.again.files`. Registry заранее задаёт
+полный упорядоченный набор carriers, action/resource paths и project-relative
+suffix каждого slot, включая `.import` companion. Полные manifest/catalog и
+observation pins, типизированный input, точные carriers/root/suffix проверяются
+до переноса. Настоящие find/prepare и неизменённый observer выполняются первыми.
+
+Полный reverse roundtrip обязателен. Resource paths, requested destination,
+actions, raw bytes/hash, BOM/CRLF/invalid UTF-8, diffs, occurrences, companion
+markers, affected paths и snapshots остаются видимыми полному frozen сравнению.
+Отдельные unadapted host executions измеряют настоящие пути до normalization,
+существующую same-file identity, явно отсутствующие destination targets, genuine
+raw bytes/hash, повторную подготовку и отсутствие эффектов.
+
+`file_refactor-case-only` и `file_refactor-directory-case` здесь запрещены:
+различие регистра destination связано с физической identity, не с separator
+metadata. Они не исключаются из полного набора и требуют отдельной диагностики.
+Нет filesystem emulation, изменений production, generic normalization, frozen
+bytes, source proofs или native scope; scoped GREEN не заменяет полный gate.
+
 ## Уточнение A3: абсолютные metadata paths в подготовленных symbol patches
 
 Для 33 точных pinned A3 inputs разрешён перенос только `absolute` в двух

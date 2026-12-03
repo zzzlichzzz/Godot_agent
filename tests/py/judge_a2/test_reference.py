@@ -7,6 +7,7 @@ import pytest
 
 from .observations import CORPUS, ROOT, TARGETS, cases, observe
 from .action_path_capture import PATH_SUFFIXES, transport_action_metadata
+from .refactor_path_capture import FILES as REFACTOR_FILES, transport_refactor_metadata
 
 
 def pin(path):
@@ -50,4 +51,10 @@ def test_native_parity(case, tmp_path):
                                            target_separator='\\')
         assert transport_action_metadata(case, actual, source_separator='\\',
                                          target_separator=os.sep) == native
+    elif case['id'] in REFACTOR_FILES:
+        native = actual
+        actual = transport_refactor_metadata(case, native, source_separator=os.sep,
+                                             target_separator='\\')
+        assert transport_refactor_metadata(case, actual, source_separator='\\',
+                                           target_separator=os.sep) == native
     assert actual == expected
