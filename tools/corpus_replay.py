@@ -118,6 +118,11 @@ def corpus_routes(compare):
             prepare_checkout_fixtures(ROOT)
             manifest = Path(folder) / 'manifest.json'
             declared = json.loads(manifest.read_text(encoding='utf-8')) if manifest.is_file() else None
+            if isinstance(declared, dict) and declared.get('module') == 'modeling.editor':
+                if only and 'editor' not in only:
+                    return 0, 0, []
+                from tools.modeling_replay import replay
+                return replay(folder, compare)
             if isinstance(declared, dict) and declared.get('module') == 'deployment.updates':
                 if only and 'updates' not in only:
                     return 0, 0, []

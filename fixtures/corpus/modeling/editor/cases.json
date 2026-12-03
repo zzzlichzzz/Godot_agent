@@ -1,0 +1,36 @@
+[
+  {
+    "id": "empty", "operations": [],
+    "expect": {"ok": true, "result": {
+      "summary": {"model_id":"m","revision":0,"name":"Model","elements":0,"parts":0,"triangles":0,"materials":1,"bounds":null},
+      "diagnostics": {"triangles":0,"parts":0,"materials":1,"issues":[],"valid":true}
+    }}
+  },
+  {
+    "id":"box", "operations":[{"op":"add","id":"b","type":"box","position":[0,1,0],"geometry":{"size":[2,2,4]}}],
+    "expect":{"ok":true,"result":{
+      "summary":{"model_id":"m","revision":1,"name":"Model","elements":1,"parts":1,"triangles":12,"materials":1,"bounds":{"min":[-1,0,-2],"max":[1,2,2],"size":[2,2,4],"center":[0,1,0]}},
+      "diagnostics":{"triangles":12,"parts":1,"materials":1,"issues":[],"valid":true}
+    }}
+  },
+  {
+    "id":"nested", "operations":[
+      {"op":"add","id":"g","type":"group","position":[10,0,0],"basis":[0,2,0,-3,0,0,0,0,4]},
+      {"op":"add","id":"b","type":"box","parent":"g","position":[1,2,3],"geometry":{"size":[2,2,2]}}
+    ],
+    "expect":{"ok":true,"result":{
+      "summary":{"model_id":"m","revision":1,"name":"Model","elements":2,"parts":1,"triangles":12,"materials":1,"bounds":{"min":[1,0,8],"max":[7,4,16],"size":[6,4,8],"center":[4,2,12]}},
+      "diagnostics":{"triangles":12,"parts":1,"materials":1,"issues":[],"valid":true}
+    }}
+  },
+  {
+    "id":"repeat", "operations":[{"op":"add","id":"b","type":"box"},{"op":"repeat","ids":["b"],"count":2,"step":[1,0,0],"space":"world"}],
+    "expect":{"ok":true,"result":{
+      "summary":{"model_id":"m","revision":1,"name":"Model","elements":3,"parts":3,"triangles":36,"materials":1,"bounds":{"min":[-0.5,-0.5,-0.5],"max":[2.5,0.5,0.5],"size":[3,1,1],"center":[1,0,0]}},
+      "diagnostics":{"triangles":36,"parts":3,"materials":1,"issues":[],"valid":true}
+    }}
+  },
+  {"id":"segments-budget","operations":[{"op":"add","type":"cylinder","geometry":{"radius":1,"height":1,"segments":129}}],"expect":{"ok":false,"kind":"invalid_input"}},
+  {"id":"no-code","operations":[{"op":"exec","code":"never execute project data"}],"expect":{"ok":false,"kind":"invalid_input"}},
+  {"id":"cycle","operations":[{"op":"add","type":"group","id":"g"},{"op":"reparent","ids":["g"],"parent":"g"}],"expect":{"ok":false,"kind":"invalid_input"}}
+]

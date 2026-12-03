@@ -1,0 +1,120 @@
+"""Addressed, paginated data queries. No implicit document or mesh transmission."""
+import copy
+import python.modules.modeling.editor.domain.affine as a
+from .document import ELEMENT_KEYS, fail, ident, integer, validate, triangle_count
+from .mesh import vertices
+
+
+def world_matrices(doc):
+    by_id, result = {e['id']:e for e in doc['elements']}, {}
+    def visit(e):
+        if e['id'] not in result:
+            p = by_id.get(e['parent'])
+            result[e['id']] = a.compose(visit(p), a.local(e)) if p else a.local(e)
+        return result[e['id']]
+    for e in doc['elements']:
+        visit(e)
+    return result
+
+
+def element(doc, id):
+    ident(id)
+    row = next((e for e in doc['elements'] if e['id'] == id), None)
+    if row is None:
+        fail('Element ID not found.', 'not_found')
+    return row
+
+
+def descendants(doc, ids):
+    for id in ids:
+        element(doc, id)
+    wanted = set(ids)
+    # Depth is bounded at input; no recursion or unbounded fixed-point loop.
+    for _ in range(64):
+        more = {e['id'] for e in doc['elements'] if e['parent'] in wanted}
+        if more <= wanted:
+            break
+        wanted |= more
+    return wanted
+
+
+def roots(doc, ids):
+    if not isinstance(ids, list) or not ids or len(ids) > 1000:
+        fail('Select between 1 and 1000 element IDs.')
+    selected = {ident(id) for id in ids}
+    if len(selected) != len(ids):
+        fail('Duplicate selected ID.')
+    rows = {e['id']:e for e in doc['elements']}
+    for id in selected:
+        element(doc, id)
+    result = []
+    for id in sorted(selected):
+        parent = rows[id]['parent']
+        while parent is not None and parent not in selected:
+            parent = rows[parent]['parent']
+        if parent is None:
+            result.append(id)
+    return result
+
+
+def frame(doc, space, worlds=None):
+    if space == 'world':
+        return a.I[:], a.ZERO[:]
+    group = element(doc, space)
+    if group['type'] != 'group':
+        fail('Coordinate space must be world or a group ID.')
+    return (worlds or world_matrices(doc))[space]
+
+
+def bounds(doc, ids=None, space='world'):
+    worlds = world_matrices(doc)
+    inv = a.invert(frame(doc, space, worlds))
+    selected = descendants(doc, ids) if ids is not None else {e['id'] for e in doc['elements']}
+    low, high = [float('inf')]*3, [float('-inf')]*3
+    found = False
+    for e in doc['elements']:
+        if e['id'] not in selected:
+            continue
+        transform = a.compose(inv, worlds[e['id']])
+        for p in vertices(e):
+            found = True
+            p = a.point(transform, p)
+            low = [min(low[i], p[i]) for i in range(3)]
+            high = [max(high[i], p[i]) for i in range(3)]
+    if not found:
+        return None
+    return dict(min=low, max=high, size=a.sub(high, low), center=a.mul(a.add(low, high), .5))
+
+
+def read(doc, view='summary', ids=None, subtree=None, fields=None, offset=0, limit=100):
+    doc = validate(doc)
+    integer(offset, 0, 1000000)
+    integer(limit, 1, 100)
+    if view == 'summary':
+        return dict(model_id=doc['model_id'], revision=doc['revision'], name=doc['name'],
+            elements=len(doc['elements']), parts=sum(e['type'] != 'group' for e in doc['elements']),
+            triangles=sum(triangle_count(e) for e in doc['elements']), materials=len(doc['materials']),
+            bounds=bounds(doc))
+    if view not in ('elements', 'tree', 'materials'):
+        fail('Unknown read view.')
+    allowed = {'id','name','color','metallic','roughness'} if view == 'materials' else ELEMENT_KEYS
+    defaults = ['id','name','type','parent','order','visible','locked']
+    fields = fields if fields is not None else (sorted(allowed) if view=='materials' else defaults)
+    if not isinstance(fields, list) or any(not isinstance(f, str) or f not in allowed for f in fields):
+        fail('Unsupported requested field.')
+    rows = doc['materials'] if view == 'materials' else doc['elements']
+    if ids is not None:
+        if not isinstance(ids, list) or len(ids) > 1000:
+            fail('Invalid ID selection.')
+        selected = {ident(id) for id in ids}
+        if not selected <= {r['id'] for r in rows}:
+            fail('Selected ID not found.', 'not_found')
+        rows = [r for r in rows if r['id'] in selected]
+    if subtree is not None:
+        if view == 'materials':
+            fail('Materials do not have subtrees.')
+        selected = descendants(doc, [subtree])
+        rows = [r for r in rows if r['id'] in selected]
+    page = [{f:copy.deepcopy(r[f]) for f in fields} for r in rows[offset:offset+limit]]
+    return dict(revision=doc['revision'], items=page, total=len(rows),
+                next_offset=offset+limit if offset+limit < len(rows) else None)

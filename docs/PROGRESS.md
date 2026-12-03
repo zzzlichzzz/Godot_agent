@@ -4,6 +4,46 @@
 
 **Ближайший ручной шаг:** на временной копии проекта, не в рабочей игре, пройти [пять сценариев в панели](d137-retest.md). Для расхождения записать номер сценария, время, ожидаемый и фактический результат. Автоматические прогоны не заменяют проверку настоящего сайта модели.
 
+## Моделирование: этап 1 — 3 декабря 2026
+
+На базе `767d799` реализован `modeling.editor`: чистая геометрия, строгий v1
+документ, стабильные ID, box/cylinder, аффинные группы/pivot, материалы,
+duplicate/mirror/align/repeat, атомарные пакеты и отдельные Session/Draft с
+монотонными ревизиями, idempotency и undo/redo. Codec и orchestration вынесены из
+domain без исключений для стражей. Local Z mirror-компенсация сохраняет нечётные
+цилиндры; ADR уточнён. Сервис активируется обычным module loader через объявленный
+`modeling_core` port; публичных tools и файловых полномочий пока нет.
+Это **не durable workspace**, не UI и не готовая функция.
+
+Независимые численные/негативные тесты, реальная activation и 7 reference corpus
+cases проходят. Обнаруженный lock-bypass (`set` transform родителя с locked
+потомком) сначала дал 2 RED, затем исправлен у общего владельца; SEC-MODEL1 и
+13 security-cases фиксируют границу. Python 3.11 профиль:
+`tools/verify.py quick --module modeling.editor --test
+python/modules/modeling/editor/tests --test
+tests/py/integration/test_modeling_core_activation.py --test
+tests/py/security/test_modeling_core_security.py --test
+tests/py/tools/test_lint_arch_guard.py` — **172 selected passed**, 170 module-unit,
+7 corpus, без ошибок/пропусков; layers/limits/contract/security PASS,
+`native_complete=false`. Отчёт — внешний `modeling-stage1-20261203/quick.json`.
+
+Windows candidate собран в отдельном `modeling-stage1-final-build-20261203`,
+проверен и установлен в development `python/dist/godot_agent_server.exe` с
+внешними backup/intent/receipt **до** замены. SHA256 кандидата и установленного:
+`23fa736eebdc615735c54b085ec291ab908eff568d13e1e546c9fdf49af557bf`.
+`tests/py/live/test_modeling_core_packaged.py` — **1 passed на кандидате и
+1 passed на установленном EXE**: точные packaged source bytes, отдельные
+project/state/ephemeral port, init/tools/read, неизменность marker bytes, штатное
+завершение собственного процесса. Godot 4.6.3, изображения/проект провайдеру не
+передавались. Чужие UID/процессы/release-worktree не изменялись.
+
+Ни один M01–M17 этим не закрыт: отсутствуют ручное рабочее пространство,
+durable recovery, публикация и настоящий provider-loop. Независимый аудит не
+заявляется пройденным. Следующее воспроизводимое действие: добавить тесты
+журналируемых workspace transitions и подключить manual main-screen к тому же
+сервису через существующий HTTP dispatcher; затем проверить lifecycle/viewport
+на временном Godot-проекте. Полную функцию продолжать по этапам 2–7 задания.
+
 ## Моделирование: этап 0 — 3 декабря 2026
 
 Задание `modeling-editor-task.md` прочитано полностью. Исходный `development`

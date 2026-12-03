@@ -1,0 +1,49 @@
+"""Internal pure core port; durable workspace authority is a separate boundary."""
+from .domain.document import new_document, validate
+from .serialization import canonical, parse
+from .domain.mesh import diagnostics, transformed
+from .domain.operations import apply_batch
+from .domain.query import read, world_matrices
+from .session import Session
+
+
+class ModelingCore:
+    """One implementation used by human actions, proposals and export preparation."""
+    schema_version = 1
+    new = staticmethod(new_document)
+    validate = staticmethod(validate)
+    serialize = staticmethod(canonical)
+    parse = staticmethod(parse)
+    read = staticmethod(read)
+    session = staticmethod(Session)
+
+    @staticmethod
+    def apply(document, operations, request_id):
+        document, receipt = apply_batch(document, operations, request_id)
+        canonical(document)  # byte budget before returning a publishable result
+        return document, receipt
+
+    @staticmethod
+    def diagnose(document):
+        document = validate(document)
+        return diagnostics(document, world_matrices(document))
+
+    @staticmethod
+    def meshes(document, ids):
+        """Explicit addressed display data, never an implicit provider context."""
+        document = validate(document)
+        # Reuse the addressed reader to validate IDs and enforce page budgets.
+        selected = read(document, 'elements', ids=ids, fields=['id'], limit=100)
+        if selected['next_offset'] is not None:
+            from .domain.document import fail
+            fail('Read at most 100 meshes per page.')
+        wanted = {row['id'] for row in selected['items']}
+        worlds = world_matrices(document)
+        return dict(revision=document['revision'], meshes=[dict(id=e['id'], material=e['material'],
+                    **transformed(e, worlds[e['id']])) for e in document['elements']
+                    if e['id'] in wanted and e['type'] != 'group'])
+
+
+def build_core(_read_files):
+    """No filesystem access, background tasks, or project effects at activation."""
+    return ModelingCore()

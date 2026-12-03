@@ -57,6 +57,16 @@ changed/deleted; отсутствие или порча индекса вызы�
 Проверки: `tests/py/context/test_librarian_freshness.py`,
 `tests/py/security/test_librarian_index_views.py`.
 
+### SEC-MODEL1 — внутреннее геометрическое ядро
+
+`modeling.editor` не регистрирует публичных инструментов, не пишет проект,
+не выполняет имена/поля как команды и не предоставляет согласие на публикацию.
+Операции только над изолированной копией; недопустимые поля/ID отклоняются,
+блокировка потомка защищает и от изменения transform родителя через `set`.
+Проверка: `tests/py/security/test_modeling_core_security.py` и
+`tests/py/integration/test_modeling_core_activation.py`. Приватные Session/Draft
+ещё не являются durable workspace или разрешением на файловые эффекты.
+
 ## Как это встроено в работу
 
 SEC-04/05 ([ADR-0103](../adr/0103-linux-browser-packages.md)): только явная кнопка дока запускает фиксированный режим `--install-browser-deps` отдельным процессом. Системный исполнитель заново выбирает разрешённый пакет по `/etc/os-release`; HTTP не запускает установку. Аргументы APT заданы кодом, сторонний `PATH` и `APT_CONFIG` не передаются, удаление пакетов запрещено. Тест: `tests/py/security/test_linux_browser_packages.py`.
