@@ -46,6 +46,7 @@ jobs:
           --test tests/py/context/test_log_capture.py
           --test tests/py/context/test_index_capture.py
           --test tests/py/context/test_search_trace_capture.py
+          --test tests/py/context/test_default_ask_diagnostics.py
           --test tests/py/context/test_librarian_corpus.py
           --test tests/py/browser/test_fixture_platform.py
           --test tests/py/browser/test_browser_runtime_owner.py
@@ -73,6 +74,7 @@ jobs:
           --test tests/py/judge_a3/test_symbol_path_capture.py
           --test tests/py/judge_a3/test_reference.py
           --test python/modules/context/ask/tests/test_public.py::test_native_append_is_profile_local_crlf_and_payload_idempotent
+          --test python/modules/context/ask/tests/test_public.py::test_real_default_composition_registers_ask_and_returns_map_fragments
           --test python/modules/context/ask/tests/test_public.py::test_native_strict_rotation_is_exercised_through_public_ask
           --test python/modules/context/ask/tests/test_public.py::test_legacy_history_junction_outside_profile_is_denied
           --test python/modules/context/ask/tests/test_public.py::test_physical_junction_outside_project_is_denied_through_public_ask

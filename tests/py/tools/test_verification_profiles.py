@@ -230,4 +230,26 @@ def test_push_runs_real_portable_public_ask_log_and_link_probes():
                  'test_legacy_history_junction_outside_profile_is_denied',
                  'test_physical_junction_outside_project_is_denied_through_public_ask'):
         assert '--test python/modules/context/ask/tests/test_public.py::' + name in quick
-    assert 'test_real_default_composition_registers_ask_and_returns_map_fragments' not in quick
+    default = ('python/modules/context/ask/tests/test_public.py::'
+               'test_real_default_composition_registers_ask_and_returns_map_fragments')
+    diagnostic = 'tests/py/context/test_default_ask_diagnostics.py'
+    for target in (default, diagnostic):
+        assert '--test ' + target in quick, target
+
+
+@pytest.mark.parametrize('target', [
+    'python/modules/context/ask/tests/test_public.py::'
+    'test_real_default_composition_registers_ask_and_returns_map_fragments',
+    'tests/py/context/test_default_ask_diagnostics.py',
+])
+def test_push_rejects_missing_default_ask_diagnostic_target(tmp_path, monkeypatch, target):
+    source = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    line = '          --test ' + target + '\n'
+    assert source.count(line) == 1
+    workflow = tmp_path / '.github/workflows/verification.yml'
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text(source.replace(line, '', 1), encoding='utf-8')
+    monkeypatch.setitem(globals(), 'ROOT', tmp_path)
+    with pytest.raises(AssertionError) as failure:
+        test_push_runs_real_portable_public_ask_log_and_link_probes()
+    assert target in str(failure.value)

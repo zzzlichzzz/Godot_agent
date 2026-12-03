@@ -10,6 +10,7 @@ from tests.py.context.observations import CORPUS, ROOT, references, setup, state
 from tests.py.context.ask_composition import (
     assert_native_log_lines, headless_agent, headless_ports, isolated_activation,
 )
+from tests.py.context.default_ask_diagnostics import capture_default_ask, default_ask_failure
 from tests.path_links import create_directory_link
 
 CATALOG = json.loads((CORPUS / "catalog.json").read_bytes())
@@ -97,13 +98,14 @@ def test_public_denied_has_no_native_read_or_log(public, query):
 
 
 def test_real_default_composition_registers_ask_and_returns_map_fragments(public):
-    _agent, _subjects, sandbox, project, _profile, _adapter = public
+    _agent, subjects, sandbox, project, _profile, _adapter = public
     before = state(project, sandbox)
     agent = headless_agent(project, sandbox / "real-default-profile")
     assert "ask" in {tool["name"] for tool in agent.tools()}
-    answer = agent.call("ask", {"query": "take_damage", "budget_chars": 6000})
-    assert answer["ok"] and "MAP (most relevant files, best first):" in answer["result"]
-    assert "FRAGMENTS (verbatim matches):" in answer["result"]
+    with capture_default_ask(subjects['lib']) as trace:
+        answer = agent.call("ask", {"query": "take_damage", "budget_chars": 6000})
+    assert answer["ok"] and "MAP (most relevant files, best first):" in answer["result"], default_ask_failure(trace, answer)
+    assert "FRAGMENTS (verbatim matches):" in answer["result"], default_ask_failure(trace, answer)
     assert state(project, sandbox) == before
 
 
