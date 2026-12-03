@@ -208,11 +208,16 @@ def b1_browser_env(monkeypatch, tmp_path):
                 if quit_error:
                     raise RuntimeError('injected quit failure')
 
-        # Resolve Selenium's lazy Chrome import before replacing the stdlib socket class.
+        # This is an explicit Windows IO model, not the host's native socket/process API.
+        # Keep it on the facade; Linux hosts lack these Windows constants and startup metadata.
         monkeypatch.setattr(module.webdriver, 'Chrome', Driver)
-        monkeypatch.setattr(module.subprocess, 'Popen', popen)
-        monkeypatch.setattr(module.socket, 'create_connection', connect)
-        monkeypatch.setattr(module.socket, 'socket', lambda *args, **kwargs: Probe())
+        monkeypatch.setattr(module, 'subprocess', SimpleNamespace(
+            Popen=popen, TimeoutExpired=module.subprocess.TimeoutExpired,
+            STARTUPINFO=lambda: SimpleNamespace(dwFlags=0, wShowWindow=0),
+            STARTF_USESHOWWINDOW=1))
+        monkeypatch.setattr(module, 'socket', SimpleNamespace(
+            SOL_SOCKET=65535, SO_EXCLUSIVEADDRUSE=-5,
+            create_connection=connect, socket=lambda *args, **kwargs: Probe()))
         monkeypatch.setattr(module.urllib.request, 'build_opener', opener)
         monkeypatch.setattr(module, '_wait_for_debug_port', lambda *args, **kwargs: ready)
         monkeypatch.setattr(module, 'CDPSession', CDP)
