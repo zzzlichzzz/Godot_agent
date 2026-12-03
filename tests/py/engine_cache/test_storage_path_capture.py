@@ -139,7 +139,6 @@ def test_unadapted_host_storage_is_absolute_and_has_real_identity(row, tmp_path)
 def test_capture_scope_and_workflow_are_explicit():
     assert set(capture.STORAGE_SUFFIXES) == set(STORAGE_IDS)
     text = (Path(__file__).resolve().parents[3]/'.github/workflows/verification.yml').read_text('utf-8')
-    for target in ('tests/py/engine_cache/test_storage_path_capture.py', *(
-            f'tests/py/engine_cache/test_history_reference.py::test_history_corpus[{identity}]'
-            for identity in STORAGE_IDS)):
+    for target in ('tests/py/engine_cache/test_storage_path_capture.py',
+                   'tests/py/engine_cache/test_history_reference.py'):
         assert '--test ' + target in text

@@ -77,17 +77,23 @@ jobs:
           --test tests/py/project/test_security_path_capture.py
           --test tests/py/project/test_security_input_capture.py
           --test tests/py/project/test_project_tools_security.py
+          --test tests/py/project/test_casing_path_capture.py
+          --test tests/py/project/test_project_tools_casing.py
           --test tests/py/engine_cache/test_history_journal_capture.py
           --test tests/py/engine_cache/test_history_reference.py::test_save_with_real_open_reader
           --test tests/py/engine_cache/test_storage_path_capture.py
-          --test tests/py/engine_cache/test_history_reference.py::test_history_corpus[history-001-storage-project]
-          --test tests/py/engine_cache/test_history_reference.py::test_history_corpus[history-004-storage-user]
+          --test tests/py/engine_cache/test_history_stream_capture.py
+          --test tests/py/engine_cache/test_history_host_capture.py
+          --test tests/py/engine_cache/test_history_reference.py
           --test tests/py/transfer_t1/test_native_tools.py
           --test tests/py/transfer_t1/test_plan_path_capture.py
           --test tests/py/judge_a1/test_reference.py
           --test tests/py/judge_a1/test_runtime_path_capture.py
           --test tests/py/judge_a2/test_action_path_capture.py
           --test tests/py/judge_a2/test_refactor_path_capture.py
+          --test tests/py/judge_a2/test_case_identity_capture.py
+          --test tests/py/judge_a2/test_reference.py::test_native_parity[file_refactor-case-only]
+          --test tests/py/judge_a2/test_reference.py::test_native_parity[file_refactor-directory-case]
           --test tests/py/judge_a2/test_reference.py::test_verbatim_reference
           --test tests/py/judge_a2/test_reference.py::test_native_corpus_integrity
           --test tests/py/judge_a3/test_symbol_path_capture.py

@@ -43,14 +43,15 @@ def _canonical(value):
                       separators=(',', ':'))
 
 
-def _validate(case):
+def _validate(case, *, identities=None):
+    identities = FILES if identities is None else identities
     documents = {}
     for name, digest in PINS.items():
         raw = (CORPUS / name).read_bytes()
         if hashlib.sha256(raw).hexdigest() != digest:
             raise ValueError('changed A2 refactor capture provenance: ' + name)
         documents[name] = json.loads(raw)
-    if not isinstance(case, dict) or not isinstance(case.get('id'), str) or case['id'] not in FILES:
+    if not isinstance(case, dict) or not isinstance(case.get('id'), str) or case['id'] not in identities:
         raise ValueError('unknown A2 refactor metadata capture')
     captured = [row for row in documents['catalog.json']['cases'] if row['id'] == case['id']]
     if len(captured) != 1 or _canonical(case) != _canonical(captured[0]) or case.get('group') != 'file_refactor':

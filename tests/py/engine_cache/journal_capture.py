@@ -31,9 +31,10 @@ def _same_json(left, right):
         return False
 
 
-def _validate(record, sandbox):
+def _validate(record, sandbox, *, inputs=None):
+    inputs = ATOMIC_INPUTS if inputs is None else inputs
     identity = record.get('id')
-    if identity not in ATOMIC_INPUTS or not _same_json(record.get('input'), ATOMIC_INPUTS[identity]):
+    if identity not in inputs or not _same_json(record.get('input'), inputs[identity]):
         raise ValueError('unknown atomic journal capture/input')
     raw_manifest = (CORPUS/'manifest.json').read_bytes()
     if hashlib.sha256(raw_manifest).hexdigest() != MANIFEST_SHA256:

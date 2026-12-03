@@ -7,16 +7,27 @@ import pytest
 from tests.py.engine_cache.observations import attempt,cases,observe,references
 from tests.py.engine_cache.journal_capture import ATOMIC_INPUTS,captured_atomic_journal
 from tests.py.engine_cache.storage_path_capture import STORAGE_SUFFIXES,transport_storage_metadata
+from tests.py.engine_cache.history_stream_capture import STREAM_INPUTS,captured_history_stream
+from tests.py.engine_cache.history_host_capture import DUPLICATE_INPUTS,ERROR_IDS,captured_duplicate_input,transport_history_error
 
 ROWS=cases('history')
 @pytest.mark.parametrize('row',ROWS,ids=lambda row:row['id'])
 def test_history_corpus(row,tmp_path):
     sandbox=tmp_path/row['id']
     capture=captured_atomic_journal(row,sandbox) if row['id'] in ATOMIC_INPUTS else nullcontext()
+    if row['id'] in STREAM_INPUTS:
+        capture=captured_history_stream(row,sandbox)
+    elif row['id'] in DUPLICATE_INPUTS:
+        capture=captured_duplicate_input(row,sandbox)
     with capture:
         actual=observe(row['input'],sandbox)
     if row['id'] in STORAGE_SUFFIXES:
         actual=transport_storage_metadata(row,actual,source_separator=os.sep,target_separator='\\')
+    if row['id'] in ERROR_IDS:
+        native=actual
+        dialect='windows' if os.name=='nt' else 'posix'
+        actual=transport_history_error(row,native,source_dialect=dialect,target_dialect='windows')
+        assert transport_history_error(row,actual,source_dialect='windows',target_dialect=dialect)==native
     assert actual==row['expected']
     result=actual['result']
     if row['input']['action']=='save':
