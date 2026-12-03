@@ -58,16 +58,19 @@ class PathPolicy:
         return bool(self.allow_self_edit and self._agent_rel)
 
     def is_agent(self, rel):
-        return bool(self._agent_rel and (rel == self._agent_rel
-                                        or rel.startswith(self._agent_rel + "/")))
+        if not self._agent_rel:
+            return False
+        path = os.path.normcase(rel)
+        agent = os.path.normcase(self._agent_rel)
+        return path == agent or path.startswith(agent + os.sep)
 
     @staticmethod
     def is_addon(rel):
-        return rel == ADDONS_DIR or rel.startswith(ADDONS_DIR + "/")
+        return rel.split("/", 1)[0].lower() == ADDONS_DIR
 
     @staticmethod
     def is_history(rel):
-        return rel == HISTORY_DIR or rel.startswith(HISTORY_DIR + "/")
+        return rel.split("/", 1)[0].lower() == HISTORY_DIR
 
     def deny_reason(self, rel):
         """Пустая строка — читать можно; иначе короткая причина для `denied`."""

@@ -67,6 +67,7 @@ jobs:
           --test tests/py/panel_tf/test_chrome_autodetect.py
           --test tests/py/security/test_project_separator_identity.py
           --test tests/py/security/test_scan_root_aliases.py
+          --test tests/py/security/test_path_policy_case_identity.py
           --test tests/py/security/test_project_text_directory_links.py
           --test tests/py/security/test_project_text_entries.py::test_real_junctions_are_neither_yielded_nor_followed
           --test tests/py/project/test_symlink_capture.py
