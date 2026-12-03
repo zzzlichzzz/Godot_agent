@@ -12,6 +12,19 @@ from python.runtime import launcher_engine
 from python.runtime.launcher_engine import ordinary
 from python.substrate.fs.godot_io import GodotFiles, MissingGodot, engine
 
+def policy_agent_dir(source_root):
+    """Bind consent to the installed addon, never onefile's temporary resources."""
+    if not getattr(sys, 'frozen', False):
+        return str(source_root)
+    executable = Path(sys.executable).resolve()
+    for parent in executable.parents:
+        if parent.name == 'dist' and parent.parent.name == 'python':
+            return str(parent.parent.parent)
+        if parent.parent.name == 'addons':
+            return str(parent)
+    # A standalone candidate has no addon layout: protect its own directory.
+    return str(executable.parent)
+
 def safe_name(value):
     if (not value or value in ('.','..') or value[-1] in ('.',' ') or
         re.search(r'[<>:"/\\|?*\x00-\x1f]',value) or value.split('.')[0].upper() in

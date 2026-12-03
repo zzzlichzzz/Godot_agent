@@ -86,6 +86,53 @@ python/modules/modeling/editor/tests` под Python 3.11, включая нез�
 
 Проверка новой CI-маршрутизации: RED — один отказ из-за отсутствия `release/**`; затем scoped `quick --test tests/py/tools/test_verification_profiles.py` — **42 passed**, без failures/errors/skips, layers/limits/contract/security PASS, одно прежнее limits warning, `native_complete=false`. Отчёт: `release-branch-policy-quick-20261203.json` во внешнем корне результатов. После проверки изменена только поясняющая документация; тесты/сборки ради этого не повторялись.
 
+## Полные native gates и frozen restart rollback — 3 декабря 2026
+
+Оба полных gate на точном `ad19f111d86a2016285fc63d7ed8fb25bff54dac`
+завершились успешно: [run 47115788898](https://github.com/zzzlichzzz/Godot_agent/actions/runs/47115788898).
+Windows: **12325 offline + 111 native/live**, Linux: **12311 offline + 113 native/live**,
+без ошибок/пропусков; strict/native completeness и все обязательные проверки PASS.
+Artifacts собраны один раз, проверены official digests, точные report/source/binary
+identities, PE/ELF architecture, Linux 0755 и обязательные JUnit.
+Это результат `full` исходников ad19f11, не `release` будущих изменённых bytes.
+
+Из этих artifacts установлены Windows/Linux файлы с install journal/backups до
+эффектов. Дополнительная проверка установленного EXE на временном проекте и
+собственном ephemeral порту нашла настоящий runtime-блокер: после нового onefile
+процесса `assistant_rollback` даёт 403 «проект или политика изменились после
+предпросмотра». В policy ошибочно попадал случайный PyInstaller extraction root.
+Шесть предшествующих installed-check стадий прошли; отчёт сохранён как FAIL,
+пользовательский порт 5000/проект/браузер не затронуты.
+
+Исправление у владельца executable binding привязывает только `PathPolicy.agent_dir`
+к стабильному deployment из `sys.executable`; bundled cache/planner/resource roots
+остаются прежними. Source launch не меняется. Security-регрессия сначала **6 failed /
+5 passed**, затем **11 passed**: genuine recomposition/restart rollback, смена
+проекта/deployment/прав, отсутствие consent, чужая последующая правка, self-edit
+защита установленного аддона и различные layout. Старые transient-policy receipts
+не переписываются. Отдельная точная обратимая source-ревизия сохраняет все прежние
+bootstrap pins и отказывает на любое другое изменение: **68 passed** вместе с
+прежними maintenance/gateway proof. Настоящий двухпроцессный packaged тест дал
+**2 failed** на старом EXE, затем **2 passed** на новом кандидате и **2 passed**
+после его journaled установки. Проверены точное восстановление и настоящий
+later-edit conflict; профиль/token сохраняются, порт 5000 не используется.
+Установленный локальный Windows EXE: 46365172 bytes,
+SHA256 `4884999ee0723516212500d8a3d5c94a421f332c2d4e5b67cfe4ac1417c17f3b`.
+Linux файл пока взят из предыдущего full, не подтверждает новый runtime-fix.
+
+Bounded quick с настоящим Godot 4.6.3: `assistant.write`, `editing.write_apply`,
+`editing.rollback` — **49/44/25 unit**, **4/16/4 corpus**,
+плюс **109 selected**, без ошибок/пропусков; четыре общих стража PASS, одно прежнее
+limits warning, `native_complete=false`. Отчёт
+`release-frozen-policy-with-godot-quick-20261203.json` во внешнем корне результатов.
+Первый quick без переменной пути Godot сохранён как FAIL, не засчитан.
+После проверки обновлена только поясняющая документация. Следующее действие —
+новые exact-SHA native gates и синхронизация поставляемых binaries; прежний
+успешный full не приписывается новому runtime-fix.
+Exact-artifact release и formal real-provider/manual acceptance остаются `pending`.
+В исходном `development` активны чужие modeling-правки: не переключать/не менять
+их рабочую копию и не выполнять в ней очередной cherry-pick.
+
 ## History: два storage-result пути — 3 декабря 2026
 
 В готовом Linux evidence `history-001-storage-project` и `history-004-storage-user` отличаются только native-разделителями `result.storage`; снимки файлов и chain ID совпадают. Для ровно этих двух pinned строк добавлен обратимый test-only перенос представления пути. Он проверяет весь typed record и прежние manifest/record pins, меняет только точный корень/суффикс storage metadata и оставляет исходное полное сравнение с frozen expected. Неизвестный путь, смешанные разделители, подмена input/expected/provenance и неподдержанный carrier отвергаются. Хеши/байты, снимки и chain ID не нормализуются; отдельные мутации продолжают ломать полное сравнение. Независимый unadapted host-тест проверяет абсолютный путь, настоящий `samefile`, snapshots directory и сохранность посторонних bytes.
