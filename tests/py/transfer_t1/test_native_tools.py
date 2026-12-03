@@ -2,17 +2,26 @@
 from importlib import import_module
 import hashlib
 import json
+import os
 import sys
 from types import ModuleType
 from unittest.mock import patch
 import pytest
 from .observations import CORPUS, ROOT, TARGETS, observe
+from .plan_path_capture import INPUTS, transport_plan_metadata
 
 REFERENCE = json.loads((CORPUS/'reference.json').read_bytes())
 
 @pytest.mark.parametrize('case',REFERENCE['cases'],ids=lambda c:c['id'])
 def test_native_case(case,tmp_path):
-    assert observe(case,tmp_path/'observed')==REFERENCE['observations'][case['id']]
+    actual = observe(case,tmp_path/'observed')
+    if case['id'] in INPUTS:
+        native = actual
+        actual = transport_plan_metadata(case, native, source_separator=os.sep,
+                                         target_separator='\\')
+        assert transport_plan_metadata(case, actual, source_separator='\\',
+                                       target_separator=os.sep) == native
+    assert actual==REFERENCE['observations'][case['id']]
 
 @pytest.mark.parametrize('name,target,source',TARGETS,ids=[r[0] for r in TARGETS])
 def test_native_source_pin(name,target,source):

@@ -27,3 +27,24 @@ bytes, включая payload, JSON-порядок/пробелы и rotation pr
 сравнения результатов. Реальный native writer проверяется отдельно; его IO
 dialects проверяются независимыми literal assertions. Изменение payload должно
 оставаться видимым после переноса. Native Linux full остаётся обязательным.
+
+## Уточнение T1: четыре поля абсолютного пути в read/prepare планах
+
+Полный Linux run `47031701495` показал различие только OS-разделителей в
+`split-py-plan.value.addon_dir` и единственном `files[0].absolute` трёх
+`node-rename`/`node-reparent`/`node-delete`. Эти поля — metadata disposable
+проекта, не Godot resource paths, содержимое patches или authority для apply.
+
+Только reference assertion этих четырёх точных pinned input может обратимо
+перевести **одно заранее объявленное поле** из native dialect в Windows capture.
+Проверяются полные pins reference/source manifest, полный input, форма контейнера
+и точный относительный suffix; неизвестный record, root, separator, дополнительный
+patch либо error вместо плана отвергается. Сначала выполняется настоящий native
+entrypoint и обычный observer с неизменностью project bytes; затем переносится
+только metadata. Runtime, generic normalization и frozen ответы не меняются.
+
+Roundtrip обязан вернуть весь исходный observation. Изменения hashes, bytes,
+diff, resource paths и прочего payload остаются видимыми полному frozen сравнению.
+Отдельный unadapted host тест проверяет настоящий абсолютный путь, same-file
+identity и неизменность проекта. Нет новых exclusions; source-pin assertions и
+все T1 cases остаются обязательными. Scoped GREEN не заменяет complete native gate.
