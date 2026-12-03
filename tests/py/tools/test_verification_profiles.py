@@ -213,6 +213,31 @@ def test_workflow_routes_do_not_build_linux_on_ordinary_push():
     assert 'mint_browser_packages.sh' in linux
 
 
+def test_push_covers_development_and_frozen_release_lines():
+    text = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    push = text.split('  push:\n', 1)[1].split('  pull_request:\n', 1)[0]
+    branches = next(line.split(':', 1)[1] for line in push.splitlines()
+                    if line.strip().startswith('branches:'))
+    patterns = {part.strip().strip("'\"")
+                for part in branches.strip().strip('[]').split(',')}
+    assert patterns == {'development', 'release/**'}
+
+
+@pytest.mark.parametrize('removed', ['development', 'release/**'])
+def test_push_rejects_missing_working_line(tmp_path, monkeypatch, removed):
+    source = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    line = "    branches: [development, 'release/**']\n"
+    assert source.count(line) == 1
+    remaining = 'release/**' if removed == 'development' else 'development'
+    workflow = tmp_path / '.github/workflows/verification.yml'
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text(source.replace(line, f"    branches: ['{remaining}']\n", 1),
+                        encoding='utf-8')
+    monkeypatch.setitem(globals(), 'ROOT', tmp_path)
+    with pytest.raises(AssertionError):
+        test_push_covers_development_and_frozen_release_lines()
+
+
 def test_push_quick_cannot_cancel_dispatched_native_acceptance():
     text = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
     group = next(line.strip() for line in text.splitlines() if line.startswith('  group:'))
