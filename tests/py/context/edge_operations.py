@@ -1,6 +1,7 @@
 """Native-measured quota, cutoff and exact budget-edge cases."""
 from unittest.mock import patch
 from tests.py.context.observations import attempt
+from tests.py.context.index_capture import transport_search_call
 
 def run(subjects,root,sandbox,case):
     lib,index,parser=(subjects[name] for name in ('lib','index','parser'))
@@ -52,7 +53,7 @@ def run(subjects,root,sandbox,case):
     if mode=='grep-budgets':
         calls=[]
         def searching(*args,**kwargs):
-            calls.append({'args':list(args),'kwargs':kwargs})
+            calls.append(transport_search_call(args,kwargs,sandbox))
             return [],False
         with patch.object(lib,'search_project_text',side_effect=searching):
             fragments=lib._fragments(root,query)

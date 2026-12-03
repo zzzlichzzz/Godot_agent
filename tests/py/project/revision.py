@@ -1,4 +1,4 @@
-"""Byte-checked inverse of the two reviewed path-separator corrections."""
+"""Byte-checked inverses of reviewed separator and foreign-drive corrections."""
 import hashlib
 
 
@@ -7,11 +7,32 @@ BEFORE = (102471, '79e9b035bd211f4a44623573d64f88f5bf47a049725c18dc90d985f47c6a7
 AFTER = (102513, 'bf56de3b5f0e94a94b5b129bfed991c4d5445b4da118c241ff1ff12022163295')
 OLD = b"    rel = godot_path[len('res://'):] if godot_path.startswith('res://') else godot_path\r\n"
 NEW = b"    rel = (godot_path[len('res://'):] if godot_path.startswith('res://') else godot_path).replace('\\\\', '/')\r\n"
+DRIVE_AFTER = (102824, 'e8c8664a381b13d8ae2fd270ac55580a5a6cfdcb56edae3ceed34d0fda37af54')
+DRIVE_CONDITION = b"    if rel[1:2] == ':' and not os.path.splitdrive(rel)[0]:\r\n"
+
+
+def before_foreign_drive_identity(path, raw):
+    if path != PATH:
+        return raw
+    if (len(raw), hashlib.sha256(raw).hexdigest()) != DRIVE_AFTER:
+        raise ValueError('Unexpected project drive source endpoint')
+    previous = raw
+    for error in (b'ValueError', b'_PathOutsideError'):
+        start = previous.index(DRIVE_CONDITION)
+        end = previous.index(b'\r\n', start + len(DRIVE_CONDITION)) + 2
+        block = previous[start:end]
+        if not block.startswith(DRIVE_CONDITION + b'        raise ' + error + b'('):
+            raise ValueError('Unexpected project drive source endpoint replacements')
+        previous = previous[:start] + previous[end:]
+    if (len(previous), hashlib.sha256(previous).hexdigest()) != AFTER:
+        raise ValueError('Unexpected project drive source endpoint preimage')
+    return previous
 
 
 def before_separator_identity(path, raw):
     if path != PATH:
         return raw
+    raw = before_foreign_drive_identity(path, raw)
     if (len(raw), hashlib.sha256(raw).hexdigest()) != AFTER:
         raise ValueError('Unexpected project separator source endpoint')
     if raw.count(NEW) != 2:

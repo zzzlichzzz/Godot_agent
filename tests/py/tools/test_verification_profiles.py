@@ -164,6 +164,20 @@ def test_platform_exceptions_are_narrow_and_complementary():
         gate.platform_exclusions('darwin')
 
 
+def test_push_folded_quick_is_one_shell_command():
+    import shlex
+    workflow = (ROOT / '.github/workflows/verification.yml').read_text('utf-8')
+    quick = workflow.split('  full-linux:', 1)[0]
+    body = quick.split('        run: >-\n', 1)[1]
+    lines = [line for line in body.splitlines() if line.strip()]
+    assert lines and all(line.startswith('          ') and not line.startswith('           ')
+                         for line in lines), 'More-indented YAML keeps newlines inside the shell command'
+    args = shlex.split(' '.join(line[10:] for line in lines))
+    assert args[:4] == ['python', '-B', 'tools/verify.py', 'quick']
+    assert len(args) > 4 and len(args[4:]) % 2 == 0
+    assert all(args[index] == '--test' for index in range(4, len(args), 2))
+
+
 def test_real_windows_sharing_capture_remains_mandatory_on_windows():
     gate = load_gate()
     node = ('tests/py/engine_cache/test_history_reference.py::'

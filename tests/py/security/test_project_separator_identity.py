@@ -1,5 +1,6 @@
 """Godot path separators must not change containment or history policy by host OS."""
 import posixpath
+import ntpath
 import hashlib
 from pathlib import Path
 from types import SimpleNamespace
@@ -39,6 +40,29 @@ def test_valid_godot_paths_have_the_same_canonical_identity(posix_identity, path
     expected = ('/capture/project', '/capture/project/src/public.gd', 'res://src/public.gd')
     assert posix_identity._resolved_project_path('/capture/project', path) == expected
     assert posix_identity._resolve_safe_path('/capture/project', path) == expected[1]
+
+
+@pytest.mark.parametrize('name', ['_resolve_safe_path', '_resolved_project_path'])
+@pytest.mark.parametrize('path', ['C:/outside/private.gd', 'c:\\outside\\private.gd',
+                                 'res://C:/outside/private.gd', 'C:private.gd'])
+def test_foreign_drive_syntax_cannot_become_a_posix_project_relative_name(posix_identity, name, path):
+    with pytest.raises(ValueError, match='Путь вне проекта'):
+        getattr(posix_identity, name)('/capture/project', path)
+
+
+def test_native_windows_absolute_project_identity_remains_valid(monkeypatch, tmp_path):
+    with references(tmp_path) as subjects, monkeypatch.context() as model:
+        guard = subjects['guard']
+        model.setattr(guard, 'os', SimpleNamespace(path=ntpath, sep='\\', curdir='.'))
+        root, absolute, resource = guard._resolved_project_path(
+            'C:\\capture\\project', 'C:/capture/project/src/public.gd')
+        assert ntpath.normcase(root) == 'c:\\capture\\project'
+        assert ntpath.normcase(absolute) == 'c:\\capture\\project\\src\\public.gd'
+        assert resource == 'res://src/public.gd'
+        assert guard._resolve_safe_path(root, absolute) == absolute
+        for resolver in (guard._resolve_safe_path, guard._resolved_project_path):
+            with pytest.raises(ValueError, match='Путь вне проекта'):
+                resolver(root, 'D:/outside/private.gd')
 
 
 def test_real_native_project_denies_backslash_escape_without_outside_access(tmp_path):
@@ -90,3 +114,23 @@ def test_separator_transition_leaves_unrelated_source_bytes_untouched():
     from tests.py.project.revision import before_separator_identity
     raw = b'unchanged\r\n\x00mixed\n'
     assert before_separator_identity('unrelated.py', raw) is raw
+
+
+def test_foreign_drive_transition_restores_the_reviewed_separator_endpoint():
+    from tests.py.project.revision import before_foreign_drive_identity
+    relative = 'python/substrate/project/project_tools.py'
+    raw = (Path(__file__).resolve().parents[3] / relative).read_bytes()
+    previous = before_foreign_drive_identity(relative, raw)
+    assert (len(previous), hashlib.sha256(previous).hexdigest()) == (
+        102513, 'bf56de3b5f0e94a94b5b129bfed991c4d5445b4da118c241ff1ff12022163295')
+    assert previous.count(b'\r\n') == previous.count(b'\n') == 1960
+
+
+def test_foreign_drive_transition_rejects_a_changed_guard():
+    from tests.py.project.revision import before_foreign_drive_identity
+    relative = 'python/substrate/project/project_tools.py'
+    raw = (Path(__file__).resolve().parents[3] / relative).read_bytes()
+    needle = b"rel[1:2] == ':'"
+    assert raw.count(needle) == 2
+    with pytest.raises(ValueError, match='source endpoint'):
+        before_foreign_drive_identity(relative, raw.replace(needle, b"rel[1:2] == '?'", 1))

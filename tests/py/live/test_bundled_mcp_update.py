@@ -58,13 +58,17 @@ def test_bundled_mcp_starts_and_only_previews(executable, tmp_path):
             'path': 'res://nested\\syntax_fixture.py'}}},
         {'jsonrpc': '2.0', 'id': 6, 'method': 'tools/call', 'params': {'name': 'read', 'arguments': {
             'path': 'res://..\\outside-private.gd'}}},
+        {'jsonrpc': '2.0', 'id': 7, 'method': 'tools/call', 'params': {'name': 'read', 'arguments': {
+            'path': 'C:/outside-private.gd'}}},
+        {'jsonrpc': '2.0', 'id': 8, 'method': 'tools/call', 'params': {'name': 'read', 'arguments': {
+            'path': 'res://C:/outside-private.gd'}}},
     ]
     process = subprocess.run([str(executable), '--mcp', '--project', str(project), '--state', str(state)],
                              input=''.join(json.dumps(m) + '\n' for m in messages), capture_output=True,
                              text=True, encoding='utf-8', timeout=120)
     assert process.returncode == 0, process.stderr
     replies = [json.loads(line) for line in process.stdout.splitlines() if line.strip()]
-    assert [r['id'] for r in replies] == [1, 2, 3, 4, 5, 6]
+    assert [r['id'] for r in replies] == [1, 2, 3, 4, 5, 6, 7, 8]
     assert replies[1]['result']['tools']
     preview = json.loads(replies[2]['result']['content'][0]['text'])
     assert preview['ok'] and preview['result']['diffs'][0]['after'] == 'preview only'
@@ -77,6 +81,12 @@ def test_bundled_mcp_starts_and_only_previews(executable, tmp_path):
     assert read['result']['content'] == '\ndef bad(:\n', read
     denied = json.loads(replies[5]['result']['content'][0]['text'])
     assert denied['ok'] is False and denied.get('kind') == 'denied', denied
+    drive_denied = json.loads(replies[6]['result']['content'][0]['text'])
+    assert drive_denied['ok'] is False and drive_denied.get('kind') == 'invalid_input', drive_denied
+    assert drive_denied['message'] == 'Путь должен быть res:// без NUL', drive_denied
+    resource_drive = json.loads(replies[7]['result']['content'][0]['text'])
+    assert resource_drive['ok'] is False and resource_drive.get('kind') == 'invalid_input', resource_drive
+    assert resource_drive['message'] == 'Абсолютный путь запрещён', resource_drive
     assert 'packaged outside sentinel' not in process.stdout
     assert outside.read_bytes() == b'packaged outside sentinel\n'
     assert tree(project) == before

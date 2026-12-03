@@ -51,6 +51,17 @@ def transport_index_record(record, sandbox, *, separator=os.sep, target_separato
     return dict(record, root=root)
 
 
+def transport_search_call(args, kwargs, sandbox, *, separator=os.sep, target_separator='\\'):
+    """Transport the observer's first root argument, never native search input."""
+    if not isinstance(args, (list, tuple)) or len(args) != 2 or not isinstance(kwargs, dict):
+        raise ValueError('unexpected search call metadata')
+    if separator not in ('/', '\\') or target_separator not in ('/', '\\'):
+        raise ValueError('unsupported root separator')
+    if args[0] != str(sandbox) + separator + 'project':
+        raise ValueError('unexpected search call root')
+    return {'args': [str(sandbox) + target_separator + 'project', args[1]], 'kwargs': dict(kwargs)}
+
+
 def _unique_object(pairs):
     result = {}
     for key, value in pairs:
