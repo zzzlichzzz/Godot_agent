@@ -48,6 +48,31 @@ failures/errors/skips, `native_complete=false`; отчёт
 `responsiveness-forward-development-v3.json`. Полные/native gates и ручная
 приёмка остаются открытыми.
 
+## DeepSeek: action-card после поясняющего текста — FAIL до ручного ретеста
+
+Владелец сообщил, что распознавание DeepSeek срабатывало примерно в половине
+попыток; остальные сценарии прошли, но один ответ с предложением создания файла
+не дал ожидаемого preview. Логи относят его к `kind=message`, не к чтению:
+`total_ms=29418`, `verify_ms=6770`, `first_text_ms=null`, `visible_done_ms=null`.
+Транскрипт передал тело `create_file` с заявленными 63 и фактическими 49 строками,
+повреждёнными идентификаторами и нарушенными отступами. После отдельной DOM-карточки
+шёл поясняющий текст перед DONE; старая классификация теряла границу предложения.
+Файлы `mini_game.gd`/`.tscn` в тестовой копии не появились.
+
+В release `6c2ad1d` карточка с недопустимым хвостом теперь вызывает только одну
+ограниченную коррекцию: повреждённое первое действие не попадает в preview и не
+исполняется; второй, корректный terminal action может быть показан на preview.
+Регрессии для HTTP-пути и mismatched reference count прошли вместе с
+`quick --module assistant.write`: **151 passed**, `native_complete=false`.
+Windows candidate SHA256 `35EE89DEC42FE836008F1F98721AEE4FD460AC387E98F645B2A3FBE1BA96BE01`
+успешно прошёл Godot/standalone (**1 passed**) и установленный EXE restart/rollback
+(**2 passed**). Новый настоящий DeepSeek-ретест не выполнен; ручной статус остаётся
+**FAIL**, development EXE сохранён без изменений.
+После forward-port ограниченный `quick --module assistant.write` на development
+прошёл: **101 passed**, guards и owner checks PASS, `native_complete=false`;
+отчёт `deepseek-card-forward-v1.json`. Это не переносит исправленный release EXE
+в development и не закрывает ручную приёмку.
+
 ## Моделирование: этап 3, проверка публикации — 3 декабря 2026
 
 На базе `8d764f9` добавлены детерминированный export DTO из общего geometry-owner,
