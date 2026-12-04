@@ -847,3 +847,60 @@ Bounded `quick` по этой test/tooling правке — **58 PASS**, без 
 Подробные протоколы исправлений, сборок и перенумерации выпуска сохранены в [PROGRESS до этой очистки, commit f62e1e5](https://github.com/zzzlichzzz/Godot_agent/blob/f62e1e50676b006eb2f4f7e938eab14f74c4295f/docs/PROGRESS.md). Например: `git show f62e1e5:docs/PROGRESS.md`.
 
 Более ранняя таблица этапов переноса доступна в [снимке e0e0758b](https://github.com/zzzlichzzz/Godot_agent/blob/e0e0758bd58da147c0f8eca818fde26f3514fcca/docs/PROGRESS.md). Старые «следующие шаги» и SHA256 в этих снимках — исторические свидетельства, не текущая очередь или идентификаторы установленной сборки.
+
+## Новые замечания после установки v3 — FAIL
+
+Последние доступные локальные transcript/timing файлы на момент проверки были
+обновлены `2026-12-04T09:40:41Z` и не содержали более позднего ручного хода. В
+запросе «сделай маленькую игру со сценой и скриптом» журнал подтверждает только
+один committed `create_file` (`res://src/mini_game.gd`); отдельного `create_scene`
+или изменения сцены нет. Значит запрошенный мини-проект не завершён. Это не даёт
+основания считать, что парсер потерял сцену: записи такого действия в журнале нет.
+
+Связанный `write_report` завершился за 33 773 мс с
+`summary_result=action_rejected`, `verify_ms=7 178`, `chars=5 586`. Это
+устанавливает причину прежнего общего предупреждения: одноразовый итоговый ход
+вернул дополнительное действие, которое безопасно не исполнялось, а причина
+не была показана в панели. Сам текст/операция отклонённого действия в лог не
+сохранялись; утверждать, что это была именно сцена, нельзя. Исправление показывает
+короткое объяснение и предлагает отправить отдельное обычное сообщение; оно не
+запускает action, не повторяет запрос и не минует preview/confirm. Проверки
+сохраняют `action_rejected`, one-shot билет и отсутствие dispatch; новая сборка и
+installed EXE identity теперь проверены выше. Нового ответа модели после фикса пока
+нет.
+
+Для живого ввода регрессия теперь проходит путь открытый сохранённый чат → кнопка
+«+» → выбор DeepSeek → новый чат: черновик попадает в изолированный Chrome composer
+без Submit. `/sign_in` по-прежнему не вызывает page-status/live-input и ждёт явного
+Send. Тест использует локальный composer, а не вошедший аккаунт DeepSeek; реальная
+provider-сессия этой новой ветки пока не проверена. Тестовый редактор владельца
+был открыт во время диагностики, поэтому его проект и браузерная сессия не
+перезапускались и не перезаписывались. Позже scoped `quick --module assistant.write`
+с контекстными, summary, parser, login, dock, recovery и browser-mirror регрессиями
+завершился **139 passed**, без ошибок/пропусков; shared layers/limits/contract/security
+PASS, `native_complete=false`. Отчёт: внешний
+`release-manual-repair-0.10.1-20261203/summary-liveinput-quick-v3.json`.
+Candidate and installed Windows EXE are identical: 46 371 540 bytes, SHA256
+`a0bf981ad65e3b210d71a1f6a1f79eabe37aa2e8f46cd9d524260ef568822807`. Packaged
+Godot → server → zero-argument standalone, async responsiveness and installed
+restart/rollback checks: **4 passed**; measured `launch_call_ms=8.44`,
+`worst_frame_ms=13.107`, `ready_ms=14105`. These checks do not establish provider
+or manual acceptance.
+На independent forward-ветке применён тот же релизный source fix без замены
+development EXE; focused quick с owner checks и packaged regressions дал **148
+passed**, без ошибок/пропусков, `native_complete=false`. Для packaged tests явно
+передавался release candidate выше, не development binary (blob
+`1d3b5270c1bd125678d028e9bf80b66319b3df59`). Это не интеграция в текущий `development`.
+Ранее отдельно прошли 15 focused новых-chat/receipt-dock случаев; это не добавляется
+к quick как новый набор.
+
+Для action-bearing receipt summary теперь возвращается только фиксированное
+объяснение: дополнительное действие не выполнялось и для продолжения нужно новое
+обычное сообщение. Тесты подтверждают отсутствие action dispatch, retry и обхода
+preview/confirm. Ручная копия проекта не менялась: её Godot editor был открыт, и
+файлы проекта не трогались. Journaled обновление возможно только после подтверждения
+закрытия редактора и повторной проверки активных процессов.
+Реальный доступ к текущей сессии DeepSeek не подтверждён: встроенный браузер не
+загрузил WAF challenge (`ERR_TUNNEL_CONNECTION_FAILED`), а локальный agent Chrome
+на 9222 не был доступен. Поэтому эти проверки не доказывают работу на странице
+DeepSeek; manual acceptance остаётся **FAIL**, full/native/release gates открыты.

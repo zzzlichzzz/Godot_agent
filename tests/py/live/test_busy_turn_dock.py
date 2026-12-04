@@ -39,6 +39,7 @@ def test_manual_login_is_quiet_until_send(dock_http, monkeypatch):
     with refs.scope():
         from python.substrate.llm.browser.backends.browser_backend import BrowserBackend
     home = 'https://chat.deepseek.com/'
+    refs.routes.selected_page.deepseek_verified_session = (driver, driver.current_window_handle)
     monkeypatch.setattr(refs.routes, '_navigate', lambda d, _: setattr(d, 'current_url', home+'sign_in') or True)
     events, inspections = [], []
     driver.execute_script = lambda *args: inspections.append(driver.current_url) or True
@@ -90,6 +91,7 @@ def test_open_deepseek_chat_mirrors_draft_without_sending(dock_http, tmp_path, m
     app, _, state, _, run = dock_http
     mirrored = []
     submitted = []
+    created = []
     chat_url = 'https://chat.deepseek.com/a/chat/s/saved-probe'
     refs = app.extensions['native_references']
 
@@ -118,9 +120,12 @@ def test_open_deepseek_chat_mirrors_draft_without_sending(dock_http, tmp_path, m
         @app.after_request
         def expose_saved_conversation(response):
             if request.path == '/chats/new' and response.status_code == 200:
-                chat_id = response.get_json()['current_id']
-                refs.routes.chat_store.update_chat(str(state), chat_id, url=chat_url)
-                route_driver.current_url = chat_url
+                created.append(response.get_json()['current_id'])
+                if len(created) == 1:
+                    refs.routes.chat_store.update_chat(str(state), created[-1], url=chat_url)
+                    route_driver.current_url = chat_url
+                else:
+                    route_driver.current_url = 'https://chat.deepseek.com/'
             return response
 
         @app.before_request
@@ -144,12 +149,28 @@ def test_open_deepseek_chat_mirrors_draft_without_sending(dock_http, tmp_path, m
     if not await until(func(): return p._live_last_sent=="draft in opened DeepSeek chat" and not p._live_inflight):
         push_error("An opened, verified DeepSeek chat must mirror its draft without Send")
         get_tree().quit(6);return
+    p._on_chat_new_pressed()
+    if not await until(func(): return not p._link.is_inflight() and p._start_screen.visible):
+        push_error("The plus button must open the site picker")
+        get_tree().quit(7);return
+    p._start_screen._pick_site("deepseek")
+    if not await until(func(): return p._current_chat_id!="" and p._current_chat_id!=cid and not p._link.is_inflight()):
+        push_error("Selecting DeepSeek from the plus flow must create a chat")
+        get_tree().quit(8);return
+    if p._manual_sign_in:
+        push_error("A new DeepSeek home chat in the same authenticated window must allow draft mirroring")
+        get_tree().quit(9);return
+    p.input_field.insert_text_at_caret("draft in new DeepSeek chat")
+    if not await until(func(): return p._live_last_sent=="draft in new DeepSeek chat" and not p._live_inflight):
+        push_error("A new DeepSeek chat selected from plus must mirror its draft without Send")
+        get_tree().quit(10);return
     get_tree().quit()
-''')
+    ''')
         assert real_driver.execute_script('return [document.querySelector("#chat-input").value,window.sent]') == [
-            'draft in opened DeepSeek chat', 0]
+            'draft in new DeepSeek chat', 0]
 
-    assert mirrored and mirrored[-1]['text'] == 'draft in opened DeepSeek chat'
+    assert len(created) == 2
+    assert mirrored and mirrored[-1]['text'] == 'draft in new DeepSeek chat'
     assert mirrored[-1]['chat_id'] and mirrored[-1]['seq'] > 0
     assert not submitted
 
