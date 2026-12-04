@@ -105,6 +105,21 @@ class Session:
         self._trim()
         return self._remember(request_id, digest)
 
+    def replace(self, identity, expected_revision, request_id, document):
+        """A completed scoped draft enters ordinary history as exactly one edit."""
+        digest = fingerprint(['replace', expected_revision, document])
+        cached = self._cached(identity, request_id, digest)
+        if cached is not None: return cached
+        self._revision(expected_revision)
+        doc = validate(document)
+        if doc['id'] != self.identity['document_id']: fail('Foreign replacement document.')
+        doc['revision'] = expected_revision+1
+        canonical(doc)
+        self._undo.append(self._document)
+        self._document, self._redo = doc, []
+        self._trim()
+        return self._remember(request_id, digest)
+
     def checkpoint(self):
         return copy.deepcopy(dict(identity=self.identity, document=self._document, undo=self._undo,
             redo=self._redo, receipts=list(self._receipts.items()), expired=packed(self._expired), closed=self.closed))

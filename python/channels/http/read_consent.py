@@ -9,7 +9,7 @@ from .http_contract import invalid
 
 
 def register_turns(bp, session, invoke, preview_diffs):
-    def run(text, chat, snap, limit, step=1, approved=None, modeling=None):
+    def run(text, chat, snap, limit, step=1, approved=None, modeling=None, graphics=None):
         key=request.get_json().get('turn_id')
         token=session.turns.begin(key)
         turn=session.turn_context.set((chat,snap))
@@ -18,8 +18,10 @@ def register_turns(bp, session, invoke, preview_diffs):
         try:
             turn_args=dict(text=text,max_turns=limit)
             if modeling is not None:turn_args['modeling']=modeling
+            if graphics is not None:turn_args['graphics']=graphics
             from .modeling_consent import approved_turn
-            with approved_turn(session,modeling,chat):
+            from .graphics_consent import approved_turn as graphics_turn
+            with approved_turn(session,modeling,chat),graphics_turn(session,graphics,chat):
                 result=None if session.turns.cancelled() else invoke('assistant_turn',turn_args)
             if isinstance(result,dict):outcome=result['state']
             owner,_=session.turn_context.get()
@@ -64,8 +66,10 @@ def register_turns(bp, session, invoke, preview_diffs):
         text=next((body[k] for k in ('message','prompt','text') if k in body and body[k] is not None),'')
         if not isinstance(text,str) or not text.strip() or len(text)>200000:
             return invalid('Нужен непустой текст сообщения длиной до 200000 символов.')
-        limit=body.get('max_turns',8)
-        if type(limit) is not int or not 1<=limit<=8:return invalid('max_turns: ожидается целое число от 1 до 8.')
+        graphics=body.get('graphics');maximum=32 if graphics is not None else 8
+        if graphics is not None and body.get('modeling') is not None:return invalid('Выберите один режим Graphics/Modeling.')
+        limit=body.get('max_turns',maximum)
+        if type(limit) is not int or not 1<=limit<=maximum:return invalid('max_turns: ожидается целое число от 1 до '+str(maximum)+'.')
         with session.lock:
             if session.pending is not None:
                 return jsonify(error='Resolve the pending preview first',kind='conflict'),409
@@ -79,7 +83,7 @@ def register_turns(bp, session, invoke, preview_diffs):
             if gateway is not None:gateway.clear_read_batch()
             modeling=body.get('modeling')
             return run(text,(cid or '').strip() or None,{'scene':snap.get('scene',{})},limit,
-                       modeling=modeling)
+                       modeling=modeling,graphics=graphics)
 
     @bp.post('/chat/read/decision')
     def read_decision():

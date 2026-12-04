@@ -23,13 +23,13 @@ def finite_json(raw):
         elif isinstance(value,list):pending.extend((item,depth+1) for item in value)
     return body
 
-def serve_stdio(agent,input_stream=None,output_stream=None,modeling=None):
+def serve_stdio(agent,input_stream=None,output_stream=None,modeling=None,graphics=None):
     source=input_stream or sys.stdin.buffer;target=output_stream or sys.stdout
     with redirect_stdout(sys.stderr):
-        _serve(agent,source,target,modeling)
+        _serve(agent,source,target,modeling,graphics)
 
-def _serve(agent,source,target,modeling=None):
-    server=McpServer(agent,modeling=modeling)
+def _serve(agent,source,target,modeling=None,graphics=None):
+    server=McpServer(agent,modeling=modeling,graphics=graphics)
     while True:
         raw=source.readline(MAX_LINE+1)
         if not raw:break
@@ -47,7 +47,7 @@ def _serve(agent,source,target,modeling=None):
 def main(argv=None):
     import argparse
     from python.runtime.bootstrap import build_agent,default_ports
-    from python.runtime.mcp_services import modeling_bridge
+    from python.runtime.mcp_services import modeling_bridge,graphics_bridge
     parser=argparse.ArgumentParser(description='Godot Agent MCP over local stdio')
     parser.add_argument('--project',required=True);parser.add_argument('--state',required=True)
     args=parser.parse_args(argv)
@@ -60,11 +60,13 @@ def main(argv=None):
             ports=default_ports(str(root),state_dir=str(state),profile='cli')
             agent=build_agent(str(root),ports=ports)
             modeling=modeling_bridge(agent,ports)
+            graphics=graphics_bridge(agent,ports)
     except (OSError,ValueError):parser.exit(2,'MCP startup refused: invalid project or external profile\n')
-    try:serve_stdio(agent,modeling=modeling)
+    try:serve_stdio(agent,modeling=modeling,graphics=graphics)
     except BrokenPipeError:return 0
     finally:
         if modeling:modeling.close()
+        if graphics:graphics.close()
     return 0
 
 if __name__=='__main__':raise SystemExit(main())

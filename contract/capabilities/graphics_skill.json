@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "module_id": "graphics.editor",
+  "capability_id": "graphics.editor",
+  "tool_name": "graphics_skill",
+  "description": "Discover/load staged pixel drawing skill. Read-only guidance, no permission grant.",
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "command"
+    ],
+    "properties": {
+      "command": {
+        "type": "string",
+        "enum": [
+          "discover",
+          "load"
+        ]
+      },
+      "section": {
+        "type": "string",
+        "enum": [
+          "workflow",
+          "tools",
+          "review"
+        ]
+      }
+    }
+  },
+  "result_schema": {
+    "type": "object"
+  },
+  "effects": [
+    "read"
+  ],
+  "idempotent": true,
+  "requires_preview": false,
+  "errors": [
+    "invalid_input"
+  ],
+  "availability": "editor",
+  "cost": "cheap",
+  "limits": {}
+}

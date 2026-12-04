@@ -15,9 +15,22 @@
       "max_turns": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 8
+        "maximum": 32
       },
       "modeling": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ticket_id"
+        ],
+        "properties": {
+          "ticket_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{16,64}$"
+          }
+        }
+      },
+      "graphics": {
         "type": "object",
         "additionalProperties": false,
         "required": [

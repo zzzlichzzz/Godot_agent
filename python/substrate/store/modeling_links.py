@@ -9,7 +9,9 @@ NAME=re.compile(r'^[a-f0-9]{32}$')
 
 
 class ModelingLinks:
-    def __init__(self,store):
+    def __init__(self,store,max_calls=8):
+        if max_calls not in (8,32):raise ValueError('Unsupported MCP call limit')
+        self.max_calls=max_calls
         self.store=store
         self.root=os.path.join(store.root,'mcp')
 
@@ -33,7 +35,7 @@ class ModelingLinks:
             set(grant)!={'status','scope','created_at','approved_at','expires_at','calls'} or
             grant['status'] not in ('prepared','approved','offered','revoked') or
             not isinstance(grant['scope'],dict) or not isinstance(grant['calls'],dict) or
-            len(grant['calls'])>8 or any(type(grant[k]) not in (int,float) or
+            len(grant['calls'])>self.max_calls or any(type(grant[k]) not in (int,float) or
             not math.isfinite(grant[k]) for k in ('created_at','approved_at','expires_at'))):
             raise AppError('conflict','Повреждено отдельное MCP-согласие.')
         return value

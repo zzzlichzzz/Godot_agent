@@ -41,6 +41,11 @@ func build(host: Control) -> void:
 	Ui.button(menus,"Шейдер → слой…",host.actions.generator_dialog,"primary")
 	Ui.button(menus,"Свойства / слои",toggle_sidebar)
 	Ui.button(menus,"На модель…",func(): host.texture_requested.emit())
+	Ui.menu(menus,"AI / MCP",[
+		["Нарисовать по этапам…",host.ai.open,"Script"],
+		["Остановить AI",host.ai.stop,"Stop"],[],
+		["Разрешить MCP-рисование…",host.mcp.open],
+		["Отозвать MCP-пиксели",host.mcp.revoke]])
 	host.publication.add_toggle(menus)
 	var tools := Ui.flow(top)
 	var tool_names := ["paint","erase","fill","rectangle","ellipse","select","pick","line"]

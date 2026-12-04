@@ -7,9 +7,12 @@ from python.kernel.errors import AppError
 
 
 class ModelingAIAuthority:
-    def __init__(self):
-        self._active = ContextVar('modeling_ai_scope', default=None)
-        self._consent = ContextVar('modeling_approved_context', default=None)
+    def __init__(self, feature='modeling', seconds=120):
+        if (feature, seconds) not in (('modeling', 120), ('graphics', 300)):
+            raise ValueError('Unsupported AI authority policy')
+        self.seconds = seconds
+        self._active = ContextVar(feature+'_ai_scope', default=None)
+        self._consent = ContextVar(feature+'_approved_context', default=None)
 
     def approved(self, ticket_id):
         approved = self._consent.get()
@@ -36,7 +39,7 @@ class ModelingAIAuthority:
     @contextmanager
     def approve(self, scope, cancelled=lambda:False):
         # Only trusted channel code enters this scope after a server-owned decision.
-        token = self._consent.set((deepcopy(scope), monotonic()+120, cancelled))
+        token = self._consent.set((deepcopy(scope), monotonic()+self.seconds, cancelled))
         try:
             yield
         finally:

@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 from contextlib import contextmanager
 from threading import RLock
 from python.kernel.errors import AppError
@@ -119,9 +120,13 @@ class ModelingStore:
     def _atomic(self, path, payload):
         raw = encode(dict(sha256=self.digest(payload), payload=payload))
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        staged = path+'.tmp'
+        # Reusing path+'.tmp' can reopen a Windows delete-pending name after a
+        # previous replace, or clobber another/abandoned staging file. Keep this
+        # write's exclusively created staging file on the same filesystem.
+        descriptor, staged = tempfile.mkstemp(prefix=os.path.basename(path)+'.', suffix='.tmp',
+                                              dir=os.path.dirname(path))
         try:
-            with open(staged, 'wb') as handle:
+            with os.fdopen(descriptor, 'wb') as handle:
                 handle.write(raw)
                 handle.flush()
                 os.fsync(handle.fileno())

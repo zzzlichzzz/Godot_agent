@@ -67,6 +67,11 @@ def call(args,ctx):
     except AppError as error:
         if error.kind!='unavailable':raise
         gateway=ctx.port('chat_gateway')
+    if args.get('graphics') is not None:
+        if args.get('modeling') is not None: raise AppError('denied','Choose one artwork mode per turn.')
+        from .graphics import run
+        return run(args,ctx,gateway)
+    if args.get('max_turns',8)>8: raise AppError('invalid_input','Only staged Graphics permits more than eight rounds.')
     if args.get('modeling') is not None:
         from .modeling import run
         return run(args,ctx,gateway)

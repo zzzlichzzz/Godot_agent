@@ -7,3 +7,10 @@ def modeling_bridge(agent,ports):
         return None
     from python.substrate.editor.modeling_mcp import ModelingMCP
     return ModelingMCP(*(ports[name] for name in names))
+
+
+def graphics_bridge(agent,ports):
+    names=('graphics_store','graphics_links','graphics_ai_authority','graphics_drafts')
+    if 'graphics.editor' in agent.disabled() or any(name not in ports for name in names): return None
+    from python.substrate.editor.graphics_mcp import GraphicsMCP
+    return GraphicsMCP(*(ports[name] for name in names))

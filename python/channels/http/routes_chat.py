@@ -15,6 +15,8 @@ def register_chat_routes(app,agent,session,preview_diffs):
     register_turns(bp,session,invoke,preview_diffs)
     from .modeling_consent import register
     register(bp,session,invoke)
+    from .graphics_consent import register as register_graphics
+    register_graphics(bp,session,invoke)
     write_report.register(bp,session)
     @bp.post('/chat/confirm')
     def confirm():

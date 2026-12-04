@@ -6,6 +6,7 @@ var identity: Dictionary = {}
 var revision: int = 0
 var busy := false
 var local_port := 5000
+var project_header_name := "X-Modeling-Project"
 var _http: HTTPRequest
 
 func _ready() -> void:
@@ -18,7 +19,7 @@ func request(args: Dictionary) -> Dictionary:
 	return await post("/modeling/manual",args)
 
 func post(path: String,args: Dictionary,seconds: float = 30.0) -> Dictionary:
-	if path not in ["/graphics/manual","/modeling/manual","/modeling/context/prepare","/modeling/context/decision","/chat","/chat/stop"]:
+	if path not in ["/graphics/manual","/graphics/context/prepare","/graphics/context/decision","/modeling/manual","/modeling/context/prepare","/modeling/context/decision","/chat","/chat/stop"]:
 		return {"ok":false,"kind":"denied","message":"Недопустимый маршрут modeling UI."}
 	if busy:
 		return {"ok": false, "kind": "unavailable", "message": "Дождитесь текущей операции."}
@@ -26,8 +27,8 @@ func post(path: String,args: Dictionary,seconds: float = 30.0) -> Dictionary:
 	busy_changed.emit(true)
 	var project := ProjectSettings.globalize_path("res://").simplify_path().trim_suffix("/")
 	var headers := AgentServer.json_headers()
-	headers.append(("X-Graphics-Project: " if path == "/graphics/manual" else "X-Modeling-Project: ") + project.sha256_text())
-	_http.timeout = clampf(seconds,1.0,125.0)
+	headers.append(("X-Graphics-Project" if path.begins_with("/graphics/") else project_header_name) + ": " + project.sha256_text())
+	_http.timeout = clampf(seconds,1.0,315.0 if project_header_name == "X-Graphics-Project" else 125.0)
 	var error := _http.request(AgentServer.local_url(path,local_port), headers,
 		HTTPClient.METHOD_POST, JSON.stringify(args))
 	var answer: Dictionary = {}

@@ -25,11 +25,14 @@ GUIDE = (
 
 
 class McpServer:
-    def __init__(self, agent, name="godot-agent", version="0.1.0",modeling=None):
+    def __init__(self, agent, name="godot-agent", version="0.1.0",modeling=None,graphics=None):
         self._agent = agent
         self._name = name
         self._version = version
         self._modeling=modeling
+        self._graphics=graphics
+        self._resources={uri:bridge for uri,bridge in (
+            ('godot-agent://modeling/connection',modeling),('godot-agent://graphics/connection',graphics)) if bridge}
 
     def handle(self, request):
         """JSON-RPC запрос → ответ; уведомления дают None (ответа нет)."""
@@ -51,23 +54,23 @@ class McpServer:
         if method == "ping":
             return answer(request_id, {})
         if method == "initialize":
-            if self._modeling:self._modeling.start(request.get('params',{}).get('clientInfo',{}))
+            for bridge in self._resources.values():bridge.start(request.get('params',{}).get('clientInfo',{}))
             return answer(request_id, {
                 "protocolVersion": PROTOCOL_VERSION,
-                "capabilities": dict(tools={},**({'resources':{}} if self._modeling else {})),
+                "capabilities": dict(tools={},**({'resources':{}} if self._resources else {})),
                 "serverInfo": {"name": self._name, "version": self._version},
                 "instructions": GUIDE,
             })
-        if method=='resources/list' and self._modeling:
-            return answer(request_id,dict(resources=[dict(uri='godot-agent://modeling/connection',
-                name='Modeling MCP connection',mimeType='application/json',
-                description='Connection ID; exact project context only after separate native approval.')]))
-        if method=='resources/read' and self._modeling:
-            if request.get('params',{}).get('uri')!='godot-agent://modeling/connection':
+        if method=='resources/list' and self._resources:
+            return answer(request_id,dict(resources=[dict(uri=uri,name=uri.split('/')[2].title()+' MCP connection',
+                mimeType='application/json',description='Selected project context only after separate native approval.') for uri in self._resources]))
+        if method=='resources/read' and self._resources:
+            uri=request.get('params',{}).get('uri')
+            if uri not in self._resources:
                 return error(request_id,INVALID_PARAMS,'Unknown resource')
-            try:value=self._modeling.resource()
+            try:value=self._resources[uri].resource()
             except AppError as exc:value=dict(available=False,error=exc.payload())
-            return answer(request_id,dict(contents=[dict(uri='godot-agent://modeling/connection',
+            return answer(request_id,dict(contents=[dict(uri=uri,
                 mimeType='application/json',text=json.dumps(value,ensure_ascii=True))]))
         if method == "tools/list":
             return answer(request_id, {"tools": self._agent.tools()})
@@ -84,11 +87,16 @@ class McpServer:
         try:
             if params['name']=='modeling_ai' and self._modeling:
                 with self._modeling.scope():answer_payload=self._agent.call(params['name'],arguments)
+            elif params['name']=='graphics_ai' and self._graphics:
+                with self._graphics.scope():answer_payload=self._agent.call(params['name'],arguments)
             else:answer_payload = self._agent.call(params["name"], arguments)
         except AppError as exc:answer_payload=dict(ok=False,**exc.payload())
+        image=(answer_payload.get('result') or {}).get('png_b64') if params['name']=='graphics_ai' and answer_payload.get('ok') else None
+        text_payload=(dict(answer_payload,result={k:v for k,v in answer_payload['result'].items() if k!='png_b64'}) if image else answer_payload)
+        content=[dict(type='text',text=json.dumps(text_payload,ensure_ascii=False))]
+        if image:content.append(dict(type='image',data=image,mimeType='image/png'))
         return answer(request_id, {
-            "content": [{"type": "text",
-                         "text": json.dumps(answer_payload, ensure_ascii=False)}],
+            "content": content,
             "isError": not answer_payload.get("ok"),
         })
 

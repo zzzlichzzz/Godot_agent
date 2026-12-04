@@ -160,6 +160,12 @@ class InteractiveGateway(ChatGateway):
         selected=self._selection() if self._selection else self._record
         return describe(selected,chat_id)
 
+    def graphics_recipient(self,chat_id):
+        return self.modeling_recipient(chat_id)
+
+    def send_graphics(self,text,*,system_text,check_cancelled):
+        return self.send_modeling(text,system_text=system_text,check_cancelled=check_cancelled)
+
     def queue_reads(self,actions,errors=()):
         # The model proposed one series. Every action still needs its own ticket.
         self.read_batch={'chat_id':self.current_chat_id(),'remaining':[dict(action) for action in actions],

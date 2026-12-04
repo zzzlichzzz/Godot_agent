@@ -131,7 +131,8 @@ def test_mcp_request_budget_idempotency_and_no_manual_scope(tmp_path):
     agent,ports,identity,server,bridge=setup(tmp_path)
     scope=permit(agent,ports,server,identity)
     first=ai(server,scope,'draft_create','create',expected_revision=0)
-    assert first['ok'] and ai(server,scope,'draft_create','create',expected_revision=0)==first
+    assert first['ok'],first
+    assert ai(server,scope,'draft_create','create',expected_revision=0)==first
     assert ai(server,scope,'draft_create','create',expected_revision=1)['kind']=='conflict'
     for i in range(6):assert ai(server,scope,'draft_diagnostics','read'+str(i))['ok']
     assert not ai(server,scope,'draft_diagnostics','no-last-slot')['ok']

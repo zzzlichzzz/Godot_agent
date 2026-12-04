@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, build_opener, ProxyHandler
 
 import pytest
@@ -22,7 +23,7 @@ def test_native_numeric_gizmo_history_recovery_through_installed_server(tmp_path
     run_native_roundtrip(tmp_path,scenario,success_marker)
 
 
-def run_native_roundtrip(tmp_path,scenario,success_marker,*,provider_config=None,scenario_directory='modeling',editor_plugin=False):
+def run_native_roundtrip(tmp_path,scenario,success_marker,*,provider_config=None,scenario_directory='modeling',editor_plugin=False,interaction=None):
     executable=os.environ.get('GODOT_AGENT_TEST_SERVER_EXE')
     godot=os.environ.get('GODOT_AGENT_GODOT_BIN')
     if not executable or not godot:
@@ -80,14 +81,27 @@ def run_native_roundtrip(tmp_path,scenario,success_marker,*,provider_config=None
             if editor_plugin: enable_probe(project)
             try:
                 command=[godot,'--editor','--rendering-method','gl_compatibility','--path',str(project)]
-                probe=subprocess.run(command+([] if editor_plugin else ['--script','probe.gd']),
-                    capture_output=True,text=True,encoding='utf-8',errors='replace',env=env,
-                    timeout=180 if provider_config else 75)
+                with (tmp_path/'godot.log').open('w',encoding='utf-8') as native_log, subprocess.Popen(
+                        command+([] if editor_plugin else ['--script','probe.gd']),
+                        stdout=native_log,stderr=native_log,env=env) as child:
+                    try:
+                        with ThreadPoolExecutor(max_workers=1) as pool:
+                            work=pool.submit(interaction,project,state) if interaction else None
+                            if work:
+                                def stop_failed_interaction(task):
+                                    if task.exception() is not None and child.poll() is None: child.terminate()
+                                work.add_done_callback(stop_failed_interaction)
+                            child.wait(timeout=180 if provider_config else 75)
+                            if work: work.result(timeout=5)
+                        native_log.flush()
+                        probe=subprocess.CompletedProcess(command,child.returncode,
+                            (tmp_path/'godot.log').read_text('utf-8',errors='replace'),'')
+                    except BaseException:
+                        if child.poll() is None: child.kill()
+                        child.wait(timeout=15)
+                        native_log.flush()
+                        raise
             except subprocess.TimeoutExpired as error:
-                output=(error.stdout or b'')+(error.stderr or b'')
-                if isinstance(output,bytes):
-                    output=output.decode('utf-8',errors='replace')
-                (tmp_path/'godot.log').write_text(output,encoding='utf-8')
                 raise
             output=probe.stdout+probe.stderr
             (tmp_path/'godot.log').write_text(output,encoding='utf-8')

@@ -10,6 +10,8 @@ var client: Node
 var canvas: Control
 var publication: Node
 var generator: Node
+var ai: Node
+var mcp: Node
 var actions: RefCounted
 var layout: RefCounted
 var status: Label
@@ -38,12 +40,17 @@ func _ready() -> void:
 	publication = preload("publication.gd").new(); publication.workspace = self; add_child(publication)
 	publication.files_changed.connect(func(paths): resources_changed.emit(paths))
 	actions = preload("actions.gd").new(); actions.screen = self
+	ai = preload("ai.gd").new(); ai.workspace = self; add_child(ai)
+	mcp = preload("mcp.gd").new(); mcp.workspace = self; add_child(mcp)
 	layout = preload("layout.gd").new(); layout.build(self)
-	client.busy_changed.connect(func(value): canvas.blocked = value or _working)
+	client.busy_changed.connect(func(value): canvas.blocked = value or _working or ai.running)
 	canvas.operation_requested.connect(func(operation): await edit([operation]))
 	canvas.color_picked.connect(func(value): color.color = value; canvas.ink = value)
 	canvas.pointer_changed.connect(func(pixel):
 		if not _document.is_empty(): status.text = "%s · %d × %d px · X %d / Y %d · %.0f%%" % [_document["name"],_document["width"],_document["height"],pixel.x,pixel.y,canvas.zoom*100])
+
+func selected_chat_id() -> String:
+	return str(chat_source.call()) if chat_source.is_valid() else ""
 
 func _answer(answer: Dictionary) -> bool:
 	if not answer.get("ok",false):

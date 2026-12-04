@@ -79,6 +79,35 @@ checkpoint; recovery не затрагивает проект и не подме
 `python/modules/graphics/editor/tests/test_history.py`, `test_pixels.py`,
 `tests/py/live/test_graphics_roundtrip.py` (реальный установленный EXE/Godot).
 
+### SEC-GRAPHICS-AI — поэтапные черновики и отдельное разрешение пикселей
+
+`graphics_skill` лишь читает инструкции; не выдаёт право рисовать, передавать
+изображение или писать файлы. `graphics_ai` требует отдельный process-local scope,
+полную identity, точного получателя и серверный ticket/draft. Browser/API получает
+индексированный пиксельный текст только после одноразового native-согласия; MCP
+получает PNG только после согласия конкретному живому lease-соединению. Файловая
+галочка, обычное чтение, JSON-одобрение и scope моделирования этого не заменяют.
+Смена чата/получателя/revision, отмена, истечение 300 секунд или отзыв запрещают
+новые команды; поздний ответ провайдера не исполняется. MCP резервирует последний
+из 32 уникальных запросов для offer/reject; ошибки тоже расходуют бюджет, точный
+повтор не расходует его снова. WAL фиксирует резервирование до исполнения.
+
+Черновик не меняет рабочий документ до ready/offer. Разрешены только собственные
+слои этапов, ограниченные маски, роли и палитры; каждый переход требует просмотра
+всех тайлов текущей revision. Готовый результат проверяет исходный digest/revision
+и применяется одной обычной Undo-записью. Приватное восстановление не разрешает
+project IO; публикация остаётся отдельной существующей файловой воронкой.
+Проверки: `tests/py/security/test_graphics_ai_security.py`,
+`tests/py/integration/test_graphics_ai.py`, `test_graphics_mcp.py`,
+`test_graphics_turn.py`, `test_graphics_consent.py`,
+`python/modules/graphics/editor/tests/test_workflow.py`.
+
+Общий private WAL создаёт уникальный staging-файл эксклюзивно в том же каталоге,
+fsync выполняется до atomic replace. Предыдущий `.tmp` не переоткрывается,
+не перезаписывается и не удаляется от имени нового сохранения. Постоянный отказ
+доступа не маскируется retry. Регрессия Windows delete-pending имени и сохранности
+чужого staging: `tests/py/integration/test_workspace_atomic.py`.
+
 ### SEC-MODEL2 — ручное рабочее пространство
 
 Геометрические действия `modeling_workspace` (`effects=write`) меняют только

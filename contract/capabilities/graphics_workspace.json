@@ -30,7 +30,12 @@
           "publish_list",
           "publish_preview",
           "publish_confirm",
-          "publish_rollback"
+          "publish_rollback",
+          "ai_context",
+          "mcp_list",
+          "mcp_prepare",
+          "mcp_decision",
+          "bind_chat"
         ]
       },
       "identity": {
@@ -105,6 +110,15 @@
         "type": "integer",
         "minimum": 1,
         "maximum": 32768
+      },
+      "connection_id": {
+        "type": "string",
+        "minLength": 32,
+        "maxLength": 32
+      },
+      "ticket_id": {
+        "type": "string",
+        "maxLength": 64
       }
     }
   },

@@ -4,6 +4,52 @@
 
 **Ближайший ручной шаг:** на временной копии проекта, не в рабочей игре, пройти [пять сценариев в панели](d137-retest.md). Для расхождения записать номер сценария, время, ожидаемый и фактический результат. Автоматические прогоны не заменяют проверку настоящего сайта модели.
 
+## Графика: live-браузерная приёмка AI workflow — 4 декабря 2026
+
+План и реализация: [graphics-ai-plan.md](graphics-ai-plan.md), ADR-0119.
+Единый owner/skill работает через общий dispatcher для browser/API/MCP.
+Pure/core/HTTP и настоящий MCP stdio прошли scoped проверки; native MCP
+approval в Godot сохраняет ручной пиксель и применяет готовый рисунок одним Undo.
+Итоговый installed-Windows quick: **94 selected passed**, 128 module unit и
+14 corpus, guards PASS, без ошибок/пропусков. Отчёт
+`graphics-ai-installed-wal-quick-20261204.json` во внешнем test-root;
+`native_complete=false`, это не full/Linux/release-приёмка. Чистая публикационная
+сборка отдельно прошла четыре native workflow; SHA256 и отличие локальной
+пользовательской сборки записаны в плане.
+Это не утверждение о прохождении настоящего сайта модели.
+
+Блокер: owned browser readiness для Qwen завершился `TimeoutException` до
+передачи drawing payload. Платные API не использовались. Следующий шаг:
+в доступном авторизованном agent-owned браузере выбрать площадку, задать
+`GODOT_AGENT_GRAPHICS_BROWSER_SITE` и `GODOT_AGENT_CHROME_PATH`, выполнить
+`tests/py/live/test_graphics_browser.py` на временном проекте. Сохранить результат
+реального provider-loop; missing config/skip не считается успехом. Профиль/порт
+чужого браузера не заимствовать. Соник 32×32 через MCP — после референса пользователя.
+
+## Private WAL: занятое staging-имя Windows — 4 декабря 2026
+
+Первый расширенный Graphics-AI quick: 88 passed / 1 failed / 1 skipped.
+Отказ первого `draft_create` в старом Modeling MCP не сохранил содержание ответа;
+добавлена диагностика без ослабления retry-проверки. Отдельные 7 MCP-тестов и
+10 повторов случая прошли — это не доказательство причины исходного эпизода.
+Второй scoped quick: 61 passed / 1 failed; на этот раз сохранён точный
+`PermissionError [Errno 13]` при открытии `graphics/.../mcp/<id>.intent.tmp`.
+Системный держатель файла не установлен. Общее хранилище повторно использовало
+одно staging-имя; Windows delete-pending блокировку этого имени воспроизводит
+`test_workspace_atomic.py` для обоих namespaces: 4 RED до исправления, 4 GREEN
+после. Теперь staging создаётся эксклюзивно с уникальным именем в том же каталоге,
+сохраняя fsync/WAL и не затрагивая прежние `.tmp`; постоянный отказ остаётся ошибкой.
+Затронутые atomic/AI/MCP/recovery проверки: 24 passed. После пересборки installed
+quick PASS: 94 selected без ошибок/пропусков, 128 module unit / 14 corpus,
+guards PASS. Дополнительно 10 повторов atomic и обоих MCP-наборов: 130 passed,
+0 skips. Старые артефакты не считаются актуальными; конкретный системный держатель
+прежнего `.tmp` и причина первого эпизода без ответа остаются неустановленными.
+
+Отдельная request-boundary проверка: 34 passed / 1 skipped; Windows не разрешает
+создать symlink (`WinError 1314`). Права системы не менялись, тест не ослаблен.
+Этот symlink-сценарий требует native Linux/привилегированного тестового окружения;
+его пропуск не считается успешной cross-platform/release-приёмкой.
+
 ## Моделирование: этап 4, ИИ/MCP без повторных запросов — 4 декабря 2026
 
 В `development` добавлены progressive modeling skill, ограниченный panel-loop,

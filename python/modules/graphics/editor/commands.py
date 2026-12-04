@@ -81,7 +81,9 @@ def execute(args, store):
         else:
             fresh = 'graphics_'+sha256((session.identity['session_id']+':'+request).encode()).hexdigest()[:32]
             session.identity = dict(session.identity, session_id=fresh)
+            if action == 'bind_chat': session.identity['chat_id'] = identifier(args['chat_id'])
     after = dict(before, session=session.checkpoint(), dirty=before['dirty'] or action in ('batch', 'undo', 'redo'))
     if action == 'reopen': after['recovered'] = True
+    if action == 'bind_chat': after['publications'] = {}
     store.save(session.identity['document_id'], store.digest(before), after)
     return state(after, session)

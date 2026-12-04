@@ -1,0 +1,141 @@
+"""Detached staged artwork transitions. No authority, transport, paths or IO."""
+import copy
+from python.kernel.errors import AppError
+from .document import validate, identifier, text, integer, color, decode_pixels, packed
+from .operations import apply_batch
+
+PHASES = ('silhouette', 'flats', 'shading', 'details', 'ready')
+KINDS = ('silhouette', 'flats', 'shadow', 'light', 'details')
+
+
+def fail(message): raise AppError('invalid_input', message)
+
+
+def begin(document, roles, brief, light):
+    doc = validate(document)
+    if max(doc['width'], doc['height']) > 64: fail('AI drawing v1 supports canvases up to 64×64.')
+    if len(doc['layers']) > 11: fail('Reserve five layers for the staged drawing.')
+    text(brief, 160)
+    if len(brief) > 160 or light not in ('top_left', 'top_right', 'front', 'none'): fail('Invalid brief/light direction.')
+    if not isinstance(roles, dict) or not 1 <= len(roles) <= 16: fail('Use 1–16 named material roles.')
+    for role, ramp in roles.items():
+        identifier(role)
+        if not isinstance(ramp, list) or len(ramp) != 3: fail('Each role needs shadow/base/light.')
+        for rgba in ramp:
+            color(rgba)
+            if rgba[3] != 255: fail('AI palette ramps require opaque colors.')
+    existing = {layer['id'] for layer in doc['layers']}
+    prefix = next('ai'+str(n)+'_' for n in range(1, 17) if all('ai'+str(n)+'_'+k not in existing for k in KINDS))
+    layers = {k: prefix+k for k in KINDS}
+    empty = packed(bytes(doc['width']*doc['height']*4))
+    for kind in KINDS:
+        doc['layers'].append(dict(id=layers[kind], name='AI · '+kind, kind='raster', visible=True,
+                                  opacity=255, pixels=empty, generator=None))
+    for ramp in roles.values():
+        for rgba in ramp:
+            if rgba not in doc['palette']: doc['palette'].append(copy.deepcopy(rgba))
+    return dict(document=validate(doc), phase='silhouette', layers=layers, roles=copy.deepcopy(roles),
+                regions={}, brief=brief, light=light)
+
+
+def layer(state, kind):
+    return next(row for row in state['document']['layers'] if row['id'] == state['layers'][kind])
+
+
+def pixels(state, kind):
+    doc = state['document']
+    return bytearray(decode_pixels(layer(state, kind)['pixels'], doc['width'], doc['height']))
+
+
+def positions(state, runs):
+    doc = state['document']; width, height = doc['width'], doc['height']
+    if not isinstance(runs, list) or not 1 <= len(runs) <= 4096: fail('Use 1–4096 [y,x0,x1] inclusive runs.')
+    selected = set()
+    for run in runs:
+        if not isinstance(run, list) or len(run) != 3: fail('Invalid region run.')
+        y, x0, x1 = run
+        integer(y, 0, height-1, 'y'); integer(x0, 0, width-1, 'x0'); integer(x1, x0, width-1, 'x1')
+        selected.update(y*width+x for x in range(x0, x1+1))
+    return selected
+
+
+def mask(state):
+    raw = pixels(state, 'silhouette')
+    return {i//4 for i in range(3, len(raw), 4) if raw[i]}
+
+
+def region(state, operation):
+    expected = {'op', 'role', 'runs'} | ({'tone'} if operation['op'] == 'shade' else set())
+    if set(operation) != expected: fail('Unknown or missing region/shading fields.')
+    role = operation.get('role')
+    if not isinstance(role, str) or role not in state['roles']: fail('Unknown palette role.')
+    selected = positions(state, operation['runs'])
+    silhouette = mask(state)
+    if not selected <= silhouette: fail('Region/shading escapes the silhouette mask.')
+    if operation['op'] == 'region':
+        if state['phase'] != 'flats' or set(operation) != {'op', 'role', 'runs'}: fail('Define regions during flats only.')
+        others = set().union(*(set(v) for k, v in state['regions'].items() if k != role))
+        if selected & others: fail('Named regions must not overlap.')
+        state['regions'][role] = sorted(selected)
+        raw = bytearray(len(pixels(state, 'flats')))
+        for name, area in state['regions'].items():
+            for at in area: raw[4*at:4*at+4] = bytes(state['roles'][name][1])
+        layer(state, 'flats')['pixels'] = packed(raw)
+    else:
+        if state['phase'] != 'shading' or set(operation) != {'op', 'role', 'tone', 'runs'}: fail('Shade during shading only.')
+        tone = operation['tone']
+        if tone not in ('shadow', 'light') or not selected <= set(state['regions'].get(role, [])):
+            fail('Shade must stay inside its named region.')
+        raw = pixels(state, tone); rgba = state['roles'][role][0 if tone == 'shadow' else 2]
+        for at in selected: raw[4*at:4*at+4] = bytes(rgba)
+        layer(state, tone)['pixels'] = packed(raw)
+
+
+def change(state, operations):
+    result = copy.deepcopy(state)
+    if not isinstance(operations, list) or not 1 <= len(operations) <= 128: fail('Use 1–128 drawing operations.')
+    for operation in operations:
+        if not isinstance(operation, dict): fail('Drawing operation must be an object.')
+        kind = operation.get('op')
+        if kind in ('region', 'shade'): region(result, operation); continue
+        phase = result['phase']
+        if phase not in ('silhouette', 'details') or kind not in ('paint', 'rectangle', 'ellipse', 'fill', 'clear'):
+            fail('Use silhouette/details pixel tools, flats regions or shading ramps.')
+        if 'layer' in operation: fail('Workflow owns layer destinations; foreign layer targeting is forbidden.')
+        rgba = operation.get('color')
+        if rgba is not None:
+            color(rgba)
+            if rgba[3] != 255: fail('Use clear to erase; drawing colors are opaque.')
+            if phase == 'details' and rgba not in [c for ramp in result['roles'].values() for c in ramp]:
+                fail('Details must use the approved role palette.')
+        result['document'] = apply_batch(result['document'], [dict(operation, layer=result['layers'][phase])])
+        if phase == 'details':
+            allowed = mask(result); raw = pixels(result, phase)
+            for at in range(len(raw)//4):
+                if at not in allowed: raw[at*4:at*4+4] = bytes(4)
+            layer(result, phase)['pixels'] = packed(raw)
+    result['document']['revision'] += 1
+    validate(result['document'])
+    return result
+
+
+def inspect_stage(state):
+    silhouette = mask(state)
+    covered = set().union(*(set(v) for v in state['regions'].values()))
+    doc = state['document']; w = doc['width']
+    bounds = ([min(p % w for p in silhouette), min(p//w for p in silhouette),
+               max(p % w for p in silhouette)+1, max(p//w for p in silhouette)+1] if silhouette else None)
+    return dict(phase=state['phase'], revision=doc['revision'], opaque_pixels=len(silhouette),
+                uncovered_pixels=len(silhouette-covered), bounds=bounds,
+                regions={k: len(v) for k, v in state['regions'].items()}, light=state['light'])
+
+
+def advance(state):
+    result = copy.deepcopy(state); report = inspect_stage(state); phase = state['phase']
+    if phase == 'ready': fail('Drawing is already ready.')
+    if not report['opaque_pixels']: fail('Draw a nonempty silhouette first.')
+    if phase == 'flats' and report['uncovered_pixels']: fail('Assign every silhouette pixel to a named role.')
+    result['phase'] = PHASES[PHASES.index(phase)+1]
+    if phase == 'silhouette': layer(result, 'silhouette')['visible'] = False
+    result['document']['revision'] += 1
+    return result
