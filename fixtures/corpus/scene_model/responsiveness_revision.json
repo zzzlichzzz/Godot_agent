@@ -15,7 +15,7 @@
         "\tsend_btn.size_flags_vertical = Control.SIZE_SHRINK_END\n"
       ]
     ],
-    "before_commit": "ee524f8493eea290221f092ce91e168bf423df77"
+    "before_commit": "991bbedcec74e80e161d8a1af28eee60ea06aff4"
   },
   "editor/native/agent_panel.gd": {
     "before": [

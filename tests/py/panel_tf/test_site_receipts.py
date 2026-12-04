@@ -7,6 +7,7 @@ from tests.py.panel_tf.test_bug014_chat_turn import _setup_browser_chat
 from tests.py.panel_tf.test_control_envelope import panel_body
 from tests.py.panel_tf.tf6_fixture import cold_tf6
 from tests.py.transfer_t1.test_write import client, physical
+from python.runtime.write_feedback import ACTION_REJECTED_NOTICE
 
 URLS={'aistudio':'https://aistudio.google.com/prompts/saved', 'deepseek':'https://chat.deepseek.com/a/chat/s/saved',
       'qwen':'https://chat.qwen.ai/c/saved','kimi':'https://www.kimi.ai/chat/saved',
@@ -38,7 +39,8 @@ def test_approved_read_then_transaction_and_terminal_receipt(client,cold_tf6,mon
     ticket=receipt['report_request'];assert physical(root)==dict(before,**{'changed.gd':content.encode()})
     assert post('/chat/report',**dict(ticket,chat_id='another')).status_code==409
     report=post('/chat/report',**ticket).json
-    assert report['report_warning'] and not report.get('read_request') and not report.get('pending_confirmation')
+    assert report['answer'] == ACTION_REJECTED_NOTICE
+    assert not report.get('read_request') and not report.get('pending_confirmation')
     assert len(calls)==3 and all(target==url for target,_ in calls)
     facts=json.loads(calls[-1][1].splitlines()[-1]);assert facts['operation']=='transaction' and facts['paths']==[path]
     assert 'private body' not in calls[-1][1] and 'res://hero.gd' not in calls[-1][1]

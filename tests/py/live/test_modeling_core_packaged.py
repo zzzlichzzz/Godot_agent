@@ -94,6 +94,11 @@ def test_packaged_core_sources_match_and_runtime_uses_own_project(tmp_path):
             assert any(t['name']=='modeling_workspace' for t in tools)
             assert any(t['name']=='modeling_ai' for t in tools)
             assert call('/tools/call',dict(name='modeling_skill',args=dict(command='discover')))['ok']
+            loaded=call('/tools/call',dict(name='modeling_skill',args=dict(command='load',sections=['rules'])))
+            assert loaded['ok']
+            from python.modules.modeling.skill.service import build_skill
+            assert loaded['result']==build_skill(None).load(['rules'])
+            assert 'Do not ask for repeated permission' in loaded['result']['text']
             assert call('/tools/call',dict(name='modeling_workspace',args=dict(action='list')))['kind']=='unavailable'
             result = call('/tools/call', {'name':'read','args':{'path':'res://marker.txt'}})
             assert result['ok'] and 'MODELING-PACKAGED-SMOKE' in str(result['result'])
