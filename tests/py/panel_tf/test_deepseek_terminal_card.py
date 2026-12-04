@@ -54,7 +54,10 @@ def test_terminal_card_survives_confirm_and_summary(client, cold_tf6, monkeypatc
     assert receipt['state'] == 'COMMITTED'
     result = post('/chat/report', **receipt['report_request'])
     assert len(composer.submits) == 2  # Never dispatch a new proposal from a receipt summary.
-    assert (bool(result.get('report_warning')) if summary_action else result.get('answer') == 'Скрипт создан.')
+    assert (result.get('answer') == ('Изменения применены. Ответ модели содержал запрос на дополнительное '
+            'действие, поэтому этот шаг не выполнялся. Если нужно продолжить, отправьте новое сообщение — '
+            'агент обработает его через обычный предпросмотр и подтверждение.') if summary_action
+            else result.get('answer') == 'Скрипт создан.')
     record = json.loads((state/'agent_turn_timings.json').read_text('utf-8'))[-1]
     assert record['kind'] == 'write_report'
     assert record['summary_result'] == ('action_rejected' if summary_action else 'ok')

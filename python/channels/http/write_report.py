@@ -61,7 +61,8 @@ def register(bp, session):
                 if session.turns.finish(token):
                     answer = None
                     session.report_summary('cancelled')
-                session.finish_turn('final' if answer else 'error')
+                summary_result = session.clock.data.get('summary_result') if session.clock else None
+                session.finish_turn('final' if answer and summary_result == 'ok' else 'error')
                 session.turn_context.reset(turn)
             if answer:
                 return jsonify(ok=True, answer=session.present_answer(cid,answer), **session.remember(cid, [('agent', answer)]))

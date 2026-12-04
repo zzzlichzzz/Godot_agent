@@ -10,6 +10,10 @@ from python.channels.http.write_report import register
 from python.runtime.write_feedback import install
 from python.substrate.panel_timings import TimingLog
 
+ACTION_REJECTED_NOTICE = ('Изменения применены. Ответ модели содержал запрос на дополнительное действие, '
+    'поэтому этот шаг не выполнялся. Если нужно продолжить, отправьте новое сообщение — агент обработает '
+    'его через обычный предпросмотр и подтверждение.')
+
 
 @pytest.mark.parametrize('mode', ['ok','destination_changed','incomplete','parse_error',
     'action_rejected','empty','provider_error','cancelled'])
@@ -46,7 +50,15 @@ def test_summary_failure_is_not_an_invitation_to_repeat_a_write(tmp_path, mode):
     client = app.test_client()
     result = client.post('/chat/report', json=ticket)
     assert result.status_code == 200
-    assert (result.json.get('answer') == 'Completed.') if mode=='ok' else result.json.get('report_warning')
+    if mode == 'ok':
+        assert result.json.get('answer') == 'Completed.'
+    elif mode == 'action_rejected':
+        assert result.json.get('answer') == ACTION_REJECTED_NOTICE
+        assert 'read_file' not in result.get_data(as_text=True)
+    else:
+        assert result.json.get('report_warning')
+    if mode == 'action_rejected':
+        assert 'additional' not in result.json['answer']
     assert len(calls) == (0 if mode=='destination_changed' else 1)
     assert session.pending is None and session.report_ticket is None
     assert client.post('/chat/report', json=ticket).status_code == 409

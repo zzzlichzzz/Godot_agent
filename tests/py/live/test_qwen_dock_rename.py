@@ -9,6 +9,10 @@ from .test_qwen_dock_turn import dock_http
 from .test_ui_bugs_live import isolated_native_project
 from tests.py.panel_tf.rename_example import ACTION, write_sources
 
+ACTION_REJECTED_NOTICE = ('Изменения применены. Ответ модели содержал запрос на дополнительное действие, '
+    'поэтому этот шаг не выполнялся. Если нужно продолжить, отправьте новое сообщение — агент обработает '
+    'его через обычный предпросмотр и подтверждение.')
+
 
 PROBE='''@tool
 extends EditorPlugin
@@ -37,7 +41,7 @@ func run():
     ack.close()
     if not await until(func(): return not p._is_network_busy and view.get_children().any(func(c): return (c is Label and c.text==p._t("rename_report_missing")) or (c is AgentMessageCard and c._full_text=="Dock summary" and c.rollback_entry_id==""))):
         get_tree().quit(6); return
-    get_tree().quit(7 if p._has_pending_action() else 0)
+    get_tree().quit(7 if p._has_pending_action() or p.send_button.disabled else 0)
 '''
 
 
@@ -67,11 +71,18 @@ def test_commit_precedes_readonly_followup(dock_http,monkeypatch,reply):
         if request.path in ('/chat','/chat/confirm_action',route):
             events.append((request.path,response.json))
         return response
-    run_probe(PROBE.replace('=="rename_report"','=="write_report"') if ordinary else PROBE)
+    probe = PROBE.replace('=="rename_report"','=="write_report"') if ordinary else PROBE
+    if reply == 'repeated-action':
+        probe = probe.replace('"Dock summary"', json.dumps(ACTION_REJECTED_NOTICE, ensure_ascii=False))
+    run_probe(probe)
     assert [p for p,_ in events]==['/chat','/chat/confirm_action',route]
     assert len(calls)==2 and json.loads(calls[1].splitlines()[-1])['state']=='COMMITTED'
     assert events[1][1]['state']=='COMMITTED' and events[1][1]['history_entry_id']
     result=events[2][1]
-    assert (result.get('answer')=='Dock summary' if ordinary or reply=='summary' else bool(result.get('report_warning')))
+    if reply == 'repeated-action':
+        assert result.get('answer') == ACTION_REJECTED_NOTICE
+        assert 'pending_action' not in result and 'read_request' not in result
+    else:
+        assert (result.get('answer')=='Dock summary' if ordinary or reply=='summary' else bool(result.get('report_warning')))
     if ordinary: assert path.read_bytes()==content.encode() and all(p.read_bytes()==data for p,data in before.items())
     else: assert all(p.read_bytes()==data.replace(b'add_coin',b'gain_coin') for p,data in before.items())
