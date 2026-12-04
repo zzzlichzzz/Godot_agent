@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/godot_agent/examples/modeling/chest/chest_controller.gd" id="1_y0frk"]
+[ext_resource type="PackedScene" path="res://addons/godot_agent/examples/modeling/chest/chest.tscn" id="2_qp4np"]
+
+[sub_resource type="Animation" id="Animation_sc42t"]
+length = 0.01
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Model/Lid__lid:rotation_degrees:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+
+[sub_resource type="Animation" id="Animation_kdcp2"]
+length = 0.8
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Model/Lid__lid:rotation_degrees:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.22, 0.52, 0.8),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [98.0, 82.0, 22.0, 0.0]
+}
+
+[sub_resource type="Animation" id="Animation_esjue"]
+length = 0.95
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Model/Lid__lid:rotation_degrees:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.18, 0.48, 0.78, 0.95),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [0.0, 15.0, 70.0, 100.0, 98.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_ocepg"]
+_data = {
+&"RESET": SubResource("Animation_sc42t"),
+&"close": SubResource("Animation_kdcp2"),
+&"open": SubResource("Animation_esjue")
+}
+
+[node name="Chest" type="Node3D" unique_id=1134019936]
+script = ExtResource("1_y0frk")
+
+[node name="Model" type="Node3D" parent="." unique_id=1156149892 instance=ExtResource("2_qp4np")]
+metadata/gamodel_id = "model_8a22d66c15d1e59bead51d833c4989c1"
+metadata/gamodel_name = "Oak chest · hinged lid"
+metadata/gamodel_revision = 5
+metadata/gamodel_source_sha256 = "5d9a2cf4106b18efcad6218e1db18a3717304640f44db6a062c59193e72dbf96"
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1422512816]
+libraries/ = SubResource("AnimationLibrary_ocepg")
