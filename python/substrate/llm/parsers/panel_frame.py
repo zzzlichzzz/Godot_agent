@@ -216,8 +216,13 @@ def classify(site, adapter, raw, text, action, parser):
         quoted = quoted or bool(action and not error)
     if frame and frame.get('actionRaw') and site in ('deepseek','aistudio'):
         mark = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
+        source = frame['actionRaw']
+        from .parser_base import missing_ref_bodies
+        if missing_ref_bodies(source, source):
+            # The rendered answer may show a body after the action block, but
+            # that presentation is not the original content_ref payload.
+            return raw, text, None, 'lost_proposal_boundary', False
         if mark in raw and raw.count(mark)==1 and raw.split(mark)[1].strip() in _DONE | {''}:
-            source = frame['actionRaw']
             try: body = canonical_body(source, alias_label=frame.get('actionLabel','agent_action') != 'agent_action')
             except (ValueError, RecursionError): return raw, text, None, 'invalid or conflicting action fields', False
             if bad_shape(body): return raw, text, {}, None, False

@@ -424,7 +424,8 @@ def extract_last_answer(driver):
             return u""
     return extract_answer_settled(
         driver, _extract_last_answer_once, is_generating_fn=is_generating,
-        log_tag=u"[ai_parser]", net_fallback_fn=_net_fallback)
+        log_tag=u"[ai_parser]", net_fallback_fn=_net_fallback,
+        allow_external_ref_tail=False)
 
 
 # Шапка реплики в textContent: "Model 4:50 PM" / "User 12:03" в начале строки.

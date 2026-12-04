@@ -549,7 +549,7 @@ def _try_merge_multi_action_blocks(raw_blocks):
         return None
 
 
-def split_net_text_and_action(full_text):
+def split_net_text_and_action(full_text, allow_external_ref_tail=True):
     """v88.2: делит полный сетевой текст на (проза, action_raw|None):
     отделяет ограду(ы) ```agent_action (внутри — JSON и тела ===МЕТОК===)
     и стирает маркер ===DONE=== из прозы.
@@ -583,14 +583,15 @@ def split_net_text_and_action(full_text):
             m = matches[-1]
             action_raw = m.group(1)
             text = text[:m.start()] + text[m.end():]
-        # Some renderers close the agent_action fence immediately after JSON
-        # and leave ===LABEL=== ref bodies in the surrounding markdown. Keep
-        # the full answer as a resolver tail when all declared bodies are
-        # present there; parse_action_json will extract only the JSON object.
-        missing_local = missing_ref_bodies(action_raw, action_raw)
-        if (missing_local
-                and not missing_ref_bodies(action_raw, full_text)):
-            action_raw = action_raw + "\n" + full_text
+        # Some legacy renderers close the agent_action fence immediately after
+        # JSON and leave ===LABEL=== bodies in surrounding markdown. Preserve
+        # that behavior only for callers that explicitly allow external tails;
+        # browser DOM projections must not be treated as exact file content.
+        if allow_external_ref_tail:
+            missing_local = missing_ref_bodies(action_raw, action_raw)
+            if (missing_local
+                    and not missing_ref_bodies(action_raw, full_text)):
+                action_raw = action_raw + "\n" + full_text
     text = _NET_DONE_MARKER_RE.sub("", text).strip()
     return text, action_raw
 
@@ -598,7 +599,8 @@ def split_net_text_and_action(full_text):
 def extract_answer_settled(driver, extract_fn, is_generating_fn=None,
                            log_tag=u"[parser_base]", attempts=4, delay=2.0,
                            max_wait=240.0, post_gen_tries=8, poll=2.5,
-                           net_fallback_fn=None):
+                           net_fallback_fn=None,
+                           allow_external_ref_tail=False):
     """v86.23: универсальное «устоявшееся» извлечение ответа для
     парсеров с одношаговым чтением (DeepSeek, AI Studio) — те же
     гарантии, что qwen получил в v86.19, без композитного чтения:
@@ -660,14 +662,20 @@ def extract_answer_settled(driver, extract_fn, is_generating_fn=None,
                     # ВЕСЬ блок agent_action (JSON + тела ===МЕТОК===) — в
                     # actionRaw, иначе решатель меток не найдёт тела и
                     # действие пропадёт («действие: нет»).
-                    net_body, net_raw = split_net_text_and_action(net_text)
-                    if net_raw is not None and missing_ref_bodies(net_raw, net_raw):
+                    net_body, net_raw = split_net_text_and_action(
+                        net_text, allow_external_ref_tail=allow_external_ref_tail)
+                    if (allow_external_ref_tail and net_raw is not None
+                            and missing_ref_bodies(net_raw, net_raw)):
                         # тела меток оказались вне ограды — отдаём весь текст,
                         # терпимый разбор сам вытащит JSON и найдёт тела рядом.
                         net_raw = net_text
-                    if net_raw is None and u'"action"' in net_text:
+                    if allow_external_ref_tail and net_raw is None and u'"action"' in net_text:
                         # ограды нет вовсе (сайт отдал без ```): весь текст как raw.
                         net_raw = net_text
+                    elif net_raw is None:
+                        # Keep a dedicated DOM proposal if network text had no
+                        # fenced action; do not promote surrounding prose to raw.
+                        net_raw = result.get("actionRaw")
                     check_raw = net_raw if net_raw is not None else result.get("actionRaw")
                     net_missing = answer_transfer_incomplete(check_raw, net_text)
                     if not net_missing or len(net_missing) < len(missing):

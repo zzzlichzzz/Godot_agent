@@ -218,7 +218,7 @@ def extract_answer(driver):
     # (универсальный хелпер базового парсера, как у qwen в v86.19).
     return extract_answer_settled(
         driver, _extract_answer_once, is_generating_fn=is_generating,
-        log_tag=u"[deepseek_parser]")
+        log_tag=u"[deepseek_parser]", allow_external_ref_tail=False)
 
 
 class _DeliveryUncertainError(RuntimeError):

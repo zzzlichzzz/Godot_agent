@@ -2,7 +2,8 @@
 import json
 import re
 from selenium.common.exceptions import WebDriverException
-from parser_base import DONE_MARKER, _KNOWN_ACTIONS, answer_transfer_incomplete, height_says_incomplete
+from parser_base import DONE_MARKER, _KNOWN_ACTIONS, height_says_incomplete
+from .panel_action_shape import attached_refs
 from . import deepseek_parser as native
 from .action_spellings import invalid_constant, normalize, unique
 
@@ -113,12 +114,25 @@ def complete(driver, frame):
         if not isinstance(raw,str) or len(raw)>30000 or text.count(PLACEHOLDER)!=1:
             return False
         try:
-            action=json.loads(raw, object_pairs_hook=unique, parse_constant=invalid_constant)
+            material_raw=raw.lstrip()
+            decoder=json.JSONDecoder(object_pairs_hook=unique, parse_constant=invalid_constant)
+            action,end=decoder.raw_decode(material_raw)
             normalize(action)
         except (ValueError,RecursionError):return False
         if not isinstance(action,dict) or not isinstance(action.get('action'),str) or action['action'] not in _FRAMED:
             return False
-        if answer_transfer_incomplete(raw,text):return False
+        # Reference bodies must be inside this exact <pre> block. A completed
+        # body may follow the JSON in the block, but never in rendered prose.
+        # The ordinary terminal marker is outside the site's code <pre>, so
+        # provide it only to the shape check when it is separately visible.
+        tail=material_raw[end:].strip()
+        has_refs=bool(re.search(r'"(?:content_ref|search_ref|replace_ref)"\s*:', material_raw[:end]))
+        if has_refs:
+            check_tail=tail if tail.rstrip().endswith(DONE_MARKER) else tail+'\n'+DONE_MARKER
+            if not tail or not attached_refs(material_raw[:end],check_tail):
+                return False
+        elif tail:
+            return False
         material=text.replace(PLACEHOLDER,raw)
         text=text.replace(PLACEHOLDER,'').rstrip()
     marker = text.rstrip().rsplit('\n',1)[-1].strip()

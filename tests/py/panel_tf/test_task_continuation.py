@@ -5,6 +5,82 @@ from tests.py.transfer_t1.test_write import client, physical
 from tests.py.panel_tf.tf6_fixture import cold_tf6
 
 
+def test_initial_read_approval_does_not_trigger_continuation_clarification(client, cold_tf6, monkeypatch):
+    http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
+    from python.substrate.llm.browser.backends.browser_backend import BrowserBackend
+
+    cid = app.extensions['native_references'].state.STATE['current_chat_id']
+    calls = []
+    def send(self, prompt, **kwargs):
+        calls.append(prompt)
+        if len(calls) == 1:
+            return dict(text='Need to inspect the seed file.', action={
+                'action': 'read_file', 'path': 'res://manual_task/read_me.txt'})
+        return dict(text='The seed says hello.', action=None)
+    monkeypatch.setattr(BrowserBackend, 'send', send)
+
+    def post(path, **extra):
+        fields = {'chat_id': cid}
+        fields.update(extra)
+        body = panel_body(app, state, **fields)
+        body.update(allow_addons=False, allow_self_edit=False)
+        return http.post(path, json=body, headers=headers)
+
+    offered = post('/chat', prompt='Read the seed file').json
+    ticket = offered['read_request']
+    result = post('/chat/read/decision', request_id=ticket['id'], approved=True).json
+
+    assert result['response'] == 'The seed says hello.'
+    assert not result.get('continuation') and not result.get('task_warning')
+    assert len(calls) == 2
+
+
+def test_approved_read_during_continuation_keeps_continuation_state(client, cold_tf6, monkeypatch):
+    http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
+    from python.substrate.llm.browser.backends.browser_backend import BrowserBackend
+
+    refs = app.extensions['native_references']
+    cid = refs.state.STATE['current_chat_id']
+    url = 'https://chat.deepseek.com/a/chat/s/continuation-read-approval'
+    driver = app.extensions['godot_session'].gateway.current_driver()
+    driver.current_url = url
+    refs.routes.chat_store.update_chat(str(state), cid, url=url)
+    action = dict(action='transaction', operations=[dict(
+        action='create_file', path='res://read-continuation.gd', content='extends Node\n')])
+    calls = []
+    def send(self, prompt, **kwargs):
+        calls.append(prompt)
+        if len(calls) == 1:
+            return dict(text='First write.', action=action)
+        if len(calls) == 2:
+            return dict(text='Need to inspect the seed.', action={
+                'action': 'read_file', 'path': 'res://manual_task/read_me.txt'})
+        if len(calls) == 3:
+            return dict(text='The seed was inspected.', action=None)
+        return dict(text='The task is complete.\n===TASK_DONE===\n===DONE===', action=None)
+    monkeypatch.setattr(BrowserBackend, 'send', send)
+
+    def post(path, **extra):
+        fields = {'chat_id': cid}
+        fields.update(extra)
+        body = panel_body(app, state, **fields)
+        body.update(allow_addons=False, allow_self_edit=False)
+        return http.post(path, json=body, headers=headers)
+
+    preview = post('/chat', prompt='Inspect the seed and make a file').json
+    assert preview.get('pending_confirmation'), preview
+    receipt = post('/chat/confirm_action', approved=True).json
+    offered = post('/chat/continue', **receipt['continuation_request']).json
+    assert offered['read_request']['action']['path'] == 'res://manual_task/read_me.txt'
+    assert calls[1].startswith('Inspect the seed and make a file')
+    result = post('/chat/read/decision', request_id=offered['read_request']['id'], approved=True)
+
+    assert result.status_code == 200 and result.json.get('task_completed') is True, result.json
+    assert result.json['answer'] == 'The task is complete.'
+    assert len(calls) == 4 and app.extensions['godot_session'].task is None
+    assert (project / 'read-continuation.gd').read_bytes() == b'extends Node\n'
+
+
 def test_committed_write_returns_next_action_preview_instead_of_discarding_it(
         client, cold_tf6, monkeypatch):
     http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)

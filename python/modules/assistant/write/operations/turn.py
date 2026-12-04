@@ -105,7 +105,9 @@ def call(args,ctx):
         if packet.get('finish_reason')=='length' or packet.get('parse_error'):
             reason=('Ответ обрезан: сократи сообщение и предложи меньший законченный шаг.' if packet.get('finish_reason')=='length'
                     else 'Получено рассуждение без итогового ответа. Пришли итоговый ответ.' if packet['parse_error']=='thinking_without_answer'
-                    else 'Границы команды потеряны при отображении.' if packet['parse_error']=='lost_proposal_boundary'
+                    else ('Тело content_ref потеряно за границей блока действия; не используй фрагменты из отображённого HTML или обычного текста. '
+                          'Повтори действие целиком: помести JSON и каждый блок ===МЕТКА===...===END_МЕТКА=== внутрь одного fenced-блока agent_action.')
+                    if packet['parse_error']=='lost_proposal_boundary'
                     else 'Не удалось разобрать JSON или его границы.')
             if repair.requested or number>=repair.limit:
                 return unfinished(number)

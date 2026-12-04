@@ -41,9 +41,9 @@ def register_turns(bp, session, invoke, preview_diffs):
         gateway=getattr(session,'gateway',None)
         if gateway is not None:gateway.clear_read_batch()
 
-    def run(text, chat, snap, limit, step=1, approved=None, modeling=None):
+    def run(text, chat, snap, limit, step=1, approved=None, modeling=None, continuation=False):
         task=session.task
-        continuation=bool(task and task.get('active'))
+        continuation=bool(continuation and task and task.get('active'))
         key=request.get_json().get('turn_id')
         token=session.turns.begin(key)
         turn=session.turn_context.set((chat,snap))
@@ -121,7 +121,7 @@ def register_turns(bp, session, invoke, preview_diffs):
             if not owner:return jsonify(error='Выберите чат для чтения'),409
             action=result['action'].copy()
             ticket=dict(id=secrets.token_urlsafe(24),chat_id=owner,action=action,pause=step%8==0)
-            session.ticket=(ticket,text,snap,limit,step,modeling,time.monotonic()+600)
+            session.ticket=(ticket,text,snap,limit,step,modeling,time.monotonic()+600,continuation)
             extra['read_request']=ticket
         if result['state']=='pending_confirmation':
             session.pending=result['plan'].copy();session.pending_chat=owner
@@ -197,7 +197,7 @@ def register_turns(bp, session, invoke, preview_diffs):
                 return jsonify(error='Запрос, чат или квитанция изменились',kind='conflict'),409
             session.continuation_ticket=None
             return run(continuation_text(task),ticket['chat_id'],task.get('snap',{}),task.get('limit',8),
-                       modeling=task.get('modeling'))
+                       modeling=task.get('modeling'),continuation=True)
 
     @bp.post('/chat/read/decision')
     def read_decision():
@@ -209,7 +209,7 @@ def register_turns(bp, session, invoke, preview_diffs):
         with session.lock:
             record=session.ticket
             if record is None:return jsonify(error='Запрос на чтение уже закрыт'),409
-            ticket,text,snap,limit,step,modeling,expires=record
+            ticket,text,snap,limit,step,modeling,expires,continuation=record
             if expires<=time.monotonic():
                 invalidate_task()
                 return jsonify(error='Время подтверждения истекло'),409
@@ -226,4 +226,5 @@ def register_turns(bp, session, invoke, preview_diffs):
                 if task and task.get('active'):msg+=' Ранее подтверждённые изменения сохранены.'
                 return jsonify(ok=True,state='final',response=msg,answer=msg,pending_confirmation=False,
                                **session.remember(ticket['chat_id'], [('system',msg)]))
-            return run(text,ticket['chat_id'],snap,limit,step+1,ticket['action'],modeling)
+            return run(text,ticket['chat_id'],snap,limit,step+1,ticket['action'],modeling,
+                       continuation=continuation)

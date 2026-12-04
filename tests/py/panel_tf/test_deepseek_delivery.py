@@ -263,6 +263,57 @@ def test_new_deepseek_chat_user_journey(client, cold_tf6, monkeypatch):
     assert all(marker not in prompt for prompt in composer.submits) and not composer.attachments
 
 
+def test_deepseek_resends_detached_content_ref_before_preview(client, cold_tf6, monkeypatch):
+    http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
+    from python.substrate.llm.parsers.deepseek_completion import PLACEHOLDER
+    action = {'action':'create_file','path':'res://src/platformer.gd','content_ref':'PLATFORMER'}
+    detached_body = '===PLATFORMER===\nextends CharacterBody2D\n===END_PLATFORMER===\n===DONE==='
+    attached_body = ('===PLATFORMER===\nextends CharacterBody2D\n'
+                     '\tpass\n===END_PLATFORMER===')
+    replies = [
+        {'text':'Готовый скрипт.\n'+PLACEHOLDER+'\n'+detached_body,
+         'actionRaw':json.dumps(action)},
+        {'text':'Исправленное предложение.\n'+PLACEHOLDER+'\n===DONE===',
+         'actionRaw':json.dumps(action)+'\n'+attached_body},
+    ]
+    from python.substrate.llm.parsers.deepseek_completion import complete
+    assert not complete(None, replies[0])
+    assert complete(None, replies[1])
+    composer = _install_composer(app, monkeypatch, 'ok', lambda _: replies.pop(0))
+    before = physical(project)
+    response = http.post('/chat', json=_body(app, state, prompt='Создай платформер'), headers=headers)
+    assert response.status_code == 200, response.get_json()
+    assert response.json.get('pending_confirmation'), response.get_json()
+    assert response.json['preview']['diffs'][0]['path'] == 'res://src/platformer.gd'
+    assert 'extends CharacterBody2D' in str(response.json['preview']['diffs'][0])
+    assert physical(project) == before
+    assert len(composer.submits) == 2 and len(composer.accepted) == 2
+    assert 'content_ref' in composer.submits[1] and '===END_МЕТКА===' in composer.submits[1]
+
+
+def test_deepseek_network_fallback_keeps_detached_ref_out_of_action_raw(
+        client, cold_tf6, monkeypatch):
+    _setup_browser_chat(client, cold_tf6, monkeypatch)
+    from python.substrate.llm.parsers import parser_base
+
+    action = {'action':'create_file','path':'res://src/platformer.gd','content_ref':'PLATFORMER'}
+    action_fence = '```agent_action\n'+json.dumps(action)+'\n```'
+    detached = ('===PLATFORMER===\nextends CharacterBody2D\n'
+                '===END_PLATFORMER===\n===DONE===')
+    initial = {'text':'[agent action placeholder]', 'actionRaw':json.dumps(action)}
+    monkeypatch.setattr(parser_base.time, 'sleep', lambda *_: None)
+
+    result = parser_base.extract_answer_settled(
+        object(), lambda _driver: initial, is_generating_fn=lambda _driver: False,
+        net_fallback_fn=lambda: action_fence+'\n'+detached,
+        allow_external_ref_tail=False)
+
+    assert result['actionRaw'] == json.dumps(action)
+    assert 'extends CharacterBody2D' not in result['actionRaw']
+    assert parser_base.missing_ref_bodies(result['actionRaw'], result['actionRaw']) == ['PLATFORMER']
+    assert 'extends CharacterBody2D' in result['text']
+
+
 def test_mirror_does_not_use_a_stale_chat_or_touch_browser_during_turn(client, cold_tf6, monkeypatch):
     http, headers, state, _, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
     from python.substrate.context.librarian_read import _LOCK
