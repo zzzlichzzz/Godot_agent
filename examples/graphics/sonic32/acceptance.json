@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-04",
+  "source_commit": "15af979dc2a4af49b5aa8ae32534e301115dbad5",
+  "channel": "installed_windows_runtime_and_real_mcp_child_process",
+  "installed_runtime_sha256": "465ffab086ffb31671615343a58db8435b53d83611b7047c5d2779a67ea7f59c",
+  "runtime_note": "Verified local runtime retains the pre-existing unrelated Modeling changes; see docs/graphics-ai-plan.md.",
+  "godot_version": "4.6.3.stable.official.7d41c59c4",
+  "native_fixture": "ordinary_EditorPlugin_with_actual_workbench",
+  "native_fixture_sha256": "e672eb4cca6949cd47fe91bf57e9aa507816714732a5084c47603f350eff6d0c",
+  "native_marker": "SONIC32_DUAL_NATIVE_OK",
+  "session_marker": "SONIC32_DUAL_SESSION_COMPLETE",
+  "native_script_errors": 0,
+  "transcript_sha256": "e643f42fc5e35d7b06454f5250537ada2035fdabdef90e2185fd136c6108f0b1",
+  "transcript_records": 47,
+  "graphics_ai_calls": 36,
+  "png_previews": 12,
+  "native_context_approvals": 2,
+  "native_committed_publications": 2,
+  "png_equals_final_mcp_preview": true,
+  "png_equals_saved_layer_composite": true,
+  "only_binary_alpha": true,
+  "original_export_root": "res://art/sonic32/",
+  "example_root": "res://addons/godot_agent/examples/graphics/sonic32/",
+  "scene_change": "Only the PNG resource path was rebased to the example location.",
+  "delivered_scene_import": {
+    "marker": "SONIC32_EXAMPLES_OK",
+    "renderer": "gl_compatibility",
+    "texture_size": [32, 32],
+    "texture_filter": "Nearest",
+    "all_alpha_values_exact": true,
+    "all_visible_rgba_exact": true,
+    "note": "Godot fix_alpha_border may fill RGB of fully transparent pixels; source PNG bytes are checked separately."
+  },
+  "artworks": {
+    "reference": {
+      "description": "32x32 pixel interpretation of the supplied chibi reference and its ice cream pose",
+      "size": [32, 32],
+      "opaque": 450,
+      "transparent": 574,
+      "used_opaque_colors": 18,
+      "layers": 6,
+      "graphics_ai_calls": 15,
+      "png_previews": 5,
+      "one_step_undo": true,
+      "redo_restored_layers": true,
+      "png_sha256": "0390d59df60c29a441af63ddf45d21e7f2be30d39c794a251a8f2f4c4b502c0e"
+    },
+    "side": {
+      "description": "Distinct right-facing side-view idle frame with separated legs and level soles",
+      "size": [32, 32],
+      "opaque": 400,
+      "transparent": 624,
+      "used_opaque_colors": 18,
+      "layers": 6,
+      "graphics_ai_calls": 21,
+      "png_previews": 7,
+      "silhouette_correction_via_draft_back": true,
+      "one_step_undo": true,
+      "redo_restored_layers": true,
+      "png_sha256": "f253cc26ace4eb04aa7982dea26d0d520812b8c83e8ff436e625ef5d15d023b1"
+    }
+  },
+  "limitations": [
+    "not_animation",
+    "not_pixel_exact_downsampling_of_reference",
+    "artistic_acceptance_remains_with_user",
+    "live_browser_provider_not_exercised",
+    "not_full_linux_or_release_acceptance",
+    "provider_billed_token_usage_not_recorded"
+  ]
+}

@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://addons/godot_agent/examples/graphics/sonic32/side.png" id="1"]
+
+[node name="PixelSprite" type="Sprite2D"]
+texture_filter = 1
+texture = ExtResource("1")
