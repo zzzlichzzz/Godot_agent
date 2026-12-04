@@ -104,6 +104,7 @@ def build_http_agent(project,state,session,refs=None):
     from python.substrate.editor.modeling_ai import ModelingAIAuthority
     ports=default_ports(project,'cli',state_dir=state/'rebuild_state')
     session.modeling_manual=ports.get('modeling_manual')
+    session.graphics_manual=ports.get('graphics_manual')
     # HTTP panel composition is the only profile that exposes the provider draft gate.
     # CLI/MCP default composition has no such port and therefore cannot invoke it.
     ports['modeling_ai_authority']=ModelingAIAuthority()

@@ -6,7 +6,7 @@ func _initialize():
 func screens():
 	var found=[]
 	for node in EditorInterface.get_editor_main_screen().get_children():
-		if node.get_script()!=null and node.get_script().resource_path.ends_with("/modeling/workspace.gd") and not node.is_queued_for_deletion():
+		if node.get_script()!=null and node.get_script().resource_path.ends_with("/native/workbench.gd") and not node.is_queued_for_deletion():
 			found.append(node)
 	return found
 
@@ -20,7 +20,7 @@ func check_plugin():
 	await wait_frames(12)
 	var active=screens()
 	assert(active.size()==1,"Actual plugin must register exactly one modeling screen")
-	EditorInterface.set_main_screen_editor("Моделирование")
+	EditorInterface.set_main_screen_editor("Мастерская")
 	await wait_frames(8)
 	assert(active[0].is_visible_in_tree())
 	if active[0].size.y < EditorInterface.get_editor_main_screen().size.y * .8:
@@ -28,14 +28,23 @@ func check_plugin():
 		EditorInterface.set_plugin_enabled("godot_agent",false)
 		await wait_frames(3)
 		quit(36); return
-	assert(active[0].viewport!=null and active[0].tree!=null and active[0].inspector!=null)
-	assert(active[0].viewport.view.size.x<=1024 and active[0].viewport.view.size.y<=1024)
+	var modeling = active[0].modeling
+	assert(modeling.viewport!=null and modeling.tree!=null and modeling.inspector!=null)
+	assert(modeling.viewport.view.size.x<=1024 and modeling.viewport.view.size.y<=1024)
+	assert(modeling.size.y >= active[0].size.y*.8)
+	active[0].current_tab = 1
+	await wait_frames(4)
+	assert(active[0].graphics.is_visible_in_tree() and not modeling.is_visible_in_tree())
+	assert(active[0].graphics.canvas != null and active[0].graphics.size.y >= active[0].size.y*.8)
+	active[0].current_tab = 0
+	await wait_frames(4)
+	assert(modeling.is_visible_in_tree() and not active[0].graphics.is_visible_in_tree())
 	var labels=[]
 	for button in EditorInterface.get_base_control().find_children("*","Button",true,false):
-		if button.is_visible_in_tree() and button.text in ["2D","3D","Скрипт","Script","Игра","Game","AssetLib","Библиотека ассетов","Моделирование","Modeling"]:
+		if button.is_visible_in_tree() and button.text in ["2D","3D","Скрипт","Script","Игра","Game","AssetLib","Библиотека ассетов","Мастерская","Workbench"]:
 			labels.append({"text":button.text,"x":button.global_position.x,"y":button.global_position.y})
 	var fixture=JSON.parse_string(FileAccess.get_file_as_string("res://capture.json"))
-	assert(labels.any(func(label): return label.text=="Моделирование"),str(labels))
+	assert(labels.any(func(label): return label.text=="Мастерская"),str(labels))
 	await RenderingServer.frame_post_draw
 	assert(root.get_texture().get_image().save_png(fixture.image)==OK)
 	EditorInterface.set_plugin_enabled("godot_agent",false)

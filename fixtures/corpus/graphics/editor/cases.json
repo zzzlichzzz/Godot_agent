@@ -1,0 +1,5 @@
+[
+  {"id":"diagonal","steps":[{"action":"batch","operations":[{"op":"paint","layer":"layer_1","points":[[0,0],[1,1]],"color":[255,0,0,255],"size":1}]}],"expect":{"revision":1,"rgba":[255,0,0,255,0,0,0,0,0,0,0,0,255,0,0,255],"can_undo":true,"can_redo":false,"failures":[],"outside_scope":"unavailable","project_unchanged":true}},
+  {"id":"undo","steps":[{"action":"batch","operations":[{"op":"fill","layer":"layer_1","at":[0,0],"color":[2,4,6,255]}]},{"action":"undo"}],"expect":{"revision":2,"rgba":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"can_undo":false,"can_redo":true,"failures":[],"outside_scope":"unavailable","project_unchanged":true}},
+  {"id":"atomic","steps":[{"action":"batch","operations":[{"op":"fill","layer":"layer_1","at":[0,0],"color":[2,4,6,255]},{"op":"arbitrary"}]}],"expect":{"revision":0,"rgba":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"can_undo":false,"can_redo":false,"failures":["invalid_input"],"outside_scope":"unavailable","project_unchanged":true}}
+]

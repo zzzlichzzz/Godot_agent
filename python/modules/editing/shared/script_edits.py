@@ -59,6 +59,14 @@ def apply_step(raw, step):
             raise AppError("invalid_input", "create требует пустой expected_hash: %s"
                            % target)
         payload = step.get("payload") or {}
+        if 'bytes_b64' in payload:
+            value = payload['bytes_b64']
+            if set(payload) != {'bytes_b64'} or not isinstance(value, str):
+                raise AppError('invalid_input', 'binary create requires only bytes_b64')
+            try:
+                return base64.b64decode(value, validate=True)
+            except (ValueError, binascii.Error):
+                raise AppError('invalid_input', 'invalid binary create base64') from None
         text = payload.get("text")
         newline = payload.get("newline") or "lf"
         if not isinstance(text, str) or newline not in ("lf", "crlf"):

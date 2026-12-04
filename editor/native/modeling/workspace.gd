@@ -109,7 +109,7 @@ func refresh() -> void:
 	var state: Dictionary = answer["result"]
 	var target_revision := int(state["summary"]["revision"])
 	var rows := await _pages("elements",["id","type","name","parent","order","position","basis","pivot","geometry","material","visible","locked"],target_revision)
-	var mats := await _pages("materials",["id","name","color","metallic","roughness"],target_revision)
+	var mats := await _pages("materials",["id","name","color","metallic","roughness","texture"],target_revision)
 	if not rows.get("ok",false) or not mats.get("ok",false):
 		status.text = "Чтение не завершено или ревизия изменилась. Предыдущий вид сохранён; нажмите Обновить."
 		_working = false; return

@@ -22,11 +22,12 @@ def vertices(element):
 
 
 def primitive(element):
-    vs, normals, indices = [], [], []
-    def quad(points, ns, clockwise=True):
+    vs, normals, indices, uvs = [], [], [], []
+    def quad(points, ns, clockwise=True, uv=None):
         start = len(vs)
         vs.extend(points)
         normals.extend(ns)
+        uvs.extend(uv or [[0,1],[1,1],[1,0],[0,0]])
         pattern = (0, 2, 1, 0, 3, 2) if clockwise else (0, 1, 2, 0, 2, 3)
         indices.extend(start+i for i in pattern)
     g = element['geometry']
@@ -49,16 +50,19 @@ def primitive(element):
         for i in range(n):
             j = (i+1) % n
             points = [[r*ring[k][0], y, r*ring[k][2]] for k, y in ((i,-h),(j,-h),(j,h),(i,h))]
-            quad(points, [ring[k][:] for k in (i,j,j,i)], clockwise=False)
+            quad(points, [ring[k][:] for k in (i,j,j,i)], clockwise=False,
+                 uv=[[i/n,1],[(i+1)/n,1],[(i+1)/n,0],[i/n,0]])
         for sign in (-1, 1):
             start = len(vs)
             vs.append([0., sign*h, 0.])
             vs.extend([[r*p[0], sign*h, r*p[2]] for p in ring])
             normals.extend([[0., sign, 0.] for _ in range(n+1)])
+            uvs.append([.5,.5])
+            uvs.extend([[.5+p[0]*.5,.5+p[2]*.5] for p in ring])
             for i in range(n):
                 t = [start, start+1+i, start+1+(i+1) % n]
                 indices.extend(t if sign == 1 else [t[0], t[2], t[1]])
-    return dict(vertices=vs, normals=normals, indices=indices, front_face='clockwise')
+    return dict(vertices=vs, normals=normals, indices=indices, uvs=uvs, front_face='clockwise')
 
 
 def transformed(element, world):

@@ -27,7 +27,7 @@ func _initialize() -> void:
 	var packed := PackedScene.new()
 	var status := packed.pack(root)
 	if status == OK:
-		status = ResourceSaver.save(packed, "res://model.tscn", ResourceSaver.FLAG_BUNDLE_RESOURCES)
+		status = ResourceSaver.save(packed, "res://model.tscn")
 	root.free()
 	if status != OK:
 		_fail("serialize")
@@ -71,6 +71,18 @@ func _vector(value: Variant, count: int) -> bool:
 			return false
 	return true
 
+func _texture(value: Variant) -> bool:
+	if value == null: return true
+	if not _fields(value,["path","source","filter","repeat"]): return false
+	for key in ["path","source"]:
+		var path = value[key]
+		if key == "source" and path == null: continue
+		if not path is String or path.length() > 240 or not path.begins_with("res://") or path.simplify_path() != path: return false
+		if not path.ends_with(".png" if key == "path" else ".gagraphics.json"): return false
+		for index in path.length():
+			if path.unicode_at(index) < 32: return false
+	return value.filter in ["nearest","linear"] and value.repeat is bool
+
 func _valid(spec: Variant) -> bool:
 	if not _fields(spec, ["schema_version", "model_id", "name", "revision", "source_sha256", "materials", "elements"]) or spec.schema_version != 1:
 		return false
@@ -80,7 +92,9 @@ func _valid(spec: Variant) -> bool:
 		return false
 	var materials := {}
 	for mat in spec.materials:
-		if not _fields(mat, ["id", "name", "color", "metallic", "roughness"]) or not _id(mat.id):
+		var fields = ["id", "name", "color", "metallic", "roughness"]
+		if mat is Dictionary and mat.has("texture"): fields.append("texture")
+		if not _fields(mat, fields) or not _id(mat.id) or not _texture(mat.get("texture")):
 			return false
 		if not _vector(mat.get("color"), 4) or not mat.get("name") is String:
 			return false
@@ -109,12 +123,15 @@ func _valid(spec: Variant) -> bool:
 		if row.get("type") not in ["box", "cylinder"] or not materials.has(row.get("material")):
 			return false
 		var mesh: Variant = row.get("mesh")
-		if not _fields(mesh, ["vertices", "normals", "indices", "front_face"]) or mesh.front_face != "clockwise":
+		if not _fields(mesh, ["vertices", "normals", "indices", "front_face", "uvs"]) or mesh.front_face != "clockwise":
 			return false
 		if not mesh.get("vertices") is Array or not mesh.get("normals") is Array or not mesh.get("indices") is Array:
 			return false
 		if mesh.vertices.size() != mesh.normals.size() or mesh.vertices.size() > 770 or mesh.indices.size() % 3 != 0:
 			return false
+		if not mesh.uvs is Array or mesh.uvs.size() != mesh.vertices.size(): return false
+		for uv in mesh.uvs:
+			if not _vector(uv,2): return false
 		triangles += mesh.indices.size() / 3
 		if triangles > 100000:
 			return false
@@ -144,6 +161,14 @@ func _assemble(spec: Dictionary) -> Node3D:
 		mat.albedo_color = Color(row.color[0], row.color[1], row.color[2], row.color[3])
 		mat.metallic = row.metallic
 		mat.roughness = row.roughness
+		var binding = row.get("texture")
+		if binding is Dictionary:
+			# Reference-only texture: the isolated serializer never opens the game project.
+			var texture := PlaceholderTexture2D.new()
+			texture.take_over_path(binding.path)
+			mat.albedo_texture = texture
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST if binding.filter == "nearest" else BaseMaterial3D.TEXTURE_FILTER_LINEAR
+			mat.texture_repeat = binding.repeat
 		if row.color[3] < 1.0:
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		materials[row.id] = mat
@@ -177,6 +202,9 @@ func _assemble(spec: Dictionary) -> Node3D:
 				normals.append(_v(normal))
 			arrays[Mesh.ARRAY_VERTEX] = vertices
 			arrays[Mesh.ARRAY_NORMAL] = normals
+			var uvs := PackedVector2Array()
+			for uv in row.mesh.uvs: uvs.append(Vector2(uv[0],uv[1]))
+			arrays[Mesh.ARRAY_TEX_UV] = uvs
 			arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(row.mesh.indices)
 			geometry.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			geometry.surface_set_material(0, materials[row.material])

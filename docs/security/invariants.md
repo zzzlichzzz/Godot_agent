@@ -57,6 +57,28 @@ changed/deleted; отсутствие или порча индекса вызы�
 Проверки: `tests/py/context/test_librarian_freshness.py`,
 `tests/py/security/test_librarian_index_views.py`.
 
+### SEC-GRAPHICS1 — изолированное пиксельное рабочее пространство
+
+Пиксельные команды `graphics_workspace` меняют приватное восстановление вне игры. Его
+process-local scope выдаёт только фиксированный аутентифицированный native-route
+после проверки physical project digest. Scope моделирования, поля JSON,
+инструкции в имени и provider/MCP-вызов его не заменяют; scope снимается при ошибке.
+Полная project/chat/document/session identity, свежая revision и одноразовый
+request ID проверяются общим владельцем. Пакет атомарен на копии; история и
+RGBA/PNG/слои ограничены до выделения больших данных. Intent fsync предшествует
+checkpoint; recovery не затрагивает проект и не подменяет corrupt state пустым.
+Генераторы — только фиксированные shader presets, не произвольный код из проекта.
+Файловые действия формируют только ограниченный source/PNG/Sprite2D/material bundle
+через общую WAL-воронку. Полный byte-preview проверяется до решения native UI;
+включённая по умолчанию галочка может дать его без повторного вопроса, но лишь
+при неизменных identity/revision/порте/поколении разрешения (ADR-0118).
+Приватная история рисования не является файловым rollback.
+Проверки: `tests/py/security/test_graphics_workspace_security.py`,
+`tests/py/security/test_graphics_binary_security.py`,
+`tests/py/integration/test_graphics_sessions.py`, `test_graphics_publication.py`,
+`python/modules/graphics/editor/tests/test_history.py`, `test_pixels.py`,
+`tests/py/live/test_graphics_roundtrip.py` (реальный установленный EXE/Godot).
+
 ### SEC-MODEL2 — ручное рабочее пространство
 
 Геометрические действия `modeling_workspace` (`effects=write`) меняют только
@@ -79,13 +101,16 @@ Dirty close без явного discard запрещён. Имена — дан�
 Core валидирует исходник до mesh allocation; `modeling_scene` принимает data-only
 DTO, использует отдельный пустой Godot-проект и allowlist встроенных классов.
 ResourceSaver пишет только фиксированный scratch-файл, никогда игру. Нет script,
-autoload, внешних ресурсов, входных executable/resource paths или Python-write fallback.
+autoload, загрузки внешних ресурсов, входных executable paths или Python-write fallback.
+Версия 2 допускает строго проверенные ссылки на проектные PNG; изолированный
+сериализатор сохраняет внешнюю Texture2D-ссылку, не открывая игру и не исполняя ресурс.
 Политика пути проверяется до сериализатора. Пара UTF-8 source+scene с лимитом
 каждого не выше существующего READ_TEXT_MAX_BYTES — один неизменяемый план;
 включены все mkdir/preimages/digests и постранично доступные полные before/after.
 Внутренний `file_publication` принадлежит `publication.files`, использует общий
 funnel/WAL/backups/project lock, а не второй executor. USER_CONFIRMED требует
-native-решения, digest и неизменённой session/revision/source. Данные, имена и
+native-решения (в том числе по ограниченной галочке ADR-0118), digest и неизменённой
+session/revision/source. Данные, имена и
 provider output не создают scope/consent. Отказ не пишет игру. TTL от PREPARED
 не продлевается чтением/дописью WAL. Повтор COMMITTED возвращает старую квитанцию,
 не выполняя create/replace снова. Intent существует до эффекта; частичный сбой

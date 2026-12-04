@@ -50,6 +50,7 @@ func _header() -> void:
 		["Отозвать MCP", workspace.mcp.revoke, "Close"]])
 	Ui.button(line, "Создать с ИИ", workspace.ai.ask, "accent")
 	workspace.consent.add_toggle(line)
+	workspace.publication.add_toggle(line)
 	workspace.consent.toggle.add_theme_color_override("font_color", T.color("dim"))
 
 func _toolbar() -> void:

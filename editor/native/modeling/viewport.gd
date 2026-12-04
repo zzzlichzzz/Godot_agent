@@ -77,6 +77,9 @@ func add_meshes(rows: Array, materials: Dictionary, hidden: Dictionary) -> void:
 			normals.append(Vector3(n[0],n[1],n[2]))
 		arrays[Mesh.ARRAY_VERTEX] = vertices
 		arrays[Mesh.ARRAY_NORMAL] = normals
+		var uvs := PackedVector2Array()
+		for uv in row.get("uvs",[]): uvs.append(Vector2(uv[0],uv[1]))
+		if not uvs.is_empty(): arrays[Mesh.ARRAY_TEX_UV] = uvs
 		arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(row["indices"])
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -86,6 +89,18 @@ func add_meshes(rows: Array, materials: Dictionary, hidden: Dictionary) -> void:
 		material.albedo_color = Color(color[0],color[1],color[2],color[3])
 		material.metallic = data.get("metallic", 0.0)
 		material.roughness = data.get("roughness", .7)
+		var binding = data.get("texture")
+		if binding is Dictionary:
+			# PNG decode only: never ResourceLoader on arbitrary project resources/scripts.
+			var image := Image.new()
+			var file := FileAccess.open(binding.path,FileAccess.READ)
+			var png := PackedByteArray()
+			if file != null and file.get_length() <= 4*1024*1024: png = file.get_buffer(file.get_length())
+			if png.size() >= 24 and png.slice(0,8) == PackedByteArray([137,80,78,71,13,10,26,10]) and png.slice(16,20).hex_encode().hex_to_int() <= 256 and png.slice(20,24).hex_encode().hex_to_int() <= 256 and image.load_png_from_buffer(png) == OK:
+				material.albedo_texture = ImageTexture.create_from_image(image)
+				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST if binding.filter == "nearest" else BaseMaterial3D.TEXTURE_FILTER_LINEAR
+				material.texture_repeat = binding.repeat
+				material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		var node := MeshInstance3D.new()
 		node.mesh = mesh
 		node.material_override = material

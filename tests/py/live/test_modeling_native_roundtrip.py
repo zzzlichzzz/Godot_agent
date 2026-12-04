@@ -9,6 +9,7 @@ from urllib.request import Request, build_opener, ProxyHandler
 
 import pytest
 from tests.py.live.modeling_runtime import stop_owned_runtime
+from tests.py.live.editor_probe import enable_probe
 
 ROOT=Path(__file__).resolve().parents[3]
 
@@ -21,7 +22,7 @@ def test_native_numeric_gizmo_history_recovery_through_installed_server(tmp_path
     run_native_roundtrip(tmp_path,scenario,success_marker)
 
 
-def run_native_roundtrip(tmp_path,scenario,success_marker,*,provider_config=None):
+def run_native_roundtrip(tmp_path,scenario,success_marker,*,provider_config=None,scenario_directory='modeling',editor_plugin=False):
     executable=os.environ.get('GODOT_AGENT_TEST_SERVER_EXE')
     godot=os.environ.get('GODOT_AGENT_GODOT_BIN')
     if not executable or not godot:
@@ -34,7 +35,7 @@ def run_native_roundtrip(tmp_path,scenario,success_marker,*,provider_config=None
     (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Modeling roundtrip"\n',encoding='utf-8')
     marker=project/'untouched.txt'
     marker.write_bytes(b'UNTOUCHED\r\n')
-    shutil.copyfile(ROOT/f'tests/godot/modeling/{scenario}.gd',project/'probe.gd')
+    shutil.copyfile(ROOT/f'tests/godot/{scenario_directory}/{scenario}.gd',project/'probe.gd')
     env=dict(os.environ,APPDATA=str(tmp_path/'roaming'),LOCALAPPDATA=str(tmp_path/'local'))
     if provider_config:
         private=state/'api_config'
@@ -76,8 +77,10 @@ def run_native_roundtrip(tmp_path,scenario,success_marker,*,provider_config=None
             (project/'connection.json').write_text(json.dumps(dict(port=port,token=token,
                 chat_id=chat_id,evidence=str(tmp_path/'provider-evidence.json'),
                 screenshot=str(screenshot),viewport_screenshot=str(tmp_path/'model-only.png'))),encoding='utf-8')
+            if editor_plugin: enable_probe(project)
             try:
-                probe=subprocess.run([godot,'--editor','--rendering-method','gl_compatibility','--path',str(project),'--script','probe.gd'],
+                command=[godot,'--editor','--rendering-method','gl_compatibility','--path',str(project)]
+                probe=subprocess.run(command+([] if editor_plugin else ['--script','probe.gd']),
                     capture_output=True,text=True,encoding='utf-8',errors='replace',env=env,
                     timeout=180 if provider_config else 75)
             except subprocess.TimeoutExpired as error:
@@ -90,6 +93,7 @@ def run_native_roundtrip(tmp_path,scenario,success_marker,*,provider_config=None
             (tmp_path/'godot.log').write_text(output,encoding='utf-8')
             assert probe.returncode==0 and success_marker in output,output
             assert 'SCRIPT ERROR' not in output and 'Parse Error' not in output,output
+            if editor_plugin: assert 'Parameter "current_window" is null' not in output,output
             assert screenshot.is_file() and screenshot.stat().st_size>1000
             assert marker.read_bytes()==b'UNTOUCHED\r\n'
             if scenario=='publication_roundtrip':

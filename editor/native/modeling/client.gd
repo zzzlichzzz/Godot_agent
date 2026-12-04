@@ -18,7 +18,7 @@ func request(args: Dictionary) -> Dictionary:
 	return await post("/modeling/manual",args)
 
 func post(path: String,args: Dictionary,seconds: float = 30.0) -> Dictionary:
-	if path not in ["/modeling/manual","/modeling/context/prepare","/modeling/context/decision","/chat","/chat/stop"]:
+	if path not in ["/graphics/manual","/modeling/manual","/modeling/context/prepare","/modeling/context/decision","/chat","/chat/stop"]:
 		return {"ok":false,"kind":"denied","message":"Недопустимый маршрут modeling UI."}
 	if busy:
 		return {"ok": false, "kind": "unavailable", "message": "Дождитесь текущей операции."}
@@ -26,16 +26,17 @@ func post(path: String,args: Dictionary,seconds: float = 30.0) -> Dictionary:
 	busy_changed.emit(true)
 	var project := ProjectSettings.globalize_path("res://").simplify_path().trim_suffix("/")
 	var headers := AgentServer.json_headers()
-	headers.append("X-Modeling-Project: " + project.sha256_text())
+	headers.append(("X-Graphics-Project: " if path == "/graphics/manual" else "X-Modeling-Project: ") + project.sha256_text())
 	_http.timeout = clampf(seconds,1.0,125.0)
 	var error := _http.request(AgentServer.local_url(path,local_port), headers,
 		HTTPClient.METHOD_POST, JSON.stringify(args))
 	var answer: Dictionary = {}
 	if error == OK:
 		var response: Array = await _http.request_completed
-		var parsed = JSON.parse_string(response[3].get_string_from_utf8())
-		if response[0] == HTTPRequest.RESULT_SUCCESS and parsed is Dictionary:
-			answer = parsed
+		if response[0] == HTTPRequest.RESULT_SUCCESS:
+			var parser := JSON.new()
+			if parser.parse(response[3].get_string_from_utf8()) == OK and parser.data is Dictionary:
+				answer = parser.data
 	if answer.is_empty():
 		answer = {"ok": false, "kind": "unavailable", "message":
 			"Сервер недоступен или ответ слишком велик. Проверьте сервер в панели ИИ Агента; повторите явно. Черновик не заменён пустой моделью."}

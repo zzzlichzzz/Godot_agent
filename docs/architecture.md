@@ -7,6 +7,7 @@
 | Откуда | Маршрут |
 |---|---|
 | Док Godot | [`plugin.cfg`](../plugin.cfg) → [`editor/native/agent_entry.gd`](../editor/native/agent_entry.gd) → панель и `agent_server_link.gd` → локальный HTTP-сервер. Точка входа EXE — [`exe_entry.py`](../python/channels/http/exe_entry.py). Панель получает контекст от редактора. |
+| Мастерская: модели / графика | `agent_entry.gd` → [`workbench.gd`](../editor/native/workbench.gd) → независимые native UI → фиксированные `/modeling/manual` / `/graphics/manual` → `modeling.workspace` / `graphics.editor`. Раздельные project-bound scope и recovery; один владелец операций на функцию. PNG, Sprite2D, материалы и модельные UV — обычные ресурсы Godot. См. [план](graphics-editor-plan.md) и [ADR-0117](adr/0117-graphics-workspace.md). |
 | Чат панели | [`channels/http/`](../python/channels/http/) связывает запрос, чат и решение пользователя. [`runtime/http_services.py`](../python/runtime/http_services.py) подключает адаптеры чата; [`modules/assistant/write/`](../python/modules/assistant/write/) ведёт ход и готовит изменения. Доставка в браузер/API и разбор ответов находятся в `substrate/`. |
 | CLI и MCP | [`channels/cli/main.py`](../python/channels/cli/main.py) и [`channels/mcp/stdio.py`](../python/channels/mcp/stdio.py) → [`runtime/bootstrap.py`](../python/runtime/bootstrap.py), профиль `cli` → диспетчер → тот же владелец инструмента. MCP работает по stdio. Доступ к открытому редактору этим не подразумевается. |
 | Обновление установленного аддона | Внутренний [`deployment.updates`](../python/modules/deployment/updates/) владеет планом, согласием, журналом и откатом. [`runtime/update_commands.py`](../python/runtime/update_commands.py) связывает файловый/сетевой адаптер и чистый формат релиза. GDScript показывает состояние и запускает уже установленный helper; это не инструмент модели/MCP. См. [ADR-0104](adr/0104-addon-release-updates.md). |
@@ -39,5 +40,12 @@
 2. `assistant_plan` или `assistant_turn` подготавливает неизменяемый предпросмотр. Для структурных изменений Godot работает с целью и её зависимостями во **временной копии**; проект на диске в этот момент не меняется. Скриптовые цели/зависимости и autoload не исполняются ради предпросмотра.
 3. `assistant_confirm` сверяет план и digest. Только штатный исполнитель записывает решение в журнал **до файловых эффектов** и применяет согласованные байты. При отказе записи нет. `assistant_rollback` сверяет текущее состояние; откат не затирает последующую чужую правку. [Протокол записи](adr/0005-tranzakcionnyj-protokol.md).
 4. В рабочем профиле файлы проекта читаются и публикуются через `GodotFiles` / `GodotWriter`, использующие `FileAccess` / `DirAccess`. Python управляет политикой, планом, внешним журналом и резервными копиями. Прямой Python-доступ в тестовом профиле не является запасным путём для рабочего. [Решение о файловом IO](adr/0100-project-file-io.md).
+
+В мастерской ограниченные source/PNG/scene/material bundles публикует общий
+`publication.files` через ту же WAL-воронку. Видимая галочка «Файлы без подтверждений»
+включена по умолчанию по запросу владельца и даёт native-решение только для текущего
+плана графики/модели; отключение возвращает обязательный диалог. Scope, hashes,
+revision, проверка чужих правок и rollback не отключаются. Это не разрешение
+на произвольный `assistant_confirm` или передачу данных AI/MCP. [ADR-0118](adr/0118-artwork-file-consent.md).
 
 Ограничения путей, процессов, сети, секретов и внешнего профиля проверяются отдельно от бизнес-логики: [инварианты и их тесты](security/invariants.md). Перед сдачей исправления используйте [проверки проекта](README.md).

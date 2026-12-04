@@ -31,6 +31,7 @@ func _poll() -> void:
 	if not is_inside_tree() or not answer.get("ok",false): return
 	if int(answer["result"]["summary"]["revision"]) != workspace.client.revision:
 		await workspace.refresh()
+		await workspace.publication.save_changes_if_allowed()
 
 func open() -> void:
 	if workspace.client.identity.is_empty():

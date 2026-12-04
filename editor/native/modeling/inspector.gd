@@ -1,6 +1,8 @@
 @tool
 extends VBoxContainer
 signal operations_requested(operations: Array)
+signal texture_open_requested(path: String)
+signal texture_assign_requested
 const Ui = preload("ui.gd")
 const T = preload("../agent_theme.gd")
 var _row: Dictionary = {}
@@ -122,6 +124,13 @@ func _material(parent: Control) -> void:
 		operations_requested.emit([{"op":"material_add","material":{"id":id,"name":"Материал",
 			"color":[color.color.r,color.color.g,color.color.b,color.color.a],"metallic":metallic.value,
 			"roughness":roughness.value}}, {"op":"set","id":_row["id"],"changes":{"material":id}}]))
+	Ui.label(parent,"Пиксельная текстура · UV граней",true)
+	Ui.button(parent,"Назначить PNG…",func(): texture_assign_requested.emit())
+	var binding = current.get("texture")
+	if binding is Dictionary:
+		Ui.label(parent,str(binding.path),true)
+		Ui.button(parent,"Открыть в графике",func(): texture_open_requested.emit(str(binding.get("source") if binding.get("source") != null else binding.path)))
+		Ui.button(parent,"Убрать у общего материала",func(): operations_requested.emit([{"op":"material_texture","id":_row.material,"texture":null}]))
 
 func _change(changes: Dictionary) -> void:
 	operations_requested.emit([{"op":"set","id":_row["id"],"changes":changes}])

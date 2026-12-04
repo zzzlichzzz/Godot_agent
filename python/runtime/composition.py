@@ -25,6 +25,21 @@ def install_feature_ports(loaded, fs, ports, registry):
         if any(owner not in disabled for owner, _ in factories[name]):
             ports[name] = value
     _install_modeling_ports(loaded, fs, ports, registry)
+    _install_graphics_ports(loaded, fs, ports, registry)
+
+
+def _install_graphics_ports(loaded, fs, ports, registry):
+    names = {'graphics_manual', 'graphics_store'}
+    owners = [item.spec.id for item in loaded if names.intersection(item.spec.requires_ports)
+              and item.spec.id not in registry.disabled()]
+    if not owners:
+        return
+    try:
+        from python.runtime.graphics_bindings import install
+        install(fs, ports)
+    except Exception as exc:
+        registry.mark_failures([{'module': owner,
+            'reason': 'graphics platform unavailable: '+type(exc).__name__} for owner in owners])
 
 
 def _install_modeling_ports(loaded, fs, ports, registry):

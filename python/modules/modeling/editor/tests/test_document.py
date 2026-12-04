@@ -40,7 +40,7 @@ def test_array_order_normalizes_by_parent_order_id_not_dictionary_insertion():
 
 
 @pytest.mark.parametrize('mutate', [
-    lambda d: d.update(schema_version=2),
+    lambda d: d.update(schema_version=3),
     lambda d: d.update(schema_version=True),
     lambda d: d.update(units='centimeters'),
     lambda d: d.update(script='res://evil.gd'),

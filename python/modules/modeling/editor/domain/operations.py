@@ -1,6 +1,6 @@
 """One atomic operation dispatcher for manual and AI document edits."""
 from copy import deepcopy
-from .document import MAX_MATERIALS, MAX_OPS, fail, ident, keys, material, text, validate
+from .document import MAX_MATERIALS, MAX_OPS, fail, ident, keys, material, text, texture, validate
 from .mutation import Mutation
 import python.modules.modeling.editor.domain.placement as placement
 import python.modules.modeling.editor.domain.replication as replication
@@ -12,7 +12,7 @@ def material_add(ctx, op):
     keys(op, {'op','material'}, {'op','material'})
     if len(ctx.doc['materials']) >= MAX_MATERIALS:
         fail('Material budget exceeded before allocation (256).')
-    row = material(op['material'])
+    row = material(op['material'], ctx.doc['schema_version'])
     if any(m['id']==row['id'] for m in ctx.doc['materials']):
         fail('Material ID already exists.', 'conflict')
     ctx.doc['materials'].append(row)
@@ -39,6 +39,17 @@ def material_delete(ctx, op):
     ctx.doc['materials'] = [m for m in ctx.doc['materials'] if m['id']!=id]
 
 
+def material_texture(ctx, op):
+    keys(op, {'op', 'id', 'texture'}, {'op', 'id', 'texture'})
+    row = next((m for m in ctx.doc['materials'] if m['id'] == ident(op['id'])), None)
+    if row is None: fail('Material ID not found.', 'not_found')
+    ctx.editable([e['id'] for e in ctx.doc['elements'] if e['material'] == row['id']])
+    value = texture(op['texture'])
+    ctx.doc['schema_version'] = 2
+    for item in ctx.doc['materials']: item.setdefault('texture', None)
+    row['texture'] = value
+
+
 def rename(ctx, op):
     keys(op, {'op','name'}, {'op','name'})
     ctx.doc['name'] = text(op['name'])
@@ -46,7 +57,7 @@ def rename(ctx, op):
 
 HANDLERS = dict(structure.HANDLERS, **placement.HANDLERS, **replication.HANDLERS,
                 material_add=material_add, material_set=material_set, material_delete=material_delete,
-                rename=rename)
+                rename=rename, material_texture=material_texture)
 
 
 def apply_batch(document, operations, request_id):

@@ -39,3 +39,41 @@ def test_export_deterministic_scene_load_pivot_materials_and_local_meshes(tmp_pa
     (tmp_path/'godot-export.log').write_text(result.stdout+'\n'+result.stderr,'utf-8')
     assert result.returncode == 0 and 'MODELING_EXPORT_OK' in result.stdout, result.stdout+result.stderr
     assert (project/'model.tscn').read_bytes() == scene
+
+
+@pytest.mark.parametrize('kind,geometry,uv_count', [
+    ('box', dict(size=[1, 1, 1]), 24),
+    ('cylinder', dict(radius=.5, height=1, segments=8), 50)])
+def test_textured_model_keeps_native_external_png_and_uvs(tmp_path, kind, geometry, uv_count):
+    godot = os.environ.get('GODOT_AGENT_GODOT_BIN', '')
+    if not godot or not Path(godot).is_file(): pytest.skip('requires actual Godot; not acceptance')
+    from python.formats.png import encode
+    core = ModelingCore()
+    doc, _ = core.apply(core.new('textured', 'Textured'), [dict(op='add', id='body', type=kind, geometry=geometry),
+        dict(op='material_texture', id='default', texture=dict(path='res://pixel.png', source=None, filter='nearest', repeat=True))], 'texture')
+    scene = ModelingScene().serialize(core.export_spec(doc))
+    assert b'[ext_resource type="Texture2D" path="res://pixel.png"' in scene, scene.decode('utf-8')
+    assert b'PlaceholderTexture2D' not in scene and b'script =' not in scene
+    project = tmp_path/'clean'; project.mkdir()
+    (project/'project.godot').write_text('config_version=5\n', 'utf-8')
+    (project/'pixel.png').write_bytes(encode(2, 2, bytes([255, 0, 0, 255])*4))
+    (project/'model.tscn').write_bytes(scene)
+    (project/'verify.gd').write_text('''extends SceneTree
+func _initialize():
+    var scene = load("res://model.tscn").instantiate()
+    var meshes = scene.find_children("*","MeshInstance3D",true,false)
+    assert(meshes.size()==1)
+    var mesh = meshes[0].mesh
+    assert(mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV].size()==EXPECTED_UVS)
+    var material = mesh.surface_get_material(0)
+    assert(material.albedo_texture is Texture2D)
+    assert(material.albedo_texture.resource_path=="res://pixel.png")
+    assert(material.albedo_texture.get_image().get_pixel(0,0).r>.99)
+    scene.free()
+    print("TEXTURED_MODEL_OK")
+    quit()
+'''.replace('EXPECTED_UVS', str(uv_count)), 'utf-8')
+    imported = subprocess.run([godot, '--headless', '--editor', '--path', str(project), '--import'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
+    assert imported.returncode == 0, imported.stdout+imported.stderr
+    probe = subprocess.run([godot, '--headless', '--path', str(project), '--script', 'verify.gd'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=40)
+    assert probe.returncode == 0 and 'TEXTURED_MODEL_OK' in probe.stdout and 'SCRIPT ERROR' not in probe.stderr, probe.stdout+probe.stderr

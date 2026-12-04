@@ -2,13 +2,54 @@
 extends Node
 ## Full immutable file preview. This UI never writes game files or runs a model reply.
 var workspace: Control
+signal files_changed(paths: Array)
+var source_suffix := ".gamodel.json"
+var default_path := "res://models/model/model.gamodel.json"
+var resource_note := "Открытие не импортирует правки .tscn обратно в исходник."
+var automatic_enabled := true
+var automatic_toggle: CheckButton
+var permission_generation := 0
 const MAX_FILE := 4 * 1024 * 1024
 const Ui = preload("ui.gd")
 const T = preload("../agent_theme.gd")
 
+func add_toggle(parent: Control) -> void:
+	automatic_toggle = CheckButton.new()
+	automatic_toggle.text = "Файлы без подтверждений"
+	automatic_toggle.tooltip_text = "Разрешаю сохранять текущие графику/модель и их ресурсы Godot без повторного диалога. Включено по умолчанию. Только этот проект и редакторы: не код, настройки или произвольные AI-команды. Журнал, конфликты и файловый откат сохраняются. Передача данных AI/MCP — отдельное разрешение."
+	automatic_toggle.set_pressed_no_signal(automatic_enabled)
+	parent.add_child(automatic_toggle)
+	automatic_toggle.toggled.connect(set_automatic)
+
+func set_automatic(enabled: bool) -> void:
+	automatic_enabled = enabled
+	permission_generation += 1
+	if is_instance_valid(automatic_toggle): automatic_toggle.set_pressed_no_signal(enabled)
+
+func _permission() -> Dictionary:
+	return {"identity":workspace.client.identity.duplicate(true),"revision":workspace.client.revision,
+		"port":workspace.client.local_port,"generation":permission_generation,"enabled":automatic_enabled}
+
+func _unchanged(snapshot: Dictionary) -> bool:
+	if snapshot.is_empty() or snapshot == _permission(): return true
+	workspace.status.text = "Публикация отменена: документ, подключение или разрешение изменились."
+	return false
+
+func save_changes_if_allowed() -> void:
+	if not automatic_enabled or workspace._working or not workspace._state.get("dirty",false): return
+	var path: String = workspace._state.get("source_path","")
+	if path.is_empty():
+		workspace.status.text += " · Для первой записи выберите путь через Сохранить; повторного разрешения не потребуется."
+		return
+	await prepare(path)
+
 func choose_save(after_save: Callable = Callable()) -> void:
 	if workspace._working or workspace.client.identity.is_empty(): return
-	_path_dialog("Сохранить исходник и экспортировать сцену",workspace._state.get("source_path",""),
+	var previous: String = workspace._state.get("source_path","")
+	if automatic_enabled and not previous.is_empty():
+		await prepare(previous,after_save)
+		return
+	_path_dialog("Сохранить исходник и ресурсы Godot",workspace._state.get("source_path",""),
 		func(path): await prepare(path,after_save))
 
 func choose_open() -> void:
@@ -28,11 +69,11 @@ func _path_dialog(title: String, previous: String, callback: Callable) -> void:
 	dialog.ok_button_text = "Продолжить"
 	var box := VBoxContainer.new()
 	var note := Label.new()
-	note.text = "Путь внутри текущей игры, res://…/имя.gamodel.json.\nОткрытие не импортирует правки .tscn обратно в исходник.\nТекущий черновик останется доступным в восстановлении."
+	note.text = "Путь внутри текущей игры, res://…/имя%s.\n%s\nТекущий черновик останется доступным в восстановлении." % [source_suffix,resource_note]
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(note)
 	var input := LineEdit.new()
-	input.text = previous if not previous.is_empty() else "res://models/model/model.gamodel.json"
+	input.text = previous if not previous.is_empty() else default_path
 	T.style_input(input)
 	box.add_child(input)
 	Ui.style_dialog(dialog,box)
@@ -44,13 +85,15 @@ func _path_dialog(title: String, previous: String, callback: Callable) -> void:
 
 func prepare(path: String, after_save: Callable = Callable()) -> void:
 	if workspace._working or workspace.client.identity.is_empty(): return
+	var permission := _permission()
 	workspace._working = true
-	workspace.status.text = "Подготовка одной транзакции source + scene. Игра пока не изменяется…"
+	workspace.status.text = "Подготовка одной файловой транзакции. Игра пока не изменяется…"
 	var answer: Dictionary = await workspace.client.command("publish_prepare",{"path":path})
 	workspace._working = false
-	if workspace._answer(answer): await show_preview(answer["result"],after_save)
+	if not _unchanged(permission): return
+	if workspace._answer(answer): await show_preview(answer["result"],after_save,permission)
 
-func _read_bytes(plan: Dictionary, file: Dictionary, side: String) -> Dictionary:
+func _read_bytes(plan: Dictionary, file: Dictionary, side: String, context: Dictionary = {}) -> Dictionary:
 	var raw := PackedByteArray()
 	var total := int(file[side + "_bytes"])
 	if total < 0 or total > MAX_FILE:
@@ -58,9 +101,11 @@ func _read_bytes(plan: Dictionary, file: Dictionary, side: String) -> Dictionary
 		return {"ok":false}
 	var offset := 0
 	while true:
+		if not _unchanged(context): return {"ok":false}
 		var answer: Dictionary = await workspace.client.command("publish_preview",{
 			"plan_id":plan["plan_id"],"digest":plan["digest"],"path":file["path"],
 			"side":side,"offset":offset,"limit":32768})
+		if not _unchanged(context): return {"ok":false}
 		if not workspace._answer(answer): return {"ok":false}
 		var page: Dictionary = answer["result"]
 		var part := Marshalls.base64_to_raw(page["bytes_b64"])
@@ -87,26 +132,33 @@ func _read_bytes(plan: Dictionary, file: Dictionary, side: String) -> Dictionary
 	return {"ok":true,"bytes":raw}
 
 func _text(raw: PackedByteArray) -> String:
-	var text := raw.get_string_from_utf8()
-	if text.to_utf8_buffer() == raw: return text
-	return "Бинарный preimage; полные байты в HEX:\n" + raw.hex_encode()
+	return preload("publication_bytes.gd").text(raw)
 
-func show_preview(plan: Dictionary, after_save: Callable = Callable()) -> void:
+func show_preview(plan: Dictionary, after_save: Callable = Callable(), permission: Dictionary = {}) -> void:
 	if workspace._working: return
+	if not _unchanged(permission): return
+	var context := _permission()
 	workspace._working = true
 	workspace.status.text = "Загрузка полного before/after; разрешение записи ещё не дано…"
 	var contents: Array = []
 	for file in plan["files"]:
-		var before := await _read_bytes(plan,file,"before")
-		var after := await _read_bytes(plan,file,"after")
+		var before := await _read_bytes(plan,file,"before",context)
+		var after := await _read_bytes(plan,file,"after",context)
 		if not before.get("ok",false) or not after.get("ok",false):
 			workspace._working = false
 			return
-		contents.append({"before":_text(before["bytes"]),"after":_text(after["bytes"]),"file":file})
+		contents.append({"before":_text(before["bytes"]),"after":_text(after["bytes"]),"file":file,
+			"before_raw":before["bytes"],"after_raw":after["bytes"]})
 	workspace._working = false
+	if permission.get("enabled",false):
+		if permission != _permission():
+			workspace.status.text = "Автозапись отменена: документ, порт или разрешение изменились. Подготовленный план не применён."
+			return
+		await _decide(plan,true,after_save)
+		return
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "Полный preview файловой транзакции"
-	dialog.ok_button_text = "Подтвердить запись обоих файлов"
+	dialog.ok_button_text = "Подтвердить запись всех %d файлов" % plan["files"].size()
 	dialog.cancel_button_text = "Отказаться — не писать игру"
 	var available: Vector2i = workspace.get_window().size
 	var popup_size := Vector2i(clampi(available.x-80,320,1120),clampi(available.y-80,300,760))
@@ -115,7 +167,7 @@ func show_preview(plan: Dictionary, after_save: Callable = Callable()) -> void:
 	note.custom_minimum_size = Vector2(0,128)
 	note.selection_enabled = true
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.text = "Plan: %s\nDigest: %s\nКаталоги: %s\nВсе before/after загружены целиком. Ручные правки .tscn будут заменены; обратно в исходник они не переносятся. Undo геометрии не откатывает эти файлы." % [
+	note.text = "Plan: %s\nDigest: %s\nКаталоги: %s\nВсе before/after загружены целиком. Ручные правки выходных ресурсов будут заменены; обратно в исходник они не переносятся. Undo документа не откатывает эти файлы." % [
 		plan["plan_id"],plan["digest"],str(plan["directories"])]
 	box.add_child(note)
 	var tabs := TabContainer.new()
@@ -136,6 +188,19 @@ func show_preview(plan: Dictionary, after_save: Callable = Callable()) -> void:
 			label.text = "%s · %d bytes · SHA256 %s" % [side,int(entry["file"][side+"_bytes"]),entry["file"][side+"_sha256"]]
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			column.add_child(label)
+			if entry["file"]["path"].ends_with(".png"):
+				var raw: PackedByteArray = entry[side+"_raw"]
+				# Do not decode untrusted preimages until PNG dimensions are bounded.
+				var texture := preload("publication_bytes.gd").png_texture(raw)
+				if texture != null:
+					var picture := TextureRect.new()
+					picture.name = "PublishedImage"+side.capitalize()
+					picture.custom_minimum_size = Vector2(0,128)
+					picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					picture.texture_filter = Control.TEXTURE_FILTER_NEAREST
+					picture.texture = texture
+					column.add_child(picture)
 			var editor := TextEdit.new()
 			editor.editable = false
 			T.style_input(editor)
@@ -158,6 +223,7 @@ func _decide(plan: Dictionary, approved: bool, after_save: Callable = Callable()
 	if not workspace._answer(answer): return
 	await workspace.refresh()
 	var receipt: Dictionary = answer["result"]["receipt"]
+	if approved and receipt["state"] == "COMMITTED": files_changed.emit(plan["files"].map(func(f): return f["path"]))
 	workspace.status.text = "Файловая транзакция: %s · %s. Квитанции и отдельный rollback доступны в «Записи / откат»." % [
 		receipt["state"],receipt.get("entry_id",plan["plan_id"])]
 	if approved and receipt["state"] == "COMMITTED" and after_save.is_valid(): await after_save.call()
@@ -208,6 +274,7 @@ func _confirm_rollback(plan: Dictionary) -> void:
 		workspace._working = false
 		if workspace._answer(answer):
 			await workspace.refresh()
+			files_changed.emit(plan["files"].map(func(f): return f["path"]))
 			workspace.status.text = "Файловый rollback завершён. Рабочая геометрия сохранена."
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)

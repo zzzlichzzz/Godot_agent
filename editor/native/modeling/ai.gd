@@ -107,6 +107,7 @@ func _decide_context(approved: bool,text: String, shown_ticket: String = "", sta
 	if result.get("state") == "modeling_applied":
 		await workspace.refresh()
 		workspace.status.text += " · AI-результат применён автоматически. Один Undo отменит его целиком; файлы не изменены."
+		await workspace.publication.save_changes_if_allowed()
 	else:
 		workspace.status.text = str(result.get("answer",result.get("response","ИИ остановлен без применения результата.")))
 

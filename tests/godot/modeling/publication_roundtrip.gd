@@ -30,6 +30,8 @@ func check_publication():
 	window.add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await process_frame
+	assert(screen.publication.automatic_enabled,"Artwork permission must default on")
+	screen.publication.automatic_toggle.button_pressed = false
 	screen.port_selector.value = int(fixture.port)
 	await screen._new()
 	assert(not screen.client.identity.is_empty(),screen.status.text)

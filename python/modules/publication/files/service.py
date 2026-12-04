@@ -81,16 +81,14 @@ class FilePublication:
 
     @staticmethod
     def prepare(ctx, outputs, owner, request_id, validate_previous=None):
-        if not isinstance(outputs, dict) or not 1<=len(outputs)<=2:
-            fail('Публикация требует один или два полных UTF-8 файла.')
+        if not isinstance(outputs, dict) or not 1<=len(outputs)<=8:
+            fail('Публикация требует от одного до восьми полных файлов.')
         normalized = {target:path(ctx,target) for target in outputs}
         for raw in outputs.values():
             if not isinstance(raw, bytes) or len(raw)>READ_TEXT_MAX_BYTES:
                 fail('Выходной файл превышает существующий файловый лимит.')
-            try:
-                raw.decode('utf-8')
-            except UnicodeError:
-                fail('Выход публикации должен быть UTF-8.')
+        if sum(map(len,outputs.values()))>16*1024*1024:
+            fail('Общий размер публикации превышает 16 MiB.')
         plan_id = 'plan_'+sha256(canonical_json([owner['identity'],request_id]).encode()).hexdigest()[:32]
         fingerprint = sha256(canonical_json([owner,{p:sha256(b).hexdigest() for p,b in outputs.items()}]).encode()).hexdigest()
         journal, writer = ctx.port('journal'), ctx.port('writer')
@@ -119,7 +117,12 @@ class FilePublication:
                     validate_previous(target,before)
                 after = outputs[target]
                 expected[target] = sha256(before).hexdigest() if exists else ''
-                payload = dict(bytes_b64=b64encode(after).decode('ascii')) if exists else dict(text=after.decode('utf-8'),newline='lf')
+                try:
+                    text = after.decode('utf-8')
+                except UnicodeError:
+                    text = None
+                payload = (dict(text=text,newline='lf') if not exists and text is not None
+                           else dict(bytes_b64=b64encode(after).decode('ascii')))
                 steps.append(Step('replace_raw' if exists else 'create',target,payload,expected[target],
                                   'restore' if exists else 'delete'))
                 previews[target] = dict(action='replace' if exists else 'create',before_sha256=expected[target],
@@ -146,7 +149,7 @@ class FilePublication:
             raw = b64decode(prepared['detail']['files'][target]['before_b64'],validate=True)
         else:
             step = next(s for s in prepared['plan']['steps'] if s['target']==target)
-            raw = (b64decode(step['payload']['bytes_b64'],validate=True) if step['op']=='replace_raw'
+            raw = (b64decode(step['payload']['bytes_b64'],validate=True) if 'bytes_b64' in step['payload']
                    else step['payload']['text'].encode('utf-8'))
         end = min(len(raw),offset+limit)
         return dict(bytes_b64=b64encode(raw[offset:end]).decode('ascii'),total_bytes=len(raw),

@@ -1,6 +1,7 @@
 """Strict bounded version-1 document. Input is always data, never instructions."""
 import math
 import re
+from python.kernel.paths import normalize_rel
 
 from python.kernel.errors import AppError
 import python.modules.modeling.editor.domain.affine as a
@@ -61,14 +62,31 @@ def boolean(value):
     return value
 
 
-def material(row):
+def texture(value):
+    if value is None: return None
+    fields = {'path', 'source', 'filter', 'repeat'}
+    keys(value, fields, fields)
+    for key, suffix in [('path', '.png'), ('source', '.gagraphics.json')]:
+        path = value[key]
+        if key == 'source' and path is None: continue
+        if (not isinstance(path, str) or len(path) > 240 or not path.startswith('res://')
+                or not path.endswith(suffix) or normalize_rel(path[6:]) != path[6:]
+                or any(ord(c) < 32 for c in path)):
+            fail('Texture must reference a normalized project PNG/source, never a script or URL.')
+    if value['filter'] not in ('nearest', 'linear'): fail('Unsupported texture filter.')
+    return dict(path=value['path'], source=value['source'], filter=value['filter'], repeat=boolean(value['repeat']))
+
+
+def material(row, version=1):
     fields = {'id', 'name', 'color', 'metallic', 'roughness'}
-    keys(row, fields, fields)
+    keys(row, fields | ({'texture'} if version == 2 else set()), fields)
     color = vec(row['color'], 4)
     if any(not 0 <= v <= 1 for v in color):
         fail('Material color must be RGBA in [0,1].')
-    return dict(id=ident(row['id']), name=text(row['name']), color=color,
-                metallic=number(row['metallic'], 0, 1), roughness=number(row['roughness'], 0, 1))
+    result = dict(id=ident(row['id']), name=text(row['name']), color=color,
+                  metallic=number(row['metallic'], 0, 1), roughness=number(row['roughness'], 0, 1))
+    if version == 2: result['texture'] = texture(row.get('texture'))
+    return result
 
 
 def geometry(kind, value):
@@ -95,7 +113,7 @@ def triangle_count(element):
 def validate(doc):
     fields = {'schema_version', 'model_id', 'revision', 'name', 'units', 'elements', 'materials'}
     keys(doc, fields, fields)
-    if type(doc['schema_version']) is not int or doc['schema_version'] != 1:
+    if type(doc['schema_version']) is not int or doc['schema_version'] not in (1, 2):
         fail('Unsupported model schema version; original source was not changed.')
     if doc['units'] != 'meters':
         fail('Model units must be meters.')
@@ -103,7 +121,7 @@ def validate(doc):
         fail('Model element budget exceeded (1000).')
     if not isinstance(doc['materials'], list) or len(doc['materials']) > MAX_MATERIALS:
         fail('Model material budget exceeded (256).')
-    materials = [material(row) for row in doc['materials']]
+    materials = [material(row, doc['schema_version']) for row in doc['materials']]
     mids = {m['id'] for m in materials}
     if len(mids) != len(materials):
         fail('Duplicate material ID.')
@@ -139,7 +157,7 @@ def validate(doc):
             if parent is not None and (parent not in by_id or by_id[parent]['type'] != 'group'):
                 fail('Parent must reference an existing group.')
             current = by_id.get(parent)
-    clean = dict(schema_version=1, model_id=ident(doc['model_id']), revision=integer(doc['revision']),
+    clean = dict(schema_version=doc['schema_version'], model_id=ident(doc['model_id']), revision=integer(doc['revision']),
                  name=text(doc['name']), units='meters',
                  elements=sorted(elements, key=lambda e:(e['parent'] or '', e['order'], e['id'])),
                  materials=sorted(materials, key=lambda m:m['id']))

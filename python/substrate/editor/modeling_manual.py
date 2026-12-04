@@ -7,8 +7,11 @@ from python.kernel.errors import AppError
 
 
 class ModelingManual:
-    def __init__(self, project_root):
-        self._scope = ContextVar('modeling_manual', default=False)
+    def __init__(self, project_root, *, feature='modeling', label='Моделирование'):
+        if feature not in ('modeling', 'graphics'):
+            raise ValueError('Unsupported native workspace authority')
+        self._scope = ContextVar(feature+'_manual', default=False)
+        self._label = label
         self.project_header = project_digest(project_root)
 
     def matches_project(self, value):
@@ -16,7 +19,7 @@ class ModelingManual:
 
     def require(self):
         if not self._scope.get():
-            raise AppError('unavailable', 'Ручное действие требует вкладки «Моделирование».',
+            raise AppError('unavailable', 'Ручное действие требует вкладки «'+self._label+'».',
                            hint='Откройте основную вкладку редактора; ИИ работает только с черновиком.')
 
     @contextmanager

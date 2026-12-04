@@ -114,9 +114,10 @@ def read(doc, view='summary', ids=None, subtree=None, fields=None, offset=0, lim
             bounds=bounds(doc))
     if view not in ('elements', 'tree', 'materials'):
         fail('Unknown read view.')
-    allowed = {'id','name','color','metallic','roughness'} if view == 'materials' else ELEMENT_KEYS
+    allowed = {'id','name','color','metallic','roughness','texture'} if view == 'materials' else ELEMENT_KEYS
     defaults = ['id','name','type','parent','order','visible','locked']
-    fields = fields if fields is not None else (sorted(allowed) if view=='materials' else defaults)
+    material_defaults = allowed - ({'texture'} if doc['schema_version']==1 else set())
+    fields = fields if fields is not None else (sorted(material_defaults) if view=='materials' else defaults)
     if not isinstance(fields, list) or any(not isinstance(f, str) or f not in allowed for f in fields):
         fail('Unsupported requested field.')
     rows = doc['materials'] if view == 'materials' else doc['elements']
@@ -132,6 +133,6 @@ def read(doc, view='summary', ids=None, subtree=None, fields=None, offset=0, lim
             fail('Materials do not have subtrees.')
         selected = descendants(doc, [subtree])
         rows = [r for r in rows if r['id'] in selected]
-    page = [{f:copy.deepcopy(r[f]) for f in fields} for r in rows[offset:offset+limit]]
+    page = [{f:copy.deepcopy(r.get(f)) for f in fields} for r in rows[offset:offset+limit]]
     return dict(revision=doc['revision'], items=page, total=len(rows),
                 next_offset=offset+limit if offset+limit < len(rows) else None)
