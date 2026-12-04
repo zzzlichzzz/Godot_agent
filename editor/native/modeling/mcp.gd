@@ -8,6 +8,8 @@ var _dialog: ConfirmationDialog
 var _poll_client: Node
 var _timer: Timer
 var _deadline := 0
+const Ui = preload("ui.gd")
+const T = preload("../agent_theme.gd")
 
 func _ready() -> void:
 	_poll_client = load(get_script().resource_path.get_base_dir().path_join("client.gd")).new()
@@ -40,18 +42,18 @@ func open() -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "Выберите подключённого локального MCP-клиента"
 	dialog.ok_button_text = "Показать точный контекст"
-	var options := OptionButton.new()
-	options.custom_minimum_size = Vector2(700,40)
+	var form := VBoxContainer.new()
+	var options := Ui.choice(form,[])
 	for row in rows:
 		options.add_item(str(row["client"]) + " · " + str(row["connection_id"]))
-	dialog.add_child(options)
+	Ui.style_dialog(dialog,form)
 	dialog.get_ok_button().disabled = rows.is_empty()
 	add_child(dialog)
 	dialog.confirmed.connect(func():
 		if options.selected >= 0: await prepare(str(rows[options.selected]["connection_id"]))
 		dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
-	dialog.popup_centered(Vector2i(760,160))
+	Ui.popup(dialog,Vector2i(700,160))
 	if rows.is_empty(): workspace.status.text = "Нет MCP-соединений этого проекта и recovery-профиля. Подключите stdio MCP с тем же внешним --state."
 
 func prepare(connection_id: String) -> void:
@@ -73,15 +75,15 @@ func prepare(connection_id: String) -> void:
 	_dialog.cancel_button_text = "Не передавать"
 	var text := TextEdit.new()
 	text.editable = false
-	text.custom_minimum_size = Vector2(700,420)
+	text.custom_minimum_size = Vector2(0,T.px(280))
+	T.style_input(text)
 	text.text = "Точный контекст и получатель:\n" + JSON.stringify(_scope,"  ") + "\n\nДальнейшего провайдера выбирает MCP-клиент, сервер не удостоверяет его endpoint. Изображения не передаются. До решения ресурс НЕ отдаёт контекст клиенту.\n\n120 секунд, до 8 команд. Попытки изолированы; готовый draft_offer автоматически применит результат к рабочей модели одним Undo, без дополнительного диалога. Сохранение/экспорт файлов не разрешены. Отказ, «Отозвать MCP» или закрытие отключают это разрешение."
-	_dialog.add_child(text)
+	Ui.style_dialog(_dialog,text)
 	add_child(_dialog)
 	var shown_dialog := _dialog
 	_dialog.confirmed.connect(func(): await decide(true,shown_scope))
 	_dialog.canceled.connect(func(): await decide(false,shown_scope); shown_dialog.queue_free())
-	var available := Vector2i(workspace.get_window().size) - Vector2i(60,100)
-	_dialog.popup_centered(Vector2i(mini(760,available.x),mini(600,available.y)))
+	Ui.popup(_dialog,Vector2i(760,600))
 
 func decide(approved: bool, shown_scope: Dictionary = {}, stamp: int = -1) -> Dictionary:
 	var target := _scope if shown_scope.is_empty() else shown_scope

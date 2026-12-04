@@ -33,7 +33,9 @@ func check_workspace():
         screen.viewport.projection(projection)
         assert(screen.viewport.camera.transform.is_finite())
     screen.inspector.display(data.element,{"default":data.material})
-    assert(screen.inspector.get_child_count()>10)
+    # Collapsible cards replace the flat list, but all box editors remain native.
+    assert(screen.inspector.find_children("*","SpinBox",true,false).size()==17)
+    assert(screen.inspector.find_children("*","ColorPickerButton",true,false).size()==1)
     screen.queue_free()
     await process_frame
     print("MODELING_NATIVE_UI_OK")

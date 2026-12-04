@@ -6,6 +6,8 @@ var workspace: Control
 var client: Node
 var dialog: ConfirmationDialog
 var viewport: SubViewportContainer
+const Ui = preload("ui.gd")
+const T = preload("../agent_theme.gd")
 
 func show_draft(state: Dictionary) -> void:
 	var id: String = state["draft_id"]
@@ -29,27 +31,27 @@ func show_draft(state: Dictionary) -> void:
 	dialog.cancel_button_text = "Отклонить draft"
 	add_child(dialog)
 	var box := VBoxContainer.new()
-	dialog.add_child(box)
 	var note := RichTextLabel.new()
-	note.custom_minimum_size = Vector2(780,100)
+	note.custom_minimum_size = Vector2(0,T.px(80))
 	note.text = "Рабочая модель не изменена. %s\n%s" % ["КОНФЛИКТ: base revision устарела." if state["stale"] else "Принятие и сохранение файлов — разные действия.",JSON.stringify(state["diagnostics"])]
 	box.add_child(note)
-	var views := HBoxContainer.new()
-	box.add_child(views)
+	var views := Ui.flow(box)
 	viewport = load(get_script().resource_path.get_base_dir().path_join("viewport.gd")).new()
-	viewport.custom_minimum_size = Vector2(780,420)
+	viewport.custom_minimum_size = Vector2(T.px(240),T.px(240))
 	box.add_child(viewport)
 	viewport.add_meshes(all_meshes,mats,{})
 	viewport.fit(state["summary"]["bounds"])
 	for name in ["Изометрия","Спереди","Сбоку","Сверху"]:
 		var button := Button.new()
 		button.text = name
+		T.style_button(button)
 		views.add_child(button)
 		button.pressed.connect(func(): viewport.projection(name))
 	dialog.get_ok_button().disabled = state["stale"] or state["status"] != "open"
 	dialog.confirmed.connect(func(): decided.emit(true))
 	dialog.canceled.connect(func(): decided.emit(false))
-	dialog.popup_centered(Vector2i(860,650))
+	Ui.style_dialog(dialog,box)
+	Ui.popup(dialog,Vector2i(860,650))
 
 func _pages(id: String,revision: int,view: String) -> Array:
 	var rows: Array = []

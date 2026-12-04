@@ -22,6 +22,7 @@ var _working := false
 var _building := false
 var _state: Dictionary = {}
 var _directory: String
+var _layout: RefCounted
 
 func _ready() -> void:
 	_directory = get_script().resource_path.get_base_dir()
@@ -39,107 +40,12 @@ func _ready() -> void:
 	mcp = load(_directory.path_join("mcp.gd")).new()
 	mcp.workspace = self
 	add_child(mcp)
-	var files := HFlowContainer.new()
-	add_child(files)
 	consent = load(_directory.path_join("context_consent.gd")).new()
 	consent.workspace = self
 	add_child(consent)
-	_button(files,"Новая модель",_new)
-	sessions = OptionButton.new()
-	sessions.custom_minimum_size.x = 160
-	files.add_child(sessions)
-	_button(files,"Восстановить",_recover)
-	_button(files,"Обновить / подключиться",_connect_server)
-	var port := SpinBox.new()
-	port_selector = port
-	port.min_value = 1; port.max_value = 65535; port.value = client.local_port
-	port.tooltip_text = "Порт локального сервера моделирования (только 127.0.0.1). По умолчанию — тот же сервер, что у чата. Чужие серверы не останавливаются."
-	files.add_child(port)
-	port.value_changed.connect(func(value):
-		if _working or client.busy: port.set_value_no_signal(client.local_port); return
-		if int(value) == client.local_port: return
-		client.local_port = int(value)
-		client.identity.clear(); _selection.clear(); _elements.clear()
-		_build_tree(); viewport.clear(); inspector.display({},{})
-		status.text = "Выбран локальный порт %d. Предыдущий черновик сохранён для восстановления на прежнем сервере; подключитесь явно." % int(value))
-	_button(files,"Закрыть модель",_close)
-	_button(files,"Открыть исходник",publication.choose_open)
-	_button(files,"Сохранить / экспорт",publication.choose_save)
-	_button(files,"Записи / откат",publication.show_records)
-	_button(files,"Создать / доработать с ИИ",ai.ask)
-	_button(files,"AI-черновики",ai.recover)
-	_button(files,"Остановить ИИ",ai.stop)
-	_button(files,"Контекст для MCP",mcp.open)
-	_button(files,"Отозвать MCP",mcp.revoke)
-	consent.add_toggle(files)
-	var tools := HFlowContainer.new()
-	add_child(tools)
-	_button(tools,"Box",func(): edit([{"op":"add","type":"box"}]))
-	_button(tools,"Cylinder",func(): edit([{"op":"add","type":"cylinder"}]))
-	_button(tools,"Группа",_group)
-	_button(tools,"Разгруппировать",func(): _for_selection("ungroup"))
-	_button(tools,"Дублировать",func(): _for_selection("duplicate"))
-	_button(tools,"Удалить",func(): _for_selection("delete"))
-	for kind in ["mirror","align","repeat"]:
-		var label: String = {"mirror":"Симметрия","align":"Выровнять","repeat":"Повторить"}[kind]
-		_button(tools,label,func(): actions.show_form(kind,_selection,_elements))
-	_button(tools,"Отменить",func(): _history("undo"))
-	_button(tools,"Повторить отменённое",func(): _history("redo"))
-	var views := HBoxContainer.new()
-	add_child(views)
-	var projection := OptionButton.new()
-	for option in ["Перспектива","Изометрия","Спереди","Сбоку","Сверху"]: projection.add_item(option)
-	views.add_child(projection)
-	projection.item_selected.connect(func(index): viewport.projection(projection.get_item_text(index)))
-	_button(views,"Показать всё",func(): viewport.fit(_state.get("summary",{}).get("bounds")))
-	_button(views,"Фокус выделения",_focus)
-	for mode in ["translate","rotate","scale"]:
-		_button(views,{"translate":"Перемещение","rotate":"Поворот","scale":"Масштаб"}[mode],func(): viewport.gizmo.mode = mode)
-	var split := HSplitContainer.new()
-	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(split)
-	tree = Tree.new()
-	tree.custom_minimum_size.x = 300
-	tree.columns = 3
-	tree.hide_root = true
-	tree.select_mode = Tree.SELECT_MULTI
-	tree.set_column_title(0,"Детали")
-	tree.set_column_title(1,"Вид.")
-	tree.set_column_title(2,"Замок")
-	tree.column_titles_visible = true
-	tree.set_column_expand(0,true)
-	tree.set_column_expand(1,false); tree.set_column_expand(2,false)
-	tree.set_column_custom_minimum_width(1,40); tree.set_column_custom_minimum_width(2,48)
-	split.add_child(tree)
-	tree.multi_selected.connect(func(_item,_column,_selected): _tree_selection())
-	tree.item_edited.connect(_tree_edit)
-	var right := HSplitContainer.new()
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	split.add_child(right)
-	viewport = load(_directory.path_join("viewport.gd")).new()
-	right.add_child(viewport)
-	viewport.selected.connect(_viewport_selection)
-	viewport.transformed.connect(_gizmo_commit)
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size.x = 270
-	right.add_child(scroll)
-	inspector = load(_directory.path_join("inspector.gd")).new()
-	inspector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(inspector)
-	inspector.operations_requested.connect(edit)
-	inspector.display({},{})
-	status = Label.new()
-	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status.text = "Создайте модель или подключитесь для восстановления. Без сервера редактирование недоступно."
-	add_child(status)
+	_layout = load(_directory.path_join("layout.gd")).new()
+	_layout.build(self)
 	tooltip_text = "Изменения подтверждаются общим ядром и сохраняются для восстановления вне игры. Undo геометрии не откатывает файлы."
-
-func _button(parent: Control, text: String, callback: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.pressed.connect(callback)
-	parent.add_child(button)
-	return button
 
 func _answer(answer: Dictionary) -> bool:
 	if answer.get("ok",false): return true
@@ -259,6 +165,7 @@ func _tree_item(id: String, root: TreeItem, built: Dictionary) -> TreeItem:
 		item.set_cell_mode(column,TreeItem.CELL_MODE_CHECK)
 		item.set_editable(column,true)
 		item.set_checked(column,row["visible"] if column == 1 else row["locked"])
+		item.set_tooltip_text(column,"Видимость детали" if column == 1 else "Блокировка редактирования")
 	if id in _selection: item.select(0)
 	return item
 

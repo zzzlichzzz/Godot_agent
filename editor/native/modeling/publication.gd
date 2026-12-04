@@ -3,6 +3,8 @@ extends Node
 ## Full immutable file preview. This UI never writes game files or runs a model reply.
 var workspace: Control
 const MAX_FILE := 4 * 1024 * 1024
+const Ui = preload("ui.gd")
+const T = preload("../agent_theme.gd")
 
 func choose_save(after_save: Callable = Callable()) -> void:
 	if workspace._working or workspace.client.identity.is_empty(): return
@@ -27,16 +29,17 @@ func _path_dialog(title: String, previous: String, callback: Callable) -> void:
 	var box := VBoxContainer.new()
 	var note := Label.new()
 	note.text = "Путь внутри текущей игры, res://…/имя.gamodel.json.\nОткрытие не импортирует правки .tscn обратно в исходник.\nТекущий черновик останется доступным в восстановлении."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(note)
 	var input := LineEdit.new()
 	input.text = previous if not previous.is_empty() else "res://models/model/model.gamodel.json"
-	input.custom_minimum_size.x = 700
+	T.style_input(input)
 	box.add_child(input)
-	dialog.add_child(box)
+	Ui.style_dialog(dialog,box)
 	dialog.confirmed.connect(func(): callback.call(input.text.strip_edges()); dialog.queue_free())
 	dialog.canceled.connect(dialog.queue_free)
 	workspace.add_child(dialog)
-	dialog.popup_centered()
+	Ui.popup(dialog,Vector2i(680,220))
 	input.grab_focus()
 
 func prepare(path: String, after_save: Callable = Callable()) -> void:
@@ -135,11 +138,12 @@ func show_preview(plan: Dictionary, after_save: Callable = Callable()) -> void:
 			column.add_child(label)
 			var editor := TextEdit.new()
 			editor.editable = false
+			T.style_input(editor)
 			editor.text = entry[side]
 			editor.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			column.add_child(editor)
 			split.add_child(column)
-	dialog.add_child(box)
+	Ui.style_dialog(dialog,box)
 	dialog.confirmed.connect(func(): await _decide(plan,true,after_save); dialog.queue_free())
 	dialog.canceled.connect(func(): await _decide(plan,false); dialog.queue_free())
 	workspace.add_child(dialog)
@@ -169,11 +173,11 @@ func show_records() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "Файловые планы и восстановление"
 	var box := VBoxContainer.new()
-	var choices := OptionButton.new()
+	var choices := Ui.choice(box,[])
 	for plan in plans: choices.add_item(plan["state"] + " · " + plan["plan_id"])
-	box.add_child(choices)
 	var preview := Button.new()
 	preview.text = "Полный preview / решение для PREPARED"
+	T.style_button(preview)
 	preview.pressed.connect(func():
 		var plan: Dictionary = plans[choices.selected]
 		if plan["state"] != "PREPARED": workspace.status.text = "Решение доступно только для PREPARED."; return
@@ -181,21 +185,23 @@ func show_records() -> void:
 	box.add_child(preview)
 	var rollback := Button.new()
 	rollback.text = "Откатить COMMITTED — отдельное подтверждение"
+	T.style_button(rollback)
 	rollback.pressed.connect(func():
 		var plan: Dictionary = plans[choices.selected]
 		if plan["state"] != "COMMITTED": workspace.status.text = "Для этого плана нет завершённой записи."; return
 		dialog.hide(); dialog.queue_free(); _confirm_rollback(plan))
 	box.add_child(rollback)
-	dialog.add_child(box)
+	Ui.style_dialog(dialog,box)
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	workspace.add_child(dialog)
-	dialog.popup_centered()
+	Ui.popup(dialog,Vector2i(680,240))
 
 func _confirm_rollback(plan: Dictionary) -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "Откат записанных файлов"
 	dialog.dialog_text = "Восстановить точные предыдущие байты плана %s?\nПри последующей чужой правке будет конфликт, без force.\nГеометрия рабочего документа не отменяется." % plan["plan_id"]
+	T.style_dialog(dialog)
 	dialog.confirmed.connect(func():
 		workspace._working = true
 		var answer: Dictionary = await workspace.client.command("publish_rollback",{"plan_id":plan["plan_id"],"digest":plan["digest"]})

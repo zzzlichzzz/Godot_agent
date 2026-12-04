@@ -8,6 +8,8 @@ var _prompt: TextEdit
 var _scope: Dictionary = {}
 var _preview_node: Node
 var _proposed: Dictionary = {}
+const Ui = preload("ui.gd")
+const T = preload("../agent_theme.gd")
 
 func _ready() -> void:
 	client = load(get_script().resource_path.get_base_dir().path_join("client.gd")).new()
@@ -35,27 +37,30 @@ func ask() -> void:
 		var bind := ConfirmationDialog.new()
 		bind.title = "Связать модель с выбранным чатом?"
 		bind.dialog_text = "Геометрия сохранится. Старая session identity и её AI-предложения станут недействительны. Файловые квитанции другого чата не переносятся."
+		T.style_dialog(bind)
 		add_child(bind)
 		bind.confirmed.connect(func():
 			var answer: Dictionary = await workspace.client.command("bind_chat",{"chat_id":chat})
 			if workspace._answer(answer): await workspace.refresh(); ask())
 		bind.canceled.connect(bind.queue_free)
-		bind.popup_centered()
+		Ui.popup(bind,Vector2i(540,200))
 		return
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "Задание для выбранного чата — пока без передачи данных"
 	dialog.ok_button_text = "Запустить ИИ" if workspace.consent.toggle.button_pressed else "Показать контекст и получателя"
 	_prompt = TextEdit.new()
-	_prompt.custom_minimum_size = Vector2(660,180)
+	_prompt.custom_minimum_size = Vector2(0,T.px(160))
+	_prompt.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	T.style_input(_prompt)
 	_prompt.placeholder_text = "Например: создай сундук 1.2 × 0.8 × 0.8 м, низ Y=0, четыре симметричные ножки, отдельные крышка и обручи."
-	dialog.add_child(_prompt)
+	Ui.style_dialog(dialog,_prompt)
 	add_child(dialog)
 	dialog.confirmed.connect(func():
 		var text := _prompt.text.strip_edges()
 		if text.is_empty(): workspace.status.text = "Введите задание."; return
 		await _prepare(text))
 	dialog.canceled.connect(dialog.queue_free)
-	dialog.popup_centered(Vector2i(720,260))
+	Ui.popup(dialog,Vector2i(620,260))
 
 func _prepare(text: String) -> void:
 	if not _sync(): return
@@ -77,13 +82,14 @@ func _prepare(text: String) -> void:
 	dialog.cancel_button_text = "Не передавать"
 	var view := TextEdit.new()
 	view.editable = false
-	view.custom_minimum_size = Vector2(700,420)
+	view.custom_minimum_size = Vector2(0,T.px(280))
+	T.style_input(view)
 	view.text = "Задание:\n" + text + "\n\nТочный текстовый контекст и получатель:\n" + JSON.stringify(answer,"  ") + "\n\nИзображения не передаются. Готовый результат автоматически изменит рабочую модель одним Undo, без дополнительного диалога. Незаконченные попытки изолированы. Сохранение/экспорт файлов — отдельно. Согласие — на один ограниченный цикл; закрытие/отказ отключает передачу."
-	dialog.add_child(view)
+	Ui.style_dialog(dialog,view)
 	add_child(dialog)
 	dialog.confirmed.connect(func(): await _decide_context(true,text,shown_ticket))
 	dialog.canceled.connect(func(): await _decide_context(false,text,shown_ticket); dialog.queue_free())
-	dialog.popup_centered(Vector2i(760,540))
+	Ui.popup(dialog,Vector2i(760,540))
 
 func _decide_context(approved: bool,text: String, shown_ticket: String = "", stamp: int = -1) -> void:
 	var ticket: String = shown_ticket if not shown_ticket.is_empty() else _scope.get("ticket_id","")
@@ -131,16 +137,17 @@ func recover() -> void:
 	if not workspace._answer(answer): return
 	var choose := ConfirmationDialog.new()
 	choose.title = "Локальные AI-черновики этой сессии"
-	var options := OptionButton.new()
+	var form := VBoxContainer.new()
+	var options := Ui.choice(form,[])
 	var rows: Array = answer["result"]["items"]
 	for row in rows: options.add_item("%s · %s · rev %d" % [row["draft_id"],row["status"],row["summary"]["revision"]])
-	choose.add_child(options)
+	Ui.style_dialog(choose,form)
 	choose.get_ok_button().disabled = rows.is_empty()
 	add_child(choose)
 	choose.confirmed.connect(func():
 		await show_proposal(rows[options.selected]))
 	choose.canceled.connect(choose.queue_free)
-	choose.popup_centered(Vector2i(650,180))
+	Ui.popup(choose,Vector2i(650,180))
 
 func stop() -> void:
 	if turn_id.is_empty(): return

@@ -2,18 +2,20 @@
 extends Node
 ## Forms collect explicit parameters, not an alternative geometry implementation.
 signal operations_requested(operations: Array)
+const Ui = preload("ui.gd")
+const T = preload("../agent_theme.gd")
 
 func show_form(kind: String, ids: Array, elements: Dictionary) -> void:
 	if ids.is_empty(): return
 	var dialog := ConfirmationDialog.new()
 	dialog.title = {"mirror":"Симметрия","align":"Выравнивание","repeat":"Повторение"}.get(kind,kind)
 	dialog.ok_button_text = "Применить одной операцией"
-	dialog.min_size = Vector2i(420,300)
 	var form := VBoxContainer.new()
-	dialog.add_child(form)
+	form.add_theme_constant_override("separation", T.px(8))
 	var frame := LineEdit.new()
 	frame.text = "world"
 	frame.placeholder_text = "world или ID группы"
+	T.style_input(frame)
 	_label(form,"Система координат: world или ID неподвижной группы")
 	form.add_child(frame)
 	var plane := VBoxContainer.new()
@@ -33,18 +35,20 @@ func show_form(kind: String, ids: Array, elements: Dictionary) -> void:
 	_label(repeating,"Число ДОПОЛНИТЕЛЬНЫХ копий и шаг X/Y/Z (м)")
 	var count := _number(repeating,1,1,999,1)
 	var vector: Array[SpinBox] = []
-	for value in [1,0,0]: vector.append(_number(repeating,value,-1000000,1000000,.001))
+	for index in 3:
+		_label(repeating,["X","Y","Z"][index])
+		vector.append(_number(repeating,1 if index == 0 else 0,-1000000,1000000,.001))
 	var aligning := VBoxContainer.new()
 	form.add_child(aligning)
 	aligning.visible = kind == "align"
-	var target := OptionButton.new()
+	var target := Ui.choice(aligning,[])
 	var targets: Array = []
 	for id in elements:
 		if id not in ids:
 			target.add_item(elements[id]["name"] + " · " + id)
 			targets.append(id)
 	_label(aligning,"Цель, сторона выбранного / сторона цели, ориентация")
-	aligning.add_child(target)
+	aligning.move_child(target,aligning.get_child_count()-1)
 	var source_side := _choice(aligning,["min","center","max"])
 	var target_side := _choice(aligning,["min","center","max"])
 	var orientation := _choice(aligning,["preserve","match"])
@@ -65,26 +69,15 @@ func show_form(kind: String, ids: Array, elements: Dictionary) -> void:
 		operations_requested.emit([operation]))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
+	Ui.style_dialog(dialog,form)
 	add_child(dialog)
-	dialog.popup_centered()
+	Ui.popup(dialog,Vector2i(420,460))
 
 func _number(parent: Control, value: float, minimum: float, maximum: float, step: float) -> SpinBox:
-	var input := SpinBox.new()
-	input.min_value = minimum
-	input.max_value = maximum
-	input.step = step
-	input.value = value
-	parent.add_child(input)
-	return input
+	return Ui.number(parent,value,minimum,maximum,step)
 
 func _choice(parent: Control, options: Array) -> OptionButton:
-	var choice := OptionButton.new()
-	for option in options: choice.add_item(option)
-	parent.add_child(choice)
-	return choice
+	return Ui.choice(parent,options)
 
 func _label(parent: Control, value: String) -> void:
-	var label := Label.new()
-	label.text = value
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(label)
+	Ui.label(parent,value,true)
