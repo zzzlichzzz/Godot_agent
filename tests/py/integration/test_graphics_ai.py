@@ -83,6 +83,20 @@ def test_scope_replay_and_atomic_stage_guards(tmp_path):
     assert not agent.call('graphics_ai', dict(command='draft_read', identity=identity, draft_id='draft_test', request_id='outside'))['ok']
 
 
+def test_canvas_context_does_not_approve_uninspected_tiles(tmp_path):
+    with drawing(tmp_path) as (agent, ports, identity):
+        call(agent, identity, 'draft_create', 'create', plan=PLAN)
+        call(agent, identity, 'draft_batch', 'shape', expected_revision=0,
+             operations=[dict(op='rectangle', rect=[1, 1, 2, 2], color=[0, 0, 0, 255], filled=True)])
+        overview = call(agent, identity, 'draft_preview', 'overview',
+                        query=dict(x=0, y=0, width=2, height=2, view='canvas', scale=4))
+        assert overview['image_scale'] == 4 and overview['image_rect'] == dict(x=0, y=0, width=4, height=4)
+        assert call(agent, identity, 'draft_advance', 'unseen', expected_revision=1, ok=False)['kind'] == 'denied'
+        for x, y in [(2, 0), (0, 2), (2, 2)]:
+            call(agent, identity, 'draft_preview', f'tile-{x}-{y}', query=dict(x=x, y=y, width=2, height=2, view='canvas'))
+        assert call(agent, identity, 'draft_advance', 'seen', expected_revision=1)['phase'] == 'flats'
+
+
 def test_apply_retry_after_working_checkpoint_committed_before_draft_receipt(tmp_path, monkeypatch):
     from tests.py.integration.test_graphics_turn import actions
     with drawing(tmp_path) as (agent, ports, identity):

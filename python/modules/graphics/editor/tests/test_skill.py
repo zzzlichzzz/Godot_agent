@@ -20,6 +20,13 @@ def test_shared_skill_keeps_three_stage_guides_and_character_transparency():
     assert not {'identity', 'draft_id', 'approval', 'approved'} & discovered.keys()
 
 
+def test_reference_guidance_respects_fixed_resolution_and_crisp_pixel_review():
+    review = call(dict(command='load', section='review'))['content']
+    for criterion in ('Respect the requested canvas', '32x32', 'never silently increase',
+                      'eye spacing', 'view:', 'scale:', 'nearest-neighbor'):
+        assert criterion in review
+
+
 @pytest.mark.parametrize('args', [dict(command='approve'), dict(command='load', section='unknown'),
                                  dict(command='discover', approved=True)])
 def test_guidance_cannot_be_used_to_approve_or_expand_drawing_scope(args):

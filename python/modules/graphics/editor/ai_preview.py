@@ -7,7 +7,11 @@ from .domain.workflow import inspect_stage, mask, fail
 
 
 def preview(workflow, query):
-    if not isinstance(query, dict) or set(query) != {'x', 'y', 'width', 'height'}: fail('Preview requires x,y,width,height.')
+    required = {'x', 'y', 'width', 'height'}
+    if not isinstance(query, dict) or not required <= set(query) or set(query)-required-{'view', 'scale'}:
+        fail('Preview requires x,y,width,height; optional view and integer scale.')
+    if query.get('view', 'tile') not in ('tile', 'canvas'): fail('Preview view is tile or canvas.')
+    scale = query.get('scale', 1); integer(scale, 1, 8, 'scale')
     doc = workflow['document']; x, y, w, h = (query[k] for k in ('x', 'y', 'width', 'height'))
     integer(x, 0, doc['width']-1, 'x'); integer(y, 0, doc['height']-1, 'y')
     integer(w, 1, min(32, doc['width']-x), 'width'); integer(h, 1, min(32, doc['height']-y), 'height')
@@ -20,5 +24,20 @@ def preview(workflow, query):
             if color not in palette: palette.append(color)
             row.append(palette.index(color)); bits += '1' if at in silhouette else '0'
         rows.append(row); masks.append(bits)
-    return dict(inspect_stage(workflow), tile=query, palette=palette, indices=rows, mask=masks,
-        mimeType='image/png', png_b64=b64encode(encode(w,h,bytes(rgba))).decode('ascii')), positions
+    reply = dict(inspect_stage(workflow), tile={key: query[key] for key in ('x','y','width','height')},
+        palette=palette, indices=rows, mask=masks, mimeType='image/png')
+    image_x, image_y, image_w, image_h, image_raw = x, y, w, h, bytes(rgba)
+    if query.get('view') == 'canvas':
+        image_x, image_y, image_w, image_h, image_raw = 0, 0, doc['width'], doc['height'], raw
+    if image_w*scale > 256 or image_h*scale > 256: fail('Scaled preview edge exceeds 256 pixels.')
+    if query.get('view') == 'canvas' or scale != 1:
+        reply['image_rect'] = dict(x=image_x, y=image_y, width=image_w, height=image_h)
+    if scale != 1:
+        reply['image_scale'] = scale
+        enlarged = bytearray()
+        for yy in range(image_h):
+            row = b''.join(image_raw[(yy*image_w+xx)*4:(yy*image_w+xx)*4+4]*scale for xx in range(image_w))
+            enlarged.extend(row*scale)
+        image_raw = bytes(enlarged)
+    reply['png_b64'] = b64encode(encode(image_w*scale,image_h*scale,image_raw)).decode('ascii')
+    return reply, positions
