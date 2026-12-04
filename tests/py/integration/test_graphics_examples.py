@@ -1,6 +1,7 @@
-"""The delivered 32x32 examples retain editable sources and exact transparent exports."""
+"""Local 32x32 examples retain editable sources and exact transparent exports."""
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,16 @@ from python.formats.png import decode
 from python.modules.graphics.editor.domain.raster import composite
 
 ROOT = Path(__file__).resolve().parents[3]
-EXAMPLES = ROOT/'examples/graphics/sonic32'
+EXAMPLES = Path(os.environ.get('GODOT_AGENT_SONIC_EXAMPLE_DIR') or ROOT/'examples/graphics/sonic32')
+pytestmark = pytest.mark.needs_live
+
+
+@pytest.fixture(scope='module', autouse=True)
+def require_local_sonic_assets():
+    if not EXAMPLES.is_dir():
+        pytest.fail('Local sprite assets are not distributed with source. Set '
+            'GODOT_AGENT_SONIC_EXAMPLE_DIR to the sonic32 directory; missing assets '
+            'are not acceptance.', pytrace=False)
 
 
 @pytest.mark.parametrize('name,opaque', [('reference', 450), ('side', 400)])

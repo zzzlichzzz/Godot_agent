@@ -18,5 +18,5 @@ python/dist/*
 !python/dist/godot_agent_server.exe
 reports/
 *.log
-# Локальные результаты моделирования не входят в исходники аддона.
-/examples/modeling/
+# Локальные модели, спрайты и прочие результаты прогонов не входят в исходники.
+/examples/

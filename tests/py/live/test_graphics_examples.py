@@ -11,13 +11,17 @@ ROOT = Path(__file__).resolve().parents[3]
 
 @pytest.mark.needs_live
 def test_sonic_example_scenes_load_with_exact_nearest_textures(tmp_path):
+    source = Path(os.environ.get('GODOT_AGENT_SONIC_EXAMPLE_DIR') or ROOT/'examples/graphics/sonic32')
+    if not source.is_dir():
+        pytest.fail('Local sprite assets are not distributed with source. Set '
+            'GODOT_AGENT_SONIC_EXAMPLE_DIR to the sonic32 directory; missing assets '
+            'are not acceptance.', pytrace=False)
     godot = os.environ.get('GODOT_AGENT_GODOT_BIN')
     if not godot:
         pytest.skip('Actual Godot required; not acceptance')
     project = tmp_path/'project'
     target = project/'addons/godot_agent/examples/graphics/sonic32'
     target.mkdir(parents=True)
-    source = ROOT/'examples/graphics/sonic32'
     for name in ('reference', 'side'):
         for suffix in ('.png', '.tscn'):
             shutil.copyfile(source/(name+suffix), target/(name+suffix))
