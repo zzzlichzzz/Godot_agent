@@ -1,0 +1,3067 @@
+{
+  "elements": [
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {},
+      "id": "body",
+      "locked": false,
+      "material": null,
+      "name": "Body",
+      "order": 0,
+      "parent": null,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "type": "group",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {},
+      "id": "lid",
+      "locked": false,
+      "material": null,
+      "name": "Lid",
+      "order": 1,
+      "parent": null,
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.745,
+        0.445
+      ],
+      "type": "group",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.11,
+          0.87
+        ]
+      },
+      "id": "floor",
+      "locked": false,
+      "material": "wood",
+      "name": "Solid floor",
+      "order": 0,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.165,
+        0.0
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          1.245,
+          0.012,
+          0.715
+        ]
+      },
+      "id": "inner_floor",
+      "locked": false,
+      "material": "inside",
+      "name": "Interior floor",
+      "order": 1,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.223,
+        0.0
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.49,
+          0.075
+        ]
+      },
+      "id": "front",
+      "locked": false,
+      "material": "wood",
+      "name": "Front wall",
+      "order": 2,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.465,
+        -0.4075
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.49,
+          0.075
+        ]
+      },
+      "id": "back",
+      "locked": false,
+      "material": "wood",
+      "name": "Back wall",
+      "order": 3,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.465,
+        0.4075
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.075,
+          0.49,
+          0.74
+        ]
+      },
+      "id": "left",
+      "locked": false,
+      "material": "wood",
+      "name": "Left wall",
+      "order": 4,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.6625,
+        0.465,
+        0.0
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.075,
+          0.49,
+          0.74
+        ]
+      },
+      "id": "right",
+      "locked": false,
+      "material": "wood",
+      "name": "Right wall",
+      "order": 5,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.6625,
+        0.465,
+        0.0
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          1.46,
+          0.05,
+          0.045
+        ]
+      },
+      "id": "rim_front",
+      "locked": false,
+      "material": "iron",
+      "name": "Front top rim",
+      "order": 6,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.718,
+        -0.436
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          1.46,
+          0.05,
+          0.045
+        ]
+      },
+      "id": "rim_back",
+      "locked": false,
+      "material": "iron",
+      "name": "Back top rim",
+      "order": 7,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.718,
+        0.436
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.04,
+          0.05,
+          0.84
+        ]
+      },
+      "id": "rim_left",
+      "locked": false,
+      "material": "iron",
+      "name": "Left top rim",
+      "order": 8,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.715,
+        0.718,
+        0.0
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.04,
+          0.05,
+          0.84
+        ]
+      },
+      "id": "rim_right",
+      "locked": false,
+      "material": "iron",
+      "name": "Right top rim",
+      "order": 9,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.715,
+        0.718,
+        0.0
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.16,
+          0.11,
+          0.16
+        ]
+      },
+      "id": "foot_0_0",
+      "locked": false,
+      "material": "iron",
+      "name": "Iron foot",
+      "order": 10,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.58,
+        0.055,
+        -0.31
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.16,
+          0.11,
+          0.16
+        ]
+      },
+      "id": "foot_0_1",
+      "locked": false,
+      "material": "iron",
+      "name": "Iron foot",
+      "order": 11,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.58,
+        0.055,
+        0.31
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.16,
+          0.11,
+          0.16
+        ]
+      },
+      "id": "foot_1_0",
+      "locked": false,
+      "material": "iron",
+      "name": "Iron foot",
+      "order": 12,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.58,
+        0.055,
+        -0.31
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.16,
+          0.11,
+          0.16
+        ]
+      },
+      "id": "foot_1_1",
+      "locked": false,
+      "material": "iron",
+      "name": "Iron foot",
+      "order": 13,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.58,
+        0.055,
+        0.31
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.51,
+          0.035
+        ]
+      },
+      "id": "strap_0_front",
+      "locked": false,
+      "material": "iron",
+      "name": "Body strap",
+      "order": 14,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.455,
+        -0.455
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "geometry": {
+        "height": 0.015,
+        "radius": 0.019,
+        "segments": 10
+      },
+      "id": "rivet_0_front_0",
+      "locked": false,
+      "material": "brass",
+      "name": "Brass rivet",
+      "order": 15,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.29,
+        -0.48000000000000004
+      ],
+      "type": "cylinder",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "geometry": {
+        "height": 0.015,
+        "radius": 0.019,
+        "segments": 10
+      },
+      "id": "rivet_0_front_1",
+      "locked": false,
+      "material": "brass",
+      "name": "Brass rivet",
+      "order": 16,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.62,
+        -0.48000000000000004
+      ],
+      "type": "cylinder",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.51,
+          0.035
+        ]
+      },
+      "id": "strap_0_back",
+      "locked": false,
+      "material": "iron",
+      "name": "Body strap",
+      "order": 17,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.455,
+        0.455
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "geometry": {
+        "height": 0.015,
+        "radius": 0.019,
+        "segments": 10
+      },
+      "id": "rivet_0_back_0",
+      "locked": false,
+      "material": "brass",
+      "name": "Brass rivet",
+      "order": 18,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.29,
+        0.48000000000000004
+      ],
+      "type": "cylinder",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "geometry": {
+        "height": 0.015,
+        "radius": 0.019,
+        "segments": 10
+      },
+      "id": "rivet_0_back_1",
+      "locked": false,
+      "material": "brass",
+      "name": "Brass rivet",
+      "order": 19,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.62,
+        0.48000000000000004
+      ],
+      "type": "cylinder",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.045,
+          0.91
+        ]
+      },
+      "id": "strap_0_bottom",
+      "locked": false,
+      "material": "iron",
+      "name": "Bottom strap",
+      "order": 20,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.137,
+        0.0
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "height": 0.155,
+        "radius": 0.043,
+        "segments": 12
+      },
+      "id": "hinge_0",
+      "locked": false,
+      "material": "brass",
+      "name": "Rear hinge",
+      "order": 21,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.746,
+        0.473
+      ],
+      "type": "cylinder",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.51,
+          0.035
+        ]
+      },
+      "id": "strap_1_front",
+      "locked": false,
+      "material": "iron",
+      "name": "Body strap",
+      "order": 22,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.455,
+        -0.455
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "geometry": {
+        "height": 0.015,
+        "radius": 0.019,
+        "segments": 10
+      },
+      "id": "rivet_1_front_0",
+      "locked": false,
+      "material": "brass",
+      "name": "Brass rivet",
+      "order": 23,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.29,
+        -0.48000000000000004
+      ],
+      "type": "cylinder",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "geometry": {
+        "height": 0.015,
+        "radius": 0.019,
+        "segments": 10
+      },
+      "id": "rivet_1_front_1",
+      "locked": false,
+      "material": "brass",
+      "name": "Brass rivet",
+      "order": 24,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.62,
+        -0.48000000000000004
+      ],
+      "type": "cylinder",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.51,
+          0.035
+        ]
+      },
+      "id": "strap_1_back",
+      "locked": false,
+      "material": "iron",
+      "name": "Body strap",
+      "order": 25,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.455,
+        0.455
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "geometry": {
+        "height": 0.015,
+        "radius": 0.019,
+        "segments": 10
+      },
+      "id": "rivet_1_back_0",
+      "locked": false,
+      "material": "brass",
+      "name": "Brass rivet",
+      "order": 26,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.29,
+        0.48000000000000004
+      ],
+      "type": "cylinder",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "geometry": {
+        "height": 0.015,
+        "radius": 0.019,
+        "segments": 10
+      },
+      "id": "rivet_1_back_1",
+      "locked": false,
+      "material": "brass",
+      "name": "Brass rivet",
+      "order": 27,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.62,
+        0.48000000000000004
+      ],
+      "type": "cylinder",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.045,
+          0.91
+        ]
+      },
+      "id": "strap_1_bottom",
+      "locked": false,
+      "material": "iron",
+      "name": "Bottom strap",
+      "order": 28,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.137,
+        0.0
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "height": 0.155,
+        "radius": 0.043,
+        "segments": 12
+      },
+      "id": "hinge_1",
+      "locked": false,
+      "material": "brass",
+      "name": "Rear hinge",
+      "order": 29,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.746,
+        0.473
+      ],
+      "type": "cylinder",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.19,
+          0.19,
+          0.04
+        ]
+      },
+      "id": "lock",
+      "locked": false,
+      "material": "brass",
+      "name": "Lock plate",
+      "order": 30,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.565,
+        -0.478
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "geometry": {
+        "height": 0.012,
+        "radius": 0.02,
+        "segments": 12
+      },
+      "id": "keyhole_round",
+      "locked": false,
+      "material": "dark",
+      "name": "Keyhole circle",
+      "order": 31,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.58,
+        -0.502
+      ],
+      "type": "cylinder",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.017,
+          0.037,
+          0.012
+        ]
+      },
+      "id": "keyhole_slot",
+      "locked": false,
+      "material": "dark",
+      "name": "Keyhole slot",
+      "order": 32,
+      "parent": "body",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.555,
+        -0.503
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.2839119916,
+        0.9588503434,
+        0.0,
+        -0.9588503434,
+        0.2839119916
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.055,
+          0.10052500966963017
+        ]
+      },
+      "id": "roof_0",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid oak stave 1",
+      "order": 0,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.04531767,
+        -0.01341839
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.2839119916,
+        0.9588503434,
+        0.0,
+        -0.9588503434,
+        0.2839119916
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.10552500966963016
+        ]
+      },
+      "id": "lid_band_0_0",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 1 segment 1",
+      "order": 1,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.05497068,
+        0.01918252
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.2839119916,
+        0.9588503434,
+        0.0,
+        -0.9588503434,
+        0.2839119916
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.10552500966963016
+        ]
+      },
+      "id": "lid_band_1_0",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 2 segment 1",
+      "order": 2,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.05497068,
+        0.01918252
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.6960776543,
+        0.7179665028,
+        0.0,
+        -0.7179665028,
+        0.6960776543
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.055,
+          0.11701267018858534
+        ]
+      },
+      "id": "roof_1",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid oak stave 2",
+      "order": 3,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.13048703,
+        -0.0654735
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.6960776543,
+        0.7179665028,
+        0.0,
+        -0.7179665028,
+        0.6960776543
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.12201267018858533
+        ]
+      },
+      "id": "lid_band_0_1",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 1 segment 2",
+      "order": 4,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.15415367,
+        -0.04106264
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.6960776543,
+        0.7179665028,
+        0.0,
+        -0.7179665028,
+        0.6960776543
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.12201267018858533
+        ]
+      },
+      "id": "lid_band_1_1",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 2 segment 2",
+      "order": 5,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.15415367,
+        -0.04106264
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.8945386068,
+        0.4469906944,
+        0.0,
+        -0.4469906944,
+        0.8945386068
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.055,
+          0.13834730874834825
+        ]
+      },
+      "id": "roof_2",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid oak stave 3",
+      "order": 6,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.19991772,
+        -0.16330511
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.8945386068,
+        0.4469906944,
+        0.0,
+        -0.4469906944,
+        0.8945386068
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.14334730874834825
+        ]
+      },
+      "id": "lid_band_0_2",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 1 segment 3",
+      "order": 7,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.23033204,
+        -0.14810743
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.8945386068,
+        0.4469906944,
+        0.0,
+        -0.4469906944,
+        0.8945386068
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.14334730874834825
+        ]
+      },
+      "id": "lid_band_1_2",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 2 segment 3",
+      "order": 8,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.23033204,
+        -0.14810743
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.9773070271,
+        0.2118277009,
+        0.0,
+        -0.2118277009,
+        0.9773070271
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.055,
+          0.1545987073852459
+        ]
+      },
+      "id": "roof_3",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid oak stave 4",
+      "order": 9,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.24523539,
+        -0.29511328
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.9773070271,
+        0.2118277009,
+        0.0,
+        -0.2118277009,
+        0.9773070271
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.1595987073852459
+        ]
+      },
+      "id": "lid_band_0_3",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 1 segment 4",
+      "order": 10,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.27846383,
+        -0.28791114
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.9773070271,
+        0.2118277009,
+        0.0,
+        -0.2118277009,
+        0.9773070271
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.1595987073852459
+        ]
+      },
+      "id": "lid_band_1_3",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 2 segment 4",
+      "order": 11,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.27846383,
+        -0.28791114
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.055,
+          0.16054687812356802
+        ]
+      },
+      "id": "roof_4",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid oak stave 5",
+      "order": 12,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.26097405,
+        -0.445
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.16554687812356803
+        ]
+      },
+      "id": "lid_band_0_4",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 1 segment 5",
+      "order": 13,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.29497405,
+        -0.445
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.16554687812356803
+        ]
+      },
+      "id": "lid_band_1_4",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 2 segment 5",
+      "order": 14,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.29497405,
+        -0.445
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.9773070271,
+        -0.2118277009,
+        0.0,
+        0.2118277009,
+        0.9773070271
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.055,
+          0.15459870738524578
+        ]
+      },
+      "id": "roof_5",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid oak stave 6",
+      "order": 15,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.24523539,
+        -0.59488672
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.9773070271,
+        -0.2118277009,
+        0.0,
+        0.2118277009,
+        0.9773070271
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.15959870738524579
+        ]
+      },
+      "id": "lid_band_0_5",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 1 segment 6",
+      "order": 16,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.27846383,
+        -0.60208886
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.9773070271,
+        -0.2118277009,
+        0.0,
+        0.2118277009,
+        0.9773070271
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.15959870738524579
+        ]
+      },
+      "id": "lid_band_1_5",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 2 segment 6",
+      "order": 17,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.27846383,
+        -0.60208886
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.8945386068,
+        -0.4469906944,
+        0.0,
+        0.4469906944,
+        0.8945386068
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.055,
+          0.13834730874834827
+        ]
+      },
+      "id": "roof_6",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid oak stave 7",
+      "order": 18,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.19991772,
+        -0.72669489
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.8945386068,
+        -0.4469906944,
+        0.0,
+        0.4469906944,
+        0.8945386068
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.14334730874834828
+        ]
+      },
+      "id": "lid_band_0_6",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 1 segment 7",
+      "order": 19,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.23033204,
+        -0.74189257
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.8945386068,
+        -0.4469906944,
+        0.0,
+        0.4469906944,
+        0.8945386068
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.14334730874834828
+        ]
+      },
+      "id": "lid_band_1_6",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 2 segment 7",
+      "order": 20,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.23033204,
+        -0.74189257
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.6960776543,
+        -0.7179665028,
+        0.0,
+        0.7179665028,
+        0.6960776543
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.055,
+          0.11701267018858534
+        ]
+      },
+      "id": "roof_7",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid oak stave 8",
+      "order": 21,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.13048703,
+        -0.8245265
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.6960776543,
+        -0.7179665028,
+        0.0,
+        0.7179665028,
+        0.6960776543
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.12201267018858533
+        ]
+      },
+      "id": "lid_band_0_7",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 1 segment 8",
+      "order": 22,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.15415367,
+        -0.84893736
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.6960776543,
+        -0.7179665028,
+        0.0,
+        0.7179665028,
+        0.6960776543
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.12201267018858533
+        ]
+      },
+      "id": "lid_band_1_7",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 2 segment 8",
+      "order": 23,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.15415367,
+        -0.84893736
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.2839119916,
+        -0.9588503434,
+        0.0,
+        0.9588503434,
+        0.2839119916
+      ],
+      "geometry": {
+        "size": [
+          1.4,
+          0.055,
+          0.1005250096696303
+        ]
+      },
+      "id": "roof_8",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid oak stave 9",
+      "order": 24,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.04531767,
+        -0.87658161
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.2839119916,
+        -0.9588503434,
+        0.0,
+        0.9588503434,
+        0.2839119916
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.10552500966963028
+        ]
+      },
+      "id": "lid_band_0_8",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 1 segment 9",
+      "order": 25,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.47,
+        0.05497068,
+        -0.90918252
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.2839119916,
+        -0.9588503434,
+        0.0,
+        0.9588503434,
+        0.2839119916
+      ],
+      "geometry": {
+        "size": [
+          0.09,
+          0.027,
+          0.10552500966963028
+        ]
+      },
+      "id": "lid_band_1_8",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid band 2 segment 9",
+      "order": 26,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.47,
+        0.05497068,
+        -0.90918252
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.13777338810224757,
+          0.122
+        ]
+      },
+      "id": "cheek_left_0",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 27,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.67,
+        0.06888669,
+        -0.805
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.2051557487405038,
+          0.122
+        ]
+      },
+      "id": "cheek_left_1",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 28,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.67,
+        0.10257787,
+        -0.685
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.2371830167722447,
+          0.122
+        ]
+      },
+      "id": "cheek_left_2",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 29,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.67,
+        0.11859151,
+        -0.565
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.24700000000000003,
+          0.122
+        ]
+      },
+      "id": "cheek_left_3",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 30,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.67,
+        0.1235,
+        -0.445
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.2371830167722447,
+          0.122
+        ]
+      },
+      "id": "cheek_left_4",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 31,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.67,
+        0.11859151,
+        -0.325
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.20515574874050382,
+          0.122
+        ]
+      },
+      "id": "cheek_left_5",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 32,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.67,
+        0.10257787,
+        -0.205
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.1377733881022475,
+          0.122
+        ]
+      },
+      "id": "cheek_left_6",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 33,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        -0.67,
+        0.06888669,
+        -0.085
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.13777338810224757,
+          0.122
+        ]
+      },
+      "id": "cheek_right_0",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 34,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.67,
+        0.06888669,
+        -0.805
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.2051557487405038,
+          0.122
+        ]
+      },
+      "id": "cheek_right_1",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 35,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.67,
+        0.10257787,
+        -0.685
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.2371830167722447,
+          0.122
+        ]
+      },
+      "id": "cheek_right_2",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 36,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.67,
+        0.11859151,
+        -0.565
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.24700000000000003,
+          0.122
+        ]
+      },
+      "id": "cheek_right_3",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 37,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.67,
+        0.1235,
+        -0.445
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.2371830167722447,
+          0.122
+        ]
+      },
+      "id": "cheek_right_4",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 38,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.67,
+        0.11859151,
+        -0.325
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.20515574874050382,
+          0.122
+        ]
+      },
+      "id": "cheek_right_5",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 39,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.67,
+        0.10257787,
+        -0.205
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.06,
+          0.1377733881022475,
+          0.122
+        ]
+      },
+      "id": "cheek_right_6",
+      "locked": false,
+      "material": "wood",
+      "name": "Lid end plank",
+      "order": 40,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.67,
+        0.06888669,
+        -0.085
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          1.445,
+          0.045,
+          0.035
+        ]
+      },
+      "id": "lid_front_lip",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid front lip",
+      "order": 41,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.01,
+        -0.895
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          1.445,
+          0.045,
+          0.035
+        ]
+      },
+      "id": "lid_rear_lip",
+      "locked": false,
+      "material": "iron",
+      "name": "Lid rear lip",
+      "order": 42,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        0.01,
+        0.005
+      ],
+      "type": "box",
+      "visible": true
+    },
+    {
+      "basis": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "geometry": {
+        "size": [
+          0.105,
+          0.15,
+          0.033
+        ]
+      },
+      "id": "hasp",
+      "locked": false,
+      "material": "brass",
+      "name": "Moving lid hasp",
+      "order": 43,
+      "parent": "lid",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "position": [
+        0.0,
+        -0.046,
+        -0.938
+      ],
+      "type": "box",
+      "visible": true
+    }
+  ],
+  "materials": [
+    {
+      "color": [
+        0.74,
+        0.46,
+        0.15,
+        1.0
+      ],
+      "id": "brass",
+      "metallic": 0.72,
+      "name": "Antique brass",
+      "roughness": 0.42,
+      "texture": null
+    },
+    {
+      "color": [
+        0.045,
+        0.035,
+        0.03,
+        1.0
+      ],
+      "id": "dark",
+      "metallic": 0.0,
+      "name": "Keyhole",
+      "roughness": 0.94,
+      "texture": null
+    },
+    {
+      "color": [
+        0.65,
+        0.65,
+        0.7,
+        1.0
+      ],
+      "id": "default",
+      "metallic": 0.0,
+      "name": "Default",
+      "roughness": 0.8,
+      "texture": null
+    },
+    {
+      "color": [
+        0.23,
+        0.12,
+        0.055,
+        1.0
+      ],
+      "id": "inside",
+      "metallic": 0.0,
+      "name": "Interior oak",
+      "roughness": 0.94,
+      "texture": null
+    },
+    {
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "id": "iron",
+      "metallic": 0.72,
+      "name": "Forged iron",
+      "roughness": 0.54,
+      "texture": {
+        "filter": "nearest",
+        "path": "res://addons/godot_agent/examples/modeling/chest/textures/iron.png",
+        "repeat": true,
+        "source": "res://addons/godot_agent/examples/modeling/chest/textures/iron.gagraphics.json"
+      }
+    },
+    {
+      "color": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "id": "wood",
+      "metallic": 0.0,
+      "name": "Warm oak",
+      "roughness": 0.88,
+      "texture": {
+        "filter": "nearest",
+        "path": "res://addons/godot_agent/examples/modeling/chest/textures/wood.png",
+        "repeat": true,
+        "source": "res://addons/godot_agent/examples/modeling/chest/textures/wood.gagraphics.json"
+      }
+    }
+  ],
+  "model_id": "model_8a22d66c15d1e59bead51d833c4989c1",
+  "name": "Oak chest · hinged lid",
+  "revision": 5,
+  "schema_version": 2,
+  "units": "meters"
+}
