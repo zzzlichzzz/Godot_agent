@@ -2,7 +2,7 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-**Ближайший ручной шаг:** пройти [сценарий продолжения задачи](manual-task-continuation.md) на подготовленной копии `C:\Users\Lich\AppData\Local\Temp\opencode\assistant-task-continuation-manual-7fc6fce7`. Она содержит аддон из `7fc6fce7928b67371bcbbad68ba378e2118fc5cb`, установленный EXE с SHA256 `A34CB280426962BBE8758E5BCC6652302834F7BCEF6256C6DCD3C7F948EBB0E4` и без учетных данных. Тест требует настоящего provider-сеанса и ручной работы в Godot; автоматические dock-тесты его не заменяют. Затем остаются пять общих [сценариев панели](d137-retest.md).
+**Ближайший ручной шаг:** пройти [сценарий продолжения задачи](manual-task-continuation.md) на подготовленной копии `C:\Users\Lich\AppData\Local\Temp\opencode\assistant-task-continuation-manual-7fc6fce7`. Она содержит аддон из исходного commit `0d9752243aeea1408ce631914855ee3851f65832` и Windows EXE SHA256 `09D99804FE066183949F6F8B88B4D2B181252AAFC53D953462816BD7AE9C31F9`; учетные данные не копировались. Godot 4.6.3 завершил editor scan и регистрацию классов без script parse errors (exit 0); в логе также есть socket-bind warning `Failed to bind socket. Error: 3`. Plugin оставлен отключённым. Тест требует настоящего provider-сеанса и ручной работы в Godot; автоматические dock-тесты его не заменяют. Затем остаются пять общих [сценариев панели](d137-retest.md).
 
 ## Продолжение многошаговой задачи после подтверждённой записи — 4 декабря 2026
 
@@ -18,23 +18,27 @@ HTTP-панель сохраняет задачу в серверной сесс
 уточнение незавершённого ответа, явное завершение, отмену, истечение билета,
 открытие чата, предел шагов, отказ чтения и receipt/replay/recipient/rollback.
 Godot dock дополнительно проверяет отображение следующего write preview и формы
-read-consent без автоматического согласия. Scoped `assistant.write` quick:
-**96 selected passed**, module/unit/corpus и общие guards PASS, без ошибок/пропусков;
-`native_complete=false`. Последний объединённый HTTP/dock/read прогон: **21 passed**;
-настоящие dock/read controls: **7 passed**. Полный профиль,
-Linux и оба нативных CI gate этой серией не заявляются.
+read-consent без автоматического согласия. Новые parser-регрессии проверяют, что
+отдельно отрисованный DeepSeek `content_ref` не становится файловыми байтами,
+сетевой fallback сохраняет ту же границу, а корректное повторное предложение
+проходит обычный preview. Последний scoped `assistant.write` quick:
+**119 selected passed**, module/unit/corpus, contract/security и общие guards PASS,
+без ошибок/пропусков; `native_complete=false`. Объединённый HTTP/dock/read прогон:
+**23 passed**. Полный профиль, Linux и оба нативных CI gate этой серией не
+заявляются.
 
-После переноса feature-коммита поверх обновлённого `origin/development` Windows-
-кандидат повторно собран из точных серверных исходников и прошёл startup-проверку
-на disposable project; та же проверка установленного `python/dist/godot_agent_server.exe`
-также прошла. Кандидат: `godot-agent-continuation-rebased-build-20261204/dist/`
-`godot_agent_server.exe`; SHA256 кандидата и установленного файла:
-`A34CB280426962BBE8758E5BCC6652302834F7BCEF6256C6DCD3C7F948EBB0E4`.
-Предшествующие feature- и upstream-development EXE сохранены вне worktree.
-Реализация и синхронизированный бинарник отправлены в
-`feat/assistant-task-continuation`; удалённый HEAD был сверен с коммитом
-`7fc6fce7928b67371bcbbad68ba378e2118fc5cb`. Остался настоящий ручной сценарий с
-provider в подготовленном проекте выше. Это не полная или релизная приёмка.
+Из исходного commit `0d9752243aeea1408ce631914855ee3851f65832` собран Windows-
+кандидат `godot-agent-deepseek-ref-boundary-committed-build-20261204/dist/`
+`godot_agent_server.exe`; startup-проверка кандидата и установленного
+`python/dist/godot_agent_server.exe` на disposable project прошла. SHA256 обоих:
+`09D99804FE066183949F6F8B88B4D2B181252AAFC53D953462816BD7AE9C31F9`.
+Предшествующий EXE сохранён вне worktree в
+`godot-agent-server-pre-committed-deepseek-ref-boundary-20261204.exe`. Исходный
+коммит отправлен в `feat/assistant-task-continuation`, удалённый HEAD сверен с
+`0d9752243aeea1408ce631914855ee3851f65832`. Подготовленная копия обновлена этим
+addon snapshot, чек-листом и собранным EXE; hash сервера и checklist source/copy
+совпали. В проекте оставлены без изменения тестовые seed-файлы и выключенный plugin.
+Настоящий ручной сценарий с provider не запущен. Это не полная или релизная приёмка.
 
 ## Моделирование: этап 4, ИИ/MCP без повторных запросов — 4 декабря 2026
 
