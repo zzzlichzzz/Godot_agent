@@ -20,6 +20,7 @@ signal link_status(text: String, kind: String)
 signal show_loading_requested(text: String)
 signal hide_loading_requested()
 signal server_state_changed(running: bool)
+signal server_launch_completed(result: Dictionary)
 # Ответ по «быстрому» каналу. Он не встаёт в очередь основных запросов:
 # живой ввод и прогресс идут во время длинного /chat и обязаны долететь.
 signal short_response(id: String, result: int, code: int, headers: PackedStringArray,
@@ -89,6 +90,7 @@ var _server_wait_left: int = 0
 var _retry_after_server: Array = []
 var _last_server_launch_msec: int = 0
 var _server_start_deadline_msec: int = 0
+var _server_launch_result: Dictionary = {}
 var _loc = null
 
 
@@ -520,70 +522,16 @@ func _prefer_onedir(path: String) -> String:
 
 
 func _launch_server_process() -> bool:
-	# -1) Файл-ссылка: server_path.txt рядом с аддоном, внутри — полный путь к exe.
-	#     Позволяет указать сервер вручную и вообще не искать его по папкам.
-	var link_file: String = get_script().resource_path.get_base_dir() + "/server_path.txt"
-	if FileAccess.file_exists(link_file):
-		var lf := FileAccess.open(link_file, FileAccess.READ)
-		if lf != null:
-			var manual := lf.get_as_text().strip_edges()
-			lf.close()
-			if manual != "" and FileAccess.file_exists(manual):
-				var pidm := _spawn_server(manual)
-				if pidm > 0:
-					print("[agent] Запустил сервер (по server_path.txt): " + manual)
-					return true
-				print("[agent] server_path.txt: не удалось запустить " + manual)
-			elif manual != "":
-				print("[agent] server_path.txt указывает на несуществующий файл: " + manual)
-	# 0) Сначала пробуем запомненное расположение exe — это быстрее всего.
-	var cached := _prefer_onedir(_load_cached_server_path())
-	if cached != "" and FileAccess.file_exists(cached):
-		var pidc := _spawn_server(cached)
-		if pidc > 0:
-			print("[agent] Запустил сервер (по запомненному ранее пути): " + cached)
-			_save_cached_server_path(cached)  # путь мог обновиться на быструю onedir-сборку
-			return true
-
-	# 1) Два самых типовых расположения exe — мгновенно, без обхода папок.
-	var priority_paths: Array = [
-		# Новая быстрая сборка (onedir — exe внутри папки, стартует за 1-2 с):
-		ProjectSettings.globalize_path("res://addons/godot_agent/editor/native/python/dist/godot_agent_server/godot_agent_server.exe"),
-		ProjectSettings.globalize_path("res://addons/godot_agent/python/dist/godot_agent_server/godot_agent_server.exe"),
-		# Старая сборка одним файлом (медленный старт, но поддерживаем):
-		ProjectSettings.globalize_path("res://addons/godot_agent/editor/native/python/dist/godot_agent_server.exe"),
-		ProjectSettings.globalize_path("res://addons/godot_agent/python/dist/godot_agent_server.exe"),
-	]
-	for pth in priority_paths:
-		if FileAccess.file_exists(String(pth)):
-			var pid0 := _spawn_server(String(pth))
-			if pid0 > 0:
-				print("[agent] Запустил сервер: " + String(pth))
-				_save_cached_server_path(String(pth))
-				return true
-
-	# 2) Не нашли по типовым путям — рекурсивно ищем по всей папке addons/ (любые имена папок).
+	_server_launch_result = {}
+	var candidates := _server_launch_candidates()
+	if not candidates.is_empty():
+		return _start_server_launch(candidates)
+	if not _use_python_fallback():
+		return false
+	# Keep the existing Python fallback boundary; packaged server executables use
+	# the managed background worker below.
 	var addons_root := ProjectSettings.globalize_path("res://addons")
-	var exe := _prefer_onedir(_find_server_file(addons_root, "godot_agent_server.exe", 0))
-	if exe != "":
-		var pid := _spawn_server(exe)
-		if pid > 0:
-			print("[agent] Запустил сервер: " + exe)
-			_save_cached_server_path(exe)
-			return true
-
-	# 3) Корень проекта — частые ручные расположения.
 	var project_root := ProjectSettings.globalize_path("res://")
-	for n in ["dist/godot_agent_server/godot_agent_server.exe", "python/dist/godot_agent_server/godot_agent_server.exe", "godot_agent_server.exe", "server/godot_agent_server.exe", "dist/godot_agent_server.exe", "python/dist/godot_agent_server.exe"]:
-		var p: String = project_root.path_join(String(n))
-		if FileAccess.file_exists(p):
-			var pid2 := _spawn_server(p)
-			if pid2 > 0:
-				print("[agent] Запустил сервер: " + p)
-				_save_cached_server_path(p)
-				return true
-
-	# 4) Последний вариант — python main.py (сначала в addons/, потом в корне).
 	var py_path := _find_server_file(addons_root, "main.py", 0)
 	if py_path == "":
 		for n2 in ["python/main.py", "server/main.py", "main.py"]:
@@ -598,6 +546,94 @@ func _launch_server_process() -> bool:
 				print("[agent] Запустил сервер: " + str(interp) + " " + py_path)
 				return true
 	return false
+
+
+func _server_launch_candidates() -> Array:
+	var candidates: Array = []
+	# -1) A user-selected server_path.txt remains first in the existing order.
+	var link_file: String = get_script().resource_path.get_base_dir() + "/server_path.txt"
+	if FileAccess.file_exists(link_file):
+		var lf := FileAccess.open(link_file, FileAccess.READ)
+		if lf != null:
+			var manual := lf.get_as_text().strip_edges()
+			lf.close()
+			if manual != "" and FileAccess.file_exists(manual):
+				candidates.append({"executable": manual, "args": PackedStringArray(), "cached": false, "source": "server_path.txt"})
+			elif manual != "":
+				print("[agent] server_path.txt указывает на несуществующий файл: " + manual)
+	# 0) A previously successful path, then the same known installation paths.
+	var cached := _prefer_onedir(_load_cached_server_path())
+	if cached != "" and FileAccess.file_exists(cached):
+		candidates.append({"executable": cached, "args": PackedStringArray(), "cached": true, "source": "cached path"})
+	var priority_paths: Array = [
+		ProjectSettings.globalize_path("res://addons/godot_agent/editor/native/python/dist/godot_agent_server/godot_agent_server.exe"),
+		ProjectSettings.globalize_path("res://addons/godot_agent/python/dist/godot_agent_server/godot_agent_server.exe"),
+		ProjectSettings.globalize_path("res://addons/godot_agent/editor/native/python/dist/godot_agent_server.exe"),
+		ProjectSettings.globalize_path("res://addons/godot_agent/python/dist/godot_agent_server.exe"),
+	]
+	for pth in priority_paths:
+		if FileAccess.file_exists(String(pth)):
+			candidates.append({"executable": String(pth), "args": PackedStringArray(), "cached": true, "source": "addon distribution"})
+	var addons_root := ProjectSettings.globalize_path("res://addons")
+	var exe := _prefer_onedir(_find_server_file(addons_root, "godot_agent_server.exe", 0))
+	if exe != "":
+		candidates.append({"executable": exe, "args": PackedStringArray(), "cached": true, "source": "addons search"})
+	var project_root := ProjectSettings.globalize_path("res://")
+	for n in ["dist/godot_agent_server/godot_agent_server.exe", "python/dist/godot_agent_server/godot_agent_server.exe", "godot_agent_server.exe", "server/godot_agent_server.exe", "dist/godot_agent_server.exe", "python/dist/godot_agent_server.exe"]:
+		var p: String = project_root.path_join(String(n))
+		if FileAccess.file_exists(p):
+			candidates.append({"executable": p, "args": PackedStringArray(), "cached": true, "source": "project root"})
+	return candidates
+
+
+func _use_python_fallback() -> bool:
+	return true
+
+
+func _start_server_launch(candidates: Array) -> bool:
+	var root := get_tree().root
+	var worker = root.get_node_or_null("_GodotAgentServerLaunch")
+	if worker != null and not worker.is_busy():
+		root.remove_child(worker)
+		worker.queue_free()
+		worker = null
+	if worker == null:
+		var script_path: String = get_script().resource_path.get_base_dir().path_join("agent_server_launch.gd")
+		var worker_script := load(script_path) as Script
+		if worker_script == null:
+			return false
+		worker = worker_script.new()
+		worker.name = "_GodotAgentServerLaunch"
+		root.add_child(worker)
+	if not worker.completed.is_connected(_on_server_launch_completed):
+		worker.completed.connect(_on_server_launch_completed)
+	if worker.is_busy():
+		return true
+	if worker.start(candidates, OS.get_executable_path()):
+		return true
+	root.remove_child(worker)
+	worker.queue_free()
+	return false
+
+
+func _on_server_launch_completed(result: Dictionary) -> void:
+	_server_launch_result = result
+	server_launch_completed.emit(result)
+	var pid := int(result.get("pid", 0))
+	if pid > 0:
+		print("[agent] Запуск сервера в фоновом потоке: %s (%d мс)" % [str(result.get("source", "")), int(result.get("elapsed_ms", 0))])
+		return
+	for failure in result.get("failures", []):
+		print("[agent] Не удалось запустить сервер (%s): %s" % [str(failure.get("source", "")), str(failure.get("path", ""))])
+	if _server_wait_left <= 0:
+		return
+	_server_wait_left = 0
+	if _server_wait_timer: _server_wait_timer.stop()
+	_server_start_attempted = false
+	_server_start_deadline_msec = _last_server_launch_msec + 10000
+	hide_loading_requested.emit()
+	link_status.emit(_t("srv_not_found"), "error")
+	_emit_retry_failures(_t("srv_not_found"))
 
 
 ## Запускает сервер и запоминает его PID.

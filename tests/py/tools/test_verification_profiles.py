@@ -156,7 +156,8 @@ def test_platform_exceptions_are_narrow_and_complementary():
     gate = load_gate()
     windows = gate.platform_exclusions('win32')
     linux = gate.platform_exclusions('linux')
-    assert windows == ['--ignore=' + p for p in gate.LINUX_FILES]
+    assert all('--ignore=' + p in windows for p in gate.LINUX_FILES)
+    assert all('--deselect=' + case in windows for case in gate.LINUX_CASES)
     assert all(case not in ' '.join(windows) for case in gate.WINDOWS_CASES)
     assert all('--deselect=' + case in linux for case in gate.WINDOWS_CASES)
     assert not any('--ignore=' + p in linux for p in gate.LINUX_FILES)
@@ -202,6 +203,20 @@ def test_windows_driver_latency_cases_do_not_hide_portable_cache_tests():
         assert not any(node in flag for flag in gate.platform_exclusions('win32'))
     for platform in ('linux', 'win32'):
         assert not any('test_windows_cached_driver.py' in flag for flag in gate.platform_exclusions(platform))
+
+
+def test_packaged_server_launch_is_windows_only_without_skipping_linux_binding_case():
+    gate = load_gate()
+    launch = ('tests/py/live/test_server_launch_responsiveness.py::'
+              'test_server_autostart_keeps_editor_responsive')
+    linux_binding = ('tests/py/panel_tf/test_exe_bootstrap.py::'
+                     'test_linux_panel_server_launch_can_bind_its_parent_editor')
+    assert launch in gate.WINDOWS_CASES
+    assert '--deselect=' + launch in gate.platform_exclusions('linux')
+    assert not any(launch in flag for flag in gate.platform_exclusions('win32'))
+    assert linux_binding in gate.LINUX_CASES
+    assert '--deselect=' + linux_binding in gate.platform_exclusions('win32')
+    assert not any(linux_binding in flag for flag in gate.platform_exclusions('linux'))
 
 
 def test_failed_discovery_blocks_even_when_loaded_modules_pass(prepared, monkeypatch):

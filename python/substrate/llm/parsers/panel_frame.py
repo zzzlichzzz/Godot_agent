@@ -191,10 +191,12 @@ def classify(site, adapter, raw, text, action, parser):
         mark = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
         if mark in raw and raw.count(mark)==1:
             tail = raw.partition(mark)[2].strip()
-            if tail not in _DONE | {''} and isinstance(action,dict) and error is None:
+            if tail not in _DONE | {''}:
                 # A real DOM proposal followed by commentary is not a terminal
                 # action frame. Ask the model to resend it in protocol order;
                 # never demote it to a completed prose answer or execute it.
+                # Missing/invalid reference bodies may already have produced a
+                # parse error. They need correction, not silent demotion either.
                 return raw, text, None, 'lost_proposal_boundary', False
         if mark in raw and raw.count(mark)==1 and raw.split(mark)[1].strip() in _DONE | {''}:
             source = frame['actionRaw']

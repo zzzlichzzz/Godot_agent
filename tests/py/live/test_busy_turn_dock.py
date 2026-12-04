@@ -1,8 +1,10 @@
 """Regression probes for browser traffic originating in the real dock."""
+import os
+from pathlib import Path
 from threading import Event
 
 import pytest
-from flask import request
+from flask import jsonify, request
 
 from .test_qwen_dock_turn import PROBE, dock_http
 from .test_ui_bugs_live import isolated_native_project
@@ -66,6 +68,90 @@ def test_manual_login_is_quiet_until_send(dock_http, monkeypatch):
 ''')
     quiet = events[events.index('/chats/new')+1:events.index('/chat')]
     assert not {'/browser/page_status', '/chat/live_input'}.intersection(quiet)
+
+
+@pytest.mark.needs_live
+def test_open_deepseek_chat_mirrors_draft_without_sending(dock_http, tmp_path, monkeypatch):
+    from selenium import webdriver
+    from selenium.webdriver.chrome.service import Service
+
+    chrome = os.environ.get('GODOT_AGENT_CHROME_PATH')
+    driver_path = os.environ.get('GODOT_AGENT_CHROMEDRIVER_PATH')
+    if not all(path and Path(path).is_file() for path in (chrome, driver_path)):
+        pytest.skip('Set local Chrome and ChromeDriver paths; no driver downloads')
+
+    options = webdriver.ChromeOptions()
+    options.binary_location = chrome
+    for flag in ('--headless=new', '--disable-background-networking', '--no-first-run',
+                 '--disable-sync', '--disable-extensions', '--proxy-server=127.0.0.1:1',
+                 f'--user-data-dir={tmp_path}/profile'):
+        options.add_argument(flag)
+
+    app, _, state, _, run = dock_http
+    mirrored = []
+    submitted = []
+    chat_url = 'https://chat.deepseek.com/a/chat/s/saved-probe'
+    refs = app.extensions['native_references']
+
+    class LocalDeepSeekRoute:
+        def __init__(self, real_driver):
+            self.real_driver = real_driver
+            self.current_url = 'https://chat.deepseek.com/'
+
+        def __getattr__(self, name):
+            return getattr(self.real_driver, name)
+
+    with webdriver.Chrome(service=Service(driver_path), options=options) as real_driver:
+        real_driver.get('about:blank')
+        real_driver.execute_script('''
+            document.body.innerHTML='<form id="compose"><textarea id="chat-input"></textarea>'+
+                '<button type="submit">Send</button></form>';
+            window.sent=0;
+            document.querySelector('#compose').addEventListener('submit',e=>{e.preventDefault();window.sent++});
+        ''')
+        route_driver = LocalDeepSeekRoute(real_driver)
+        monkeypatch.setattr(refs.state, 'wait_driver', lambda *a, **kw: route_driver)
+        monkeypatch.setattr(app.extensions['godot_session'].gateway, 'current_driver', lambda: route_driver)
+        monkeypatch.setattr(refs.routes, '_navigate',
+            lambda driver, url: setattr(driver, 'current_url', url) or True)
+
+        @app.after_request
+        def expose_saved_conversation(response):
+            if request.path == '/chats/new' and response.status_code == 200:
+                chat_id = response.get_json()['current_id']
+                refs.routes.chat_store.update_chat(str(state), chat_id, url=chat_url)
+                route_driver.current_url = chat_url
+            return response
+
+        @app.before_request
+        def observe_live_input():
+            if request.path == '/chat':
+                submitted.append(request.json)
+            if request.path == '/chat/live_input':
+                mirrored.append({key: request.json.get(key) for key in ('chat_id', 'text', 'seq')})
+
+        run(DOCK+'''    p._request_chats("new", {"site_id":"deepseek"})
+    if not await until(func(): return p._current_chat_id!="" and p.get_node("VBoxContainer").visible and not p._link.is_inflight()):
+        get_tree().quit(3);return
+    var cid: String = p._current_chat_id
+    p._request_chats("open", {"id":cid})
+    if not await until(func(): return not p._link.is_inflight() and p.get_node("VBoxContainer").visible and not p._history_only):
+        get_tree().quit(4);return
+    if p._manual_sign_in:
+        push_error("A saved DeepSeek conversation must allow draft mirroring")
+        get_tree().quit(5);return
+    p.input_field.insert_text_at_caret("draft in opened DeepSeek chat")
+    if not await until(func(): return p._live_last_sent=="draft in opened DeepSeek chat" and not p._live_inflight):
+        push_error("An opened, verified DeepSeek chat must mirror its draft without Send")
+        get_tree().quit(6);return
+    get_tree().quit()
+''')
+        assert real_driver.execute_script('return [document.querySelector("#chat-input").value,window.sent]') == [
+            'draft in opened DeepSeek chat', 0]
+
+    assert mirrored and mirrored[-1]['text'] == 'draft in opened DeepSeek chat'
+    assert mirrored[-1]['chat_id'] and mirrored[-1]['seq'] > 0
+    assert not submitted
 
 
 @pytest.mark.needs_live

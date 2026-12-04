@@ -49,24 +49,46 @@ def use_selected_editor(executable, value, environ):
     editor=launcher_engine.editor_identity(value.strip().strip('"'),bound_project(executable))
     environ[launcher_engine.ENGINE_ENV]=editor['path']
 
+def bind_cli_editor(raw, project, environ):
+    if raw:
+        editor=launcher_engine.editor_identity(raw,project)
+        environ[launcher_engine.ENGINE_ENV]=editor['path']
+
 def configuration(argv,executable,environ):
     parser=argparse.ArgumentParser(description='Godot Agent owned HTTP executable')
     parser.add_argument('--project');parser.add_argument('--state');parser.add_argument('--port',type=int,default=0)
     parser.add_argument('--panel-state', type=Path)
+    parser.add_argument('--godot-bin')
     args=parser.parse_args(argv)
     if args.panel_state is not None:
-        if len(argv)!=2 or sys.platform!='linux' or not args.panel_state.is_absolute() or '..' in args.panel_state.parts:
+        if (sys.platform!='linux' or not args.panel_state.is_absolute() or '..' in args.panel_state.parts
+                or args.project is not None or args.state is not None or args.port != 0):
             raise ValueError('Invalid panel userdata')
-    elif argv:
+    elif args.project is not None or args.state is not None:
         if not args.project or not args.state:raise ValueError('Both --project and --state required')
         project=Path(args.project).absolute();state=Path(args.state).absolute()
         ordinary(project);ordinary(state)
+        bind_cli_editor(args.godot_bin,project,environ)
+        if args.godot_bin:
+            config=project/'project.godot'
+            ordinary(config)
+            if not config.is_file() or config.stat().st_size>1_000_000:
+                raise ValueError('Project config is required for editor binding')
+            # Persist only after the explicitly bound editor successfully reads
+            # this project. A later zero-argument launch can restore the exact
+            # validated editor identity instead of silently losing the binding.
+            GodotFiles(project,1_000_000).read_raw('project.godot')
+            launcher_engine.remember(project,environ)
         return project.resolve(),state.resolve(),args.port
-    project=bound_project(executable);config=project/'project.godot'
+    if args.port != 0 or argv and args.panel_state is None and not args.godot_bin:
+        raise ValueError('Explicit server arguments required')
+    project=bound_project(executable)
+    bind_cli_editor(args.godot_bin,project,environ)
+    config=project/'project.godot'
     ordinary(config)
     if config.stat().st_size>1_000_000:raise ValueError('Project config too large')
     section='';values={}
-    restored=launcher_engine.restore(project,environ)
+    restored=bool(args.godot_bin) or launcher_engine.restore(project,environ)
     binary=engine()
     if not environ.get(launcher_engine.ENGINE_ENV) and Path(binary).resolve().is_relative_to(project.resolve()):
         raise MissingGodot()  # A project-local program is not a system PATH installation.
@@ -106,7 +128,7 @@ def configuration(argv,executable,environ):
             if not isinstance(custom_name,str):raise ValueError('Custom userdata needs explicit name or --state')
             state=appdata/safe_name(custom_name)
     ordinary(state)
-    if not restored and environ.get(launcher_engine.ENGINE_ENV)==binary:
+    if args.godot_bin or (not restored and environ.get(launcher_engine.ENGINE_ENV)==binary):
         launcher_engine.remember(project,environ)
     return project.resolve(),state.absolute(),5000
 

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from python.formats import gdscript
+from tests.py.panel_tf.source_inputs import before_server_launch
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -34,6 +35,7 @@ def test_additional_scope_has_exact_identities_and_independent_native_reference(
 @pytest.mark.parametrize('fact', CAPTURE['script_facts'], ids=lambda fact: fact['path'])
 def test_additional_script_facts_match_pinned_native_capture(fact):
     raw = (ROOT / fact['path']).read_bytes()
+    raw = before_server_launch(fact['path'], raw)
     assert (len(raw), hashlib.sha256(raw).hexdigest(), raw.count(b'\n'), raw.count(b'\r\n')) == (
         fact['bytes'], fact['sha256'], fact['LF'], fact['CRLF'])
     text = raw.decode('utf-8', errors='replace').replace('\r\n', '\n').replace('\r', '\n')

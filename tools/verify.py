@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_tests
 import selfcheck
 from checkout_fixtures import fingerprint as fixture_fingerprint, prepare as prepare_checkout_fixtures
-from tools.native_test_scope import WINDOWS_CASES, LINUX_FILES, platform_exclusions
+from tools.native_test_scope import WINDOWS_CASES, LINUX_CASES, LINUX_FILES, platform_exclusions
 
 ROOT = Path(__file__).resolve().parents[1]
 LIVE = "tests/py/live"

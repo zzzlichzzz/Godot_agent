@@ -417,6 +417,45 @@ release gates открыты. Следующий шаг — подготовит
 тестовой копии через журналируемый workflow после проверки, что редактор её не
 держит, и повторить только затронутый сценарий. Публикация в main/tag не разрешена.
 
+## Повторная проверка live input и запуска сервера — 4 декабря 2026
+
+В предыдущем ручном ходе черновик не доходил до DeepSeek-композитора открытого
+сохранённого чата. Причина была в том, что панель трактовала любой открытый DeepSeek
+чат как ручной вход. Теперь `/chats/open` получает `live_input_ready` только из
+подтверждённого, warning-free восстановления постоянного conversation route;
+новая/home/login-страница по-прежнему молчит до явной отправки. Два реальных dock/
+HTTP/Chrome-теста прошли: текст появился в локальном composer без Submit, а
+`/sign_in` остался quiet-until-Send. Это не заменяет повтор с настоящей сессией
+DeepSeek и не подтверждает результат прежнего ручного сценария.
+
+Отдельный disposable editor замер до изменения показал синхронный
+`OS.create_process` длительностью около 11,46 с и такой же худший кадр; готовность
+сервера занимала около 16,3 с. Теперь создание packaged-процесса выполняется в
+root-owned worker: при том же классе проверки вызов на editor thread занял 9,84 мс,
+худший кадр — 15,86 мс, сервер готов за 13,12 с; worker сообщил примерно 10,11 с
+на создание процесса. Поиск executable кандидатов остаётся синхронным, как и
+отдельный Python fallback; не заявляем, что весь поиск/запуск переведён в поток.
+Root worker разделяет один запуск, сохраняет положительный owned PID и переживает
+удаление dock. Lifecycle/failure-retry тест прошёл.
+
+Scoped Windows `quick` с владельцами `assistant.write` и `deployment.updates` —
+**944 passed**, без failures/errors/skips; один Linux-only test node был корректно
+deselected на Windows. Shared guards и оба owner module/unit/corpus прошли;
+`native_complete=false`. Отчёт: внешний
+`release-manual-repair-0.10.1-20261203/server-launch-quick-v2.json`.
+Candidate v3, собранный из этих runtime-исходников, — 46 370 379 байт,
+SHA256 `E14B8165A80DC3898B3A8D033F5DC5EECD872DCE948CBB371CB0F92817AFB83A`.
+Тест packaged launch через реальный Godot и последующий zero-argument standalone,
+вместе с responsiveness probe — **2 passed**. Кандидат установлен в
+`python/dist/godot_agent_server.exe` с совпадающими SHA256/размером; installed
+restart/rollback и later-edit conflict на disposable ephemeral-портах — **2 passed**.
+
+Эти проверки не закрывают повторную ручную приёмку: в пользовательскую копию
+сборка v3 пока не устанавливалась, настоящий DeepSeek retest ещё не выполнен,
+остаточное ожидание после verification не объявляется исправленным. Manual status
+остаётся **FAIL**; full/native/release gates открыты, main/tag/publication не
+разрешены.
+
 ## Разделение разработки и релизной подготовки — 3 декабря 2026
 
 Владелец согласовал [ADR-0112](adr/0112-parallel-release-branches.md): новые механики остаются в `development`, кандидат стабилизируется в `release/0.10.1` от `203929a` плюс правила/CI этой серии. Release-fix переносится вперёд в разработку; весь новый development обратно в кандидат не вливается. Параллельные редакторы/сборки требуют разных worktree, проектов, профилей и портов. Создание линии не разрешает перенос в `main`, тег или выпуск.
