@@ -44,7 +44,7 @@ ready / native PNG / planned RGBA, сохраняет код/patch, хеши EXE
 конструкцию, этапы, MCP transcript и parent review. PNG не возвращаются в Git.
 
 Evidence: `C:/Users/Lich/AppData/Local/Temp/opencode/sonic-lab-20261205/`;
-текущий fixture `runs/R002`, EXE `sonic-lab-build02-20261205/dist/` рядом.
+C001 и первая попытка C002 — `runs/R002`, EXE `sonic-lab-build02-20261205/dist/` рядом.
 Первый пустой fixture штатно закрыт без artwork/consent при переходе на новую
 сборку; он не создавал artwork. `quick-build02.json` и
 `sonic-lab-installed02-20261205/` фиксируют отдельные scoped/installed проверки.
@@ -54,6 +54,42 @@ PNG рисунка. Не заявлены качество уровня рефе
 browser/full/Linux/release-приёмка; `native_complete=false`.
 Следующий шаг: проверить C002 через отдельный согласованный MCP draft и
 сравнить фактические варианты, сохранив номера и честный отрицательный baseline.
+
+### Краткая межпроцессная занятость workspace: C002 / build03
+
+Первая MCP-попытка C002 остановлена без offer: на первом `draft_advance`
+получен `conflict` с текстом `Recovery моделирования заблокировано другим процессом.`
+Подтверждён только силуэт revision 1, 521 opaque pixels: 4 AI calls, из них
+3 успешны, и 3 skill loads. Лицо/цвета не проверены настоящим MCP. Старая область
+согласия считается истёкшей; завершённые вызовы и approval не переигрываются.
+Исторический владелец lock не установлен; более поздняя свободная блокировка
+не доказывает причину прошлого сбоя. Не удалён ни один lock/чужой процесс.
+
+В общем `ModelingStore`, используемом обоими workspace, OS lease раньше
+проверялся однократно. Реальные subprocess-регрессии сначала дали RED; после
+ограниченного ожидания до 2 s — GREEN, вместе с соседними state/security
+проверками **41 случай PASS**. Ожидается только получение прежнего OS lease,
+не повторяются пользовательские команды. Долгая занятость по-прежнему даёт
+`conflict` без входа в операцию, подмены lock или изменения checkpoint;
+вложенный отказ не освобождает внешнюю lease. OSLease/WAL/consent не изменены.
+
+Добавлена проверка настоящего MCP child во время короткого native read:
+на прежнем build02 воспроизведён **тот же точный conflict (RED)**; build03
+прошёл этот сценарий, пакетную сверку исходников/skill и процессные регрессии —
+**9 случаев PASS**. Evidence: `contention-{red,green}.xml`,
+`packaged-contention-{red,green}.xml` и одноимённые pytest-каталоги.
+Build03 собран с return code 0 и установлен с проверкой хеша/конфликта,
+без остановки пользовательских сервисов. EXE SHA256:
+`58803df18071ecb2b6a8c7dc77c6166c8fbef2664b3021495d1dd19dd415cd5d`.
+Backup/journal: `installed-before-build03.exe`, `install-build03.json`.
+R002 штатно закрыт; новый owned fixture — `runs/R003`. Следующий шаг:
+новая отдельно согласованная попытка C002 с заранее готовым драйвером.
+Итоговый scoped quick на **установленном build03 — PASS: 59 selected /
+260 unit / 11 corpus**, без ошибок/пропусков. Layers/limits/contract/security
+PASS, 4 limits warnings; включены реальные HTTP/MCP, оба packaged runtime,
+Graphics native/startup и жизненный цикл Modeling-панели в Godot 4.6.3.
+Отчёт — `quick-build03-installed.json`, `native_complete=false`.
+Художественный результат и browser/full/Linux/release не приняты.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 

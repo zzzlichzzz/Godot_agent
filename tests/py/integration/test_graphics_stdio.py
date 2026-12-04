@@ -7,6 +7,8 @@ import subprocess
 import sys
 import threading
 from base64 import b64decode
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, nullcontext
 from python.formats.png import decode
 from python.runtime.bootstrap import build_agent, default_ports
 from tests.py.integration.test_graphics_publication import invoke
@@ -50,7 +52,30 @@ def test_actual_stdio_stages_png_one_undo_and_connection_cleanup(tmp_path):
     run_stdio_acceptance(tmp_path)
 
 
-def run_stdio_acceptance(tmp_path, executable=None):
+def test_actual_stdio_advances_after_brief_native_read(tmp_path):
+    run_stdio_acceptance(tmp_path, contend_on_advance=True)
+
+
+@contextmanager
+def brief_native_read(store):
+    held, release = threading.Event(), threading.Event()
+    def read():
+        with store.locked():
+            store.ids(); held.set()
+            assert release.wait(10), 'Owned reader was not released'
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        owner = pool.submit(read); timer = None
+        try:
+            assert held.wait(5), 'Owned native read did not acquire its lease'
+            timer = threading.Timer(.2, release.set); timer.start()
+            yield
+        finally:
+            release.set()
+            if timer: timer.cancel()
+            owner.result(timeout=5)
+
+
+def run_stdio_acceptance(tmp_path, executable=None, *, contend_on_advance=False):
     project = tmp_path/'project'; project.mkdir(); (project/'project.godot').write_text('config_version=5\n', encoding='utf-8')
     ports = default_ports(str(project), 'cli', state_dir=str(tmp_path/'state'))
     agent = build_agent(str(project), 'cli', ports=ports)
@@ -66,11 +91,14 @@ def run_stdio_acceptance(tmp_path, executable=None):
             request_id='approve', connection_id=connection)
         invoke(agent, ports, action='mcp_decision', identity=identity, connection_id=connection,
             ticket_id=grant['scope']['ticket_id'], approved=True)
-        scope = client.resource()['scope']; png_count = 0
+        scope = client.resource()['scope']; png_count = 0; contended = False
         for command in actions(identity):
             args = dict(command); tool = args.pop('action')
             if tool == 'graphics_ai': args['draft_id'] = scope['draft_id']
-            reply = client.rpc('tools/call', name=tool, arguments=args)
+            pause = contend_on_advance and args.get('command') == 'draft_advance' and not contended
+            with brief_native_read(ports['graphics_store']) if pause else nullcontext():
+                reply = client.rpc('tools/call', name=tool, arguments=args)
+            contended = contended or pause
             assert not reply.get('isError'), reply
             for content in reply['content']:
                 if content['type'] == 'image':
@@ -78,6 +106,7 @@ def run_stdio_acceptance(tmp_path, executable=None):
                     assert (width, height) == (4, 4) and len(pixels) == 64
                     png_count += 1
         assert png_count == 5
+        assert contended == contend_on_advance
         current = invoke(agent, ports, action='state', identity=identity)
         assert current['revision'] == 1 and current['can_undo']
         assert len(ports['graphics_store'].load(identity['document_id'])['session']['undo']) == 1

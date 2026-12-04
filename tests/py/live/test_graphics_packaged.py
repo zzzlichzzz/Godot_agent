@@ -26,7 +26,7 @@ def test_packaged_graphics_sources_skill_and_real_stdio_workflow(tmp_path):
         key = source.relative_to(ROOT).as_posix()
         key = key if key in archive.toc else key.replace('/', '\\')
         assert archive.extract(key) == source.read_bytes(), key
-    run_stdio_acceptance(tmp_path, executable)
+    run_stdio_acceptance(tmp_path, executable, contend_on_advance=True)
     client = Stdio(tmp_path/'project', tmp_path/'skill-state', tmp_path/'skill-mcp.log', executable)
     try:
         client.rpc('initialize', clientInfo=dict(name='Packaged Graphics guidance regression', version='1'))
