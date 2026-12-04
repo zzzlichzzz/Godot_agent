@@ -21,3 +21,14 @@ def test_skill_factory_does_not_need_project_or_editor():
             assert name=='modeling_skill'
             return build_skill(None)
     assert call('modeling_skill',dict(command='discover'),Context())['availability']=='editor'
+
+
+def test_rules_require_autonomous_work_without_repeated_permission_questions():
+    skill=build_skill(None)
+    rules=skill.load(['rules'])['text']
+    assert 'Act autonomously within the approved draft scope.' in rules
+    assert 'Do not ask for repeated permission to create parts, edit geometry or revise your draft.' in rules
+    assert 'Ask only when a material ambiguity blocks the task or the requested action needs a new scope.' in rules
+    assert 'Identity, draft_id, fields and IDs are consent-bound' in rules
+    assert 'Save/export is separately confirmed.' in rules
+    assert 'never force overwrite or auto-merge' in skill.load(['feedback'])['text']

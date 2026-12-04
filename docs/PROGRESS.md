@@ -4,6 +4,28 @@
 
 **Ближайший ручной шаг:** на временной копии проекта, не в рабочей игре, пройти [пять сценариев в панели](d137-retest.md). Для расхождения записать номер сценария, время, ожидаемый и фактический результат. Автоматические прогоны не заменяют проверку настоящего сайта модели.
 
+## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
+
+По запросу пользователя в серию включены 33 ранее неотслеживаемых `.gd.uid`
+редактора и Godot-тестов, изменения `modeling.skill` 1.0.1 с тестами/документацией,
+соответствующая установленная Windows-сборка и игнор локального
+`.opencode/opencode.jsonc`. Правило `/examples/` сохранено; модели и спрайты
+не возвращаются в индекс. Требования согласия, отдельного разрешения на
+сохранение/экспорт и проверки конфликтов не ослаблены.
+
+Проверка UID в изолированном Godot 4.6.3 — **PASS: `SCRIPT_UIDS_OK 33`**;
+совпадений среди 155 UID редактора/тестов нет, исходные UID не изменились.
+Scoped quick для `modeling.skill`, `modeling.editor`, `graphics.editor` —
+**PASS: 22 selected / 246 unit / 14 corpus**, без ошибок и пропусков;
+layers/limits/contract/security — PASS (4 limits warnings). Проверены реальные
+Godot/native Graphics, жизненный цикл Modeling-панели и установленный Windows
+runtime, включая совпадение упакованных исходников и новых правил skill.
+SHA256 EXE: `465ffab086ffb31671615343a58db8435b53d83611b7047c5d2779a67ea7f59c`.
+Evidence: `C:/Users/Lich/AppData/Local/Temp/opencode/uid-scripts-commit-20261205/`
+(`series.json`, `uid-result.json`, `uid-import.log`, `uid-probe.log`, `quick.json`).
+`native_complete=false`: не full/Linux/release-приёмка; mesh/UV, texel-density
+и будущие z-fighting-проверки не реализуются этой серией.
+
 ## Локальный examples целиком исключён из Git — 5 декабря 2026
 
 По уточнению пользователя правило `/examples/modeling/` расширено до `/examples/`:
