@@ -46,13 +46,17 @@ def present_capabilities(response):
 
 
 def present_live_input(response, refs):
-    if request.path == '/chats/open' and response.status_code == 200 and response.is_json:
+    if request.path in ('/chats/new', '/chats/open') and response.status_code == 200 and response.is_json:
         data=response.get_json()
         page=refs.routes.selected_page
-        if (isinstance(data,dict) and data.get('site_id')=='deepseek' and not data.get('warning')
-                and page.cid==data.get('current_id') and page.live_input_ready):
-            data['live_input_ready']=True
-            response.set_data(current_app.json.dumps(data))
+        if (isinstance(data,dict) and not data.get('error') and data.get('site_id')=='deepseek'
+                and not data.get('warning') and not data.get('history_only')
+                and page.cid==data.get('current_id')):
+            ready = (page.live_input_ready if request.path == '/chats/open'
+                     else page.new_deepseek_live_input_ready())
+            if ready:
+                data['live_input_ready']=True
+                response.set_data(current_app.json.dumps(data))
     return response
 
 

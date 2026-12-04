@@ -1,6 +1,10 @@
 """Bind one summary-only turn to the permanent browser conversation of the proposal."""
 import json
 
+ACTION_REJECTED_NOTICE = ('Изменения применены. Ответ модели содержал запрос на дополнительное действие, '
+    'поэтому этот шаг не выполнялся. Если нужно продолжить, отправьте новое сообщение — агент обработает '
+    'его через обычный предпросмотр и подтверждение.')
+
 def install(session, gateway, selected, system):
     from python.substrate.assistant.saved_page import site_for_record
     from python.substrate.assistant.provider_conversation import permanent
@@ -33,7 +37,9 @@ def install(session, gateway, selected, system):
             else:
                 result = 'ok' if reply['text'].strip() else 'empty'
             session.report_summary(result)
-            return reply['text'].strip() if result == 'ok' else None  # Never dispatch a receipt action.
+            if result == 'action_rejected':
+                return ACTION_REJECTED_NOTICE  # Never dispatch a receipt action or hide the reason.
+            return reply['text'].strip() if result == 'ok' else None
 
     session.report_destination = lambda cid: destination(gateway._record, cid)
     session.write_report = report

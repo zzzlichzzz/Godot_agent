@@ -20,12 +20,32 @@ def site_for_record(rec):
 
 class SavedPage:
     def __init__(self):
+        self.deepseek_verified_session = None
         self.select(None)
 
     def select(self, cid, driver=None, *, restored=False):
         self.cid, self.driver, self.restored = cid, driver, restored
         self.window = getattr(driver, 'current_window_handle', None) if driver is not None else None
         self.live_input_ready = False
+
+    def new_deepseek_live_input_ready(self):
+        """Keep a verified session across New without probing a login page or adopting a tab."""
+        driver, verified = self.driver, self.deepseek_verified_session
+        if (driver is None or not self.window or verified is None or
+                verified[0] is not driver or verified[1] != self.window):
+            return False
+        try:
+            if driver.current_window_handle != self.window:
+                return False
+            site = sites.get_site('deepseek')
+            actual = driver.current_url
+            if manual_login(site, actual):
+                self.deepseek_verified_session = None
+                return False
+            return bool(route(site, actual) == site['new_chat_url'] and
+                        driver.current_window_handle == self.window)
+        except Exception:
+            return False
 
     def restore(self, rec, wait_driver, navigate, site, timeout=6, *, current_driver=None, save_url=None):
         cid, url = rec['id'], rec.get('url') or ''
@@ -91,6 +111,8 @@ class SavedPage:
                     actual = driver.current_url
                     if window != driver.current_window_handle: break
                     if manual_login(site, actual):
+                        if self.deepseek_verified_session == (driver, window):
+                            self.deepseek_verified_session = None
                         if not history and target == site['new_chat_url']:
                             self.select(cid, driver, restored=True)
                             return ''  # require() still verifies the home route on Send.
@@ -111,6 +133,8 @@ class SavedPage:
                             self.select(cid, driver, restored=True)
                             self.live_input_ready = bool(site and site['id'] == 'deepseek'
                                                         and permanent(site, url))
+                            if self.live_input_ready:
+                                self.deepseek_verified_session = (driver, window)
                             return ''
                     if time.monotonic() >= end: break
                     time.sleep(.2)
