@@ -11,12 +11,17 @@ ROOT = Path(__file__).resolve().parents[3]
 
 @pytest.mark.needs_live
 def test_delivered_chest_opens_at_its_hinge_with_lossless_textures(tmp_path):
+    example = Path(os.environ.get('GODOT_AGENT_CHEST_EXAMPLE_DIR') or ROOT/'examples/modeling/chest')
+    if not example.is_dir():
+        pytest.fail('Local chest assets are not distributed with source. Set '
+            'GODOT_AGENT_CHEST_EXAMPLE_DIR to the chest directory; missing assets '
+            'are not acceptance.', pytrace=False)
     godot = os.environ.get('GODOT_AGENT_GODOT_BIN')
     if not godot:
         pytest.skip('Actual Godot/OpenGL required; not acceptance')
     project = tmp_path/'project'
     target = project/'addons/godot_agent/examples/modeling/chest'
-    shutil.copytree(ROOT/'examples/modeling/chest', target,
+    shutil.copytree(example, target,
         ignore=shutil.ignore_patterns('*.uid'))
     shutil.copyfile(ROOT/'tests/godot/modeling/chest_example.gd', project/'verify.gd')
     (project/'project.godot').write_text('config_version=5\n[application]\n'
