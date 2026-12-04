@@ -52,8 +52,8 @@ C001 и первая попытка C002 — `runs/R002`, EXE `sonic-lab-build02
 политика не менялась. Сравнение создано обычными Godot Image API, не изменяя
 PNG рисунка. Не заявлены качество уровня референса, 15 часов непрерывной работы,
 browser/full/Linux/release-приёмка; `native_complete=false`.
-Следующий шаг: проверить C002 через отдельный согласованный MCP draft и
-сравнить фактические варианты, сохранив номера и честный отрицательный baseline.
+Дальнейшие попытки и завершение C002 записаны ниже; отрицательный baseline
+и исходные неудачные evidence не заменяются успешными результатами.
 
 ### Краткая межпроцессная занятость workspace: C002 / build03
 
@@ -82,14 +82,56 @@ Build03 собран с return code 0 и установлен с проверк�
 без остановки пользовательских сервисов. EXE SHA256:
 `58803df18071ecb2b6a8c7dc77c6166c8fbef2664b3021495d1dd19dd415cd5d`.
 Backup/journal: `installed-before-build03.exe`, `install-build03.json`.
-R002 штатно закрыт; новый owned fixture — `runs/R003`. Следующий шаг:
-новая отдельно согласованная попытка C002 с заранее готовым драйвером.
+После штатного закрытия R002 создан owned fixture `runs/R003` для новой
+отдельно согласованной попытки C002; её итог и следующий fixture — ниже.
 Итоговый scoped quick на **установленном build03 — PASS: 59 selected /
 260 unit / 11 corpus**, без ошибок/пропусков. Layers/limits/contract/security
 PASS, 4 limits warnings; включены реальные HTTP/MCP, оба packaged runtime,
 Graphics native/startup и жизненный цикл Modeling-панели в Godot 4.6.3.
 Отчёт — `quick-build03-installed.json`, `native_complete=false`.
 Художественный результат и browser/full/Linux/release не приняты.
+
+### C002 завершён через MCP; художественная цель не достигнута
+
+В R003 внешний исполняющий драйвер ошибочно потребовал `image_scale` у
+успешного native32 preview: в совместимом ответе scale 1 поле необязательно.
+Это **локальная ошибка acceptance-оркестрации**, не отказ Graphics. Сохранены
+исходный stop report и снимок драйвера. Родитель отдельно разрешил продолжение
+из четырёх сохранённых успешных ответов, без повторов, новой области согласия
+или изменения её timestamp. Всего получены 10 успешных AI calls и 3 guide loads,
+shading revision 5; последний ответ — через 275.520 s от исходного approval.
+Драйвер остановился по исходному lease guard до details/ready/offer. R003 закрыт
+штатно; незавершённый private draft не назван готовым рисунком. Evidence:
+`candidates/C002/actual_mcp_attempt02/execution_report_expired.json`,
+`local_recovery_001/` и `reviews/C002-attempt02-parent-checkpoint.json`.
+
+Перед новым consent подготовлен и проверен исправленный внешний драйвер.
+В свежем R004 C002 выполнен полностью: **18 Graphics AI calls + 3 guide loads**,
+все успешны, offer принят через **153.261 s**, draft revision 8 / working
+revision 1. Лимиты 32 calls / 300 s, проверка каждой стадии и резерв offer
+сохранены. Настоящие native32, nearest8 и eye-crop PNG просмотрены; RGBA точно
+совпал с ручным planned v4: 521 opaque / 503 transparent pixels, 22 цвета.
+Native публикация COMMITTED, шесть слоёв и один настоящий Undo/Redo проверены.
+PNG SHA256:
+`2bcb26c8c36ded0eb61274d5f1dfaed6b1dcf6a0d3715860f5f12a52f9c16ea3`.
+
+Коллектор сохранил проверенный вариант в локальном
+`examples/graphics/sonic-lab/C002/`; `catalog.json`/`README.md` связывают C001/C002
+с кодом, EXE/референсом, операциями, этапами и неизменными хешами. В базе C002 —
+commit `82071a824005018cb1d7d482a4dcfb6e6af76551`, build03. Сам PNG и исходники
+artwork по-прежнему исключены из Git. Новая сборка для отчёта не требовалась.
+
+Родитель посмотрел `C002-parent-comparison.png`: слева референс, в центре C001,
+справа C002. У C002 лучше отдельные формы позы/обуви/scoop, но голова и quills
+остаются слишком массивными, pupil/iris слабо разделены, выражение и улыбка
+теряются, glove/jaw грубые, ноги зажаты. Статус — только субъективный
+`PROVISIONAL_LOCAL_BEST_NOT_TARGET`; пользователь рисунок не принимал.
+Новому артисту C003 передана конкретная гипотеза: нативный landmark/row budget,
+заострённые quills с negative space, контрастные pupils/улыбка, место для ног
+и формы ботинок. Сейчас это **offline-подготовка**, без MCP/consent C003.
+Следующий шаг: проверить предложение C003, отдельно согласовать его реальный
+MCP draft, затем сравнить и сохранить фактический результат. Цель всё ещё
+строго 32×32; качество референса, 15 часов и full/Linux/release не заявлены.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
