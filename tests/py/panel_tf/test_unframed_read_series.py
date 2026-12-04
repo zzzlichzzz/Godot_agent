@@ -83,6 +83,51 @@ def test_two_unframed_reads_are_confirmed_once_and_approved_separately(client, c
     assert physical(project) == before
 
 
+def test_inline_code_prose_json_read_requires_intent_then_read_consent(client, cold_tf6, monkeypatch):
+    http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
+    chat = app.extensions['native_references'].state.STATE['current_chat_id']
+    action = {'action':'read_file','paths':['res://project.godot','res://src/mini_game.gd'],'max_chars':4000}
+    json_line=json.dumps(action,separators=(',',':'),ensure_ascii=False)
+    rendered=('В проекте уже есть [code]src/scenes/main.tscn[/code] и [code]src/mini_game.gd[/code] — '
+              'посмотрю их, чтобы не дублировать.\n'+json_line+'\n===DONE===')
+    stream=('В проекте уже есть src/scenes/main.tscn и src/mini_game.gd — посмотрю их, чтобы не дублировать.\n'
+            +json_line+'\n===DONE===')
+    confirmations=[]
+
+    def answer(prompt):
+        if marker := re.search(r'^AGENT_READ [a-f0-9]{16}$', prompt, re.M):
+            confirmations.append(marker[0])
+            return {'text':marker[0]+'\n===DONE===','actionRaw':None}
+        assert prompt.endswith('сделай маленькую игру со сценой и скриптом')
+        return {'text':rendered,'actionRaw':None}
+
+    composer=_install_composer(app,monkeypatch,'route',answer)
+    composer.displayed_plain_text=rendered
+    from python.substrate.llm.parsers.deepseek_parser import DeepSeekParser
+    monkeypatch.setattr(DeepSeekParser,'answer_stream',
+                        lambda self,driver: (confirmations[-1]+'\n===DONE===') if confirmations else stream)
+    driver=app.extensions['godot_session'].gateway.current_driver()
+    from python.substrate.llm.parsers.deepseek_plain_query import _TERMINAL_JSON_PARAGRAPHS
+    execute=composer.execute_script
+    def execute_with_dom_candidate(script,*args):
+        if script==_TERMINAL_JSON_PARAGRAPHS:
+            return [json_line]
+        return execute(script,*args)
+    monkeypatch.setattr(composer,'execute_script',execute_with_dom_candidate)
+
+    (project/'src').mkdir(exist_ok=True)
+    (project/'src/mini_game.gd').write_text('extends Node\n',encoding='utf-8')
+    before=physical(project)
+    body=_body(app,state,chat_id=chat,prompt='сделай маленькую игру со сценой и скриптом')
+    result=http.post('/chat',headers=headers,json=body)
+    assert result.status_code==200,result.get_json()
+    ticket=result.json['read_request']
+    assert ticket['action']==action
+    assert len(confirmations)==1 and len(composer.submits)==2
+    assert result.json['state']=='pending_read'
+    assert physical(project)==before
+
+
 def test_missing_active_scene_does_not_hide_the_first_read(client, cold_tf6, monkeypatch):
     http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
     chat = app.extensions['native_references'].state.STATE['current_chat_id']

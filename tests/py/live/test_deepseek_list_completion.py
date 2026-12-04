@@ -75,3 +75,47 @@ def test_action_toolbar_is_explained_without_ignoring_missing_answer(browser, bu
         browser.execute_script("document.querySelector('pre span').textContent=arguments[0]", raw)
         browser.execute_script("document.querySelector('pre').style.paddingBottom='600px'")
         assert not complete(browser, browser.execute_script(native.JS_EXTRACT))
+
+
+@pytest.mark.needs_live
+def test_plain_json_action_after_inline_code_prose_is_only_an_intent_candidate(browser):
+    from types import SimpleNamespace
+    with references() as modules:
+        from python.substrate.llm.parsers.deepseek_plain_query import candidates
+        native=modules['deepseek_parser']
+        parser=modules['parser_base']
+        from python.substrate.llm.parsers.panel_frame import classify
+        html='''<div class="ds-markdown ds-assistant-message-main-content">
+          <p><span>В проекте уже есть </span><code>src/scenes/main.tscn</code>
+          <span> и </span><code>src/mini_game.gd</code><span> — посмотрю их, чтобы не дублировать.</span></p>
+          <p><span>{"action":"read_file","paths":["res://project.godot","res://src/mini_</span><a href="https://game.gd/" target="_blank" rel="noreferrer"><span>game.gd</span></a><span>"],"max_chars":4000}</span></p>
+          <p><span>===DONE===</span></p>
+        </div>'''
+        expected={'action':'read_file','paths':['res://project.godot','res://src/mini_game.gd'],'max_chars':4000}
+        browser.execute_script('document.body.innerHTML=arguments[0]',html)
+        frame=browser.execute_script(native.JS_EXTRACT)
+        assert frame['actionRaw'] is None
+        stream=browser.execute_script(native.JS_ANSWER_STREAM)
+        action_json=parser._find_action_json_candidates(stream)
+        assert len(action_json)==1
+        action,error=parser.parse_action_json(action_json[0])
+        assert error is None and action==expected
+        classified=classify('deepseek',SimpleNamespace(accepted_frame=frame),
+                            frame['text'],frame['text'],action,parser)
+        assert classified[2] is None and classified[4] is True
+        assert candidates(browser,frame)==[expected]
+
+        quoted=html.replace('<p><span>{"action"','<blockquote><p><span>{"action"').replace(
+            '</span></p>\n          <p><span>===DONE===','</span></p></blockquote>\n          <p><span>===DONE===')
+        browser.execute_script('document.body.innerHTML=arguments[0]',quoted)
+        assert candidates(browser,browser.execute_script(native.JS_EXTRACT))==[]
+
+        code=html.replace('<p><span>{"action"','<p><code>{"action"').replace(
+            '</span></p>\n          <p><span>===DONE===','</code></p>\n          <p><span>===DONE===')
+        browser.execute_script('document.body.innerHTML=arguments[0]',code)
+        assert candidates(browser,browser.execute_script(native.JS_EXTRACT))==[]
+
+        trailing=html.replace('<p><span>===DONE===</span></p>',
+                              '<p>Дополнительный комментарий после JSON.</p><p><span>===DONE===</span></p>')
+        browser.execute_script('document.body.innerHTML=arguments[0]',trailing)
+        assert candidates(browser,browser.execute_script(native.JS_EXTRACT))==[]
