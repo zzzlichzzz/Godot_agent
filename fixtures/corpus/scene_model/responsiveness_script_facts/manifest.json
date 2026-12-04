@@ -497,9 +497,9 @@
     },
     {
       "path": "editor/native/graphics/workspace.gd",
-      "bytes": 6622,
-      "sha256": "b5f3566ad03853e7caa86830ed464110ce8bc18479b914b07c089b71bc8747c1",
-      "LF": 151,
+      "bytes": 7469,
+      "sha256": "e0a6214361062699d4f9ad8e3e039a3b4a4bde9f09df5f6c30622bdd0a9121a4",
+      "LF": 160,
       "CRLF": 0,
       "handlers": [],
       "custom_signals": [
@@ -689,14 +689,14 @@
     },
     {
       "path": "editor/native/workbench.gd",
-      "bytes": 1329,
-      "sha256": "eac06d2b92227f8e59b266123c4d4ecb33d2d0a688cec18700286acc35fa2e65",
-      "LF": 27,
+      "bytes": 1469,
+      "sha256": "3f5b6b5267e223b371429a3e274b942ecbd0ba0df9e718fe9d0eb48c213c0ca4",
+      "LF": 29,
       "CRLF": 0,
       "handlers": [],
       "custom_signals": [],
       "connected": {}
     }
   ],
-  "development_commit": "ab4fa779eea7e8d53ad0d296bd9b460a94bbf13a"
+  "development_commit": "ee524f8493eea290221f092ce91e168bf423df77"
 }
