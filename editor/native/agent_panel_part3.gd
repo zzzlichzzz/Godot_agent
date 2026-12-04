@@ -549,7 +549,11 @@ static func _on_chats_payload(panel, kind: String, json: Dictionary, extra: Dict
 		if panel._pagewait_timer: panel._pagewait_timer.stop()
 		panel._chat_navigation_generation += 1
 		panel._live_chat = "" if json.get("kind") == "api" or panel._history_only else panel._current_chat_id
-		panel._manual_sign_in = panel._live_chat != "" and json.get("site_id") == "deepseek"
+		# New/home DeepSeek pages stay quiet until explicit Send. A restored,
+		# permanent conversation route is verified by /chats/open and may mirror
+		# draft edits without submitting them.
+		panel._manual_sign_in = (panel._live_chat != "" and json.get("site_id") == "deepseek"
+			and not bool(json.get("live_input_ready", false)))
 		panel._bar_btn_reload.visible = panel._live_chat != ""
 		panel._live_retry = 0
 		panel._live_retry_at = 0

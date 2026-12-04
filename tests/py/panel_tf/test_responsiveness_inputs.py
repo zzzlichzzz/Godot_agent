@@ -7,17 +7,26 @@ from pathlib import Path
 import pytest
 
 from python.formats import gdscript
-from .source_inputs import DEVELOPMENT_MODELING, RESPONSIVENESS, before_development_modeling, before_responsiveness
+from .source_inputs import (
+    DEVELOPMENT_MODELING, RESPONSIVENESS, SERVER_LAUNCH,
+    before_development_modeling, before_responsiveness, before_server_launch,
+)
 
 
 ROOT = Path(__file__).resolve().parents[3]
 MANIFEST = json.loads((ROOT/
     'fixtures/corpus/scene_model/responsiveness_script_facts/manifest.json').read_bytes())
+LAUNCH_MANIFEST = json.loads((ROOT/
+    'fixtures/corpus/scene_model/server_launch_script_facts/manifest.json').read_bytes())
 
 
 @pytest.mark.parametrize('fact', MANIFEST['script_facts'], ids=lambda fact: fact['path'])
 def test_current_facts_match_independently_pinned_reference(fact):
     raw = (ROOT/fact['path']).read_bytes()
+    # The saved responsiveness capture is the intermediate 6c2ad1d layer for
+    # files that received a later launch/live-input overlay.
+    if fact['path'] in SERVER_LAUNCH:
+        raw = before_server_launch(fact['path'], raw)
     assert [len(raw), hashlib.sha256(raw).hexdigest()] == [fact['bytes'], fact['sha256']]
     assert (raw.count(b'\n'), raw.count(b'\r\n')) == (fact['LF'], fact['CRLF'])
     text = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
@@ -49,8 +58,9 @@ def test_outer_proof_fails_closed_on_any_unreviewed_change(path, mutation, monke
 def test_development_capture_is_reproducible_from_frozen_git_and_independent_reference():
     import subprocess
     from tools.capture_development_responsiveness import capture
-    revisions, modeling, manifest = capture(lambda commit, path: subprocess.check_output(
-        ['git', 'show', commit+':'+path], cwd=ROOT), lambda path: (ROOT/path).read_bytes())
+    revisions, modeling, manifest = capture(
+        lambda commit, path: subprocess.check_output(['git', 'show', commit+':'+path], cwd=ROOT),
+        lambda path: before_server_launch(path, (ROOT/path).read_bytes()))
     assert revisions == RESPONSIVENESS
     assert modeling == DEVELOPMENT_MODELING
     assert manifest == MANIFEST
@@ -82,3 +92,44 @@ def test_development_modeling_overlay_reverses_to_release_baseline(path):
     previous = before_development_modeling(path, current)
     assert [len(current), hashlib.sha256(current).hexdigest()] == DEVELOPMENT_MODELING[path]['after']
     assert [len(previous), hashlib.sha256(previous).hexdigest()] == DEVELOPMENT_MODELING[path]['before']
+
+
+@pytest.mark.parametrize('fact', LAUNCH_MANIFEST['script_facts'], ids=lambda fact: fact['path'])
+def test_server_launch_current_facts_match_independent_reference(fact):
+    raw = (ROOT/fact['path']).read_bytes()
+    assert [len(raw), hashlib.sha256(raw).hexdigest()] == [fact['bytes'], fact['sha256']]
+    assert (raw.count(b'\n'), raw.count(b'\r\n')) == (fact['LF'], fact['CRLF'])
+    text = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
+    assert gdscript.handlers(text) == fact['handlers']
+    assert sorted(gdscript.custom_signals(text)) == fact['custom_signals']
+    assert {name: gdscript.method_connected(text, name) for name in fact['connected']} == fact['connected']
+
+
+@pytest.mark.parametrize('path', SERVER_LAUNCH)
+@pytest.mark.parametrize('mutation', ['append', 'same-size', 'newline', 'reverse', 'preimage'])
+def test_server_launch_outer_proof_fails_closed(path, mutation, monkeypatch):
+    raw = (ROOT/path).read_bytes()
+    spec = copy.deepcopy(SERVER_LAUNCH[path])
+    if mutation == 'append':
+        raw += b'X'
+    elif mutation == 'same-size':
+        raw = bytes([raw[0] ^ 1]) + raw[1:]
+    elif mutation == 'newline':
+        raw = raw.replace(b'\n', b'\r\n', 1)
+    elif mutation == 'reverse':
+        spec['reverse'][0][2] += 'X'
+    else:
+        spec['before'][1] = '0'*64
+    monkeypatch.setitem(SERVER_LAUNCH, path, spec)
+    with pytest.raises(ValueError, match='Unexpected source (input|preimage)'):
+        before_server_launch(path, raw)
+
+
+def test_server_launch_capture_is_reproducible_from_frozen_git_and_independent_reference():
+    import subprocess
+    from tools.capture_server_launch_inputs import capture
+    revisions, manifest = capture(
+        lambda commit, path: subprocess.check_output(['git', 'show', commit+':'+path], cwd=ROOT),
+        lambda path: (ROOT/path).read_bytes())
+    assert revisions == SERVER_LAUNCH
+    assert manifest == LAUNCH_MANIFEST

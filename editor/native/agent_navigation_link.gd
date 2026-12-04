@@ -14,12 +14,21 @@ func find_server_exe_path() -> String:
 	return path if FileAccess.file_exists(path) else ""
 
 
-func _launch_server_process() -> bool:
+func _server_launch_candidates() -> Array:
 	var path := find_server_exe_path()
 	if OS.get_name() != "Linux":
-		return _spawn_server(path) > 0 if path != "" else super._launch_server_process()
+		if path != "":
+			return [{"executable": path, "args": PackedStringArray(), "cached": false, "source": "navigation"}]
+		return super._server_launch_candidates()
 	const EXECUTE := FileAccess.UNIX_EXECUTE_OWNER | FileAccess.UNIX_EXECUTE_GROUP | FileAccess.UNIX_EXECUTE_OTHER
-	return path != "" and (FileAccess.get_unix_permissions(path) & EXECUTE) != 0 and _spawn_server(path, ["--panel-state", OS.get_user_data_dir()]) > 0
+	if path == "" or (FileAccess.get_unix_permissions(path) & EXECUTE) == 0:
+		return []
+	return [{"executable": path, "args": PackedStringArray(["--panel-state", OS.get_user_data_dir()]),
+		"cached": false, "source": "navigation"}]
+
+
+func _use_python_fallback() -> bool:
+	return OS.get_name() != "Linux"
 
 
 func _on_server_wait_tick() -> void:

@@ -19,9 +19,10 @@ API_CACHE_WIRE = json.loads((_REVISIONS / 'api_cache_wire_revision.json').read_b
 LOADING_NOTICE = json.loads((_REVISIONS / 'loading_notice_revision.json').read_bytes())
 RESPONSIVENESS = json.loads((_REVISIONS / 'responsiveness_revision.json').read_bytes())
 DEVELOPMENT_MODELING = json.loads((_REVISIONS / 'development_modeling_revision.json').read_bytes())
+SERVER_LAUNCH = json.loads((_REVISIONS / 'server_launch_revision.json').read_bytes())
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
-    DEVELOPMENT_MODELING, RESPONSIVENESS)
+    DEVELOPMENT_MODELING, RESPONSIVENESS, SERVER_LAUNCH)
 
 
 def _before_revision(revision, path, current):
@@ -54,7 +55,12 @@ def before_api_cache_wire(path, current):
 
 
 def before_responsiveness(path, current):
-    return _before_revision(RESPONSIVENESS, path, current)
+    return _before_revision(RESPONSIVENESS, path, before_server_launch(path, current))
+
+
+def before_server_launch(path, current):
+    """Remove only the latest packaged-launch edits, leaving the 6c2ad1d layer."""
+    return _before_revision(SERVER_LAUNCH, path, current)
 
 
 def before_development_modeling(path, current):

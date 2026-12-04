@@ -16,6 +16,8 @@ _captured_paths = {fact['path'] for fact in MANIFEST['script_facts']}
 MANIFEST['script_facts'] += [fact for fact in json.loads((ROOT/
     'fixtures/corpus/scene_model/responsiveness_script_facts/manifest.json').read_bytes())['script_facts']
     if fact['path'] not in _captured_paths]
+SERVER_LAUNCH_FACTS=json.loads((ROOT/
+    'fixtures/corpus/scene_model/server_launch_script_facts/manifest.json').read_bytes())['script_facts']
 
 
 @pytest.mark.parametrize('fact',MANIFEST['script_facts'],ids=lambda c:c['path'])
@@ -50,4 +52,5 @@ def test_capture_covers_every_current_required_gd():
     paths={p.relative_to(ROOT).as_posix() for base in
            (ROOT/'editor',ROOT/'fixtures/projects',ROOT/'fixtures/corpus/scene_model/connections',
             ROOT/'fixtures/corpus/scene_model/scene_deps') for p in base.rglob('*.gd') if p.is_file() and not p.relative_to(ROOT).as_posix().startswith('fixtures/projects/corpus/editing/paths_preview/')}
-    assert paths=={f['path'] for f in MANIFEST['script_facts']}
+    captured={f['path'] for f in MANIFEST['script_facts']} | {f['path'] for f in SERVER_LAUNCH_FACTS}
+    assert paths==captured

@@ -133,6 +133,16 @@ byte-offset каждого OS-эффекта. Worker копирует устан
 `test_background_update_sites.py`, `test_addon_update_store.py`, реальный dock
 `test_update_launch_lifecycle.py` и `test_plugin_startup.py`.
 
+Для запуска packaged chat server действует отдельная парная SEC-05/16-проверка:
+только точные SHA256 `agent_server_link.gd` и `agent_server_launch.gd` совместно
+разрешают их проверенные byte-offset OS-вызовов. Worker выполняет `OS.create_process`
+с фиксированными аргументами и явно переданным путём Godot, а положительный PID
+записывается владельцем на editor thread. Он не отменяет и не останавливает сервер
+при закрытии dock. Поиск кандидата остаётся синхронным; Python fallback сохраняет
+отдельный прежний путь запуска. Проверки: `test_background_server_launch_sites.py`,
+`test_server_launch_lifecycle.py`, `test_server_launch_responsiveness.py` и
+`test_installed_server_start.py`.
+
 SEC-13/D125: отдельный журнал диагностики ходов хранит только числовые метрики,
 закрытый тип хода и исход; при разрешённом чтении — имя инструмента из списка
 и до пяти меток результата, например `directory` или `empty`. Для Arena допустимы счётчики POST потока, число вариантов, локальные оценки и закрытые метки выбора A/B. В нём нет текста, путей, URL, chat/ticket ID или

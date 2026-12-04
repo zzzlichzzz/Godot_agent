@@ -365,6 +365,19 @@ def check_gdscript():
     if all((ROOT/name).is_file() and hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == record[0]
            for name, record in background_launch_sites.items()):
         native_sites.update(background_launch_sites)
+    # Packaged chat-server creation is confined to the root-owned worker and
+    # the exact link that supplies its fixed editor binding. Both source pins
+    # are required so either member loses permission if the pair drifts.
+    server_launch_sites = {
+        'editor/native/agent_server_link.gd': (
+            '92bfee0c322f6ebb690ea009a202b12d2006881a53b98f053a673ce01208cb5f',
+            {r'OS\.shell_open': (23385,), r'OS\.create_process': (30696,)}),
+        'editor/native/agent_server_launch.gd': (
+            '7dd6037374644c91ca73ad0f33544e9d1c831b51856393204a068b5cc03580c8',
+            {r'OS\.create_process': (999,)})}
+    if all((ROOT/name).is_file() and hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == record[0]
+           for name, record in server_launch_sites.items()):
+        native_sites.update(server_launch_sites)
     for base in GD_ROOTS:
         for path in files(base, ".gd"):
             data = path.read_bytes(); text = data.decode("utf-8", "replace")

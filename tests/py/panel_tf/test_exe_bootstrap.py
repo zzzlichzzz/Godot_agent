@@ -40,6 +40,118 @@ def test_explicit_args_keep_ephemeral_port_and_external_state(tmp_path):
     project,exe=deployed(tmp_path);state=tmp_path/'external'
     assert module.configuration(['--project',str(project),'--state',str(state)],exe,{})==(project.resolve(),state.resolve(),0)
 
+def test_server_launch_can_bind_its_parent_editor_without_shared_environment(tmp_path):
+    from python.runtime.launcher_engine import ENGINE_ENV
+    module=import_module('python.channels.http.exe_bootstrap')
+    project,exe=deployed(tmp_path);state=tmp_path/'external';editor=tmp_path/'Godot.exe'
+    editor.write_bytes(b'fixture editor')
+    if LINUX: editor.chmod(0o700)
+    env={}
+    assert module.configuration(['--project',str(project),'--state',str(state),
+        '--godot-bin',str(editor)],exe,env)==(project.resolve(),state.resolve(),0)
+    assert env[ENGINE_ENV]==str(editor)
+
+def test_explicit_project_launch_remembers_editor_for_standalone_start(tmp_path, monkeypatch):
+    import os
+    from python.runtime.launcher_engine import ENGINE_ENV
+    module=import_module('python.channels.http.exe_bootstrap')
+    project,exe=deployed(tmp_path);state=tmp_path/'external'
+    editor=import_module('python.substrate.fs.godot_io').engine()
+    monkeypatch.setenv(ENGINE_ENV,editor)
+    monkeypatch.setenv('APPDATA',str(tmp_path/'roaming'))
+    monkeypatch.setenv('LOCALAPPDATA',str(tmp_path/'local'))
+    monkeypatch.setenv('XDG_DATA_HOME',str(tmp_path/'data'))
+    monkeypatch.setenv('XDG_STATE_HOME',str(tmp_path/'state'))
+    assert module.configuration(['--project',str(project),'--state',str(state),
+        '--godot-bin',editor],exe,os.environ)==(project.resolve(),state.resolve(),0)
+    monkeypatch.delenv(ENGINE_ENV)
+    root,_,port=module.configuration([],exe,os.environ)
+    assert root==project.resolve() and port==5000 and os.environ[ENGINE_ENV]==editor
+
+def test_panel_supplied_editor_is_remembered_for_later_standalone_launch(tmp_path, monkeypatch):
+    import os
+    from python.runtime.launcher_engine import ENGINE_ENV
+    module=import_module('python.channels.http.exe_bootstrap')
+    project,exe=deployed(tmp_path)
+    editor=os.environ.get(ENGINE_ENV)
+    if not editor: pytest.skip('requires the configured Godot editor')
+    for key,value in userdata_env(tmp_path).items(): monkeypatch.setenv(key,value)
+    monkeypatch.setenv(ENGINE_ENV,editor)
+    env=userdata_env(tmp_path)
+    root,_,port=module.configuration(['--godot-bin',editor],exe,env)
+    assert root==project.resolve() and port==5000 and env[ENGINE_ENV]==editor
+    env.pop(ENGINE_ENV)
+    root,_,port=module.configuration([],exe,env)
+    assert root==project.resolve() and port==5000 and env[ENGINE_ENV]==editor
+
+def test_explicit_project_launch_does_not_remember_editor_if_godot_read_fails(tmp_path, monkeypatch):
+    import os
+    from python.runtime import exe_binding as binding, launcher_engine
+    project,exe=deployed(tmp_path)
+    editor=import_module('python.substrate.fs.godot_io').engine()
+    monkeypatch.setenv(launcher_engine.ENGINE_ENV,editor)
+    monkeypatch.setenv('APPDATA',str(tmp_path/'roaming'))
+    monkeypatch.setenv('LOCALAPPDATA',str(tmp_path/'local'))
+    monkeypatch.setattr(binding.GodotFiles,'read_raw',
+        lambda *_args,**_kwargs: (_ for _ in ()).throw(ValueError('synthetic failed Godot read')))
+    with pytest.raises(ValueError,match='synthetic failed Godot read'):
+        binding.configuration(['--project',str(project),'--state',str(tmp_path/'external'),
+            '--godot-bin',editor],exe,os.environ)
+    monkeypatch.delenv(launcher_engine.ENGINE_ENV)
+    assert launcher_engine.restore(project,os.environ) is None
+
+def test_explicit_editor_binding_is_reusable_by_zero_argument_launch(tmp_path, monkeypatch):
+    from python.runtime.launcher_engine import ENGINE_ENV, restore
+    module=import_module('python.channels.http.exe_bootstrap')
+    project,exe=deployed(tmp_path)
+    editor=import_module('python.substrate.fs.godot_io').engine()
+    env=userdata_env(tmp_path)
+    monkeypatch.setenv(ENGINE_ENV,editor)
+    assert module.configuration(['--godot-bin',editor],exe,env)==(
+        project.resolve(),default_state(tmp_path),5000)
+    env.pop(ENGINE_ENV)
+    assert restore(project,env) is True
+    assert env[ENGINE_ENV]==editor
+    root,_,port=module.configuration([],exe,env)
+    assert root==project.resolve() and port==5000 and env[ENGINE_ENV]==editor
+
+def test_editor_is_not_remembered_before_godot_reads_the_project(tmp_path, monkeypatch):
+    from python.runtime import exe_binding as binding, launcher_engine
+    project,exe=deployed(tmp_path)
+    editor=import_module('python.substrate.fs.godot_io').engine()
+    env=userdata_env(tmp_path)
+    monkeypatch.setenv(launcher_engine.ENGINE_ENV,editor)
+    def failed(*args): raise ValueError('synthetic failed Godot read')
+    monkeypatch.setattr(binding.GodotFiles,'read_raw',failed)
+    with pytest.raises(ValueError,match='synthetic failed Godot read'):
+        binding.configuration(['--godot-bin',editor],exe,env)
+    env.pop(launcher_engine.ENGINE_ENV)
+    assert launcher_engine.restore(project,env) is None
+
+@pytest.mark.parametrize('bad', ['missing', 'project', 'directory'])
+def test_cli_editor_rejects_unsafe_targets_before_binding(tmp_path, bad):
+    from python.runtime.exe_binding import configuration
+    from python.runtime.launcher_engine import ENGINE_ENV
+    project,exe=deployed(tmp_path);editor=tmp_path/'Godot.exe'
+    if bad=='project': editor=project/'Godot.exe';editor.write_bytes(b'fixture')
+    elif bad=='directory': editor.mkdir()
+    env={}
+    with pytest.raises((ValueError,OSError)):
+        configuration(['--project',str(project),'--state',str(tmp_path/'external'),
+            '--godot-bin',str(editor)],exe,env)
+    assert ENGINE_ENV not in env
+
+@pytest.mark.skipif(not LINUX, reason='The panel-state launch form is Linux-only')
+def test_linux_panel_server_launch_can_bind_its_parent_editor(tmp_path):
+    from python.runtime.launcher_engine import ENGINE_ENV
+    module=import_module('python.channels.http.exe_bootstrap')
+    project,exe=deployed(tmp_path);state=tmp_path/'external';editor=tmp_path/'Godot'
+    editor.write_bytes(b'fixture editor');editor.chmod(0o700)
+    env=userdata_env(tmp_path)
+    assert module.configuration(['--panel-state',str(state),'--godot-bin',str(editor)],exe,env)==(
+        project.resolve(),state,5000)
+    assert env[ENGINE_ENV]==str(editor)
+
 @pytest.mark.parametrize('config',[ 'config/name="../foreign"','config/name="c14d"\nconfig/use_custom_user_dir=true',
     'config/name="c14d"\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="../foreign"'],ids=['traversal','ambiguous-custom','custom-traversal'])
 def test_noarg_ambiguous_godot_config_refuses_not_guess(tmp_path,config):

@@ -25,6 +25,7 @@ class SavedPage:
     def select(self, cid, driver=None, *, restored=False):
         self.cid, self.driver, self.restored = cid, driver, restored
         self.window = getattr(driver, 'current_window_handle', None) if driver is not None else None
+        self.live_input_ready = False
 
     def restore(self, rec, wait_driver, navigate, site, timeout=6, *, current_driver=None, save_url=None):
         cid, url = rec['id'], rec.get('url') or ''
@@ -108,6 +109,8 @@ class SavedPage:
                             if studio and target != url and save_url and not save_url(target):
                                 break
                             self.select(cid, driver, restored=True)
+                            self.live_input_ready = bool(site and site['id'] == 'deepseek'
+                                                        and permanent(site, url))
                             return ''
                     if time.monotonic() >= end: break
                     time.sleep(.2)

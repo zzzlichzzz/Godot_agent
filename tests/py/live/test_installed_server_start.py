@@ -15,15 +15,21 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 PROBE = '''extends SceneTree
-func _initialize():
+func _initialize(): call_deferred("run")
+func run():
     var link = load("res://addons/Godot_agent-development с пробелом/editor/native/agent_navigation_link.gd").new()
+    get_root().add_child(link)
     var card = load("res://addons/Godot_agent-development с пробелом/editor/native/AgentMessageCard.tscn").instantiate()
     if not card.get_script().resource_path.begins_with("res://addons/Godot_agent-development с пробелом/"): quit(4); return
     card.free()
     AgentServer.json_headers(true)
     var ok = link._launch_server_process()
-    link.free()
-    quit(0 if ok else 3)
+    if not ok: quit(3); return
+    var deadline := Time.get_ticks_msec() + 45000
+    while link._server_launch_result.is_empty() and Time.get_ticks_msec() < deadline:
+        await process_frame
+    var result: Dictionary = link._server_launch_result
+    quit(0 if int(result.get("pid", 0)) > 0 else 5)
 '''
 
 
