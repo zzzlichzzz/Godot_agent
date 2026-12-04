@@ -1,6 +1,7 @@
-"""Check the delivered MCP chest sources independently of presentation rendering."""
+"""Check local MCP chest assets independently of presentation rendering."""
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -10,8 +11,17 @@ from python.modules.graphics.editor.domain.raster import composite
 from python.modules.modeling.editor.domain.document import triangle_count, validate
 
 ROOT = Path(__file__).resolve().parents[3]
-EXAMPLE = ROOT/'examples/modeling/chest'
+EXAMPLE = Path(os.environ.get('GODOT_AGENT_CHEST_EXAMPLE_DIR') or ROOT/'examples/modeling/chest')
 BASE = 'res://addons/godot_agent/examples/modeling/chest/'
+pytestmark = pytest.mark.needs_live
+
+
+@pytest.fixture(scope='module', autouse=True)
+def require_local_chest_assets():
+    if not EXAMPLE.is_dir():
+        pytest.fail('Local chest assets are not distributed with source. Set '
+            'GODOT_AGENT_CHEST_EXAMPLE_DIR to the chest directory; missing assets '
+            'are not acceptance.', pytrace=False)
 
 
 def test_chest_source_retains_hollow_body_and_independent_lid():
