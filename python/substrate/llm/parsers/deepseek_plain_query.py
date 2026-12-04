@@ -16,6 +16,37 @@ if (!root || !root.getClientRects().length || root.closest('blockquote,pre,li,td
 const lines=s=>s.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean).join('\n');
 return lines(root.innerText)===lines(arguments[0]);
 '''
+# Some DeepSeek replies put a bare action JSON object in its own paragraph after
+# prose. The regular projection above deliberately rejects inline-code formatting
+# anywhere in the answer; this narrower DOM proof allows code in *other* paragraphs
+# but accepts only a terminal run of standalone JSON paragraphs. Links contribute
+# visible child text only; hrefs are never read as action bytes.
+_TERMINAL_JSON_PARAGRAPHS = _BLOCKS_JS + r'''
+const answers=__answerBlocks(), root=answers[answers.length-1];
+if (!root || !root.getClientRects().length || root.closest('blockquote,pre,li,td,table') ||
+    root.closest('[hidden],[aria-hidden="true"],[inert]')) return [];
+const paras=Array.from(root.querySelectorAll('p'));
+const text=p=>(p.innerText||'').trim();
+const blocked=p=>!p.getClientRects().length || p.closest(
+    'blockquote,q,pre,li,td,table,[hidden],[aria-hidden="true"],[inert]') ||
+    p.querySelector('pre,code,blockquote,q,ul,ol,table,textarea,[role="textbox"]');
+const nonempty=paras.map(p=>({p,t:text(p)})).filter(x=>x.t);
+if (!nonempty.length) return [];
+let end=nonempty.length;
+const done=x=>x==='===DONE===';
+if (done(nonempty[end-1].t)) end--;
+const out=[];
+while (end>0 && out.length<6) {
+    const row=nonempty[end-1], value=row.t;
+    if (blocked(row.p) || value.length>8192 || value[0]!=='{' || value[value.length-1]!=='}') break;
+    out.unshift(value); end--;
+}
+if (!out.length || out.length>5) return [];
+const lines=(root.innerText||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+const suffix=(done(lines[lines.length-1]) ? lines.slice(0,-1) : lines).slice(-out.length);
+if (JSON.stringify(suffix)!==JSON.stringify(out)) return [];
+return out;
+'''
 _DONE = re.compile(r'(?:===DONE===|\[(?:code|b|i)\]\s*===DONE===\s*\[/(?:code|b|i)\])\s*\Z', re.IGNORECASE)
 _MAX_ACTIONS = 5
 
@@ -73,12 +104,27 @@ def candidates(driver, frame):
     if not text.endswith('}') or len(text) > 10000:
         return []
     objects = _json_lines(text)
-    if not objects:
-        return []
     try:
-        return objects if driver.execute_script(_PLAIN, _decode(displayed)) is True else []
+        if objects and driver.execute_script(_PLAIN, _decode(displayed)) is True:
+            return objects
+        paragraphs=driver.execute_script(_TERMINAL_JSON_PARAGRAPHS, _decode(displayed))
     except WebDriverException:
         return []
+    if not isinstance(paragraphs,list) or not 1<=len(paragraphs)<=_MAX_ACTIONS:
+        return []
+    # Bind the DOM paragraphs to the accepted extraction frame. The DOM's visible
+    # text (including anchor child text) must be present as a whole line; never
+    # substitute link hrefs or stale/unrendered content.
+    shown_lines=[line.strip() for line in _decode(displayed).split('\n') if line.strip()]
+    out=[]
+    for line in paragraphs:
+        if not isinstance(line,str) or line not in shown_lines:
+            return []
+        found=_json_lines(line)
+        if not found or len(found)!=1:
+            return []
+        out.extend(found)
+    return out if len(out)<=_MAX_ACTIONS else []
 
 
 def candidate(driver, frame):

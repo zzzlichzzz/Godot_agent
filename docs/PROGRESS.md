@@ -508,6 +508,39 @@ preview/confirm. Ручная копия проекта не менялась: �
 на 9222 не был доступен. Поэтому эти проверки не доказывают работу на странице
 DeepSeek; manual acceptance остаётся **FAIL**, full/native/release gates открыты.
 
+## Plain JSON после inline-code — FAIL до уточнения, исправлено в рабочей ветке
+
+Новый ручной пример показал ответ DeepSeek, где после вводного текста с
+`src/scenes/main.tscn` и `src/mini_game.gd` в отдельном абзаце находился bare JSON
+`read_file`, а часть второго пути была разбита ссылкой. Native extractor корректно
+не считал такой абзац dedicated action card: `<a href>` не становится action bytes,
+а сохранённый transcript сам по себе не доказывает наличие DONE. Старый fallback
+возвращал **0** intent-кандидатов, поэтому корректное чтение могло выглядеть как
+обычный текстовый ответ.
+
+Добавлен узкий DOM-подтверждённый fallback только для завершающей последовательности
+самостоятельных JSON-абзацев. Он принимает видимый текст дочерних узлов ссылки, но
+никогда не использует `href`; отказывает для blockquote, code/pre, списков, таблиц,
+скрытых/inert-узлов и комментария после JSON. Результат остаётся только кандидатом
+для `AGENT_READ`: сначала требуется подтверждение намерения модели, затем обычное
+отдельное согласие на каждое чтение. Автоматического action dispatch нет, strict
+completion/two-snapshot проверки и quoted-example guards не изменены.
+
+Проверки: реальный Chrome DOM — **6 passed**; HTTP/gateway unframed-read сценарий
+с двумя отправками, intent-confirmation и отсутствием эффектов — **1 passed**;
+соседние DeepSeek terminal-card/parser/report-boundary и unframed suites — **80
+passed, 5 skipped**; scoped `quick --module assistant.write` — **106 passed**,
+без ошибок/пропусков, shared layers/limits/contract/security PASS,
+`native_complete=false`. Отчёт: внешний
+`release-manual-repair-0.10.1-20261203/paragraph-json-quick.json`.
+
+Свежий Windows candidate собран из этих исходников: 46 374 210 bytes,
+SHA256 `997293ed1f26b5410443e4cf74ec3602f6b04429e64033936a0c8a6c4ab35e00`;
+Godot → packaged server запуск — **1 passed**, установленный EXE с тем же hash;
+restart/rollback на ephemeral-портах — **2 passed**. Этот candidate ещё не
+установлен в пользовательскую ручную копию. Manual acceptance остаётся **FAIL**:
+нужны journaled deployment и настоящий повтор на странице DeepSeek.
+
 ## Разделение разработки и релизной подготовки — 3 декабря 2026
 
 Владелец согласовал [ADR-0112](adr/0112-parallel-release-branches.md): новые механики остаются в `development`, кандидат стабилизируется в `release/0.10.1` от `203929a` плюс правила/CI этой серии. Release-fix переносится вперёд в разработку; весь новый development обратно в кандидат не вливается. Параллельные редакторы/сборки требуют разных worktree, проектов, профилей и портов. Создание линии не разрешает перенос в `main`, тег или выпуск.
