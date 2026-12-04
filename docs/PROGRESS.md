@@ -24,13 +24,16 @@ read-consent без автоматического согласия. Scoped `ass
 настоящие dock/read controls: **7 passed**. Полный профиль,
 Linux и оба нативных CI gate этой серией не заявляются.
 
-Windows-кандидат собран из текущих серверных исходников; startup-проверка на
-кандидате и повторная проверка установленного `python/dist/godot_agent_server.exe`
-на disposable project прошли. SHA256 candidate и установленного файла:
-`C4C83751200D074A880F0A053834B6B0478E12478EB06E59FD188DF51D4DD6D0`.
-Прежний development EXE сохранён вне worktree. Следующий шаг этой серии — финальная
-проверка diff, commit и push в `feat/assistant-task-continuation`, затем сверка
-удалённого HEAD. Это не полная или релизная приёмка.
+После переноса feature-коммита поверх обновлённого `origin/development` Windows-
+кандидат повторно собран из точных серверных исходников и прошёл startup-проверку
+на disposable project; та же проверка установленного `python/dist/godot_agent_server.exe`
+также прошла. Кандидат: `godot-agent-continuation-rebased-build-20261204/dist/`
+`godot_agent_server.exe`; SHA256 кандидата и установленного файла:
+`A34CB280426962BBE8758E5BCC6652302834F7BCEF6256C6DCD3C7F948EBB0E4`.
+Предшествующие feature- и upstream-development EXE сохранены вне worktree.
+Следующий шаг — зафиксировать синхронизированный бинарник и результат проверки,
+отправить `feat/assistant-task-continuation` и сверить удалённый HEAD. Это не полная
+или релизная приёмка.
 
 ## Моделирование: этап 4, ИИ/MCP без повторных запросов — 4 декабря 2026
 
