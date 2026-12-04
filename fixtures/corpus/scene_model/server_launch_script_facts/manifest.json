@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "before_commit": "6c2ad1dfc7fb3a21e0e0fdfcfaba2ccaf5ba7e37",
+  "reference": {
+    "commit": "ba0535d4dec43c32750e601a6ca86e377abc6af3",
+    "path": "godot_agent/python/godot_tools/scene_deps.py",
+    "sha256": "dbd502afeca7fa2fe97d49a995438c551d313d1713e6591865ab2bf3b053067b",
+    "bytes": 19866
+  },
+  "capture": "tools/capture_server_launch_inputs.py; frozen independent native extractor",
+  "script_facts": [
+    {
+      "path": "editor/native/agent_panel_part3.gd",
+      "bytes": 63483,
+      "sha256": "2df126c3b891d33b417d66a326b1a52f7d472a94b0c212d61c1ccd9d3cd25f57",
+      "LF": 1244,
+      "CRLF": 0,
+      "handlers": [
+        "_on_play_watch_tick",
+        "_on_progress_tick",
+        "_on_short_response",
+        "_on_short_stop_response",
+        "_on_progress_response",
+        "_on_chats_payload",
+        "_on_chat_selected",
+        "_on_chat_new_pressed",
+        "_on_chat_rename_pressed",
+        "_on_chat_delete_pressed",
+        "_on_delete_confirmed",
+        "_on_start_delete_chat",
+        "_on_editor_script_changed",
+        "_on_language_changed",
+        "_on_sites_tab_requested",
+        "_on_chats_tab_requested",
+        "_on_start_new_chat",
+        "_on_start_load_chat",
+        "_on_site_switch_yes",
+        "_on_site_switch_no",
+        "_on_pagewait_tick",
+        "_on_browser_status",
+        "_on_api_tab_requested",
+        "_on_api_settings_save",
+        "_on_api_models_refresh",
+        "_on_api_models_scan",
+        "_on_api_test_requested",
+        "_on_start_new_api_chat",
+        "_on_api_payload",
+        "_on_api_chat_model",
+        "_on_link_show_loading",
+        "_on_link_hide_loading"
+      ],
+      "custom_signals": [],
+      "connected": {
+        "_on_play_watch_tick": false,
+        "_on_progress_tick": false,
+        "_on_short_response": false,
+        "_on_short_stop_response": false,
+        "_on_progress_response": false,
+        "_on_chats_payload": false,
+        "_on_chat_selected": false,
+        "_on_chat_new_pressed": false,
+        "_on_chat_rename_pressed": false,
+        "_on_chat_delete_pressed": false,
+        "_on_delete_confirmed": false,
+        "_on_start_delete_chat": false,
+        "_on_editor_script_changed": false,
+        "_on_language_changed": false,
+        "_on_sites_tab_requested": false,
+        "_on_chats_tab_requested": false,
+        "_on_start_new_chat": false,
+        "_on_start_load_chat": false,
+        "_on_site_switch_yes": false,
+        "_on_site_switch_no": false,
+        "_on_pagewait_tick": true,
+        "_on_browser_status": false,
+        "_on_api_tab_requested": false,
+        "_on_api_settings_save": false,
+        "_on_api_models_refresh": false,
+        "_on_api_models_scan": false,
+        "_on_api_test_requested": false,
+        "_on_start_new_api_chat": false,
+        "_on_api_payload": false,
+        "_on_api_chat_model": false,
+        "_on_link_show_loading": false,
+        "_on_link_hide_loading": false
+      }
+    },
+    {
+      "path": "editor/native/agent_server_link.gd",
+      "bytes": 31757,
+      "sha256": "92bfee0c322f6ebb690ea009a202b12d2006881a53b98f053a673ce01208cb5f",
+      "LF": 680,
+      "CRLF": 568,
+      "handlers": [
+        "_on_short_response",
+        "_on_response",
+        "_on_server_wait_tick",
+        "_on_server_alive",
+        "_on_server_launch_completed"
+      ],
+      "custom_signals": [
+        "chats_response",
+        "hide_loading_requested",
+        "link_status",
+        "server_launch_completed",
+        "server_state_changed",
+        "short_response",
+        "show_loading_requested"
+      ],
+      "connected": {
+        "_on_short_response": true,
+        "_on_response": true,
+        "_on_server_wait_tick": true,
+        "_on_server_alive": false,
+        "_on_server_launch_completed": true
+      }
+    },
+    {
+      "path": "editor/native/agent_navigation_link.gd",
+      "bytes": 4992,
+      "sha256": "6ed3d2aae1891533f07a029ab61fc006223cc4b443a15d4ce6286e0bfbf0da6b",
+      "LF": 131,
+      "CRLF": 0,
+      "handlers": [
+        "_on_server_wait_tick",
+        "_on_response",
+        "_on_server_alive"
+      ],
+      "custom_signals": [],
+      "connected": {
+        "_on_server_wait_tick": false,
+        "_on_response": true,
+        "_on_server_alive": false
+      }
+    },
+    {
+      "path": "editor/native/agent_server_launch.gd",
+      "bytes": 2202,
+      "sha256": "7dd6037374644c91ca73ad0f33544e9d1c831b51856393204a068b5cc03580c8",
+      "LF": 78,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [
+        "completed"
+      ],
+      "connected": {}
+    }
+  ]
+}

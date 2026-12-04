@@ -16,6 +16,7 @@ def desktop_browser_wait(wait):
 
 def bind(app, refs):
     refs.state.wait_driver = desktop_browser_wait(refs.state.wait_driver)
+    refs.routes.chats_bp.after_request(lambda response: present_live_input(response, refs))
     @app.before_request
     def enter_native_scope():
         if request.blueprint!=refs.routes.chats_bp.name and request.endpoint not in ('dashboard_data','log_errors','rebuild'):
@@ -40,6 +41,17 @@ def present_capabilities(response):
         data=response.get_json()
         if isinstance(data,dict) and isinstance(data.get('dns'),dict):
             data['dns'].update(available=False)
+            response.set_data(current_app.json.dumps(data))
+    return response
+
+
+def present_live_input(response, refs):
+    if request.path == '/chats/open' and response.status_code == 200 and response.is_json:
+        data=response.get_json()
+        page=refs.routes.selected_page
+        if (isinstance(data,dict) and data.get('site_id')=='deepseek' and not data.get('warning')
+                and page.cid==data.get('current_id') and page.live_input_ready):
+            data['live_input_ready']=True
             response.set_data(current_app.json.dumps(data))
     return response
 

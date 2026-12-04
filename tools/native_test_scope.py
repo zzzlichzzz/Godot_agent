@@ -1,6 +1,10 @@
 """ADR-0106: exact native-only identities shared by every strict pytest lane."""
 
 LIVE = 'tests/py/live'
+LINUX_CASES = (
+    'tests/py/panel_tf/test_exe_bootstrap.py::'
+    'test_linux_panel_server_launch_can_bind_its_parent_editor',
+)
 NTFS_WINDOWS_CASES = (
     'tests/py/integration/test_file_refactor_sync_decisions.py::'
     'test_ntfs_completed_alias_is_proven_or_conflict[None]',
@@ -32,6 +36,8 @@ WINDOWS_CASES = (
     'test_owned_browser_start_and_first_navigation[True]',
     'tests/py/live/test_browser_startup_latency.py::'
     'test_owned_browser_start_and_first_navigation[False]',
+    'tests/py/live/test_server_launch_responsiveness.py::'
+    'test_server_autostart_keeps_editor_responsive',
     *NTFS_WINDOWS_CASES,
 )
 LINUX_FILES = (LIVE + '/test_linux_owned_browser.py', LIVE + '/test_browser_setup_dock.py')
@@ -39,7 +45,8 @@ LINUX_FILES = (LIVE + '/test_linux_owned_browser.py', LIVE + '/test_browser_setu
 
 def platform_exclusions(platform):
     if platform == 'win32':
-        return ['--ignore=' + path for path in LINUX_FILES]
+        return (['--ignore=' + path for path in LINUX_FILES]
+                + ['--deselect=' + case for case in LINUX_CASES])
     if platform == 'linux':
         return ['--ignore=' + LIVE + '/test_console_shutdown.py',
                 *('--deselect=' + case for case in WINDOWS_CASES)]

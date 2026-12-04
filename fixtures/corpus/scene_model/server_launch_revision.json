@@ -1,0 +1,91 @@
+{
+  "editor/native/agent_panel_part3.gd": {
+    "before": [
+      63240,
+      "44e228b496db20e7ab78c67aafa9bb17955737171a5232aae1b3ae415d5a313c"
+    ],
+    "after": [
+      63483,
+      "2df126c3b891d33b417d66a326b1a52f7d472a94b0c212d61c1ccd9d3cd25f57"
+    ],
+    "reverse": [
+      [
+        551,
+        556,
+        "\t\tpanel._manual_sign_in = panel._live_chat != \"\" and json.get(\"site_id\") == \"deepseek\"\n"
+      ]
+    ],
+    "before_commit": "6c2ad1dfc7fb3a21e0e0fdfcfaba2ccaf5ba7e37"
+  },
+  "editor/native/agent_server_link.gd": {
+    "before": [
+      30785,
+      "4e3a23cf2af7facee943dd5465f3d8de458f7c5387357168d59218b267cecb96"
+    ],
+    "after": [
+      31757,
+      "92bfee0c322f6ebb690ea009a202b12d2006881a53b98f053a673ce01208cb5f"
+    ],
+    "reverse": [
+      [
+        22,
+        23,
+        ""
+      ],
+      [
+        92,
+        93,
+        ""
+      ],
+      [
+        524,
+        532,
+        "\t# -1) Файл-ссылка: server_path.txt рядом с аддоном, внутри — полный путь к exe.\r\n\t#     Позволяет указать сервер вручную и вообще не искать его по папкам.\r\n\tvar link_file: String = get_script().resource_path.get_base_dir() + \"/server_path.txt\"\r\n\tif FileAccess.file_exists(link_file):\r\n\t\tvar lf := FileAccess.open(link_file, FileAccess.READ)\r\n\t\tif lf != null:\r\n\t\t\tvar manual := lf.get_as_text().strip_edges()\r\n\t\t\tlf.close()\r\n\t\t\tif manual != \"\" and FileAccess.file_exists(manual):\r\n\t\t\t\tvar pidm := _spawn_server(manual)\r\n\t\t\t\tif pidm > 0:\r\n\t\t\t\t\tprint(\"[agent] Запустил сервер (по server_path.txt): \" + manual)\r\n\t\t\t\t\treturn true\r\n\t\t\t\tprint(\"[agent] server_path.txt: не удалось запустить \" + manual)\r\n\t\t\telif manual != \"\":\r\n\t\t\t\tprint(\"[agent] server_path.txt указывает на несуществующий файл: \" + manual)\r\n\t# 0) Сначала пробуем запомненное расположение exe — это быстрее всего.\r\n\tvar cached := _prefer_onedir(_load_cached_server_path())\r\n\tif cached != \"\" and FileAccess.file_exists(cached):\r\n\t\tvar pidc := _spawn_server(cached)\r\n\t\tif pidc > 0:\r\n\t\t\tprint(\"[agent] Запустил сервер (по запомненному ранее пути): \" + cached)\r\n\t\t\t_save_cached_server_path(cached)  # путь мог обновиться на быструю onedir-сборку\r\n\t\t\treturn true\r\n\r\n\t# 1) Два самых типовых расположения exe — мгновенно, без обхода папок.\r\n\tvar priority_paths: Array = [\r\n\t\t# Новая быстрая сборка (onedir — exe внутри папки, стартует за 1-2 с):\r\n\t\tProjectSettings.globalize_path(\"res://addons/godot_agent/editor/native/python/dist/godot_agent_server/godot_agent_server.exe\"),\r\n\t\tProjectSettings.globalize_path(\"res://addons/godot_agent/python/dist/godot_agent_server/godot_agent_server.exe\"),\r\n\t\t# Старая сборка одним файлом (медленный старт, но поддерживаем):\r\n\t\tProjectSettings.globalize_path(\"res://addons/godot_agent/editor/native/python/dist/godot_agent_server.exe\"),\r\n\t\tProjectSettings.globalize_path(\"res://addons/godot_agent/python/dist/godot_agent_server.exe\"),\r\n\t]\r\n\tfor pth in priority_paths:\r\n\t\tif FileAccess.file_exists(String(pth)):\r\n\t\t\tvar pid0 := _spawn_server(String(pth))\r\n\t\t\tif pid0 > 0:\r\n\t\t\t\tprint(\"[agent] Запустил сервер: \" + String(pth))\r\n\t\t\t\t_save_cached_server_path(String(pth))\r\n\t\t\t\treturn true\r\n\r\n\t# 2) Не нашли по типовым путям — рекурсивно ищем по всей папке addons/ (любые имена папок).\r\n"
+      ],
+      [
+        533,
+        533,
+        "\tvar exe := _prefer_onedir(_find_server_file(addons_root, \"godot_agent_server.exe\", 0))\r\n\tif exe != \"\":\r\n\t\tvar pid := _spawn_server(exe)\r\n\t\tif pid > 0:\r\n\t\t\tprint(\"[agent] Запустил сервер: \" + exe)\r\n\t\t\t_save_cached_server_path(exe)\r\n\t\t\treturn true\r\n\r\n\t# 3) Корень проекта — частые ручные расположения.\r\n"
+      ],
+      [
+        534,
+        534,
+        "\tfor n in [\"dist/godot_agent_server/godot_agent_server.exe\", \"python/dist/godot_agent_server/godot_agent_server.exe\", \"godot_agent_server.exe\", \"server/godot_agent_server.exe\", \"dist/godot_agent_server.exe\", \"python/dist/godot_agent_server.exe\"]:\r\n\t\tvar p: String = project_root.path_join(String(n))\r\n\t\tif FileAccess.file_exists(p):\r\n\t\t\tvar pid2 := _spawn_server(p)\r\n\t\t\tif pid2 > 0:\r\n\t\t\t\tprint(\"[agent] Запустил сервер: \" + p)\r\n\t\t\t\t_save_cached_server_path(p)\r\n\t\t\t\treturn true\r\n\r\n\t# 4) Последний вариант — python main.py (сначала в addons/, потом в корне).\r\n"
+      ],
+      [
+        548,
+        636,
+        ""
+      ]
+    ],
+    "before_commit": "6c2ad1dfc7fb3a21e0e0fdfcfaba2ccaf5ba7e37"
+  },
+  "editor/native/agent_navigation_link.gd": {
+    "before": [
+      4755,
+      "a18e2ea2dcc281c29b471e49e3717d84f8b4eb5b725a22113b9a58d32ec98631"
+    ],
+    "after": [
+      4992,
+      "6ed3d2aae1891533f07a029ab61fc006223cc4b443a15d4ce6286e0bfbf0da6b"
+    ],
+    "reverse": [
+      [
+        16,
+        17,
+        "func _launch_server_process() -> bool:\n"
+      ],
+      [
+        19,
+        22,
+        "\t\treturn _spawn_server(path) > 0 if path != \"\" else super._launch_server_process()\n"
+      ],
+      [
+        23,
+        31,
+        "\treturn path != \"\" and (FileAccess.get_unix_permissions(path) & EXECUTE) != 0 and _spawn_server(path, [\"--panel-state\", OS.get_user_data_dir()]) > 0\n"
+      ]
+    ],
+    "before_commit": "6c2ad1dfc7fb3a21e0e0fdfcfaba2ccaf5ba7e37"
+  }
+}

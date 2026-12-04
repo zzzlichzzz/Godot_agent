@@ -108,3 +108,36 @@ def test_card_followed_by_commentary_requests_a_corrected_terminal_action(client
     assert 'Границы команды' in composer.submits[1]
     assert physical(project) == before
     assert proposal['preview'] and proposal['preview']['plan_id']
+
+
+def test_reference_body_after_dom_card_is_not_silently_discarded(client, cold_tf6, monkeypatch):
+    http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
+    cid = app.extensions['native_references'].state.STATE['current_chat_id']
+    before = physical(project)
+    mark = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
+    action = dict(action='create_file', path='res://mini_game.gd', content='extends Node\n')
+    attempts = []
+
+    def answer(prompt):
+        attempts.append(prompt)
+        if len(attempts) == 1:
+            # The native parser sees only the dedicated JSON card. Its reference
+            # body is outside that card, as in the failed manual proposal, so it
+            # returns a parse error rather than a resolved action dictionary.
+            original = dict(action='create_file', path=action['path'],
+                            content_ref='SCRIPT', content_ref_lines=63)
+            return dict(text='Предлагаю скрипт.\nagent_actionКопироватьСкачать\n'+mark+
+                        '\n===SCRIPT===\nextends Node\n===END_SCRIPT===\n'+
+                        'Сцену создам после подтверждения.\n===DONE===',
+                        actionRaw=json.dumps(original, ensure_ascii=False))
+        return dict(text='Исправленный скрипт.\n'+mark+'\n===DONE===',
+                    actionRaw=json.dumps(action))
+
+    composer = _install_composer(app, monkeypatch, 'route', answer)
+    response = http.post('/chat', json=_body(app, state, chat_id=cid,
+        prompt='Предложи создание скрипта мини-игры.'), headers=headers)
+    assert response.status_code == 200 and response.json.get('pending_confirmation'), response.json
+    assert len(attempts) == len(composer.submits) == 2
+    assert 'Границы команды' in composer.submits[1]
+    assert physical(project) == before
+    assert app.extensions['godot_session'].pending is not None
