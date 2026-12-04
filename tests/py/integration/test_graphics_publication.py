@@ -38,6 +38,7 @@ def test_binary_bundle_preview_refusal_confirmation_reopen_and_rollback(tmp_path
     png = after['res://art/player/player.png']
     width, height, pixels = decode(png)
     assert (width, height) == (8, 8) and pixels[:4] == bytes([255, 0, 0, 255])
+    assert list(pixels[3::4]).count(255) == 8 and list(pixels[3::4]).count(0) == 56
     assert b'texture_filter = 1' in after['res://art/player/player.tscn']
     assert b'player.png' in after['res://art/player/player.tres']
     assert decision(agent, ports, identity, plan, False)['receipt']['state'] == 'REJECTED'
