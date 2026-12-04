@@ -12,7 +12,8 @@ class HttpSession:
         self.approved_read=ContextVar('http_approved_read',default=None);self.ticket=None;self.progress={}
         self.transcript_writer=None;self.pending_chat=None
         self.present_answer=lambda _cid,text:text
-        self.report_ticket=None;self.report_destination=lambda _cid: None
+        self.report_ticket=None;self.continuation_ticket=None;self.task=None
+        self.report_destination=lambda _cid: None
         self.clock=None;self.timing_writer=None
         self.turns=TurnControl()
         self.modeling_context_ticket=None

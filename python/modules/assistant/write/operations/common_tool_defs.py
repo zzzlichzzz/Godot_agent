@@ -29,8 +29,9 @@ MODELING_CONTEXT={'type':'object','additionalProperties':False,'required':['tick
 TURN_RESULT={'type':'object','properties':{'state':{'type':'string','enum':['final','pending_confirmation',
     'pending_read','modeling_applied','modeling_draft']}, 'text':{'type':'string'},
     'action':{'type':['object','null'],'additionalProperties':True},
-     'plan':dict(PLAN_RESULT,type=['object','null']), 'proposal':{'type':['object','null'],
-         'additionalProperties':True}, 'turns_used':{'type':'integer','minimum':1,'maximum':8}},
+      'plan':dict(PLAN_RESULT,type=['object','null']), 'proposal':{'type':['object','null'],
+          'additionalProperties':True}, 'turns_used':{'type':'integer','minimum':1,'maximum':8},
+      'task_done':{'type':'boolean'}},
     'required':['state','text','action','plan','turns_used'],'additionalProperties':False}
 
 ERRORS=('invalid_input','not_found','denied','stale_plan','conflict','unavailable','internal')

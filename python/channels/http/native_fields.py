@@ -1,6 +1,6 @@
 """Validate the panel's native control messages before starting native work."""
 from python.kernel.errors import AppError
-from flask import current_app, g, has_request_context, request
+from flask import current_app, g, has_request_context, jsonify, request
 
 
 def desktop_browser_wait(wait):
@@ -14,20 +14,38 @@ def desktop_browser_wait(wait):
     return wait_for_browser
 
 
-def bind(app, refs):
+def bind(app, refs, session=None):
     refs.state.wait_driver = desktop_browser_wait(refs.state.wait_driver)
     @app.before_request
     def enter_native_scope():
         if request.blueprint!=refs.routes.chats_bp.name and request.endpoint not in ('dashboard_data','log_errors','rebuild'):
             return
+        if session is not None and request.path in ('/chats/new','/chats/open','/chats/delete','/chats/model'):
+            # Resolve pending previews before navigation; do not silently orphan a write.
+            with session.lock:
+                if session.pending is not None:
+                    return jsonify(error='Resolve the pending preview before changing chats',kind='conflict'),409
         if request.method=='POST':validate(request.path,request.get_json())
         scope=refs.scope();scope.__enter__();g.godot_native_scope=scope
         if request.path=='/api/settings/set' and request.method=='POST':refs.validate_settings(request.get_json())
+
+    @app.after_request
+    def note_native_navigation(response):
+        if (session is not None and request.path in ('/chats/new','/chats/open','/chats/delete','/chats/model')
+                and response.status_code<400):
+            g.native_chat_changed=True
+        return response
 
     @app.teardown_request
     def leave_native_scope(error):
         scope=g.pop('godot_native_scope',None)
         if scope:scope.__exit__(None,None,None)
+        if session is not None and g.pop('native_chat_changed',False):
+            # Release the native scope lock before taking the HTTP session lock.
+            with session.lock:
+                session.ticket=session.report_ticket=session.continuation_ticket=session.task=None
+                gateway=getattr(session,'gateway',None)
+                if gateway is not None:gateway.clear_read_batch()
 
 
 def present_capabilities(response):

@@ -62,6 +62,10 @@ def unfinished(number):
                 'Действие не выполнено, файлы не изменены. Можно продолжить этот чат и попросить меньший законченный шаг.',
                 action=None,plan=None,turns_used=number)
 
+def task_done(result,packet):
+    result['task_done']=bool(result['state']=='final' and packet.get('task_done') and packet.get('done'))
+    return result
+
 def call(args,ctx):
     try:gateway=ctx.port('interactive_gateway')
     except AppError as error:
@@ -159,7 +163,7 @@ def call(args,ctx):
         if problem:
             parts=[];text=repair.request(number,problem);continue
         if packet.get('literal_report') and not action and packet.get('done'):
-            return dict(state='final',text=packet['text'],action=None,plan=None,turns_used=number)
+            return task_done(dict(state='final',text=packet['text'],action=None,plan=None,turns_used=number),packet)
         if kind in READ_ACTIONS:
             try:action=unwrap_read(action)
             except AppError as error:
@@ -216,15 +220,16 @@ def call(args,ctx):
                     continue
                 return dict(state='final',text=error.message,action=None,plan=None,turns_used=number)
             if preview['state']=='ALREADY_SATISFIED':
-                return {'state':'final','text':packet.get('text',''),'action':None,'plan':None,'turns_used':number}
-            return {'state':'pending_confirmation','text':packet.get('text',''),'action':action,'plan':preview,'turns_used':number}
+                return task_done({'state':'final','text':packet.get('text',''),'action':None,'plan':None,'turns_used':number},packet)
+            return task_done({'state':'pending_confirmation','text':packet.get('text',''),'action':action,
+                              'plan':preview,'turns_used':number},packet)
         if kind and kind not in ('done','none'):
             if consent is None or kind=='command' or ctx.registry.get(kind):
                 raise AppError('denied','Модель не может вызывать эту операцию напрямую.')
             text=repair.request(number,unknown_hint(kind,WRITE|READ_ACTIONS.keys()));continue
         checked=ctx.call_tool('judge',{'full_text':raw})
         if checked['acceptable'] and packet.get('done'):
-            return {'state':'final','text':packet.get('text',''),'action':None,'plan':None,'turns_used':number}
+            return task_done({'state':'final','text':packet.get('text',''),'action':None,'plan':None,'turns_used':number},packet)
         text='Исправь ответ; заверши маркером DONE. '+json.dumps(checked,ensure_ascii=False)[:12000]
     if refused:return dict(state='final',text=refused[1],action=None,plan=None,turns_used=number)
     return unfinished(number)

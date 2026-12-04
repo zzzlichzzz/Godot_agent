@@ -1,4 +1,7 @@
 """One final, chat-bound summary of a committed write. No project-file reads."""
+import secrets
+import time
+
 from flask import jsonify, request
 
 
@@ -18,12 +21,36 @@ def proposal_facts(action):
 
 def offer(session, plan, result, paths):
     session.report_ticket = None
+    session.continuation_ticket = None
     owner = session.pending_chat
-    if not owner or not plan.get('report_target') or result['state'] != 'COMMITTED':
+    task = session.task
+    if not owner or result['state'] != 'COMMITTED':
+        if task and owner and task.get('chat_id') == owner:
+            session.task = None
         return {}
-    url, names = plan['report_target']
-    ticket = dict(chat_id=owner, entry_id=result['entry_id'])
     files=[d['path'] for d in plan['diffs'] if d['path'] in paths]
+    if task and task.get('active') and task.get('chat_id') == owner:
+        task['steps'] += 1
+        task['clarifications'] = 0
+        task['last_entry_id'] = result['entry_id']
+        facts=task.pop('last_facts', {})
+        if 'paths' in facts:facts['paths']=[p for p in files if p in facts['paths']][:12]
+        facts.update(state='COMMITTED', changed_files=len(files))
+        task['completed'].append(facts)
+        if task.pop('finish_after_commit', False):
+            session.task = None
+            return dict(task_completed=True)
+        if task['steps'] >= 8:
+            session.task = None
+            return dict(continuation_limit=True)
+        ticket = dict(id=secrets.token_urlsafe(24), chat_id=owner, entry_id=result['entry_id'])
+        session.continuation_ticket = (ticket, time.monotonic()+600)
+        return dict(continuation_request=ticket)
+    target = plan.get('report_target')
+    if not target:
+        return {}
+    url, names = target
+    ticket = dict(chat_id=owner, entry_id=result['entry_id'])
     facts = dict(names, state='COMMITTED', changed_files=len(files), warnings=len(plan.get('warnings', [])))
     if 'paths' in facts:facts['paths']=[p for p in files if p in facts['paths']][:12]
     session.report_ticket = (ticket, url, facts)

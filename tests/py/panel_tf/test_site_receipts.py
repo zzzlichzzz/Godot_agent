@@ -14,7 +14,7 @@ URLS={'aistudio':'https://aistudio.google.com/prompts/saved', 'deepseek':'https:
 
 
 @pytest.mark.parametrize('site', URLS)
-def test_approved_read_then_transaction_and_terminal_receipt(client,cold_tf6,monkeypatch,site):
+def test_approved_read_then_transaction_and_continuation_read_needs_consent(client,cold_tf6,monkeypatch,site):
     http,headers,state,root,app=_setup_browser_chat(client,cold_tf6,monkeypatch,site)
     from python.substrate.llm.browser.backends.browser_backend import BrowserBackend
     from python.substrate.llm.browser.sites import list_sites
@@ -32,15 +32,22 @@ def test_approved_read_then_transaction_and_terminal_receipt(client,cold_tf6,mon
     read=post('/chat',chat_id=cid,prompt='проверь и создай файл').json['read_request']
     assert len(calls)==1 and physical(root)==before
     preview=post('/chat/read/decision',chat_id=cid,approved=True,request_id=read['id']).json
-    assert preview['pending_confirmation'] and 'res://hero.gd' in calls[1][1] and physical(root)==before
+    assert preview.get('pending_confirmation'), preview
+    assert 'res://hero.gd' in calls[1][1] and physical(root)==before
     receipt=post('/chat/confirm_action',chat_id=cid,approved=True).json
     assert receipt['state']=='COMMITTED' and path in receipt['message']
-    ticket=receipt['report_request'];assert physical(root)==dict(before,**{'changed.gd':content.encode()})
-    assert post('/chat/report',**dict(ticket,chat_id='another')).status_code==409
-    report=post('/chat/report',**ticket).json
-    assert report['report_warning'] and not report.get('read_request') and not report.get('pending_confirmation')
+    ticket=receipt['continuation_request'];assert physical(root)==dict(before,**{'changed.gd':content.encode()})
+    assert post('/chat/continue',**dict(ticket,chat_id='another')).status_code==409
+    continued=post('/chat/continue',**ticket).json
+    assert continued['read_request']['action']['path']=='res://hero.gd'
+    assert not continued.get('pending_confirmation') and physical(root)==dict(before,**{'changed.gd':content.encode()})
     assert len(calls)==3 and all(target==url for target,_ in calls)
-    facts=json.loads(calls[-1][1].splitlines()[-1]);assert facts['operation']=='transaction' and facts['paths']==[path]
-    assert 'private body' not in calls[-1][1] and 'res://hero.gd' not in calls[-1][1]
-    assert post('/chat/report',**ticket).status_code==409 and len(calls)==3
+    facts=json.loads(calls[-1][1].split('Confirmed steps (metadata only; no file contents):',1)[1].splitlines()[0])
+    assert facts[0]['operation']=='transaction' and facts[0]['paths']==[path]
+    assert 'private body' not in calls[-1][1]
+    assert post('/chat/continue',**ticket).status_code==409 and len(calls)==3
+    denied=post('/chat/read/decision',chat_id=cid,approved=False,
+                request_id=continued['read_request']['id']).json
+    assert denied['state']=='final' and 'Ранее подтверждённые изменения сохранены' in denied['answer']
+    assert physical(root)==dict(before,**{'changed.gd':content.encode()})
     assert post('/chat/rollback').json['state']=='ROLLED_BACK' and physical(root)==before

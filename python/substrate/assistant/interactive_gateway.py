@@ -59,9 +59,12 @@ class InteractiveGateway(ChatGateway):
                     self._record=updated or dict(self._record,kind='api')
                 if reply.get('finish_reason')=='stop' and reply.get('raw'):
                     import parser_base
-                    from python.substrate.llm.parsers.panel_frame import classify
+                    from python.substrate.llm.parsers.panel_frame import classify, task_done, strip_task_done
                     raw,visible,action,error,literal=classify('api',None,reply['raw'],reply['text'],reply['action'],parser_base)
-                    reply=dict(reply,raw=raw,text=parser_base._strip_done_marker(visible).strip(),action=action,parse_error=error,literal_report=literal)
+                    completed_task=task_done(raw)
+                    visible=strip_task_done(visible) if completed_task else visible
+                    reply=dict(reply,raw=raw,text=parser_base._strip_done_marker(visible).strip(),action=action,
+                               parse_error=error,literal_report=literal,task_done=completed_task)
                     if not error and action is None and reply['text']:
                         reply=self._finish_plain(reply,raw,max_chars,parser_base)
                 if self._bind_chat and not reply.get('parse_error') and reply.get('finish_reason')=='stop':
@@ -154,6 +157,12 @@ class InteractiveGateway(ChatGateway):
         """Current native selection, without initiating a provider request."""
         selected=self._selection() if self._selection else self._record
         return (selected or {}).get('id')
+
+    def selected_chat_identity(self):
+        """Stable provider/model identity for a chat-bound pending operation."""
+        selected=self._selection() if self._selection else self._record
+        if not isinstance(selected,dict):return None
+        return {key:selected.get(key) for key in ('id','kind','provider','model','site_id')}
 
     def modeling_recipient(self,chat_id):
         from .modeling_recipient import describe
@@ -262,16 +271,19 @@ class InteractiveGateway(ChatGateway):
                     done=False,finish_reason='error',parse_error=None),api_keys.redact)
             if (delivery or site['id'] in ('arena','arena_battle')) and (result_text.strip() or action):self._mirror_held.discard(chat_id)
             raw=str(capture[-1]) if capture else result_text
-            from python.substrate.llm.parsers.panel_frame import classify
+            from python.substrate.llm.parsers.panel_frame import classify, task_done, strip_task_done
             raw,result_text,action,parse_error,literal=classify(site['id'],studio or delivery or parser,
                 raw,result_text,action,parser_base)
+            completed_task=task_done(raw)
+            if completed_task:result_text=strip_task_done(result_text)
             if isinstance(action,dict) and parse_error is None and not _ACTION_START.search(raw):
                 raw=(raw.rstrip()+'\n```agent_action\n'+json.dumps(action,ensure_ascii=False)+'\n```').strip()
             raw=_WRAPPED_DONE.sub('\n===DONE===',raw)
             clean_text=parser_base._strip_done_marker(_WRAPPED_DONE.sub('',result_text)).strip()
             has_done=parser_base._has_done_marker(raw)
             reply=dict(text=clean_text[:max_chars],raw=raw[:max_chars],action=action,
-                       done=has_done,finish_reason='stop' if has_done else None,parse_error=parse_error,literal_report=literal)
+                       done=has_done,finish_reason='stop' if has_done else None,parse_error=parse_error,
+                       literal_report=literal,task_done=completed_task)
             if len(raw)>max_chars:reply.update(action=None,done=False,finish_reason='length')
             elif action is None and not parse_error and clean_text:
                 reply=self._finish_plain(reply,raw,max_chars,parser_base)

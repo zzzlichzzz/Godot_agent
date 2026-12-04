@@ -9,6 +9,7 @@ from .response_safety import parse_action
 
 _FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)$')
 _DONE = {'===DONE===', *(f'[{tag}]===DONE===[/{tag}]' for tag in ('code','b','i'))}
+_TASK_DONE = '===TASK_DONE===\n===DONE==='
 _REJECTED = '```agent_action\n{"action":null}\n```\n===DONE==='
 _RENDERED_LABELS = {label+'КопироватьСкачать' for label in SPELLINGS}
 _ATTACHED_FENCES = tuple('```'+label for label in SPELLINGS)
@@ -34,16 +35,41 @@ def _terminal(text, *, canonicalize=True):
     if last:
         (_, label, start, begin), end, after = last
         body, tail = text[begin:end], text[after:].strip()
-        if tail not in _DONE | {''} and not tail.startswith('==='): return text, None
+        endings = _DONE | {'', _TASK_DONE}
+        if tail not in endings and not tail.startswith('==='): return text, None
         canonical = canonical_body(body, alias_label=label.lower() != 'agent_action')
-        if tail not in _DONE | {''} and not attached_refs(canonical,tail): return text, None
+        if tail not in endings and not attached_refs(canonical,tail): return text, None
+        terminal_only = tail in endings
+        action_tail = tail == _TASK_DONE
         if not canonicalize:
-            return text, (start, body if tail in _DONE | {''} else body+'\n'+tail)
+            return text, (start, body if terminal_only or action_tail else body+'\n'+tail)
         closing = text[end:after]
         ending = closing[len(closing.rstrip('\r\n')):]
         frame = text[:start]+'```agent_action\n'+canonical+('' if canonical.endswith('\n') else '\n')+'```'+ending+text[after:]
-        return frame, (start, canonical if tail in _DONE | {''} else canonical+'\n'+tail)
+        return frame, (start, canonical if tail in _DONE | {'', _TASK_DONE} else canonical+'\n'+tail)
     return text, None
+
+
+def task_done(raw):
+    """Accept only the explicit task marker immediately before the ordinary terminal marker."""
+    lines=str(raw or '').splitlines()
+    marked=[index for index,line in enumerate(lines) if line.strip()]
+    if len(marked)<2 or [lines[index].strip() for index in marked[-2:]]!=['===TASK_DONE===','===DONE===']:
+        return False
+    fence=None
+    for line in lines[:marked[-2]]:
+        match=_FENCE.match(line)
+        if not match:continue
+        marker,info=match.groups()
+        if fence is None:
+            fence=(marker[0],len(marker))
+        elif marker[0]==fence[0] and len(marker)>=fence[1] and not info.strip():
+            fence=None
+    return fence is None
+
+
+def strip_task_done(text):
+    return re.sub(r'(?m)(?:^|\n)[ \t]*===TASK_DONE===[ \t]*(?=\n|$)', '', str(text or '')).strip()
 
 
 def contains_example(raw):
@@ -161,6 +187,7 @@ def classify(site, adapter, raw, text, action, parser):
         from .qwen_rename import rename_block
         legacy = rename_block(raw)
         if legacy and legacy[1] == action: raw = legacy[2]
+    completed_task=task_done(raw)
     original = raw
     flat_dom = frame and site in ('deepseek','aistudio') and (not frame.get('source') or frame.get('domTerminal') is False)
     try: raw, block = _terminal(raw)
@@ -208,6 +235,8 @@ def classify(site, adapter, raw, text, action, parser):
         if site=='aistudio':quoted=True
     if quoted:
         return raw, raw, None, None, True
+    if completed_task:
+        text=strip_task_done(text)
     return raw, text, action, error, False
 
 

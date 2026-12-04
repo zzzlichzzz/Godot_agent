@@ -43,7 +43,9 @@ def register_chat_routes(app,agent,session,preview_diffs):
             if receipt is None:return jsonify(error='No committed plan',kind='not_found'),400
             result=invoke('assistant_rollback',dict(plan_id=body.get('plan_id',receipt['plan_id']),entry_id=body.get('entry_id',receipt['entry_id'])))
             if isinstance(result,tuple):return result
-            session.last_receipt=session.report_ticket=None
+            session.last_receipt=session.report_ticket=session.continuation_ticket=session.task=session.ticket=None
+            gateway=getattr(session,'gateway',None)
+            if gateway is not None:gateway.clear_read_batch()
             return jsonify(dict(result,ok=True,message='Restored through the journal'))
     @bp.post('/chat/rollback/preview')
     def rollback_preview():
@@ -60,7 +62,11 @@ def register_chat_routes(app,agent,session,preview_diffs):
             if plan is None:return jsonify(ok=True,message='No pending plan')
             result=invoke('assistant_confirm',dict(plan_id=plan['plan_id'],digest=plan['digest'],approved=False))
             if isinstance(result,tuple):return result
-            session.pending=None;return jsonify(dict(result,ok=True,**session.finish_preview_note('Plan stopped')))
+            session.pending=None
+            session.task=session.continuation_ticket=session.report_ticket=session.ticket=None
+            gateway=getattr(session,'gateway',None)
+            if gateway is not None:gateway.clear_read_batch()
+            return jsonify(dict(result,ok=True,**session.finish_preview_note('Plan stopped')))
     @bp.post('/chat/plan/rollback_chain')
     def rollback_chain():return rollback()
     @bp.post('/chat/editor/sync')

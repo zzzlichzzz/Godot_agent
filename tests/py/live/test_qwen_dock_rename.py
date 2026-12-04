@@ -31,26 +31,28 @@ func run():
         get_tree().quit(4); return
     p.confirm_button.pressed.emit()
     var view = p._view._chat_container
-    if not await until(func(): return p._is_network_busy and p._pending_request_kind=="rename_report" and view.get_children().any(func(c): return c is AgentMessageCard and c.rollback_entry_id!="" and c.rollback_btn.visible)):
+    if not await until(func(): return p._is_network_busy and p._pending_request_kind=="continuation" and view.get_children().any(func(c): return c is AgentMessageCard and c.rollback_entry_id!="" and c.rollback_btn.visible)):
         get_tree().quit(5); return
     var ack := FileAccess.open("user://receipt-visible",FileAccess.WRITE)
     ack.close()
-    if not await until(func(): return not p._is_network_busy and view.get_children().any(func(c): return (c is Label and c.text==p._t("rename_report_missing")) or (c is AgentMessageCard and c._full_text=="Dock summary" and c.rollback_entry_id==""))):
+    if not await until(func(): return not p._is_network_busy):
         get_tree().quit(6); return
     get_tree().quit(7 if p._has_pending_action() else 0)
 '''
 
 
 @pytest.mark.needs_live
-@pytest.mark.parametrize('reply',['summary','provider-error','repeated-action','transaction-summary'])
-def test_commit_precedes_readonly_followup(dock_http,monkeypatch,reply):
+@pytest.mark.parametrize('reply',['summary','provider-error','next-write','next-read','transaction-summary'])
+def test_commit_precedes_continuation(dock_http,monkeypatch,reply):
     app,project,state,driver,run_probe=dock_http; before=write_sources(project)
     with app.extensions['native_references'].scope():
         from python.substrate.llm.browser.backends.browser_backend import BrowserBackend
     calls=[]; events=[]; ordinary=reply=='transaction-summary'
-    route='/chat/report' if ordinary else '/chat/rename/report'
     path=project/'receipt_probe.gd';content='extends Node\n'
     proposal=dict(action='transaction',operations=[dict(action='create_file',path='res://'+path.name,content=content)]) if ordinary else ACTION
+    next_action=dict(action='transaction',operations=[dict(
+        action='create_file',path='res://continuation_probe.gd',content='extends Node2D\n')])
+    read_action=dict(action='read_file',path='res://hero.gd')
     def send(self,prompt,**kw):
         calls.append(prompt)
         if len(calls)==1:
@@ -59,19 +61,41 @@ def test_commit_precedes_readonly_followup(dock_http,monkeypatch,reply):
         deadline=time.monotonic()+5
         while not (state/'receipt-visible').exists() and time.monotonic()<deadline: time.sleep(.03)
         if reply=='provider-error': raise RuntimeError('Synthetic provider error')
-        if reply=='repeated-action': return dict(text='Повторяю.',action=ACTION)
-        return dict(text='Dock summary',action=None)
+        if reply=='next-write': return dict(text='Предлагаю следующий шаг.',action=next_action)
+        if reply=='next-read': return dict(text='Нужна проверка следующего файла.',action=read_action)
+        return dict(text='Dock summary\n===TASK_DONE===\n===DONE===',action=None)
     monkeypatch.setattr(BrowserBackend,'send',send)
     @app.after_request
     def observe(response):
-        if request.path in ('/chat','/chat/confirm_action',route):
+        if request.path in ('/chat','/chat/confirm_action','/chat/continue','/chat/read/decision'):
             events.append((request.path,response.json))
         return response
-    run_probe(PROBE.replace('=="rename_report"','=="write_report"') if ordinary else PROBE)
-    assert [p for p,_ in events]==['/chat','/chat/confirm_action',route]
-    assert len(calls)==2 and json.loads(calls[1].splitlines()[-1])['state']=='COMMITTED'
+    probe=PROBE.replace('get_tree().quit(7 if p._has_pending_action() else 0)',
+                        'get_tree().quit(0 if p._has_pending_action() else 7)') if reply=='next-write' else PROBE
+    if reply=='next-read':
+        probe=probe.replace(
+            'if not await until(func(): return not p._is_network_busy):\n        get_tree().quit(6); return',
+            'if not await until(func(): return view.find_child("Choices",true,false)!=null):\n'
+            '        get_tree().quit(6); return\n'
+            '    var target = view.find_child("ReadTarget",true,false)\n'
+            '    if target == null or target.text != "res://hero.gd": get_tree().quit(8); return')
+    run_probe(probe)
+    assert [p for p,_ in events]==['/chat','/chat/confirm_action','/chat/continue']
+    assert len(calls)==2
+    confirmed=calls[1].split('Confirmed steps (metadata only; no file contents): ',1)[1].splitlines()[0]
+    assert json.loads(confirmed)[0]['state']=='COMMITTED'
     assert events[1][1]['state']=='COMMITTED' and events[1][1]['history_entry_id']
     result=events[2][1]
-    assert (result.get('answer')=='Dock summary' if ordinary or reply=='summary' else bool(result.get('report_warning')))
+    if reply=='next-write':
+        assert result.get('pending_confirmation') is True and result['preview']['plan_id']
+        assert not (project/'continuation_probe.gd').exists()
+    elif reply=='next-read':
+        assert result['read_request']['action']['path']=='res://hero.gd'
+        assert len(events)==3 and events[-1][0]=='/chat/continue'
+        assert not result.get('pending_confirmation')
+    elif reply=='provider-error':
+        assert result.get('task_warning') or result.get('error')
+    else:
+        assert result.get('answer')=='Dock summary' and result.get('task_completed') is True
     if ordinary: assert path.read_bytes()==content.encode() and all(p.read_bytes()==data for p,data in before.items())
     else: assert all(p.read_bytes()==data.replace(b'add_coin',b'gain_coin') for p,data in before.items())
