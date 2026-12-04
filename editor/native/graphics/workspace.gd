@@ -35,7 +35,16 @@ func _ready() -> void:
 	name = "GodotAgentGraphics"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	client = preload("client.gd").new(); add_child(client)
+	var client_script = load("res://addons/godot_agent/editor/native/graphics/client.gd") as Script
+	var reload_error := ERR_CANT_OPEN
+	# An editor update can leave the derived script invalid after its base recovers.
+	# Retry only that invalid cached script; never reload a working client or its base.
+	if client_script != null and not client_script.can_instantiate(): reload_error = client_script.reload(true)
+	if client_script == null or not client_script.can_instantiate():
+		status = Ui.label(self,"Графика недоступна: не удалось загрузить editor/native/graphics/client.gd (код %s). Исправьте ошибку скрипта в журнале и повторно включите плагин. Моделирование остаётся доступным." % reload_error)
+		push_error(status.text)
+		return
+	client = client_script.new(); add_child(client)
 	generator = preload("generator.gd").new(); add_child(generator)
 	publication = preload("publication.gd").new(); publication.workspace = self; add_child(publication)
 	publication.files_changed.connect(func(paths): resources_changed.emit(paths))

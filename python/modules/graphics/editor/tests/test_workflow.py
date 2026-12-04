@@ -4,6 +4,7 @@ import pytest
 from python.kernel.errors import AppError
 from python.modules.graphics.editor.domain.document import new_document, decode_pixels
 from python.modules.graphics.editor.domain.workflow import begin, change, advance, inspect_stage
+from python.modules.graphics.editor.domain.raster import composite
 
 ROLES = {'body': [[10, 20, 60, 255], [20, 60, 200, 255], [100, 160, 255, 255]]}
 
@@ -31,6 +32,9 @@ def test_silhouette_regions_ramps_and_complete_stages_have_exact_pixels():
     assert state['phase'] == 'ready'
     assert state['document']['layers'][0] == original['layers'][0]
     assert not next(l for l in state['document']['layers'] if l['id'] == state['layers']['silhouette'])['visible']
+    # Every stage, including opaque palette colors, preserves the character's exterior alpha.
+    rgba = composite(state['document'])
+    assert list(rgba[3::4]) == [0, 0, 0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 0, 0, 0]
 
 
 def test_uncovered_silhouette_and_out_of_mask_shading_refuse_without_mutation():

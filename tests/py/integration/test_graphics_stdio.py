@@ -16,9 +16,10 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class Stdio:
-    def __init__(self, project, state, log):
+    def __init__(self, project, state, log, executable=None):
         self.log = log.open('w', encoding='utf-8')
-        self.process = subprocess.Popen([sys.executable, '-m', 'python.channels.mcp.stdio',
+        command = [str(executable), '--mcp'] if executable else [sys.executable, '-m', 'python.channels.mcp.stdio']
+        self.process = subprocess.Popen([*command,
             '--project', str(project), '--state', str(state)], cwd=ROOT,
             env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONIOENCODING='utf-8'),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, encoding='utf-8')
@@ -46,11 +47,15 @@ class Stdio:
 
 
 def test_actual_stdio_stages_png_one_undo_and_connection_cleanup(tmp_path):
+    run_stdio_acceptance(tmp_path)
+
+
+def run_stdio_acceptance(tmp_path, executable=None):
     project = tmp_path/'project'; project.mkdir(); (project/'project.godot').write_text('config_version=5\n', encoding='utf-8')
     ports = default_ports(str(project), 'cli', state_dir=str(tmp_path/'state'))
     agent = build_agent(str(project), 'cli', ports=ports)
     identity = invoke(agent, ports, action='new', request_id='new', chat_id='manual', name='Stdio', width=4, height=4)['identity']
-    client = Stdio(tmp_path/'project', tmp_path/'state', tmp_path/'mcp.log')
+    client = Stdio(tmp_path/'project', tmp_path/'state', tmp_path/'mcp.log', executable)
     try:
         client.rpc('initialize', clientInfo=dict(name='Isolated stdio acceptance', version='1'))
         tools = client.rpc('tools/list')['tools']
