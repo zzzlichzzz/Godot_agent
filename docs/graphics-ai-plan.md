@@ -1081,13 +1081,90 @@ C031 preparation,11 published candidates/2075 collected files, provenance/catalo
 не access times. Нет production change/defect claim, driver/context/consent/MCP/
 offer/publication/Undo/new runtime profile или художественной приёмки.
 
-**Дальше:** C033/новый artist не запущен. Сначала явное решение об unmet read-only
-metadata collection condition без restoration timestamps, policy bypass или
-ретроспективной замены failed requirement. Будущие contract decisions — только
-prospectively; integrity, protocol и art judgments остаются раздельными. Новый trial
-не должен маскировать blocker или снова выдавать feature presence за whole-character
-likeness. До live нужны worthwhile nomination/tested driver/fresh owned context/consent.
-Artistic/user/full/Linux/release/15-hour успех не заявлен.
+На остановке C032 новый artist не был запущен до решения пользователя об unmet
+metadata condition. Этот historical FAIL и исходные доказательства остаются без
+изменений; последующее проспективное решение не превращает C032 в PASS.
+
+### C033: повтор с учётом R001-F001, два варианта ждут оценки пользователя
+
+Пользователь выделил №78/79 за узнаваемость, детали и мультяшные глаза; №77 —
+локально scoop/footwear; №112/113 — лицо/глаза/нос/рот. Это **feature-level praise**,
+не whole-character approval. Постоянный указатель R001 и исходная обратная связь
+`review-feedback/R001-F001.json` сохранены; новая пара называется **C033-A/B**,
+старые №001–120 не перенумерованы. №112/113 имеют byte-identical upper16 face;
+их пять различий находятся в кисти, а не в двух разных лицах.
+
+Точная пиксельная основа — №79 / `C016/v3/C_SOURCE_ROUND/native32.png`.
+`REUSE_LINEAGE.json` различает заимствованные пиксели и адаптированные идеи:
+077 scoop/shoes, 078/079 silhouette/ears/eyes/pose, 112/113 face treatment.
+В A дополнен clipped ear, уточнены nose/smile, увеличен scoop и rear shoe;
+B меняет larger-eye opening и scoop/palm. Это не автоматическая склейка деталей
+и не объявление каждой правки улучшением. ORIGINAL задаёт pose/expression/overlap;
+STYLE — только visual reference, не источник artwork/palette pixels. Палитра
+наследуется от C016 v3 без новых tuples/retags; caches inspection-only, без fresh
+JPEG/cache-equivalence claims.
+
+Пользователь явно выбрал **«Atime отдельно (рекомендую)»** для будущих прогонов.
+`C033-prospective-contract.json`: hashes/content, размер, modification times,
+права/атрибуты и остальные записанные stable fields обязательны; access times —
+отдельная фактическая диагностика. C032 metadata FAIL и первоначальный C033
+input-copy full-metadata FAIL сохранены. M001–M003 disposable probes не отменяют
+реальный failed copy. Frozen inputs — **31 read-only file**, исходные байты проверены;
+времена не восстанавливались, filesystem/ExecutionPolicy не менялись, Bypass не повторялся.
+
+Только A и один predeclared B, оба native transparent32, **446 opaque/578 transparent**,
+**23 used colors**, exclusive bounds `[5,1,27,31]`. A меняет **87** видимых клеток №79;
+B — **16** от A и **94** от №79. Рецепты/дельты/причины и freeze-before-review seals
+сохранены. Saved chronology согласуется с двумя outputs, но отсутствие transient
+creative buffers независимо не доказывает. Новый artist/C034 не запущен.
+
+Parent открыл actual native A/B, обе actual reference JPEG copies и saved boards.
+Ухо/считываемость scoop и отдельные shoe/face детали дают материал для сравнения;
+ступенчатые края глаз, upright forearm и angular glove/cone overlap остаются спорными.
+**`OFFLINE_CANDIDATES_PENDING_USER_REVIEW`**: selection/live nomination null,
+target/user approval false. Локальная польза прежних решений не отменяет прежние
+whole-character rejections и не подменяет нового пользовательского выбора.
+
+Independent parent `audit_c033.py` — saved replay/stable-field **PASS** без artist
+imports: exact baseline/87–94–16 deltas, rows/raw/PNG/palette/binary alpha/zero exterior,
+каждый derivative pixel и board art/reference blocks. Reviewed final child отдельно
+восстанавливает полные шесть labelled boards. **101 preparation files/110 entries**,
+**39 derivatives включая шесть boards**, 90 unclipped labels, восемь stage seals/78
+references; input/package stable-field failures отсутствуют, atime drift отдельно.
+Proof `C033-parent-verification.json`, stdout `C033-parent-offline-check.log`.
+Это не whole-machine attestation, native/runtime/full/Linux/release или artistic acceptance.
+
+Первый final audit остаётся **FAIL**: Windows case-insensitive `*SEAL.json` glob
+включил `source-preseal.json` как девятый stage seal. Original engine/manifest
+не изменены. Отдельный `audit_readonly_final.py --final` проверяет точные восемь
+stage seals, авторитетен **`MANIFEST-FINAL.json`**; snapshot по-прежнему pinned.
+Art не rerendered/changed. Первые reads до snapshot, helper-extraction stop,
+interrupted empty patch и два partial label-render failures тоже disclosed/retained.
+
+Ignored archive — **148 files** в `analysis/user-review/C033/`:101 preparation,
+31 frozen inputs, contract и parent evidence. Boards:
+`preparation/comparisons/USER_CHOICE.png` и `ORIGINAL_BASE_A_B.png`;
+точный новый lookup — `REVIEW_INDEX.json`. Journal `C033-user-review-archive-intent.json`
+имеет `COPIED_AND_VERIFIED_PENDING_USER_REVIEW`; все planned hashes проверены.
+Первый archive-preflight остановился до записи: старые published directories уже
+содержат **415 дополнительных `.png.import`**. Все **2075** original collected hashes
+и **13** provenance/catalog pins совпали, но **старый exact inventory gate — FAIL**.
+Он не waived: current namespace с extras отдельно зафиксирован/сохранён,
+старые sidecars не удалялись/не менялись. Только новый review archive получил
+пустой `.gdignore` перед копированием PNG. Это не новая Godot publication.
+
+Работа только в **development**, новых веток/checkout switches нет. Координация —
+append-only `<project>/addons/chat_model.txt`: 2D не редактирует claimed 3D/editor/modeling paths;
+**`docs/PROGRESS.md` оставлен 3D до явного handoff**. Этот отчёт меняет только
+`docs/graphics-ai-plan.md`; чужие dirty/staged файлы не включаются в 2D commit.
+Production/runtime/EXE и live/MCP не менялись этим 2D-циклом.
+
+**Дальше:** получить оценку C033-A/B, а не автоматически объявить победителя или
+скрыто запускать следующий рисунок. Приёмка рисования дополнительно требует
+**новых изображений пользователя**, технических/визуальных проверок на них и
+его **явного принятия** до следующих стадий разработки. Хороший Sonic сам по себе
+этот gate не закрывает. Для будущего live по-прежнему нужны worthwhile nomination,
+tested driver, fresh owned context и отдельное consent.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
