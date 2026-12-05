@@ -491,14 +491,74 @@ candidate archives. Все ресурсы остаются локальными 
 Сохранённый ответ восстановлен без повторного consent и изменения его timestamp;
 это ошибка локального wrapper, не новый production defect.
 
-Следующий C009 — отдельные offline studies носа/открытых глаз, округлой ладони
-поверх диагонального конуса и обуви с сохранением source composition. Исходник
-управляет формой, STYLE — визуальным качеством; готовый driver/parent review
-предшествуют отдельному свежему consent. R008 остаётся owned fixture без C008
-drawing authority. В этой отчётной серии production/installed bytes не менялись,
-новый runtime profile не запускался; исторический scoped PASS build05 не
-становится artistic/browser/full/Linux/release-приёмкой. Цель остаётся 32×32;
-заявления о достигнутом target-quality или 15 часах непрерывной работы нет.
+Гипотеза отдельных studies носа/открытых глаз, округлой ладони поверх
+диагонального конуса и обуви далее проверена в C009 ниже. Исходник управляет
+формой, STYLE — визуальным качеством; готовый driver/parent review предшествуют
+отдельному свежему consent. Исторический C008 scope отозван. В этой отчётной
+серии production/installed bytes не менялись, новый runtime profile не
+запускался; scoped PASS build05 не становится художественной приёмкой.
+
+### C009 выполнен: уточнение признаков также не преодолело плато
+
+Сохранены три C005-derived studies: S01 — 22 изменённых пикселя без изменения
+силуэта/палитры/обуви; выбранный **S02 ROUNDED** — 110 изменений, из них 15 alpha
+changes; S03 — та же геометрия S02 с семью заменами palette ramps. Parent
+просмотрел offline board и независимо проверил все **57 preparation files**,
+шесть snapshot dependencies, exact native/raw RGBA/six-layer composite,
+исходный blank layer и pure shared-workflow replay. Pinned Python 3.14 v2-driver
+self-test — 47 checks PASS. Дополнительные 92 offline checks артиста не выдаются
+за отдельный parent runtime profile. Retained v1 и ранние evidence не переписаны.
+
+Свежие native32 document/consent в R008, **build05/guide1.2.0**; выполнены
+**18 Graphics + 3 guide calls**, все успешны. Offer accepted/applied, draft
+revision8 / working revision1 через **166.305s** от исходного approval mtime,
+без replay/renewal. Семь отдельных invocations сохраняют immutable phase reports;
+actual guides/stages просмотрены до продолжения. Raw ready/native/eyes остаются
+прозрачными; checker enlargements проверены независимо. Результат **32×32,
+439 opaque / 585 zero-transparent pixels, 24 цвета**, zero mismatches.
+RGBA SHA256:
+`5754f04240d92a5337f76cd5c222bbcef517a6b0ec61c0b64309db00763741c1`.
+Native PNG SHA256:
+`d8bb1a5ad39edd4e89df953831bb9b153de7902c853f155aa6352c32e6f25c91`.
+Native publication COMMITTED (`plan_d65b287f3ff1bd865173324b2da37d3d#1`),
+шесть слоёв, настоящий один Undo к нетронутому документу и Redo PASS;
+export совпал с raw ready. Scope отозван.
+
+После реального сравнения ORIGINAL / STYLE / C005 / C008 / C009 вердикт —
+`ARCHIVED_FEATURE_STUDY_PLATEAU_NOT_TARGET`, без автоматического предпочтения
+над C005/C008 и без пользовательского выбора. Связный iris и общая композиция
+сохранились, но крона/quills всё ещё похожи на шлем, near-eye угловат и почти
+пуст, ладонь/конус и короткая обувь грубы. **Тёмный нос уже был в C005 на
+`(7,12),(8,12)` и сохранён C009**, а не добавлен заново; он сливается с краем
+мордочки, улыбка слаба. Наличие признака не равно его читаемости. Чёрные зрачки
+не добавлялись, STYLE artwork не семплировался/не подставлялся.
+
+Ignored `examples/graphics/sonic-lab/C009/` содержит **165 collected files**;
+все sealed C001–C009 hashes, 57 preparation hashes/mtimes, исходные approval
+bytes/mtime, оба references и installed/committed build05 независимо проверены.
+Shared R008 transcript — **50 records**, C009 creation-through-publication —
+**sequences27–50**: внутри ровно 18 AI + 3 skill calls, 8 PNG replies, каждый
+saved relay request/response сопоставлен, tool errors нет. Первые records
+принадлежат также C008/preflights, не C009. Proof
+`C009-final-review-verification.json` не является художественной приёмкой.
+Board `examples/graphics/sonic-lab/contact-sheet-C005-C008-C009.png` и parent
+method notes/helpers под `analysis/native-contour-reset-v1/` сохранены отдельно
+от immutable candidate archives. Один локальный notes-wrapper остановился до
+эффектов из-за Cyrillic path в PowerShell pipe; путь затем получен от cwd,
+исходные файлы не менялись. Это не production defect.
+
+Следующий **C010** готовит новый source-derived semantic/vector либо
+distance-field способ построения native geometry вместо очередной небольшой
+правки унаследованной C005 matrix. Проверяемая, ещё не доказанная гипотеза:
+простое уменьшение цветовых областей теряет тонкие source contours; нужны
+сравнимые studies осмысленного однопиксельного ink/контуров и распределения
+рядов для лица/ладони/обуви. Приблизительные anchors и row budgets — анализ,
+не обязательные pins или критерии приёмки. Это offline art-method experiment,
+не новый production importer, permission или missing primitive. C010 ещё не
+live result и не имеет fresh drawing authority; R008 остаётся owned fixture
+после отозванного C009 scope. Production/runtime bytes не менялись, новый
+profile не запускался. Target-quality, user artistic approval, browser/full/
+Linux/release-приёмка и 15 часов непрерывной работы не заявлены; цель — 32×32.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 

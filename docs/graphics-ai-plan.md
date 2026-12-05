@@ -241,14 +241,14 @@ Checkerboard проверен независимым oracle и не попал �
 После реального ORIGINAL/STYLE/C001–C008 contact sheet вердикт —
 `ARCHIVED_FORM_STUDY_NOT_TARGET`, не доказанный win над C005–C007. Шлемоподобная
 крона/quills, большая пустая near-eye white mass, слабые нос/улыбка, угловатая
-ладонь и сжатая обувь остаются. Следующий C009 проверяет source-placed **тёмный
-овальный нос**, rounded open eyes/iris и единую ладонь поверх конуса до дальнейшей
-косметики контура. Отсутствие придуманных чёрных зрачков не означает отсутствия
-носа в ORIGINAL; синяя перемычка лба — другой признак. Приблизительные visually
+ладонь и сжатая обувь остаются. Гипотеза C009 проверяет читаемость source-placed
+**тёмного овального носа**, rounded open eyes/iris и единую ладонь поверх конуса
+до дальнейшей косметики контура. Отсутствие придуманных чёрных зрачков не означает
+отсутствия носа в ORIGINAL; синяя перемычка лба — другой признак. Приблизительные visually
 estimated anchors не являются segmentation truth, pixel pins, порогами приёмки
 или shipped feature. Оригинал управляет формой/выражением, STYLE остаётся visual
 reference, не подставляемым готовым artwork. Готовый tested driver и parent
-review предшествуют отдельному новому consent; offline C009 ещё не live result.
+review предшествуют отдельному новому consent; завершённый C009 описан ниже.
 
 Board `examples/graphics/sonic-lab/contact-sheet-C001-C008.png`, paired-input
 provenance, review и helper/analysis archive остаются локальными/ignored, sealed
@@ -256,6 +256,40 @@ candidates не переписаны. Подробные hashes, harmless local 
 recovery и accounting — в PROGRESS. В отчётной серии production/runtime не
 менялись, новый runtime profile не заявлен; target-quality, user artistic
 approval, 15 часов и browser/full/Linux/release-приёмка не установлены.
+
+C009 S02 ROUNDED затем выполнен с **новым document/scope в R008** на
+build05/guide1.2.0: 18 Graphics + 3 guides, accepted/applied offer через
+166.305s от неизменного approval mtime, без retry/replay/renewal. Семь invocations
+с immutable phase reports сохраняют actual-image review gates. Exact
+planned/raw-ready/native/editable pixels совпали: **32×32, 439 opaque /
+585 zero-transparent pixels, 24 цвета**. Presentation checkerboard не попал
+в artwork; parent независимо проверил matte/nearest oracle. Native publication,
+шесть слоёв и реальный один Undo/Redo PASS, контекст отозван. Все sealed
+C001–C009 hashes и 57 C009 preparation files сохранены. Shared R008 transcript
+имеет 50 records; C009 — sequences27–50, именно 18 AI/3 skill calls/8 PNG replies,
+а не весь session. Archive содержит 165 collected files; детали/pins — в PROGRESS.
+
+Parent просмотрел реальные raw/native/eyes и ORIGINAL/STYLE/C005/C008/C009 board.
+Вердикт `ARCHIVED_FEATURE_STUDY_PLATEAU_NOT_TARGET`: демонстрации общего выигрыша
+над C005/C008 нет. Нос **уже присутствует в C005 `(7,12),(8,12)`** и сохранён,
+не добавлен заново; проблема его читаемости остаётся. Пустоватый угловатый глаз,
+шлемоподобная крона, геометричная ладонь/конус и сжатая обувь также не исправлены.
+Структурная корректность и наличие pixels не заменяют художественный результат.
+Три studies, baseline lineage, coordinate changes и immutable reports сохранены;
+STYLE не семплировался и чёрные зрачки не придуманы.
+
+Следующий C010 — **offline reset метода geometry/contour**, не ещё одна малая
+цветовая правка C005 matrix. Новая source-derived semantic/vector либо
+distance-field recipe сравнит осмысленный native ink/outer contours и row
+allocation лица/ладони/обуви. Потеря тонкой source ink при уменьшении — пока
+гипотеза, не установленная причина, production defect или повод дублировать
+существующий ellipse. Approximate anchors/row budgets не становятся pixel pins.
+Подготовка/parent review и готовый tested driver должны предшествовать fresh
+consent; C010 ещё не выполнен через MCP. Board
+`examples/graphics/sonic-lab/contact-sheet-C005-C008-C009.png` и notes/helpers
+`analysis/native-contour-reset-v1/` локальны/ignored, sealed archives неизменны.
+Production/runtime не менялись, новый runtime profile не заявлен; фиксированный
+32×32 target, прозрачность и все authority/inspection/Undo boundaries сохранены.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
