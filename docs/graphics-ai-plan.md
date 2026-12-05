@@ -459,13 +459,32 @@ parent audit, board `preparation/v1/comparison.png`; journal
 preservation. Нет C015 MCP/native document, approval, offer, publication/Undo,
 нового shared staged-domain/runtime profile или изменений build06/catalog.
 
-Следующий C016 — **offline** whole-character source-pose/cluster-finish controls,
-с C005/source-derived placement и actual C012/C013, а не ещё одной C012 head patch.
-Оценивать source-like grasp/arm/cone overlap и footwear вместе; явно отделять
-palette/ink changes от shape/pose. Это unproven artistic hypothesis, не дефект или
-новая функция инструмента. Driver/fresh live consent только после worthwhile parent
-visual nomination. Target остаётся transparent native32×32, не larger resolution,
-не доказанная reference-quality/user acceptance.
+### C016: новая композиция и palette control не дали winner
+
+Parent открыл saved offline board: A — точная C005 geometry/occupancy с новой RGB
+palette, не shape gain; B — заново authored ORIGINAL-based whole-character spans;
+C — B silhouette/face с 19 lower material/contour changes. Более компактные white/
+cyan masses B открывают часть cone, но head/expression/grasp/footwear остаются
+неубедительными. **NO WINNER**, никакой study не выбран или promoted.
+
+Independent **111-file** preservation, archived art replay и отдельные PNG/pixel/
+presentation oracles — PASS. Native32×32/binary alpha/zero exterior; A 426 opaque/
+598 transparent, 25 colors; B/C 438/586, 24 colors. Девять roles по ≤3 tones;
+offline checker 236/210/four cells отдельно от runtime 232/208. Proof
+`C016-offline-rejection-verification.json`, parent `reviews/C016.json`; ignored
+**116-file** `analysis/offline-rejections/C016/`, board `preparation/v3/comparison.png`,
+journal `C016-offline-rejection-archive-intent.json`. Источники, published receipts/
+catalog и build06 не изменены. Нет C016 consent/document/MCP/offer/publication/Undo,
+нового shared staged-domain/native или runtime-profile acceptance.
+
+Следующий C017 — **offline** прямое уменьшение ORIGINAL с отдельными controls
+thin-ink/material coverage, grid phase и palette, а не inherited matrix recolor.
+Raw automatic results и ручной native cleanup учитывать раздельно. STYLE остаётся
+visual-only; возможный изолированный JPEG decode — local image processing, не
+agent functionality. Это unproven art hypothesis, не найденный production defect
+или shipped feature. Driver/fresh live consent после worthwhile parent nomination;
+target transparent native32×32 и художественная приёмка не подменяются проверкой
+математики/экспорта.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

@@ -873,14 +873,39 @@ published receipts/catalog и installed/committed build06 неизменны. Н
 document, consent, MCP call, offer, publication, Undo, нового shared staged-domain
 или runtime profile не было; integrity не выдана за artistic success.
 
-C016 отдельно исследует **offline whole-character source pose/overlap + native
-cluster finish**: C005/source-derived composition и actual C012/C013 как controls,
-а не очередной face patch C012. Руки/диагональ cone, crossed-arm relationship и
-форма cuffs/toes оцениваются вместе; palette/ink-only control отделяется от
-геометрических изменений. Это unproven art hypothesis, не production defect или
-новая функция. Следующий шаг — независимый visual review, fresh scope/driver только
-после worthwhile nomination. Цель transparent32×32; target/user, browser/full/Linux/
-release и 15-hour acceptance не заявлены.
+### C016: source-pose controls — без отбора и live replay
+
+Parent прочитал `v3/comparison.png` и REVIEW: A_C005_PALETTE_CONTROL сохраняет
+точную C005 occupancy/symbol geometry, меняя RGB palette, а не форму. B_SOURCE_CROSS
+заново задаёт native spans по ORIGINAL; меньшие white/cyan masses открывают часть
+cone, но helmet-like head, blank expression и crossed-arm grasp остаются слабыми.
+C_SOURCE_ROUND имеет точные B silhouette/face и 19 lower material/contour changes,
+без доказанного преимущества. **NO WINNER**, selected study null;
+`reviews/C016.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+
+`C016-offline-rejection-verification.json` — **PASS**: 110 manifest entries/111
+total files, hashes/sizes/mtime_ns сохранены; read-only archived-recipe verification
+и три final art replays, exact PNG/raw, independent production PNG decoder и
+nearest/light/dark/checker/eye/palm/shoe oracles. A — 426 opaque/598 zero-transparent,
+25 colors; B/C — 438/586, 24 colors. Все native32×32, binary alpha/zero exterior,
+девять roles по ≤3 tones. Offline matte 236/210/four cells не выдан за runtime
+checker 232/208. Это art integrity, не shared staged-domain/native acceptance.
+
+Ignored **116-file** archive — `analysis/offline-rejections/C016/`, board
+`preparation/v3/comparison.png`; proof/review/audit/log отдельно. Journal
+`C016-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. References, sealed published
+receipts/catalog и installed/committed build06 неизменны. Не было C016 document,
+consent, MCP calls, offer, publication/Undo или нового runtime profile.
+
+C017 отдельно проверяет **offline direct ORIGINAL-derived reduction**: thin-ink
+retention/material coverage, grid alignment и deliberate palette вместо очередной
+ручной C012 head patch. Сравнить raw automatic controls и явно залогированные
+native cleanups, не копировать STYLE bitmap. Возможный локальный Godot JPEG decode
+в отдельном C017 fixture — image processing, не agent/live acceptance. Метод пока
+unproven; driver/fresh consent только после worthwhile parent visual nomination.
+Цель transparent32×32; artistic/user, browser/full/Linux/release и 15-hour acceptance
+не заявлены.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
