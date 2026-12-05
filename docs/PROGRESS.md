@@ -624,16 +624,84 @@ ignored `examples/graphics/sonic-lab/analysis/offline-rejections/C011/`, board �
 `preparation/v4/comparison.png`. Sealed C001–C009/catalog, оба reference и
 installed/committed build05 не изменены. Новый runtime profile не запускался.
 
-Следующий **C012** отдельно исследует finished pixel styling: более насыщенные
-цветовые массы, иерархию near-one-cell semantic contours, округлую ладонь/обувь и
-осмысленное упрощение пропорций для 32×32. Приблизительные source ratios не
-должны запрещать художественное упрощение; STYLE остаётся visual finish reference,
-не sampled/pasted answer. Пока это только неподтверждённая art-method гипотеза,
-не production defect или новая функция. Сначала сохранённые изображения/parent
-review, только затем при обоснованном выборе tested driver и отдельное согласие.
-R008 остаётся owned fixture без C011/C012 drawing authority. Target-quality,
-browser/full/Linux/release-приёмка и 15 часов работы не заявлены; цель прежняя —
-прозрачный персонаж **32×32**, без ослабления authority/inspection/Undo.
+C012 проверил finished pixel styling ниже: более насыщенные цветовые массы,
+semantic contour hierarchy и более смелое упрощение форм для 32×32. Приблизительные
+source ratios не стали обязательными pixel pins; STYLE остался visual finish
+reference, не sampled/pasted answer. C011 при этом остался offline rejection.
+
+### C012-A: новый finish сохранён, локальные protocol stops не скрыты
+
+Два свежих вручную заданных native32 study не наследуют candidate matrix и не
+копируют JPEG. После просмотра board ORIGINAL/STYLE/actual controls parent выбрал
+**A cobalt sweep** для технической подготовки, не как target-quality winner.
+По фактическим raw native32/checker8/eyes и board ORIGINAL/STYLE/C005/C009/C012
+насыщенные cobalt clusters, компактные глаза и более широкая красная обувь дают
+полезную альтернативу finish. Но cap-like crown, ступенчатый нос/мордочка, слабая
+улыбка, схематичный grip, смещённый вправо prop/ладонь и bar-like cuffs/soles не
+совпадают с исходником/STYLE. Вердикт **`PROVISIONAL_FINISH_CANDIDATE_NOT_TARGET`**:
+это субъективный finish candidate, не доказанный overall source-fidelity win,
+target achievement или выбор пользователя. B и ранние studies сохранены.
+
+75 art files сохранены; **44 v1 preparation files** и selected A независимо
+проверены current shared-domain replay; 96 memory-only checks PASS. Затем parent до нового согласия
+воспроизвёл local driver defect: ожидалась несуществующая JSON-обёртка `resource`,
+тогда как saved approval сам является resource с root `scope`. Успех mock tests
+не выдавался за фактическую protocol compatibility. V1/proofs не исправлялись.
+В отдельном **46-file v2** parser исправлен на direct `scope.context.identity`,
+context width/height/revision и root allowance; wrapper/hybrid запрещены.
+**105 offline checks PASS**, сохранены все 119 прежних файлов. Parent повторил
+verify-only replay, self-test и pure-memory actual historical keyshape regression
+без использования старого scope как authority. Всего **165 preparation files**,
+их hashes/sizes/mtimes неизменны; selected PNG/raw/six-layer composite совпадают.
+Recipe: 8 roles с допустимым padding существующих оттенков, **63 operations
+(42 silhouette / 8 flats / 12 shading / 1 details)**, original blank неизменён.
+
+Отдельное fresh native согласие в R008: actual **18 Graphics + 3 guide loads**,
+шесть review gates, восемь PNG replies. Все реальные guide sections совпали с
+shared source; version **1.2.0** подтверждена отдельно packaged-source/discover,
+не выдуманным version field в load replies. Ready строго совпал с A: **32×32,
+502 opaque / 522 zero-transparent pixels, 20 цветов**, binary alpha; raw indexed,
+source-anchored checker8 и raw 96×72 eye crop проверены независимо.
+
+Единственный `draft_offer` сервер **принял и применил**: `accepted`, `applied:true`,
+draft revision 8 / working revision 1. После сохранения этого успешного ответа
+v2 остановился на втором local contract defect: ожидал `offered`. Stopped
+checkpoint с active offer и отсутствие `offer.report.json` сохранены; успешный
+ответ не переотправлялся и report не фабриковался. Approval age saved response
+**209.031 s**, ниже исходного 285-second guard; file timing windows не называются
+server processing time. Parent сверил saved result, без resume/replay/renewal
+выполнил native one-Undo/Redo и publication: **COMMITTED**, revision 3,
+`plan_2ca913ec8f49684b4a69f65084745699#1`; pixel context отозван.
+
+Guarded collection и независимый audit **PASS**: sealed C001–C009/C012,
+**279 C012 collected files**, все 165 preparation files/approval bytes/mtime,
+references, exact composite/raw/export, Nearest scene/path и checker/eye oracles.
+RGBA SHA256 `fcd79eb411409bb589a1815099f76acc115861c0486af782d8419ccfd71fcdd2`;
+native PNG `9bafd52af609dd3ce00d262bc15fb2dd81dc7c20df5833c444a9fbf31aad4536`.
+Archived R008 transcript: **76 records**, C012 creation-through-publication —
+**53–76**, 24 records; ровно 18 AI/3 skill calls и восемь PNG replies сверены с
+каждым сохранённым relay request/response. Tool errors — 0; local post-success
+assertion отдельно отмечен выше. Earlier records принадлежат другим candidates/preflights
+того же session, не C012. Base `f36c8395b69d015cf101ad7345a4d4809175e424`,
+build05 SHA256 `4ddedf88a223b7887e9c56f7adcf11bf4a1867da43d465b992314ee5019c0f60`;
+installed/committed runtime и оба input images не менялись.
+
+Local ignored `examples/graphics/sonic-lab/C012/` содержит sealed art/code/receipts;
+board — `contact-sheet-C005-C009-C012.png`. Parent-only protocol stops/reconciliation
+и audit отдельно сохранены в **8-file** `analysis/C012-protocol-recovery-v1/`,
+не внесены задним числом в sealed artist archive. Proofs/journals под lab:
+`C012-v2-preexecution-validation.json`, `C012-accepted-offer-reconciliation.json`,
+`C012-final-review-verification.json`, `C012-contact-sheet-analysis-collect-intent.json`.
+R008 закрыт своим `finish`, `SONIC_LAB_SESSION_COMPLETE`; user services не тронуты.
+
+C013 отдельно готовит offline whole-character controls: сохранить finish C012,
+проверить source-like palm/cone placement, eye/muzzle relationships и swept quills.
+Это неподтверждённая art-method гипотеза, не новая production функция; driver до
+обоснованного parent выбора не требуется. Будущая technical preparation должна
+проверять реальный direct-resource и accepted/applied result contract, не только
+самосогласованные mocks. Новый runtime profile здесь не запускался; прозрачный
+32×32 target, authority/inspection/Undo сохранены. Artistic/browser/full/Linux/
+release-приёмка и 15 часов работы не заявлены.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 

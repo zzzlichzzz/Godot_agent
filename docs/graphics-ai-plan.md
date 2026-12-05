@@ -317,13 +317,51 @@ consent, offer, publication или Undo не создавались. Верди�
 `examples/graphics/sonic-lab/analysis/offline-rejections/C011/`, без добавления к
 MCP-published catalog. Proof и точные ограничения — в PROGRESS.
 
-C012 исследует finished pixel stylization/semantic contour hierarchy и более
-смелое native32 упрощение форм; source-relative approximate anchors — не запрет
-художественной интерпретации. STYLE — reference для finish, не sampled bitmap
-answer. Это неподтверждённая art-method гипотеза, не shipped tool fix. По-прежнему
-сначала actual saved offline images и обоснованный parent выбор, затем tested
-executable driver/fresh consent. Production/runtime не менялись, новый runtime
-profile не заявлен; fixed32×32/transparency/authority/inspection/Undo сохранены.
+C012 сравнил два fresh hand-authored native32 finish study, не inherited matrix
+и не JPEG sampling. A cobalt sweep выбран для technical preparation после
+просмотра сохранённого board, не как target winner. В фактическом MCP/native
+результате cobalt masses, компактные глаза и более широкая красная обувь дают
+полезную finish alternative; но шлемообразная crown, ступенчатые nose/muzzle,
+схематичный grip, правое смещение palm/prop и угловатые cuffs/soles остаются.
+Вердикт **`PROVISIONAL_FINISH_CANDIDATE_NOT_TARGET`**: субъективная возможность
+для последующего пользовательского выбора, не overall source-fidelity win.
+
+75 art files + 44 v1 preparation files прошли current-domain replay/96 mocks,
+но parent до согласия обнаружил ошибку local wrapper parser. Отдельный additive
+v2 (46 files) исправил direct-resource contract и запретил wrapper/hybrid;
+**105 memory-only checks**, повторный replay и parent actual-keyshape regression
+PASS. Все **165 preparation files** сохранены. Позже actual единственный offer
+вернул **`accepted`, `applied:true`**; v2 сохранил успех, но остановился, ожидая
+`offered`. Это второй defect внешнего driver, не server refusal. Checkpoint и
+отсутствующий offer report не переписаны. Parent прочитал saved success и выполнил
+native Undo/Redo/publication без повторной отправки/renewal. Mocks не объявлены
+достаточной фактической protocol acceptance; точная последовательность в PROGRESS.
+
+Actual **18 AI + 3 guides**, восемь PNG replies, fresh consent и шесть честных
+review gates; offer response в 209.031 s исходного approval age. Build05/guide
+1.2.0, draft revision8/working1, native revision3 после one-Undo/Redo и COMMITTED
+publication. Строгий результат **32×32, 502 opaque / 522 zero-transparent pixels,
+20 цветов**; exact raw/expected/editable/export equality, indexed/raw/eye и
+source-anchored matte oracles PASS. Recipe 8 ramps / 63 operations / six layers,
+original blank сохранён. `C012-final-review-verification.json` независимо проверил
+sealed C001–C009/C012 и **279 C012 collected files**. В shared R008 transcript
+76 records, C012 interval **53–76**; все 18 AI/3 guides/восемь PNG сверены отдельно,
+tool errors 0. Historical records не выданы за дополнительные C012 calls.
+
+Ignored `examples/graphics/sonic-lab/C012/` сохраняет выбранные pixels, code,
+actual receipts и base/runtime/input hashes; board `contact-sheet-C005-C009-C012.png`.
+Parent-only audit/protocol stops отдельно в `analysis/C012-protocol-recovery-v1/`;
+sealed candidates не правятся. ORIGINAL определял identity/relationships,
+STYLE — visual finish reference only. Installed/committed build05 не изменён,
+новый runtime profile не запускался. R008 закрыт собственным finish.
+
+C013 готовится **offline art-only**: source-like grip/prop placement и
+eye/muzzle/quill controls с сохранением читаемого C012 finish. Пока это только
+гипотеза. До parent visual выбора driver/approval не требуются; будущий driver
+должен тестировать реальные direct-resource и accepted/applied shapes, а не
+выдуманные wrappers/statuses. Fixed32×32/transparency/authority/inspection/Undo
+остаются; target-quality, user artistic, browser/full/Linux/release и 15-hour
+acceptance не заявлены. Graphics остаётся **в разработке**.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
