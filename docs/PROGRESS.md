@@ -1060,18 +1060,59 @@ review/proof/audit/reused parent utility/log отдельно. Journal
 не добавлен в published catalog. Нет driver/context/consent, MCP/offer/publication/
 Undo, нового runtime profile или production-defect claim; integrity не art acceptance.
 
-C022 отдельно делегирован **offline** новому artist context: не наследовать плохую
-голову и не объединять прежние patches, а заново собрать целый character от blank
-крупными цельными clusters, с restrained manually authored palette и осмысленной
-dark-navy edge hierarchy. Проверить rounded palm/cone overlap и cuffs/diagonal
-straps/red toes без checker-like micro-shading. Не более двух alternatives;
-число colors/edits не quality score. ORIGINAL задаёт likeness/pose/open white-green
-eyes/отдельный nose, STYLE visual-only, без sampling/transfer. Native transparent
-32×32 обязателен. Это unproven art hypothesis, не winner или production feature.
-Следующее действие parent: дождаться completion, открыть actual native/boards,
-независимо проверить рецепт/сохранность; live только после worthwhile nomination,
-проверенного driver и fresh owned context/consent. Artistic/user, full/Linux/
-release и 15-hour acceptance не заявлены.
+### C022: fresh blank-grid clusters тоже не дали winner
+
+Parent повторно открыл actual ORIGINAL/STYLE JPEGs, saved `comparison.png`, оба
+native32 `01_A`/`02_B` и HANDOFF/REVIEW. Более цельные red toes и упрощённые color
+masses — локальные наблюдения, не whole-character успех. У A far eye слишком узок,
+near-eye угловат; B добавляет white area без мягкого исходного expression. Nose
+сливается с eye/muzzle boundary, mouth становится ступенчатой pink band. Crossed
+arm слишком вертикален, white palm остаётся block-like и не обхватывает diagonal
+cone убедительно. Тяжёлый flat sole и stepped straps не дают rounded footwear.
+Parent `reviews/C022.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`;
+selected study/live nomination null, target/user approval false.
+
+Independent `audit_c022.py` — **PASS**: без artist-generator imports повторены
+сохранённые blank-grid segments, порядок overpainting и каждая per-cell operation;
+literal constants безопасно прочитаны через AST. Production PNG decoder независимо
+сверяет native PNG/raw/rows; binary alpha/zero exterior, все NN/matte/crop pixels,
+true32 panel blocks и character/crop blocks на board совпали. Большие inspection
+images проверены отдельным bounded parent decoder, production limit не менялся.
+Reviewed child `study.py audit` — PASS, inventory/bytes/mtime/modes до/после точны;
+creation/seal modes не перезапускались, artist evidence не изменялось.
+
+- **70 preparation files**, root/nested self-excluding manifests и **10 protected
+  external inputs** сохранили SHA256/size/mtime; все artist files read-only.
+- A — **511 opaque/513 zero-transparent pixels, 18 colors**; B — **522/502,
+  18 colors**. Обе studies независимо созданы от blank, не наследуют C019 rows;
+  **180 visible A/B differences** — сравнение, не derivation или quality score.
+- Native art — transparent **32×32**. ORIGINAL board — exact verified crop
+  disclosed C005 decoded cache, не новый JPEG decode. STYLE отдельно visual-only;
+  C019 B отображён только как явно rejected comparison, не art lineage.
+
+Proof `C022-offline-rejection-verification.json`; ignored **77-file** archive
+`analysis/offline-rejections/C022/`, board `preparation/comparison.png`; parent
+review/proof/audit/helpers/log отдельно. Journal
+`C022-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, каждый archived SHA256 сверен.
+Все 11 published candidates/2075 collected files, 11 provenance receipts/catalog
+и installed/committed build06/guide source сохранены. C022 не попал в published
+catalog; нет driver/context/consent, MCP/offer/publication/Undo, нового runtime
+profile, production-defect claim или artistic acceptance.
+
+C023 отдельно делегирован **offline**: явная source-space модель curves/shapes и
+overlap topology по ORIGINAL, с прямым выбором final native-cell ownership. Это
+не повтор C017 bitmap-area reduction и не очередной C022 manual-row redraw.
+Не более двух complete variants: A — geometric unretouched control, B — максимум
+одна coherent native optical correction после actual visual review A, с полными
+operations/deltas. Цель — source-like hook/eyes/muzzle, bent arm/rounded grasp и
+cuff/strap/toe curves; семантические labels не доказывают perceived success.
+ORIGINAL задаёт pose/likeness/overlap, STYLE только visual-only без pixel/palette
+transfer. Transparent native32×32 обязателен; larger art/downsample не подмена.
+Следующее действие parent: completion, actual native/board review и independent
+recipe/preservation audit. Live — только после worthwhile nomination, tested
+driver и fresh owned context/consent. Это unproven art hypothesis, не feature,
+winner или live authority; artistic/user, full/Linux/release/15-hour успех не заявлен.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
