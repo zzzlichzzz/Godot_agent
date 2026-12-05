@@ -503,12 +503,34 @@ installed build06 неизменны. Нет C017 consent/document/MCP/offer/pub
 нового shared staged-domain или runtime-profile acceptance. Owned R009 закрыт
 native `finish` после revoked C013 scope; старое согласие не продлевается.
 
-C018 — отдельно делегированные **offline** finish controls поверх source-grounded
-T: осмысленные cobalt value planes/semantic ink при сохранённой occupancy против
-явно залогированных feature/geometry repairs. Это hypothesis, не новый importer,
-missing-primitive claim, shipped feature или уже доказанное улучшение. STYLE
-visual-only; transparent native32×32 обязателен. Driver/fresh native consent лишь
-после worthwhile parent visual nomination; integrity не подменяет artistic approval.
+### C018: planes и feature repairs не дали целостного улучшения
+
+Parent сравнил saved board и actual native B: A_SOURCE_PLANES сохраняет точные T
+occupancy/materials, но authored cobalt clusters не избавляют от stepped cap/band.
+B_FEATURE_REPAIR сохраняет A crown и вносит 103 semantic coordinate changes,
+из них 102 visible RGBA, два additions/одно removal. Nose-role retag с тем же RGBA
+не посчитан новым видимым пикселем. Более ясные eye/footwear materials не решают
+nose/smile, rounded grip/diagonal cone и форму обуви. **NO WINNER**, no selection.
+
+Independent **68-file** hashes/sizes/mtime preservation, read-only art audit,
+manual recipe replay и отдельные PNG/raw/presentation oracles — PASS. A — 454
+opaque/570 zero-transparent pixels/26 colors; B — 455/569/24, native32×32, до
+10 roles/трёх tones, binary alpha. Offline colored two-cell checker отличается
+от runtime grayscale/four-cell presentation. Proof
+`C018-offline-rejection-verification.json`, parent `reviews/C018.json`; ignored
+**73-file** `analysis/offline-rejections/C018/`, board
+`preparation/study01/comparison.png`; journal
+`C018-offline-rejection-archive-intent.json`. Source/runtime и published receipts/
+catalog не изменены. Нет C018 driver/consent/document/MCP/offer/publication/Undo,
+нового shared staged-domain/native или runtime-profile acceptance.
+
+C019 — отдельно делегированный **offline** тест source-like forehead-hook/rear-point
+topology и face allocation при контролируемом C018 B теле. Внутренний contour не
+равен широкой highlight ribbon; approximate source anchors не forced pixel pins.
+Это hypothesis, не уже полученный winner, новый importer/primitive или разрешение
+на live drawing. ORIGINAL задаёт identity/pose, STYLE visual-only; transparent
+native32×32 обязателен. Driver/fresh native consent после worthwhile nomination;
+art integrity не подменяет artistic approval.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

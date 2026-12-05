@@ -940,12 +940,47 @@ process guard остановился до journal/native effects: вместо �
 проверки завершён только owned fixture, без остановки пользовательских сервисов.
 Исторические approvals не переиспользуются.
 
-C018 отдельно готовит **offline source-grounded finish controls**: сохранить
-C017 T occupancy для проверки cobalt/form-plane/semantic-ink отделки, а изменения
-face/palm/quill/foot geometry учесть отдельными coordinate logs. Это unproven
-art hypothesis, не новый production defect или гарантированный выигрыш. Никакой
-live authority у C018 нет; worthwhile parent nomination и готовый проверенный
-driver должны предшествовать свежему native context/consent. Цель остаётся
+### C018: отделка source-grounded geometry — без winner
+
+Parent открыл `study01/comparison.png`, actual saved B native32, HANDOFF и REVIEW.
+A_SOURCE_PLANES сохраняет точные C017 T occupancy/materials, добавляя authored
+cobalt planes и selective ink tones. Объём заметнее, но stepped bright crown band
+по-прежнему читается как cap. B_FEATURE_REPAIR сохраняет A crown, меняет eye,
+nose/muzzle, palm/cone и footwear: 103 semantic/symbol coordinates, **102 visible
+RGBA changes**, два additions и одно removal. Один ink→nose retag имеет прежний
+RGBA; число semantic edits не выдано за число видимых изменений.
+
+A — 454 opaque/570 zero-transparent pixels, 26 colors; B — 455/569, 24 colors.
+У B местами яснее white/green eyes и shoe materials, но nose/smile остаются
+короткими marks, palm — boxy, exposed cone — слишком вертикальным, toes/cuffs —
+схематичными. Ни palette/plane gain, ни closer source placement не доказывают
+целостный художественный выигрыш. **NO WINNER**, selected study null;
+`reviews/C018.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+
+`C018-offline-rejection-verification.json` — **PASS**: 67 manifest entries/68
+total preparation files, hashes/sizes/mtime_ns сохранены; pinned Python3.14
+read-only `study.py audit` и manual-recipe replay, independent production PNG
+decoder и raw/rows/alpha/nearest/background/true32/eye/palm/shoe oracles. A material
+ownership сохранён; B additions `(16,21)`, `(14,25)`, removal `(13,30)` проверены,
+первые восемь rows A/B совпадают. До 10 roles/трёх tones; binary alpha/zero exterior.
+Offline checker — 223/225/228 versus 246/246/243, two cells, не runtime matte.
+
+Ignored **73-file** archive — `analysis/offline-rejections/C018/`, board
+`preparation/study01/comparison.png`; parent proof/review/audit/log отдельно.
+Journal `C018-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. Inputs, все 11 sealed published
+candidates/catalog и installed/committed build06 сохранены. C018 не добавлен в
+published catalog; не было driver, native document/consent, MCP call, offer,
+publication/Undo, shared staged-domain acceptance или нового runtime profile.
+
+C019 отдельно готовит **offline contour-topology controls**: по ORIGINAL проверить
+одну hooked forehead lock и два основных rear points, отделяя внутреннюю strand
+line от value-plane shadow, вместо очередной bright helmet band. C018 B lower body
+служит явно указанным control, не решённым grasp/footwear. Face/iris/nose/smile и
+negative-space cuts проверяются на actual native32 рядом с source, approximate
+anchors — не forced pins или acceptance thresholds. Это unproven art hypothesis,
+не production feature. Никакой live authority нет; worthwhile visual nomination
+и готовый проверенный driver предшествуют свежему context/consent. Цель остаётся
 transparent32×32; artistic/user, browser/full/Linux/release и 15-hour acceptance
 не заявлены.
 
