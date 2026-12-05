@@ -58,6 +58,9 @@ def test_real_draft_preserves_working_pixels_until_ready_and_applies_one_undo(tm
         assert ports['graphics_store'].load(identity['document_id']) == original
         receipt = call(agent, identity, 'draft_offer', 'apply', expected_revision=7)
         assert receipt['applied'] and receipt['working_revision'] == 1
+        assert receipt['status'] == 'accepted'
+        workflow = agent.call('graphics_skill', dict(command='load', section='workflow'))
+        assert workflow['ok'] and f"status:'{receipt['status']}'" in workflow['result']['content']
         assert call(agent, identity, 'draft_offer', 'apply', expected_revision=7) == receipt
         current = ports['graphics_store'].load(identity['document_id'])
         assert current['dirty'] and len(current['session']['undo']) == 1

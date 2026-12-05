@@ -96,7 +96,12 @@ def run_stdio_acceptance(tmp_path, executable=None, *, contend_on_advance=False,
             request_id='approve', connection_id=connection)
         invoke(agent, ports, action='mcp_decision', identity=identity, connection_id=connection,
             ticket_id=grant['scope']['ticket_id'], approved=True)
-        scope = client.resource()['scope']; png_count = 0; contended = False; presented = False
+        approved = client.resource()
+        assert approved['consent'] == 'approved' and approved['remaining_commands'] == 32
+        scope = approved['scope']; context = scope['context']
+        assert context['identity'] == identity
+        assert (context['width'], context['height'], context['revision']) == (4, 4, 0)
+        png_count = 0; contended = False; presented = False
         for command in actions(identity):
             args = dict(command); tool = args.pop('action')
             if tool == 'graphics_ai': args['draft_id'] = scope['draft_id']
@@ -107,6 +112,11 @@ def run_stdio_acceptance(tmp_path, executable=None, *, contend_on_advance=False,
                 reply = client.rpc('tools/call', name=tool, arguments=args)
             contended = contended or pause
             assert not reply.get('isError'), reply
+            if args.get('command') == 'draft_offer':
+                text = next(item['text'] for item in reply['content'] if item['type'] == 'text')
+                result = json.loads(text)['result']
+                assert result['status'] == 'accepted' and result['applied'] is True
+                assert result['working_revision'] == 1
             if show_checks:
                 text = next(item['text'] for item in reply['content'] if item['type'] == 'text')
                 result = json.loads(text)['result']

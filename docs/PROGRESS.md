@@ -703,6 +703,61 @@ C013 отдельно готовит offline whole-character controls: сохр�
 32×32 target, authority/inspection/Undo сохранены. Artistic/browser/full/Linux/
 release-приёмка и 15 часов работы не заявлены.
 
+### После C012: точные MCP shapes в read-only guidance 1.2.1
+
+Два сбоя C012 принадлежали внешнему driver, не executor: выдуманная resource
+обёртка до согласия и ожидание `offered` после сохранённого server `accepted`.
+В shared `graphics_skill` уточнено: decoded object сам является resource;
+dimensions/revision находятся прямо в `scope.context`, не `context.canvas` или
+`identity.revision`. Workflow теперь явно называет `status:'accepted'`,
+`applied:true`, `working_revision`, отличает это от художественной приёмки и
+file publication. После known applied response local assertion не является
+основанием resend/renewal; сохранить failure evidence, не фабриковать report,
+отдельная native publication требует отдельной authority. Sections по-прежнему
+`workflow`, `tools`, `review`; discovery **1.2.1**. Executor, permissions, limits,
+inspection coverage, replay/WAL/Undo и artwork bytes не менялись.
+
+До реализации targeted RED — **4 failures**, 0 errors/skips: три отсутствующих
+пояснения и current-dispatcher guide/actual-offer consistency. Actual executor
+уже возвращал `accepted` — меняется guidance, не runtime application contract.
+После реализации **57 source tests PASS**, 0 failures/errors/skips: skill,
+preview, workflow, AI/stdio integration и AI security. Существующие assertions
+сохранены; actual stdio теперь также проверяет direct approval resource/context
+и accepted/applied/working_revision в единственном offer response. До сих пор
+проверяются реальное contention, пять PNG, source alpha, one-Undo и cleanup.
+Evidence: `skill-offer-contract-red.xml`, `skill-offer-contract-green.xml`.
+
+Matching Windows **build06 собран, actual build return code 0**. Candidate
+packaged Graphics/Modeling checks — **2 PASS**, 0 failures/errors/skips;
+`packaged-build06.xml`. Все 21 production Graphics source совпадают с pinned
+build intent и packaged bytes; реальный packaged discovery даёт **1.2.1**.
+Fresh executable-use preflight не нашёл процессов на installed path; выполнена
+atomic installation с fsynced intent, проверенными backup/staging/conflicts и
+`os.replace`, без остановки user services. Installed SHA256:
+`fb26d9e8d698c5b41ff6a7bc20023b196eaeced51c5af59912b450eaaef6cb3f`.
+Backup `installed-before-build06.exe` сохраняет build05;
+`install-build06.json` — `INSTALLED_HASH_VERIFIED`.
+
+Intent/log `build06-intent.json`, `build06.log` под lab. **Installed scoped quick
+PASS: 61 selected / 281 unit / 11 corpus**, 0 errors/skips; layers/limits/contract/
+security PASS, 4 limits warnings, **native_complete=false**. Report
+`quick-build06-installed.json` фиксирует actual installed hash выше и все checks
+`ok`: packaged/source/guidance consistency, реальные HTTP/MCP workspace/contention,
+security, Godot Graphics native/startup и Modeling lifecycle. Это scoped, не
+full/Linux/release или browser-provider acceptance. После verification изменено
+только пояснение его результата в документации; runtime/source не менялись.
+Следующий шаг серии — guarded commit/push в development и remote-HEAD comparison.
+
+Старые C001–C009/C012 receipts остаются историческими, их versions задним числом
+не обновляются. R009 — новая owned acceptance fixture без drawing approval.
+C013-A только номинирован для placement-focused technical preparation: parent
+открыл offline boards и независимо проверил 128 manifest entries/129 total files,
+все 9 сохранённых studies, raw/PNG/geometry и presentation oracles без изменения
+art. A — 507 opaque/517 zero-transparent, 20 colors, 96 changed C012 coordinates;
+ни A, ни B/C не объявлены overall winner. Proof `C013-art-review-verification.json`.
+Новая preparation отдельно offline, без свежего consent/actual calls; улучшение
+guidance не объявляется улучшением рисунка или достижением target.
+
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
 По запросу пользователя в серию включены 33 ранее неотслеживаемых `.gd.uid`

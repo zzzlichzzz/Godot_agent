@@ -35,6 +35,28 @@ def test_guidance_addresses_the_actual_mcp_connection_resource_shape():
         assert criterion in tools
 
 
+def test_guidance_does_not_wrap_the_decoded_connection_resource():
+    tools = call(dict(command='load', section='tools'))['content']
+    for criterion in ('decoded JSON object itself is the resource', 'no outer resource key',
+                      'resource.scope.context.width', 'resource.scope.context.height',
+                      'resource.scope.context.revision'):
+        assert criterion in tools
+
+
+def test_guidance_names_the_server_offer_result_not_a_local_driver_status():
+    workflow = call(dict(command='load', section='workflow'))['content']
+    for criterion in ("status:'accepted'", 'applied:true', 'working_revision',
+                      "'offered' is not the server status", 'not artistic approval'):
+        assert criterion in workflow
+
+
+def test_known_applied_offer_is_not_replayed_after_local_validation_failure():
+    review = call(dict(command='load', section='review'))['content']
+    for criterion in ('saved accepted/applied response', 'local validation fails',
+                      'do not resend', 'Do not fabricate', 'separate native publication'):
+        assert criterion in review
+
+
 def test_guidance_states_existing_plan_bounds_without_new_authority():
     workflow = call(dict(command='load', section='workflow'))['content']
     for criterion in ('brief is at most 160 characters', '1-16 roles',

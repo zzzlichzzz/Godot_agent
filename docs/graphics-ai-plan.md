@@ -363,6 +363,25 @@ eye/muzzle/quill controls с сохранением читаемого C012 fini
 остаются; target-quality, user artistic, browser/full/Linux/release и 15-hour
 acceptance не заявлены. Graphics остаётся **в разработке**.
 
+После C012 в read-only guide **1.2.1** уточнены реальные protocol shapes: decoded
+MCP object уже resource, context dimensions/revision не вложены в canvas/identity;
+server success `status:'accepted'`, `applied:true`, `working_revision` не равен
+local label `offered`, художественной приёмке или публикации файлов. Сохранённый
+успех не переотправляется из-за local assertion; failure checkpoint/report не
+фабрикуются, native publication отдельно authorized. Shared sections/исполнитель,
+scope, limits, inspection, WAL/Undo не менялись. Targeted RED 4 cases → **57 source
+tests PASS**; actual dispatcher/stdio дополнительно связывают guide с реальными
+resource/offer полями, не только самосогласованными mocks. Matching build06 собран
+с actual return code 0; candidate packaged Graphics/Modeling checks **2 PASS**,
+после guarded atomic installation installed hash совпадает с candidate. **Final
+installed scoped quick PASS: 61 selected / 281 unit / 11 corpus**, 0 errors/skips;
+guards PASS с 4 limits warnings, `native_complete=false`. Проверены actual runtime
+source/guidance, HTTP/MCP/contention/security и Godot native/startup/lifecycle;
+это не full/Linux/release/browser или художественная приёмка. Backup/journal/hash/
+evidence — в PROGRESS; исторические receipts не переписываются. C013-A номинирован
+лишь для offline technical preparation после independent art readback, без fresh
+consent/live calls, automatic overall-win или target-quality claim.
+
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
 прошли настоящий Graphics MCP и опубликованы для 3D-модели; это полезный пример
