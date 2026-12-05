@@ -1,5 +1,4 @@
 """Provider matrix: only the web transport is substituted; consent and disk are real."""
-import json
 
 import pytest
 
@@ -7,7 +6,6 @@ from tests.py.panel_tf.test_bug014_chat_turn import _setup_browser_chat
 from tests.py.panel_tf.test_control_envelope import panel_body
 from tests.py.panel_tf.tf6_fixture import cold_tf6
 from tests.py.transfer_t1.test_write import client, physical
-from python.runtime.write_feedback import ACTION_REJECTED_NOTICE
 
 URLS={'aistudio':'https://aistudio.google.com/prompts/saved', 'deepseek':'https://chat.deepseek.com/a/chat/s/saved',
       'qwen':'https://chat.qwen.ai/c/saved','kimi':'https://www.kimi.ai/chat/saved',
@@ -36,13 +34,15 @@ def test_approved_read_then_transaction_and_terminal_receipt(client,cold_tf6,mon
     assert preview['pending_confirmation'] and 'res://hero.gd' in calls[1][1] and physical(root)==before
     receipt=post('/chat/confirm_action',chat_id=cid,approved=True).json
     assert receipt['state']=='COMMITTED' and path in receipt['message']
-    ticket=receipt['report_request'];assert physical(root)==dict(before,**{'changed.gd':content.encode()})
-    assert post('/chat/report',**dict(ticket,chat_id='another')).status_code==409
-    report=post('/chat/report',**ticket).json
-    assert report['answer'] == ACTION_REJECTED_NOTICE
-    assert not report.get('read_request') and not report.get('pending_confirmation')
+    ticket=receipt['continuation_request'];assert physical(root)==dict(before,**{'changed.gd':content.encode()})
+    assert 'report_request' not in receipt
+    assert post('/chat/continue',**dict(ticket,chat_id='another',turn_id='b'*32)).status_code==409
+    continued=post('/chat/continue',**dict(ticket,turn_id='a'*32)).json
+    assert continued['read_request']['action']=={'action':'read_file','path':'res://hero.gd'}
+    assert not continued.get('pending_confirmation')
     assert len(calls)==3 and all(target==url for target,_ in calls)
-    facts=json.loads(calls[-1][1].splitlines()[-1]);assert facts['operation']=='transaction' and facts['paths']==[path]
+    assert 'проверь и создай файл' in calls[-1][1]
     assert 'private body' not in calls[-1][1] and 'res://hero.gd' not in calls[-1][1]
-    assert post('/chat/report',**ticket).status_code==409 and len(calls)==3
+    assert post('/chat/read/decision',chat_id=cid,request_id=continued['read_request']['id'],approved=False).json['state']=='final'
+    assert post('/chat/continue',**dict(ticket,turn_id='c'*32)).status_code==409 and len(calls)==3
     assert post('/chat/rollback').json['state']=='ROLLED_BACK' and physical(root)==before

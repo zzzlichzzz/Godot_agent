@@ -19,10 +19,11 @@ API_CACHE_WIRE = json.loads((_REVISIONS / 'api_cache_wire_revision.json').read_b
 LOADING_NOTICE = json.loads((_REVISIONS / 'loading_notice_revision.json').read_bytes())
 RESPONSIVENESS = json.loads((_REVISIONS / 'responsiveness_revision.json').read_bytes())
 SERVER_LAUNCH = json.loads((_REVISIONS / 'server_launch_revision.json').read_bytes())
+TASK_CONTINUATION = json.loads((_REVISIONS / 'task_continuation_revision.json').read_bytes())
 DEVELOPMENT_MODELING = json.loads((_REVISIONS / 'development_modeling_revision.json').read_bytes())
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
-    DEVELOPMENT_MODELING, RESPONSIVENESS, SERVER_LAUNCH)
+    DEVELOPMENT_MODELING, RESPONSIVENESS, SERVER_LAUNCH, TASK_CONTINUATION)
 
 
 def _before_revision(revision, path, current):
@@ -59,8 +60,12 @@ def before_responsiveness(path, current):
 
 
 def before_server_launch(path, current):
-    """Remove the latest packaged-launch edits before older source revisions."""
-    return _before_revision(SERVER_LAUNCH, path, current)
+    """Remove continuation and packaged-launch edits before older revisions."""
+    return _before_revision(SERVER_LAUNCH, path, before_task_continuation(path, current))
+
+
+def before_task_continuation(path, current):
+    return _before_revision(TASK_CONTINUATION, path, current)
 
 
 def before_development_modeling(path, current):

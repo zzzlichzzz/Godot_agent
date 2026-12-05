@@ -223,7 +223,7 @@ def classify(site, adapter, raw, text, action, parser):
             # Explanatory prose is display-only. Keep the raw proposal in a
             # canonical fence so the judge sees an action followed directly by
             # its terminal marker.
-            terminal='\n===DONE===' if tail_lines and tail_lines[-1] in _DONE else ''
+            terminal='\n===DONE===' if tail in _DONE or (tail_lines and tail_lines[-1] in _DONE) else ''
             framed = (before+'\n```agent_action\n'+body.rstrip()+'\n```'+terminal).lstrip()
             return framed, text, action, error, False
         if mark in raw:

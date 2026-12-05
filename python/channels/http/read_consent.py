@@ -148,7 +148,11 @@ def register_turns(bp, session, invoke, preview_diffs):
                 gateway=getattr(session,'gateway',None)
                 if gateway is not None:gateway.clear_read_batch()
                 return jsonify(error='Время подтверждения истекло'),409
-            if ticket['id']!=body.get('request_id') or ticket['chat_id']!=body.get('chat_id') or session.pending:
+            if ticket['id']!=body.get('request_id') or ticket['chat_id']!=body.get('chat_id'):
+                # A stale or foreign request must not consume the valid ticket:
+                # only its bound chat with the issued request ID may decide it.
+                return jsonify(error='Запрос или чат изменился'),409
+            if session.pending:
                 session.clear_task()
                 session.ticket=None
                 return jsonify(error='Запрос или чат изменился'),409

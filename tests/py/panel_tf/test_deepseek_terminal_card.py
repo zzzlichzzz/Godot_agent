@@ -47,9 +47,12 @@ def test_terminal_card_survives_confirm_and_summary(client, cold_tf6, monkeypatc
     proposal = post('/chat', chat_id=cid, prompt='создай скрипт')
     assert proposal['pending_confirmation'] and physical(project) == before
     assert replies[0]['done'] and replies[0]['finish_reason'] == 'stop'
-    assert replies[0]['text'] == 'Создам скрипт.'
+    assert replies[0]['text'].startswith('Создам скрипт.') and mark in replies[0]['text']
     assert replies[0]['raw'].endswith('```\n===DONE===')
     plan = proposal['preview']
+    # Exercise the legacy receipt-summary path used when a write is not tied
+    # to an active chat task; active task continuations have their own tests.
+    app.extensions['godot_session'].clear_task()
     receipt = post('/chat/confirm', approved=True, plan_id=plan['plan_id'], digest=plan['digest'])
     assert receipt['state'] == 'COMMITTED'
     result = post('/chat/report', **receipt['report_request'])
@@ -79,7 +82,7 @@ def test_terminal_card_without_a_marker_does_not_invent_done(client, cold_tf6, m
     assert not parser_base._has_done_marker(raw) and '===DONE===' not in visible
 
 
-def test_card_followed_by_commentary_requests_a_corrected_terminal_action(client, cold_tf6, monkeypatch):
+def test_card_followed_by_commentary_keeps_a_canonical_action_frame(client, cold_tf6, monkeypatch):
     http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
     cid = app.extensions['native_references'].state.STATE['current_chat_id']
     before = physical(project)
@@ -90,13 +93,11 @@ def test_card_followed_by_commentary_requests_a_corrected_terminal_action(client
     def answer(prompt):
         attempts.append(prompt)
         if len(attempts) == 1:
-            # A dedicated DOM action is present, but explanatory text after its
-            # card means it is not a terminal protocol block. It must be retried,
-            # never silently downgraded to a completed prose answer.
+            # Display commentary is kept separate from the exact action bytes;
+            # the canonical protocol frame still ends at the terminal marker.
             return dict(text='Начну со скрипта.\n'+mark+'\nСоздам сцену после твоего подтверждения.\n===DONE===',
                         actionRaw=json.dumps(action, ensure_ascii=False))
-        return dict(text='Исправленный конечный вариант.\n'+mark+'\n===DONE===',
-                    actionRaw=json.dumps(action, ensure_ascii=False))
+        raise AssertionError('A complete dedicated action frame must not be resent.')
 
     composer = _install_composer(app, monkeypatch, 'route', answer)
 
@@ -107,8 +108,7 @@ def test_card_followed_by_commentary_requests_a_corrected_terminal_action(client
 
     proposal = post('/chat', chat_id=cid, prompt='Создай мини-игру и сначала предложи скрипт.')
     assert proposal.get('pending_confirmation'), proposal
-    assert len(attempts) == len(composer.submits) == 2
-    assert 'Границы команды' in composer.submits[1]
+    assert len(attempts) == len(composer.submits) == 1
     assert physical(project) == before
     assert proposal['preview'] and proposal['preview']['plan_id']
 

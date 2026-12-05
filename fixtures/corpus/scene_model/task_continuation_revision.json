@@ -1,0 +1,51 @@
+{
+  "editor/native/agent_panel_part2.gd": {
+    "before": [
+      67007,
+      "c2c5df4066b188f6f4cecbae5678fff688d7b16f4aa5eeb6673abdf71b9bd587"
+    ],
+    "after": [
+      68772,
+      "8be04b901bdd3a0f221d6907392af284e5296743758ce45a4e238feee9c0d535"
+    ],
+    "reverse": [
+      [
+        349,
+        364,
+        ""
+      ],
+      [
+        377,
+        378,
+        "\tif kind in [\"chat\", \"read_decision\", \"rename_report\", \"write_report\"]:\n"
+      ],
+      [
+        410,
+        411,
+        "\t\tif kind not in [\"chat\", \"read_decision\"]:\n"
+      ],
+      [
+        416,
+        417,
+        "\t\tif kind in [\"chat\", \"read_decision\"] and not json.has(\"read_request\"):\n"
+      ],
+      [
+        418,
+        419,
+        "\t\tif kind in [\"chat\", \"read_decision\", \"confirm\"]:\n"
+      ],
+      [
+        981,
+        986,
+        "\t\tif kind == \"confirm\" and json.get(\"report_request\", json.get(\"rename_report_request\")) is Dictionary:\n"
+      ],
+      [
+        989,
+        995,
+        "\t\tif kind in [\"chat\", \"read_decision\"]:\n"
+      ]
+    ],
+    "before_commit": "1191f893685708db0c8d7ec7f9deab0b3403f2bd",
+    "after_commit": "5c579d23620b2cae3f4316a6de861e18061c4b19"
+  }
+}
