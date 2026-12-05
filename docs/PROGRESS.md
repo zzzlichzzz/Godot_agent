@@ -1293,17 +1293,63 @@ C025 preparation, 11 published candidates/2075 collected files, provenance/catal
 context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
 integrity не artistic acceptance, earlier rejected studies не повышены задним числом.
 
-C027 отдельно делегирован **source-proportioned manual whole-character rebuild**:
-один declared source-landmark/native composition plan **до A**, затем максимум A
-и одна documented B refinement. Цель hypothesis — source-like narrower/taller
-силуэт и распределение eyes/muzzle/crossed arm/glove/cone/leg clearance, не ещё один
-inherited face patch. Rough source bbox guide ≈22×31 вместо C025/C026 24×30 —
-**не quality metric/доказательство likeness**. Нет bitmap classifier, source curve
-rasterizer, coverage/graph optimizer, STYLE sampling/transfer. C022/C025 manual и
-C023/C024 geometric studies остаются rejected; algorithmic novelty/успех не обещан.
-Далее parent actual native/board review и independent replay/preservation; live
-только после worthwhile whole-character nomination, tested driver/fresh owned
-context/consent. Artistic/user/full/Linux/release/15-hour успех не заявлен.
+### C027: taller native rebuild отклонён; B ухудшает scoop
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled ORIGINAL/A/B board, оба
+native32, HANDOFF/REVIEW и declared B changes. Occupied **22×31** composition
+вытянутее C025/C026; unequal white/green openings, два dominant rear points и leg
+clearance присутствуют. Но curl/eye/muzzle/nose остаются angular, expression rigid;
+warm forearm почти вертикален, glove/cone overlap schematic, footwear block-like.
+B убирает brown mouth corner и достраивает часть нижней glove curve, но
+**регрессирует ice scoop в staircase/wedge**. Это не 29 улучшений и не whole-character
+winner. Parent `reviews/C027.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**;
+selected study/live nomination null, target/user approval false.
+
+Ровно fresh manual A из once-declared source-landmark/native plan **до A** и одна
+predeclared **29-cell B correction** после frozen-A review. A/B sealed до своих
+image reviews. `SOURCE_PLAN_SEAL.json` и `B_CORRECTION_SEAL.json` сохранены; B
+добавляет **1** и убирает **2** occupied cells, palette unchanged. Нет source bitmap
+classifier, curve/coverage/graph optimizer или hidden trial. Artist сообщает, что
+earlier candidate art/rows/models не читал; parent не выдаёт это за independently
+certified historical read telemetry. Ни narrower bbox, ни semantic labels не likeness
+metric; C022/C025 manual и C023/C024 geometric studies остаются rejected.
+
+Independent `audit_c027.py` — **PASS**, без artist imports: JSON scanlines replayed
+с blank32, full A→B coordinate/token/RGBA changes independently exact; PNG/raw/rows/
+palette, binary alpha/zero exterior, каждый NN/matte/crop pixel. Parent проверил
+board artwork/reference/native-background tiles; reviewed child `audit.py --final`
+дополнительно reconstructs entire labelled boards. Production art decoder bound
+не изменён, большие inspection PNG проверены отдельным bounded decoder.
+
+- **71 preparation files/6 explicit external inputs**, hashes/size/mtime, sealed
+  modes/attributes и full file/directory inventory unchanged; audit writes/denied
+  effect attempts zero, pycache нет. **35 PNGs**: 2 art, 28 views/crops, 5 presentation.
+- A **476 opaque/548 transparent**, B **475/549**, оба **16 opaque colors**,
+  exclusive bounds `[5,0,27,31]`, occupied size22×31; это не quality score.
+- Native transparent32×32, enlarged views exact NN only. Actual JPEGs открыты;
+  ORIGINAL board — disclosed C005 cache crop, STYLE — separate C016 display,
+  не artwork/palette input. Нет fresh JPEG/cache-equivalence claim. Six pins не
+  full OS/runtime dependency closure; local read-only seals не tamperproof ACLs.
+
+Proof `C027-offline-rejection-verification.json`; ignored **80-file** archive
+`analysis/offline-rejections/C027/`, board `preparation/boards/ORIGINAL_A_B.png`;
+parent review/proof/audit/helpers/log отдельно. Journal
+`C027-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived SHA256 сверены.
+C026 preparation, 11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет C027 promotion/driver/
+context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
+integrity не artistic acceptance, прошлые rejections не повышены задним числом.
+
+C028 — отдельный unproven **diagonal forearm/rounded glove/cone control** на
+**rejected C027 A**, не B с испорченным scoop. Rows0..14/23..31, весь C/D ice
+coordinate-symbol-RGBA set и palette tuples должны остаться exact; manual edits
+только в y15..22 вне ice, максимум A и одна B после frozen review. Это controlled
+revisit неудачной C020/C021 body hypothesis при других proportions, **не algorithmic
+novelty/обещание успеха**. Fixed face/footwear defects остаются disqualifying. Далее
+parent actual review/independent preservation; live требует worthwhile whole-character
+nomination, tested driver и fresh owned context/consent. Artistic/user/full/Linux/
+release/15-hour успех не заявлен.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 

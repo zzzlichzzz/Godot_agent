@@ -783,16 +783,57 @@ C025 preparation, 11 published candidates/2075 collected files, provenance/catal
 consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
 integrity не artistic acceptance и не меняет прошлые rejection verdicts.
 
-C027 — отдельный **source-proportioned manual whole-character rebuild**: один
-declared source-landmark/native composition plan до A, максимум A и одна B optical
-refinement. Narrower/taller silhouette и source-like feature/body spacing —
-unproven hypothesis, не ещё один inherited face patch. Rough ≈22×31 source guide
-против C025/C026 24×30 **не художественный критерий успеха**. Нет bitmap classifier,
-curve/coverage/graph optimizer или STYLE sampling/transfer; C022/C025 manual и
-C023/C024 geometric studies остаются rejected. Algorithmic novelty/решение не
-обещаны. Далее parent actual visual review и independent preservation/replay;
-whole-character nomination/tested driver/fresh owned context/consent нужны до live.
-Artistic/user/full/Linux/release/15-hour успех не заявлен.
+### C027: 22×31 composition не означает likeness; B scoop regression сохранён
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, ORIGINAL/A/B board, оба native32 и
+handoff/review. Taller occupied **22×31**, unequal white/green openings, два rear
+points и leg clearance — local gains. Но expression rigid, curl/eye/muzzle/nose
+angular, arm/grasp schematic, footwear block-like. B уменьшает brown mouth corner
+и достраивает нижнюю glove curve, но **делает scoop staircase/wedge**. Parent
+`reviews/C027.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**;
+selection/live nomination null, target/user approval false. Нельзя объявлять 29
+изменений улучшениями или автоматически объединять rejected variants.
+
+Ровно manual A из fixed pre-A source-landmark plan и одна predeclared **29-cell B**
+correction после frozen-A review; оба sealed до image review. Source-plan и B-intent
+seals сохранены, palette exact; B occupancy **+1/−2**. Нет bitmap classifier,
+curve/coverage/graph optimizer или hidden trial. No earlier candidate art reads —
+artist disclosure, не parent historical telemetry certification. 22×31 bbox не
+likeness score; прошлые manual/geometric rejections и отсутствие novelty claim сохранены.
+
+Independent `audit_c027.py` — **PASS**: literal JSON scanlines from blank без artist
+imports, все B coordinate/token/RGBA deltas, PNG/raw/rows/palette/alpha, every NN/
+matte/crop pixel и board art/reference/native-background tiles. Reviewed child
+`audit.py --final` проверяет entire labelled boards. Production art decoder bound
+unchanged; большие PNG — отдельный bounded inspection decoder. **71 preparation
+files/6 explicit external inputs**, full hashes/metadata/file-directory inventory
+unchanged, zero audit writes/denied effects/pycache. **35 PNGs**: 2 art, 28 views/crops,
+5 presentation. A **476/548**, B **475/549** opaque/transparent, оба **16 opaque
+colors**, exclusive bounds `[5,0,27,31]`, size22×31. Это integrity, не art score.
+
+Native transparent32×32, enlargements exact integer NN only. Actual JPEGs открыты;
+ORIGINAL display — disclosed C005 cache crop без fresh JPEG equivalence, STYLE —
+separate exact C016 display, не art/palette input. Six pins не full OS/runtime
+closure, read-only/local hashes не tamperproof storage.
+
+Proof `C027-offline-rejection-verification.json`; ignored **80-file** archive
+`analysis/offline-rejections/C027/`, board `preparation/boards/ORIGINAL_A_B.png`;
+parent review/proof/audit/helpers/log отдельно. Journal
+`C027-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes проверены.
+C026 preparation, 11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет promotion/driver/context/
+consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
+integrity не artistic acceptance и не меняет прошлые verdicts.
+
+C028 отдельно revisits diagonal forearm/rounded glove/cone на **rejected C027 A**:
+не наследовать B scoop regression. Preserve rows0..14/23..31, весь C/D ice set/RGBA
+и palette tuples, edits y15..22 вне ice, максимум A и одна frozen-review B. Это
+controlled revisit C020/C021 body failures при новых proportions, не novel algorithm
+или обещание успеха. Fixed face/footwear остаются disqualifiers. Parent actual review
+и independent preservation ещё нужны; whole-character nomination/tested driver/fresh
+owned context/consent требуются до live. Artistic/user/full/Linux/release/15-hour
+успех не заявлен.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
