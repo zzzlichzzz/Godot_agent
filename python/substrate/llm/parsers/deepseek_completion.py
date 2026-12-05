@@ -2,9 +2,10 @@
 import json
 import re
 from selenium.common.exceptions import WebDriverException
-from parser_base import DONE_MARKER, _KNOWN_ACTIONS, answer_transfer_incomplete, height_says_incomplete
+from parser_base import DONE_MARKER, _KNOWN_ACTIONS, answer_transfer_incomplete, height_says_incomplete, missing_ref_bodies
 from . import deepseek_parser as native
 from .action_spellings import invalid_constant, normalize, unique
+from .panel_action_shape import attached_refs
 
 
 PLACEHOLDER = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
@@ -117,7 +118,7 @@ def without_toolbar(frame):
     return before[:-(len(heading)+1)] + PLACEHOLDER + after
 
 
-def complete(driver, frame):
+def complete(driver, frame, *, check_layout=True):
     text = frame.get('text') or ''
     raw = frame.get('actionRaw')
     if frame.get('error') or not text or len(text)>200000:
@@ -127,12 +128,41 @@ def complete(driver, frame):
         if not isinstance(raw,str) or len(raw)>30000 or text.count(PLACEHOLDER)!=1:
             return False
         try:
-            action=json.loads(raw, object_pairs_hook=unique, parse_constant=invalid_constant)
+            source=raw.lstrip()
+            action,end=json.JSONDecoder(
+                object_pairs_hook=unique, parse_constant=invalid_constant
+            ).raw_decode(source)
+            tail=source[end:].strip()
             normalize(action)
         except (ValueError,RecursionError):return False
         if not isinstance(action,dict) or not isinstance(action.get('action'),str) or action['action'] not in _FRAMED:
             return False
-        if answer_transfer_incomplete(raw,text):return False
+        # Reference bodies may follow the JSON in this exact extracted code
+        # block. They must never be borrowed from the rendered explanation.
+        def has_reference(value):
+            pending=[value]
+            visited=0
+            while pending:
+                current=pending.pop()
+                visited+=1
+                if visited>10000:
+                    return True  # fail closed on an unexpectedly complex packet
+                if isinstance(current,dict):
+                    if any(key in current for key in ('content_ref','search_ref','replace_ref')):
+                        return True
+                    pending.extend(current.values())
+                elif isinstance(current,list):
+                    pending.extend(current)
+
+        if tail:
+            if not has_reference(action):return False
+            ref_tail=tail
+            if not any(line.strip()==DONE_MARKER for line in ref_tail.splitlines()[-1:]):
+                ref_tail=ref_tail.rstrip()+"\n"+DONE_MARKER
+            if not attached_refs(json.dumps(action,ensure_ascii=False),ref_tail):return False
+        elif has_reference(action):
+            return False
+        if answer_transfer_incomplete(raw,text) or missing_ref_bodies(raw,raw):return False
         material=text.replace(PLACEHOLDER,raw)
         text=without_toolbar(frame).replace(PLACEHOLDER,'').rstrip()
     marker = text.rstrip().rsplit('\n',1)[-1].strip()
@@ -142,7 +172,7 @@ def complete(driver, frame):
         return False
     # Never discard a toolbar-looking prose line on string resemblance alone.
     # Even a short frame must prove the exact banner, code bytes and layout.
-    if without_toolbar(frame) == frame['text'] and not height_says_incomplete(material,frame.get('blockHeight')):
+    if not check_layout or (without_toolbar(frame) == frame['text'] and not height_says_incomplete(material,frame.get('blockHeight'))):
         return True
     # Only remove formatting emitted by JS_EXTRACT (literal brackets are escaped there).
     visible=re.sub(r'\[/?(?:b|i|code|font_size(?:=20)?)\]', '', frame['text'])

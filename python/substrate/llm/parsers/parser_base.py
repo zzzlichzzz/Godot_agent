@@ -332,6 +332,13 @@ def answer_transfer_incomplete(action_raw, text):
     - '===DONE===', если JSON ссылается на метки, а завершающего маркера нет.
     Пустой список — текст можно отдавать в разбор."""
     missing = missing_ref_bodies(action_raw, text)
+    if missing and action_raw:
+        # Some extractors keep exact reference bytes in actionRaw but replace
+        # the code block with a display placeholder. A complete END marker in
+        # that same raw block is equally strong transfer evidence; never use
+        # this to manufacture bytes from prose.
+        missing = [label for label in missing
+                   if ("===END_%s===" % label) not in action_raw]
     if missing:
         return missing
     if action_raw and text and _REF_LABEL_RE.search(action_raw) and "===DONE===" not in text:
@@ -1263,24 +1270,13 @@ def _resolve_one_ref(step, raw, missing):
             continue
         step[target_key] = body
         step.pop(ref_key, None)
-        # v86.25: контрольная сумма строк — если модель объявила
-        # "<ref>_lines" (например content_ref_lines), сверяем с фактом.
-        declared = step.pop(ref_key + "_lines", None)
-        if declared is not None:
-            try:
-                declared = int(declared)
-            except (TypeError, ValueError):
-                declared = None
-        if declared is not None:
-            actual = len(body.split("\n"))
-            if declared != actual:
-                print(u"[parser_base] ВНИМАНИЕ: у метки %s объявлено %d строк(и), "
-                      u"а получено %d — тело могло быть обрезано при передаче "
-                      u"(v86.25)." % (label, declared, actual))
-                _ref_info["lines_mismatch"] = True
+        # A declared line count is advisory only. Exact named START/END
+        # boundaries determine whether the literal body was transferred; a
+        # mistaken count must not discard otherwise complete file content.
+        step.pop(ref_key + "_lines", None)
         # v86.22: помечаем терпимо восстановленные/подозрительные поля —
         # при провале линтера main.py попросит прислать файл ЦЕЛИКОМ заново.
-        if _ref_info.get("lenient") or _ref_info.get("lines_mismatch"):
+        if _ref_info.get("lenient"):
             _lf = step.setdefault("lenient_transfer_fields", [])
             if target_key not in _lf:
                 _lf.append(target_key)

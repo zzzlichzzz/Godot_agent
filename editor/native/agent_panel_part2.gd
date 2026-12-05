@@ -347,6 +347,21 @@ static func _request_write_report(panel, ticket: Dictionary, legacy_rename: bool
 		panel._set_ui_busy(false)
 		panel._view.add_warning(panel._t("rename_report_missing"))
 
+static func _request_continuation(panel, ticket: Dictionary) -> void:
+	if ticket.get("chat_id") != panel._current_chat_id: return
+	panel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()
+	panel._pending_request_kind = "continuation"
+	panel._set_ui_busy(true)
+	panel._view.add_system("Продолжаю исходную задачу после подтверждённого шага…")
+	var payload := ticket.duplicate()
+	payload["turn_id"] = panel._active_chat_turn
+	var error = panel.http_request.request(AgentServer.URL_CHAT + "/continue", panel._json_headers(),
+		HTTPClient.METHOD_POST, panel._policy_json(payload))
+	if error != OK:
+		panel._active_chat_turn = ""
+		panel._set_ui_busy(false)
+		panel._view.add_warning("Не удалось автоматически продолжить задачу; исходное изменение сохранено.")
+
 static func _on_request_completed(panel, result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
 	if panel._link: panel._link.report_availability(result, response_code)
 	panel._set_ui_busy(false)
@@ -360,7 +375,7 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 	var json = null
 	if result == OK and not response_str.is_empty():
 		json = JSON.parse_string(response_str)
-	if kind in ["chat", "read_decision", "rename_report", "write_report"]:
+	if kind in ["chat", "read_decision", "continuation", "rename_report", "write_report"]:
 		panel._active_chat_turn = ""
 		if panel._new_after_turn:
 			panel._new_after_turn = false
@@ -393,15 +408,15 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 		# файлов здесь нет, взять его неоткуда, поэтому единственный честный
 		# вариант — пересчитать проект. Везде, где сервер отдаёт changed_paths,
 		# полный скан заменён точечным обновлением (см. _refresh_changed_paths).
-		if kind not in ["chat", "read_decision"]:
+		if kind not in ["chat", "read_decision", "continuation"]:
 			EditorInterface.get_resource_filesystem().scan()
 
 		if json.has("site_mismatch") and bool(json.get("site_mismatch", false)):
 			panel._handle_site_mismatch(str(json.get("site", "")), str(json.get("prompt", "")))
 			return
-		if kind in ["chat", "read_decision"] and not json.has("read_request"):
+		if kind in ["chat", "read_decision", "continuation"] and not json.has("read_request"):
 			panel._finish_chat_send()
-		if kind in ["chat", "read_decision", "confirm"]:
+		if kind in ["chat", "read_decision", "continuation", "confirm"]:
 			var transcript_warning := str(json.get("transcript_warning", ""))
 			if transcript_warning != "":
 				if panel._view:
@@ -964,11 +979,20 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 			if not has_answer and (kind == "chat" or kind == "confirm"):
 				panel._view.add_system(panel._t("empty_response"))
 
-		if kind == "confirm" and json.get("report_request", json.get("rename_report_request")) is Dictionary:
+		if kind == "confirm" and json.get("continuation_request") is Dictionary:
+			_request_continuation(panel, json.continuation_request)
+		elif kind == "confirm" and json.get("continuation_limit", false):
+			panel._view.add_warning("Достигнут предел автоматического продолжения. Уже подтверждённые изменения сохранены.")
+		elif kind == "confirm" and json.get("report_request", json.get("rename_report_request")) is Dictionary:
 			_request_write_report(panel, json.get("report_request", json.get("rename_report_request")), json.has("rename_report_request"))
 		await panel.get_tree().process_frame
 	else:
-		if kind in ["chat", "read_decision"]:
+		if kind == "continuation":
+			if panel._view:
+				panel._view.clear_pending_system()
+				var detail := str(json.get("error", "")) if json is Dictionary else ""
+				panel._view.add_warning("Не удалось продолжить задачу. Уже подтверждённые изменения сохранены; следующий шаг не применён." + (" " + detail if detail != "" else ""))
+		elif kind in ["chat", "read_decision"]:
 			# Неудачная отправка (таймаут, сервер не ответил, не-200 ответ):
 			# снимаем «Агент анализирует проект...» и сообщаем об ошибке, иначе
 			# строка висит вечно и выглядит как бесконечный коннект (v107).

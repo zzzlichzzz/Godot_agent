@@ -1,6 +1,6 @@
 """Validate the panel's native control messages before starting native work."""
 from python.kernel.errors import AppError
-from flask import current_app, g, has_request_context, request
+from flask import current_app, g, has_request_context, jsonify, request
 
 
 def desktop_browser_wait(wait):
@@ -14,21 +14,47 @@ def desktop_browser_wait(wait):
     return wait_for_browser
 
 
-def bind(app, refs):
+def bind(app, refs, session=None):
     refs.state.wait_driver = desktop_browser_wait(refs.state.wait_driver)
     refs.routes.chats_bp.after_request(lambda response: present_live_input(response, refs))
     @app.before_request
     def enter_native_scope():
         if request.blueprint!=refs.routes.chats_bp.name and request.endpoint not in ('dashboard_data','log_errors','rebuild'):
             return
+        if session is not None and request.method=='POST' and request.path in (
+                '/chats/new','/chats/open','/chats/model','/chats/delete'):
+            with session.lock:
+                if session.pending is not None:
+                    return jsonify(error='Сначала подтвердите или отклоните ожидающее изменение.',
+                                   kind='conflict'),409
+            g.invalidate_http_task_after_navigation=True
         if request.method=='POST':validate(request.path,request.get_json())
         scope=refs.scope();scope.__enter__();g.godot_native_scope=scope
         if request.path=='/api/settings/set' and request.method=='POST':refs.validate_settings(request.get_json())
+
+    @app.after_request
+    def mark_successful_navigation(response):
+        if (getattr(g,'invalidate_http_task_after_navigation',False) and response.status_code==200
+                and response.is_json):
+            data=response.get_json(silent=True)
+            if isinstance(data,dict) and not data.get('error'):
+                g.invalidate_http_task=True
+        return response
 
     @app.teardown_request
     def leave_native_scope(error):
         scope=g.pop('godot_native_scope',None)
         if scope:scope.__exit__(None,None,None)
+        if session is not None and getattr(g,'invalidate_http_task',False):
+            # Never take the HTTP session lock while holding the native scope lock.
+            with session.lock:
+                if session.pending is None:
+                    session.clear_task()
+                    session.ticket=None
+                    session.report_ticket=None
+                    session.last_receipt=None
+            gateway=getattr(session,'gateway',None)
+            if gateway is not None:gateway.clear_read_batch()
 
 
 def present_capabilities(response):

@@ -154,9 +154,9 @@ class InteractiveGateway(ChatGateway):
         return (self._record or {}).get('id') or self._implicit_id
 
     def selected_chat_id(self):
-        """Current native selection, without initiating a provider request."""
+        """Read the current selection before continuing an approved chat task."""
         selected=self._selection() if self._selection else self._record
-        return (selected or {}).get('id')
+        return selected.get('id') if isinstance(selected,dict) else None
 
     def modeling_recipient(self,chat_id):
         from .modeling_recipient import describe

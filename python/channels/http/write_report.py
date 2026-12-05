@@ -1,4 +1,6 @@
 """One final, chat-bound summary of a committed write. No project-file reads."""
+import secrets
+import time
 from flask import jsonify, request
 
 
@@ -19,15 +21,39 @@ def proposal_facts(action):
 def offer(session, plan, result, paths):
     session.report_ticket = None
     owner = session.pending_chat
-    if not owner or not plan.get('report_target') or result['state'] != 'COMMITTED':
+    if result['state'] != 'COMMITTED':
+        session.clear_task()
         return {}
-    url, names = plan['report_target']
-    ticket = dict(chat_id=owner, entry_id=result['entry_id'])
-    files=[d['path'] for d in plan['diffs'] if d['path'] in paths]
-    facts = dict(names, state='COMMITTED', changed_files=len(files), warnings=len(plan.get('warnings', [])))
-    if 'paths' in facts:facts['paths']=[p for p in files if p in facts['paths']][:12]
-    session.report_ticket = (ticket, url, facts)
-    return dict(report_request=ticket, **({'rename_report_request':ticket} if 'old_name' in facts else {}))
+    if not owner:
+        session.clear_task()
+        return {}
+    offered={}
+    if session.task_text and session.task_chat in (None,owner):
+        if session.task_chat is None:
+            session.task_chat=owner
+        session.task_steps+=1
+        if session.task_steps<8:
+            ticket=dict(id=secrets.token_urlsafe(24),chat_id=owner,entry_id=result['entry_id'])
+            session.continuation_ticket=(ticket,time.monotonic()+600)
+            offered['continuation_request']=ticket
+        else:
+            session.clear_task()
+            offered['continuation_limit']=True
+        # An active task continues through assistant_turn instead of running a
+        # competing summary-only report request for the same committed step.
+        return offered
+    if session.task_text:
+        session.clear_task()
+    if plan.get('report_target'):
+        url, names = plan['report_target']
+        report_ticket=dict(chat_id=owner, entry_id=result['entry_id'])
+        files=[d['path'] for d in plan['diffs'] if d['path'] in paths]
+        facts = dict(names, state='COMMITTED', changed_files=len(files), warnings=len(plan.get('warnings', [])))
+        if 'paths' in facts:facts['paths']=[p for p in files if p in facts['paths']][:12]
+        session.report_ticket = (report_ticket, url, facts)
+        offered.update(report_request=report_ticket,
+                       **({'rename_report_request':report_ticket} if 'old_name' in facts else {}))
+    return offered
 
 
 def register(bp, session):
