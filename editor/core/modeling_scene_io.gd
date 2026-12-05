@@ -1,5 +1,6 @@
 extends SceneTree
 ## Data-only serializer. No project path, script, class or resource path is accepted.
+const MAX_UV_COMPONENT := 12000000.0 # Bounds metre-tile ranges from valid geometry in the +/-1e6m world cube.
 var _id_pattern := RegEx.create_from_string("^[A-Za-z0-9_-]{1,64}$")
 
 func _initialize() -> void:
@@ -63,11 +64,11 @@ func _fields(value: Variant, fields: Array) -> bool:
 func _id(value: Variant) -> bool:
 	return value is String and _id_pattern.search(value) != null
 
-func _vector(value: Variant, count: int) -> bool:
+func _vector(value: Variant, count: int, max_abs: float = 1000000.0) -> bool:
 	if not value is Array or value.size() != count:
 		return false
 	for n in value:
-		if (not n is float and not n is int) or not is_finite(float(n)) or abs(float(n)) > 1000000:
+		if (not n is float and not n is int) or not is_finite(float(n)) or abs(float(n)) > max_abs:
 			return false
 	return true
 
@@ -131,7 +132,7 @@ func _valid(spec: Variant) -> bool:
 			return false
 		if not mesh.uvs is Array or mesh.uvs.size() != mesh.vertices.size(): return false
 		for uv in mesh.uvs:
-			if not _vector(uv,2): return false
+			if not _vector(uv,2,MAX_UV_COMPONENT): return false
 		triangles += mesh.indices.size() / 3
 		if triangles > 100000:
 			return false

@@ -129,6 +129,7 @@ func _material(parent: Control) -> void:
 	var binding = current.get("texture")
 	if binding is Dictionary:
 		Ui.label(parent,str(binding.path),true)
+		Ui.label(parent,"UV: плитка 1×1 м" if binding.get("uv_mode","legacy") == "meter_tile" else "UV: совместимая прежняя развёртка",true)
 		Ui.button(parent,"Открыть в графике",func(): texture_open_requested.emit(str(binding.get("source") if binding.get("source") != null else binding.path)))
 		Ui.button(parent,"Убрать у общего материала",func(): operations_requested.emit([{"op":"material_texture","id":_row.material,"texture":null}]))
 
