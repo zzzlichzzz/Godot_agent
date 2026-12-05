@@ -701,16 +701,56 @@ installed/committed build06/guide source сохранены. Нет C024 promoti
 driver/context/consent/MCP/offer/publication/Undo/runtime profile; poor art не
 production-defect claim, graph pass не художественная приёмка.
 
-C025 — отдельный **fresh artist/face-led native-cluster** experiment: optical
-pixel craft без прошлых models/rows/images до immutable A, не ещё один optimizer.
-Это новая художественная попытка, не новая algorithmic method и не отрицание
-rejected C022 manual-row опыта. Максимум один full-character A и одна documented B
-refinement после actual A review. ORIGINAL определяет likeness/pose/expression,
-STYLE visual-only без sampling/copying/palette transfer; native transparent32×32.
-Rejected C024 B — comparison только после A. Дальше parent actual visual review
-и scoped independent preservation/replay; hypothesis unproven, не winner/feature/
-live authority. Tested driver/fresh owned consent — только после worthwhile
-nomination; artistic/user/full/Linux/release/15-hour успех не заявлен.
+### C025: manual face-led whole character — NO WINNER
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, saved ORIGINAL/A/B board, оба native32
+и HANDOFF/REVIEW. B чуть улучшает white margins/green, mouth length, hook endpoint,
+cone exposure и staggered shoe whites. Но cap-like forehead с яркой полосой, mask-
+like eyes, square-ended nose/неубедительная smile, blocky grasp и slab-like cuffs/
+straps/toes остаются. Whole character squat/wide, не убедительный winner. Parent
+`reviews/C025.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**; selection/
+live nomination null, target/user approval false.
+
+Ровно A/B: A authored literal native coordinate runs от blank grid, sealed **до**
+первого actual inspection; B — одна **62-cell** refinement без переписывания A.
+Предыдущие art/models/rows, C023 helper и optional C024 comparison **не читали**.
+Нет vector/bitmap/optimizer path. Palette authored, не STYLE-sampled: **14/15 opaque
+colors** A/B, только новый третий red tone для двух B toe highlights; прежние tuples
+exact, ≤3 tones/material. Это не новая algorithmic method; C022 остаётся rejected.
+
+Independent `audit_c025.py` — **PASS**: AST literal runs → blank-grid A и exact
+62 before/after/reason B operations; PNG/raw/rows/palettes/binary alpha/zero exterior,
+every NN/matte/crop pixel и board art/reference/contact tiles. Production decoder
+art bound не менялся; большие inspection PNG читает отдельный bounded decoder.
+Reviewed child `audit.py` — PASS: entire labelled boards, все **30 PNG assets**,
+seals и final manifest. Контактный clear tile composited на light canvas, clear
+native PNG сохраняет alpha. **58 preparation files/5 protected external inputs**,
+все hashes/size/mtime/modes/attributes/inventory unchanged, audit writes zero.
+A **531 opaque/493 transparent/14 colors**, B **530/494/15**, bounds `[4,1,28,31]`,
+ровно 62 visible changes/одна occupancy removal. Native transparent32×32, большие
+views exact NN only. Actual JPEGs открыты; ORIGINAL — disclosed C005 inspection
+cache crop без fresh JPEG-equivalence claim, STYLE — separate verbatim C016 display,
+не palette/art input. Five explicit pins не доказывают полную runtime dependency closure.
+
+Proof `C025-offline-rejection-verification.json`; ignored **66-file** archive
+`analysis/offline-rejections/C025/`, board
+`preparation/inspection/ORIGINAL_A_B_board.png`; parent review/proof/audit/helpers/
+log отдельно. Journal `C025-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes проверены.
+C024 preparation, 11 published candidates/2075 collected files, 11 provenance
+receipts/catalog и installed/committed build06/guide source сохранены. Нет C025
+promotion/driver/context/consent/MCP/offer/publication/Undo/runtime profile;
+poor art не production-defect claim, integrity не художественная приёмка.
+
+C026 — отдельный **offline isolated face/forehead topology** control на rejected
+C025 B: only top16 native clusters; rows16..31 RGBA/symbols, весь cyan ice и existing
+palette tuples exact. Максимум один A и одна documented B refinement после actual
+A inspection, не ещё один whole-character rewrite/geometry optimizer. ORIGINAL
+определяет expression/pose; STYLE visual-only без sampling/transfer. Это unproven
+local hypothesis, не новый algorithm, не признание C019/C022 удачными и не обещание
+исправить inherited body. Далее parent actual visual review и independent
+preservation/replay. Whole-character nomination/tested driver/fresh owned consent
+нужны до live; artistic/user/full/Linux/release/15-hour успех не заявлен.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
