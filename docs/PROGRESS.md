@@ -189,9 +189,9 @@ C001 / C002 / C003. Вердикт — `ARCHIVED_SOURCE_AWARE_STUDY_NOT_TARGET`:
 эталонные пиксельные пины. Анализ и код сохранены отдельно от sealed-кандидатов
 в `examples/graphics/sonic-lab/analysis/source-grid-v2/`.
 C004 поручен новому артисту: сначала удержать положение глаз, центральной руки,
-диагонального рожка и обуви по исходнику, затем стилизовать. Пока это
-offline-подготовка; согласия/MCP C004 нет. Метод ещё не перенесён в общий skill
-и не объявлен доказанным улучшением.
+диагонального рожка и обуви по исходнику, затем стилизовать. На этом checkpoint
+это ещё offline-подготовка без согласия/MCP; завершение записано ниже. Метод
+не объявлен доказанным улучшением или критерием автоматической красоты.
 
 Production-код и установленный build03 не менялись. Для этой отчётной серии
 проверяются сохранённые артефакты, их хеши, документация и отсутствие
@@ -199,6 +199,71 @@ Production-код и установленный build03 не менялись. �
 Художественная, browser/full/Linux/release-приёмка и 15 часов работы не заявлены.
 Следующее действие — проверить offline C004, затем выдать отдельный новый scope
 только для подготовленного исполняющего драйвера и оценить фактические PNG.
+
+### C004 выполнен; C005 проверяет другой способ преобразования исходника
+
+C004 `prepared32_v4` прошёл R006 на прежнем build03: **18 Graphics calls +
+3 guides**, все успешны, accepted/applied offer через **192.778 s** от
+первоначального approval mtime. Actual native/8×/eye crop просмотрены; RGBA
+точно совпал с планом: 433 opaque / 591 zero-transparent pixels, 24 цвета.
+Native публикация COMMITTED (`plan_1b3134378af1cf77c7a8ffb03f1dc7eb#1`),
+шесть слоёв и один настоящий Undo/Redo PASS. Все 63 preparation baseline и
+исходный approval hash/mtime сохранены. R006 затем штатно закрыт своим `finish`.
+До исполнения родитель неверно прочитал форму уже успешного approval-ответа
+(`KeyError: context`); сохранённый resource восстановлен по `scope.context.identity`
+без повторного согласия/изменения времени. Это локальная ошибка контроллера,
+не отказ Graphics; уточнение общего guide ниже не расширяет полномочия.
+
+Родитель просмотрел ORIGINAL / STYLE / C001 / C002 / C003 / C004. Вердикт —
+`PROVISIONAL_SOURCE_COMPOSITION_BEST_NOT_TARGET`: центральная рука, предмет,
+ноги/обувь и общие пропорции смещены меньше; это предпочтение по композиции,
+не пользовательский выбор победителя. Quills, глаза/рот, перчатка и обувь ещё
+грубые; желаемое качество **не достигнуто**. Локальные C001–C004 и их хеши
+проверены каталогом; архив C004 впервые явно фиксирует original и style
+отдельными input roles. Board: `examples/graphics/sonic-lab/` +
+`comparison-original-style-C001-C002-C003-C004.png`; evidence и квитанции —
+в прежнем временном Sonic lab, `actual_mcp_R006`, `reviews/C004.json`.
+
+Для C005 разрешена проверка source-derived геометрии/квантизации палитры с
+осмысленной native-grid правкой **исходника**, а не очередное свободное
+перерисовывание. Прежний запрет sampling был условием ручных экспериментов,
+не запретом пользователя. Стилевой образец не подменяет исходник; derivation
+будет описан честно. Пока C005 готовится offline отдельным артистом, без scope
+и live вызовов. Итог по-прежнему должен пройти настоящий staged MCP и native
+публикацию; новый image-import инструмент или художественная приёмка не заявлены.
+
+Отдельно уточнён общий read-only `graphics_skill` **1.1.1**, без смены API/прав:
+`resource.scope.context.identity` / `resource.scope.draft_id`, корневые consent
+и remaining_commands; существующие brief≤160 / 1–16 roles / light enum;
+необязательные native-preview metadata (отсутствующий scale означает 1), без
+повтора успешной команды; разные роли original/style и отдельное разрешение
+на чтение/передачу иных файлов. RED — четыре отсутствовавшие подсказки; GREEN —
+**37 source checks**, без ошибок/пропусков. Candidate build04 и два packaged
+теста PASS, включая discovery/all-three-guides equality и реальный MCP при краткой
+занятости workspace. Установленный build04 SHA256:
+`14d5a0c2ce76e8f6ab6a62a4ec06dfdeb0bad48b23f84144247a08eab138f316`;
+backup `installed-before-build04.exe`, journal `install-build04.json`. Процессы
+пользователя не останавливались. C004 сохраняет прежний guide 1.1.0 provenance.
+
+Локальный collector больше не ставит всем будущим receipts версию 1.1.0:
+сверяет skill source в выбранном EXE с текущим исходником, получает discovery
+version и повторно проверяет runtime/source до sealing. RED 4 / GREEN 9 без
+skips; реальный build04 принят как 1.1.1, для build03 collector отказал из-за
+несовпадения с новым source.
+Старые sealed архивы не менялись. Helper/tests/evidence сохранены локально в
+`analysis/archival-runtime-version-v3/`; это не production-функция рисования.
+
+Итоговый frozen-tree scoped quick на **установленном build04 — PASS:
+59 selected / 264 module unit / 11 corpus**, без ошибок и пропусков. Guards
+layers/limits/contract/security PASS, четыре прежних limits warnings; проверены
+реальные HTTP/MCP, matching packaged source/discovery/guides, native Graphics,
+startup и Modeling lifecycle в Godot 4.6.3. Отчёт —
+`quick-build04-installed.json` в прежнем Sonic lab, `native_complete=false`.
+После завершения профиля изменена только поясняющая документация.
+
+Следующее действие — проверить подготовку C005, затем выдать отдельный свежий
+scope и выполнить честное сравнение actual результата с original/style.
+Нет заявления о 15 часах, художественной/browser/full/Linux/release-приёмке.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 

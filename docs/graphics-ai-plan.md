@@ -110,8 +110,32 @@ C003 `prepared32_v6` выполнен через MCP в R005: 18 AI calls + 3 gu
 центральной руки, рожка, ног и обуви. Это презентация/ориентиры, **не готовый
 спрайт, не точная сегментация и не критерий автоматической красоты**.
 Инструменты анализа сохранены в локальном `analysis/source-grid-v2/` Sonic lab;
-C004 пока offline. Общий skill и production/runtime на этой итерации не менялись:
-прежде чем продвигать метод, нужен фактический визуальный результат.
+на этом checkpoint C004 был offline. Затем R006/build03 выполнил 18 AI calls +
+3 guides за 192.778 s, native публикацию и один Undo/Redo. Actual/planned/source
+RGBA совпали: 433 opaque / 591 transparent pixels, 24 цвета. После фактического
+сравнения C004 отмечен лишь `PROVISIONAL_SOURCE_COMPOSITION_BEST_NOT_TARGET`:
+расположение руки/предмета/обуви ближе, но quills, глаза/выражение, glove и обувь
+ещё грубы. Локальные C001–C004 и подписанный board сохранены; пользовательской
+художественной приёмки нет.
+
+Следующая гипотеза C005 — обработать **предоставленный оригинал**: source-derived
+геометрия/палитровая квантизация и deliberate native-grid cleanup вместо
+свободного переизобретения позы. Sampling исходника допускается для эксперимента,
+его прежнее исключение было условием ручных studies, не требованием пользователя.
+Копирование стилевого bitmap вместо преобразования original не подменяет тест.
+Подготовка отдельно, исполнение затем через настоящий согласованный Graphics MCP;
+никакого нового production image-import или автоматического критерия красоты нет.
+
+Общий read-only skill 1.1.1 уточняет фактическую вложенность MCP resource,
+существующие пределы plan, optional native-preview metadata и роли original/style
+с отдельными file-read/share полномочиями. API, scopes, лимиты, coverage и Undo
+не менялись. Четыре guide-регрессии RED→GREEN; 37 source checks и два matching
+packaged tests PASS. Build04 установлен с backup/hash journal; итоговый frozen-tree
+scoped quick на установленном EXE PASS: **59 selected / 264 module unit /
+11 corpus**, без ошибок/пропусков, guards PASS с четырьмя limits warnings.
+Отчёт `quick-build04-installed.json`, `native_complete=false`: это не художественная,
+browser/full/Linux/release-приёмка. После профиля обновлена только поясняющая
+документация. C004 исторически выполнен с прежним skill 1.1.0.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

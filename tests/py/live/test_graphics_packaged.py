@@ -30,10 +30,12 @@ def test_packaged_graphics_sources_skill_and_real_stdio_workflow(tmp_path):
     client = Stdio(tmp_path/'project', tmp_path/'skill-state', tmp_path/'skill-mcp.log', executable)
     try:
         client.rpc('initialize', clientInfo=dict(name='Packaged Graphics guidance regression', version='1'))
-        for section in ('workflow', 'tools', 'review'):
-            reply = client.rpc('tools/call', name='graphics_skill', arguments=dict(command='load', section=section))
+        arguments = [dict(command='discover')]
+        arguments.extend(dict(command='load', section=section) for section in ('workflow', 'tools', 'review'))
+        for args in arguments:
+            reply = client.rpc('tools/call', name='graphics_skill', arguments=args)
             assert not reply.get('isError'), reply
             text = next(item['text'] for item in reply['content'] if item['type'] == 'text')
-            assert json.loads(text)['result'] == call(dict(command='load', section=section))
+            assert json.loads(text)['result'] == call(args)
     finally:
         client.close()
