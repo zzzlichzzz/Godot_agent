@@ -87,6 +87,9 @@ func add_meshes(rows: Array, materials: Dictionary, hidden: Dictionary) -> void:
 		var data: Dictionary = materials.get(row["material"], {})
 		var color: Array = data.get("color", [.6,.65,.7,1])
 		material.albedo_color = Color(color[0],color[1],color[2],color[3])
+		# Match publication: material color alpha opts in to blending, not PNG presence.
+		if material.albedo_color.a < 1.0:
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.metallic = data.get("metallic", 0.0)
 		material.roughness = data.get("roughness", .7)
 		var binding = data.get("texture")
@@ -100,7 +103,6 @@ func add_meshes(rows: Array, materials: Dictionary, hidden: Dictionary) -> void:
 				material.albedo_texture = ImageTexture.create_from_image(image)
 				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST if binding.filter == "nearest" else BaseMaterial3D.TEXTURE_FILTER_LINEAR
 				material.texture_repeat = binding.repeat
-				material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		var node := MeshInstance3D.new()
 		node.mesh = mesh
 		node.material_override = material

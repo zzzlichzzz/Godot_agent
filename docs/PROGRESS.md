@@ -1876,6 +1876,65 @@ live-теста на отдельных временных проектах. SHA
 останавливались. Локальная среда Python 3.14, Linux-сборка и full/release-профили
 не проверены этой серией; это не полный native gate или релизная приёмка.
 
+### Native/export материалы и общий PNG — 6 декабря 2026
+
+Продолжение оставшихся 3D-задач после диагностического этапа. Независимая
+практическая проба U001 проверяет draft-инструменты, шарнир и восстановление
+после ошибки в отдельном Temp-проекте; её запуск сам по себе не является
+результатом или приёмкой. Параллельно для материал-паритета получены настоящие
+RED → GREEN в Godot 4.6.3, без изменения рабочего сундука.
+
+1. Новый тест нескольких материалов с одним PNG обнаружил, что повторный
+   `PlaceholderTexture2D.take_over_path` лишал прежние объекты внешнего пути.
+   Экспорт содержал пустые встроенные заглушки вместо части PNG-ссылок; чистый
+   Godot подтверждал `get_image() == null`. Исправление в изолированном
+   `modeling_scene_io.gd` переиспользует один **reference-only** объект на точный
+   PNG-путь. Сам сериализатор по-прежнему не открывает ресурсы игрового проекта.
+   Три материала сохраняют собственные цвет, metallic/roughness, filter и alpha,
+   но ссылаются на одну загружаемую текстуру; исходный документ не меняется.
+2. Реальный GL-тест сравнивает native `viewport.gd` с той же штатно
+   экспортированной сценой: непрозрачный/прозрачный цвет, непрозрачный PNG и PNG
+   с alpha, оба PNG также с прозрачным цветом — **шесть случаев**. До исправления
+   обнаружены три неверных transparency mode и разность канала до 167.
+   Native viewport теперь, как экспорт, включает blending по alpha цвета
+   материала, а не по наличию PNG. Это сохраняет существующую политику экспорта:
+   alpha PNG используется для blending только при alpha цвета < 1.
+   Ограниченный decode PNG и запрет ResourceLoader для проектных ресурсов в
+   preview сохранены; culling/depth/render priority не изменены.
+3. После исправления свойства материалов совпали, оба кадра 960×540 совпали
+   **пиксель-в-пиксель**, `max_channel_difference=0`, `mismatches=[]`.
+   `native.png` просмотрен визуально: видны шесть тестовых пластин с синими
+   подложками, включая прозрачность без PNG и клетчатую alpha. Это не chest,
+   provider-loop, художественная приёмка или доказательство безопасного зазора.
+
+Регрессии: `tests/py/live/test_modeling_export.py::test_multiple_materials_share_external_png_without_placeholder_or_property_loss`,
+`tests/py/live/test_modeling_material_parity.py` и
+`tests/godot/modeling/material_parity.gd`. GREEN evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-shared-texture-green-1e3c18717ff845da93d22d8002e3c77e/`
+и `C:/Users/Lich/AppData/Local/Temp/opencode/modeling-material-parity-green-86404e57319046abaae50aea88625a95/`.
+Стабильный scoped quick для `modeling.editor` — **PASS: 225 unit / 7 corpus /
+6 selected**, guards PASS, четыре прежних limits warnings,
+`native_complete=false`; все выбранные live-тесты запущены с настоящим Godot,
+без skip. Отдельный native workspace smoke также прошёл. Внешний Windows-кандидат
+собран из снимка 838 проверенных production-входов. Кандидат, затем установленный
+`python/dist/godot_agent_server.exe` прошли packaged-source/runtime smoke и оба
+нативных roundtrip — редактирование/history/recovery и публикация с rollback,
+**по 3 live-теста**. Эти roundtrip используют непрозрачную геометрию и не заменяют
+отдельную shared-PNG/alpha регрессию. Снимок публикационного viewport просмотрен:
+геометрия корпуса, крышки и ножек видна, художественная оценка не заявляется.
+
+Установленный SHA256:
+`cd354afbb671446f260b309d9b0b19abd327c3495972ffa639158ab7ce9c08e0`,
+46 774 994 байта. Прежний файл сохранён во внешней резервной копии
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-material-installed-previous-e46cb3d3611e4d819b514b1f633b831b.exe`;
+перед заменой проверено отсутствие процесса на точном installed-пути,
+пользовательские процессы не останавливались. Installed evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-material-installed-native-773309a595d84cf59ea17f8bc467400e/`.
+Следующее действие: закончить независимый review, затем опубликовать только
+собственную серию в `development`. Python 3.14 scoped-проверки не являются
+full/Linux/release-приёмкой. Полный anti-z-fighting, motion/repair/gates и
+объединение статических деталей остаются открытыми.
+
 ## Графика в разработке; сундук через MCP — 4 декабря 2026
 
 Пользователь оценил повторные два рисунка как сомнительные. Художественная
