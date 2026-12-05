@@ -278,18 +278,35 @@ Parent просмотрел реальные raw/native/eyes и ORIGINAL/STYLE/C
 Три studies, baseline lineage, coordinate changes и immutable reports сохранены;
 STYLE не семплировался и чёрные зрачки не придуманы.
 
-Следующий C010 — **offline reset метода geometry/contour**, не ещё одна малая
-цветовая правка C005 matrix. Новая source-derived semantic/vector либо
-distance-field recipe сравнит осмысленный native ink/outer contours и row
-allocation лица/ладони/обуви. Потеря тонкой source ink при уменьшении — пока
-гипотеза, не установленная причина, production defect или повод дублировать
-существующий ellipse. Approximate anchors/row budgets не становятся pixel pins.
-Подготовка/parent review и готовый tested driver должны предшествовать fresh
-consent; C010 ещё не выполнен через MCP. Board
-`examples/graphics/sonic-lab/contact-sheet-C005-C008-C009.png` и notes/helpers
-`analysis/native-contour-reset-v1/` локальны/ignored, sealed archives неизменны.
-Production/runtime не менялись, новый runtime profile не заявлен; фиксированный
-32×32 target, прозрачность и все authority/inspection/Undo boundaries сохранены.
+C010 выполнил **offline reset geometry/contour**: свежая source-coordinate
+semantic Bézier recipe вместо унаследованной C005 matrix, matched thin /
+selective material-aware / inward outer-contour studies. Parent просмотрел
+сохранённый board и отклонил все три: **NO WINNER**, демонстрации улучшения над
+actual C005/C008/C009 нет. Тонкий контур теряет признаки, selective ink не
+разрешает нос/ладонь, outer line усиливает helmet/boot-block reading. Увеличение
+числа контурных пикселей само по себе не решает геометрию. Original-only
+диагностика потери тонкой линии относится к конкретному reduction, не является
+segmentation truth, universal cause или установленным production defect.
+Approximate anchors/row budgets не стали обязательными pins.
+
+Parent seal/preservation, **141 offline driver checks** и три current shared
+pure-workflow replays PASS; **119 content / 122 total preparation files** не
+изменены. Каждый study: transparent32×32, 402 opaque / 622 zero-transparent,
+21 цвет, шесть слоёв и неизменённый blank original. Это не native integration:
+**0 actual MCP calls**, никакого нового document/consent, offer, publication или
+Undo. Вердикт `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`. Отдельный ignored
+archive `examples/graphics/sonic-lab/analysis/offline-rejections/C010/` содержит
+126 files, board/review/recipe/proofs; MCP-published C001–C009 и catalog неизменны.
+Предыдущий board `contact-sheet-C005-C008-C009.png` и notes/helpers под
+`analysis/native-contour-reset-v1/` также сохранены, детали проверки — в PROGRESS.
+
+C011 теперь исследует **native feature allocation**, а не ещё один обязательный
+полный live-прогон: сначала 2–3 осмысленных лицевых/ладонных/обувных варианта,
+native-size и comparison review. Только художественно оправданный parent выбор
+ведёт к подготовке tested executable driver и отдельному fresh consent. Это
+неподтверждённая art-method гипотеза, не новая функция или missing-ellipse bug.
+Production/runtime не менялись, новый runtime profile не заявлен; прежние
+fixed32×32/transparency/authority/inspection/Undo boundaries сохранены.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

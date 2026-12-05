@@ -547,18 +547,55 @@ method notes/helpers под `analysis/native-contour-reset-v1/` сохранен
 эффектов из-за Cyrillic path в PowerShell pipe; путь затем получен от cwd,
 исходные файлы не менялись. Это не production defect.
 
-Следующий **C010** готовит новый source-derived semantic/vector либо
-distance-field способ построения native geometry вместо очередной небольшой
-правки унаследованной C005 matrix. Проверяемая, ещё не доказанная гипотеза:
-простое уменьшение цветовых областей теряет тонкие source contours; нужны
-сравнимые studies осмысленного однопиксельного ink/контуров и распределения
-рядов для лица/ладони/обуви. Приблизительные anchors и row budgets — анализ,
-не обязательные pins или критерии приёмки. Это offline art-method experiment,
-не новый production importer, permission или missing primitive. C010 ещё не
-live result и не имеет fresh drawing authority; R008 остаётся owned fixture
-после отозванного C009 scope. Production/runtime bytes не менялись, новый
-profile не запускался. Target-quality, user artistic approval, browser/full/
-Linux/release-приёмка и 15 часов непрерывной работы не заявлены; цель — 32×32.
+Гипотеза нового geometry/contour метода проверена offline в C010 ниже;
+это не стало доказательством художественного улучшения или production defect.
+
+### C010: все три offline studies отклонены, без MCP-прогона
+
+C010 построил **новую ORIGINAL-coordinate semantic Bézier geometry**, а не
+очередную перекраску унаследованных C005/C009 rows. Три matched controls имеют
+одинаковые semantic geometry, силуэт и палитру: S01 — тонкие feature curves;
+S02 — selective material-aware native ink; S03 — S02 с inward one-cell outer
+contour. Ранние partial/полные studies и исправления offline compiler сохранены.
+Это исследование рецепта рисунка, не новый production importer или primitive.
+
+Parent просмотрел сохранённый ORIGINAL / STYLE / actual C005/C008/C009 /
+S01/S02/S03 board и согласился с **NO WINNER**. S01 теряет границы глаза/мордочки;
+S02 оставляет нос плохо отличимым от соседнего контура, ладонь угловата;
+S03 усиливает шлемоподобную голову и блочную обувь. Больше ink и другое
+распределение footwear rows сами по себе не исправили форму. Диагностика
+артиста поддерживает потерю тонких source lines при одном конкретном majority
+reduction, но не доказывает общую причину, segmentation truth или необходимость
+обводить каждый тёмный source cell. Anchors/row budgets не стали pixel pins.
+
+Независимая parent проверка — **PASS: 119 sealed content files / 122 preparation
+files вместе с metadata**, исходные SHA256/размеры/mtimes сохранены. Pinned
+Python 3.14.6: seal verify, **141 driver self-checks** (47 для каждого study) и
+три current shared pure-workflow replays PASS. Saved native/raw RGBA/six-layer
+composites совпали, original blank layer неизменён. Все три study — **32×32,
+402 opaque / 622 zero-transparent pixels, 21 цвет**, binary alpha. Отдельные
+24 unittest cases артиста не выдаются за новый parent runtime profile.
+
+Вердикт `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`: **не выбрано ни одного study,
+0 actual MCP calls, новый document/consent не создавался, offer/publication/Undo
+не выполнялись**. Нельзя выдавать подготовленный driver за actual integration
+или гонять заведомо отклонённый рисунок лишь ради счётчика кандидатов.
+Proof `C010-offline-rejection-verification.json`; archive journal
+`C010-offline-rejection-archive-intent.json`. Все **126 archive files** сохранены
+в ignored `examples/graphics/sonic-lab/analysis/offline-rejections/C010/`, включая
+board `preparation/studies_v3/10_comparison.png`, parent review и evidence.
+Это отдельный offline archive, не MCP-published candidate; sealed C001–C009 и
+их catalog не переписаны. Оба reference и installed/committed build05 неизменны.
+
+Следующий **C011** — ограниченные offline studies native feature allocation:
+глаз/iris/тёмный нос/мордочка, связная округлая ладонь и обувь. Сначала реальные
+native/comparison images и parent выбор; executable MCP driver готовится только
+при наличии художественно оправданного варианта, затем отдельный fresh consent.
+Это ещё не доказанная художественная гипотеза, не shipped capability. R008
+остаётся owned fixture после отозванного C009 scope. Production/runtime bytes
+не менялись, новый runtime profile не запускался. Target-quality, user artistic
+approval, browser/full/Linux/release-приёмка и 15 часов работы не заявлены;
+фиксированная цель — прозрачный персонаж **32×32**.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
