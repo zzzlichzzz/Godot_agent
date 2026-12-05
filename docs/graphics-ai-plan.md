@@ -477,14 +477,38 @@ journal `C016-offline-rejection-archive-intent.json`. Источники, publis
 catalog и build06 не изменены. Нет C016 consent/document/MCP/offer/publication/Undo,
 нового shared staged-domain/native или runtime-profile acceptance.
 
-Следующий C017 — **offline** прямое уменьшение ORIGINAL с отдельными controls
-thin-ink/material coverage, grid phase и palette, а не inherited matrix recolor.
-Raw automatic results и ручной native cleanup учитывать раздельно. STYLE остаётся
-visual-only; возможный изолированный JPEG decode — local image processing, не
-agent functionality. Это unproven art hypothesis, не найденный production defect
-или shipped feature. Driver/fresh live consent после worthwhile parent nomination;
-target transparent native32×32 и художественная приёмка не подменяются проверкой
-математики/экспорта.
+### C017: source reduction воспроизводим, художественного winner нет
+
+Прямое ORIGINAL-derived reduction проверено offline: pinned C005 decoded cache,
+border-connected exterior removal, disclosed material heuristics, uniform whole
+crop fit и native coverage. Не новый decoder/import tool и не STYLE sampling.
+S_CLEAN_MAJORITY теряет expression, T_CLEAN_OWNER перегружает face/shoes ink,
+U_SOFT_CONTOUR сохраняет occupancy и смягчает ink, но не решает anatomy/grasp.
+Parent открыл saved final/automatic boards: **NO WINNER**, no selection/promotion.
+
+Одна human-located source leg-gap annotation `[382,538]` с flood removal 713 pixels
+раскрыта отдельно от automatic processing; ручных native edits нет. Все native32×32,
+454 opaque/570 zero-transparent pixels, S/T 11 colors, U 14. Между S/T — 95 RGBA
+changes, T/U — 117, одинаковая silhouette. Exact source reproduction и ownership
+не устанавливают likeness, gentle smile, rounded grip или качество footwear.
+
+Independent **125-file** hashes/sizes/mtime preservation, `reduce.py check`, fresh
+source reconstruction и отдельные PNG/pixel/presentation oracles — PASS. Proof
+`C017-offline-rejection-verification.json`, parent `reviews/C017.json`; ignored
+**130-file** `analysis/offline-rejections/C017/`, board
+`preparation/final/comparison.png`, raw controls
+`preparation/automatic/automatic-contact.png`; journal
+`C017-offline-rejection-archive-intent.json`. Inputs, published receipts/catalog и
+installed build06 неизменны. Нет C017 consent/document/MCP/offer/publication/Undo,
+нового shared staged-domain или runtime-profile acceptance. Owned R009 закрыт
+native `finish` после revoked C013 scope; старое согласие не продлевается.
+
+C018 — отдельно делегированные **offline** finish controls поверх source-grounded
+T: осмысленные cobalt value planes/semantic ink при сохранённой occupancy против
+явно залогированных feature/geometry repairs. Это hypothesis, не новый importer,
+missing-primitive claim, shipped feature или уже доказанное улучшение. STYLE
+visual-only; transparent native32×32 обязателен. Driver/fresh native consent лишь
+после worthwhile parent visual nomination; integrity не подменяет artistic approval.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

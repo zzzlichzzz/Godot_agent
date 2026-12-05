@@ -898,13 +898,55 @@ Ignored **116-file** archive — `analysis/offline-rejections/C016/`, board
 receipts/catalog и installed/committed build06 неизменны. Не было C016 document,
 consent, MCP calls, offer, publication/Undo или нового runtime profile.
 
-C017 отдельно проверяет **offline direct ORIGINAL-derived reduction**: thin-ink
-retention/material coverage, grid alignment и deliberate palette вместо очередной
-ручной C012 head patch. Сравнить raw automatic controls и явно залогированные
-native cleanups, не копировать STYLE bitmap. Возможный локальный Godot JPEG decode
-в отдельном C017 fixture — image processing, не agent/live acceptance. Метод пока
-unproven; driver/fresh consent только после worthwhile parent visual nomination.
-Цель transparent32×32; artistic/user, browser/full/Linux/release и 15-hour acceptance
+### C017: прямое уменьшение ORIGINAL — NO WINNER
+
+Parent открыл `final/comparison.png`, HANDOFF и automatic controls. Исследование
+использует pinned C005 decoded ORIGINAL cache, не новый JPEG decoder или STYLE
+pixels. Border-connected near-white exterior, явно описанные material heuristics,
+uniform fit всего source crop и coverage интегрируются в native32×32. Final S —
+majority coverage, T — material/ink ownership, U — material-shadow relabelling при
+неизменной occupancy. STYLE только показан как visual reference.
+
+Одна **ручная source-аннотация** leg-gap seed `[382,538]` удаляет 713 source pixels
+через flood; это не автоматическая anatomical segmentation. Ручных native edits
+нет. Final fit: height31, dx+0.25, top0.75, alpha cutoff0.45. S→T меняет 95 RGBA
+coordinates, T→U — 117, silhouette сохранён. Все три результата — 454 opaque/570
+zero-transparent pixels; S/T 11 colors, U 14. Majority теряет выражение, ink priority
+перегружает лицо/обувь, более мягкий contour не исправляет grasp/anatomy. **NO
+WINNER**, selected study null; `reviews/C017.json` —
+`OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+
+`C017-offline-rejection-verification.json` — **PASS**: 124 manifest entries/125
+total files, hashes/sizes/mtime_ns сохранены; pinned Python3.14 `reduce.py check`,
+fresh source-derived reconstruction, independent PNG/raw/alpha, coordinate,
+nearest/background/feature-crop oracles, девять input pins. Offline checker —
+223/225/228 versus 246/246/243, two-source-cell squares, не runtime checker.
+Это art integrity, не shared staged-domain/native или новая runtime-приёмка.
+
+Ignored **130-file** archive — `analysis/offline-rejections/C017/`, board
+`preparation/final/comparison.png`, automatic board
+`preparation/automatic/automatic-contact.png`; parent proof/review/audit/log
+отдельно. Journal `C017-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. Source images/cache, все 11 sealed
+published candidates/catalog и installed/committed build06 сохранены. Нет C017
+document, consent, MCP call, offer, publication/Undo или нового runtime profile;
+отклонённая study не добавлена в published catalog.
+
+Owned R009 после revoked C013 context завершён через собственный native `finish`:
+`runs/R009/finish-response.json`, `R009-finish-intent.json`,
+`OWNED_NATIVE_FINISHED`; session сообщил `SONIC_LAB_SESSION_COMPLETE`. Первый
+process guard остановился до journal/native effects: вместо одного процесса
+обнаружена проверенная venv/base-interpreter parent-child pair. После read-only
+проверки завершён только owned fixture, без остановки пользовательских сервисов.
+Исторические approvals не переиспользуются.
+
+C018 отдельно готовит **offline source-grounded finish controls**: сохранить
+C017 T occupancy для проверки cobalt/form-plane/semantic-ink отделки, а изменения
+face/palm/quill/foot geometry учесть отдельными coordinate logs. Это unproven
+art hypothesis, не новый production defect или гарантированный выигрыш. Никакой
+live authority у C018 нет; worthwhile parent nomination и готовый проверенный
+driver должны предшествовать свежему native context/consent. Цель остаётся
+transparent32×32; artistic/user, browser/full/Linux/release и 15-hour acceptance
 не заявлены.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
