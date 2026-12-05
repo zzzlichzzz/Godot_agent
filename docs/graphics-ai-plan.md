@@ -156,9 +156,9 @@ negative tests не ослабляются. Это эксперименталь�
 
 После **actual** сравнения C005 — лишь `PROVISIONAL_SOURCE_DERIVED_BEST_NOT_TARGET`:
 композиция и основные формы устойчивее, но quills, глаза/мордочка, перчатка,
-манжеты и обувь не достигают качества образца. C006 готовит контролируемые
-локальные варианты этой основы; offline preparation отдельно от свежего
-MCP consent/исполнения, пользовательской художественной приёмки пока нет.
+манжеты и обувь не достигают качества образца. Для C006 выбраны контролируемые
+локальные варианты этой основы, с отдельными offline preparation
+и свежим MCP consent/исполнением. Пользовательской художественной приёмки пока нет.
 
 Анализ повторения сетки STYLE JPEG даёт примерно **28×40 foreground cells**
 (308×440 presentation pixels, dominant pitch 11 по двум осям). Это приблизительный
@@ -170,6 +170,33 @@ MCP consent/исполнения, пользовательской художе�
 Подробные evidence, environment stop и независимый readback — в [PROGRESS](PROGRESS.md).
 Runtime остался опубликованным build04; нового quick/full/release-прогона эта
 отчётная серия не заявляет.
+
+C006 затем выполнил выбранный S02 V2 через свежий документ/consent в том же R007:
+**47 pixel edits** относительно C005 (3 additions / 7 removals / 37 opaque-color
+changes), без смены canvas/bounds. Driver прошёл 43 offline self-tests/12 CLI checks;
+родитель проверил 80 preparation files и 27 dependencies. На build04/guide 1.1.1
+завершены **18 AI calls + 3 guide loads**, accepted/applied offer; отчёт через
+157.029 s от исходного approval mtime. Actual stages/native/8×/eyes просмотрены,
+exact planned/actual/native/editable RGBA, **422 opaque / 602 zero-transparent
+pixels, 25 цветов**, native32×32. Native COMMITTED publication, шесть слоёв,
+один настоящий Undo/Redo PASS; контекст затем отозван без replay/renewal.
+
+После реального ORIGINAL/STYLE/C004/C005/C006 сравнения C006 —
+`ARCHIVED_LOCAL_REPAIR_STUDY_NOT_TARGET`, не автоматически предпочтительнее C005:
+широкая ступенчатая крона, угловатые глаза, слабые нос/улыбка, polygonal glove и
+сжатая обувь остаются. Архив C006, paired input roles, parent review и подписанный
+board локальны/ignored; sealed C001–C006 hashes проверены. Shared R007 transcript
+содержит также C005: к C006 относятся sequences26–49, ровно18+3 tool calls и
+8 PNG replies, а не все49 records. Installed EXE и original/style не менялись;
+новый runtime profile для отчётной серии не запускался.
+
+C007 готовит сравнительные **selective-contour/feature-ink** studies с сохранением
+исходной композиции: ритм однопиксельных кривых/quills, читаемые нос/улыбка и
+открытые глаза, округлая ладонь/обувь, без универсальной тяжёлой обводки.
+Подготовка без live scope; готовый driver и parent review предшествуют отдельному
+свежему consent. Художественная проблема не объявляется новым production bug
+ради очередной итерации. Цель32×32 и границы artistic/browser/full/Linux/release
+приёмки остаются прежними; длительность15 часов не заявляется.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

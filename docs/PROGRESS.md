@@ -315,12 +315,57 @@ installed EXE PASS. Evidence: `C005-final-review-verification.json`,
 Новый runtime quick для этой отчётной серии **не запускался**; прежние результаты
 build04 выше не переобъявляются новым прогоном. `/examples/` остаётся в игноре.
 
-Следующее действие — проверить offline C006: 2–3 контролируемых native-grid
-варианта локальной правки C005, не свободное переизобретение композиции. Новый
-артист имеет только подготовительную область C006, без MCP/native/consent.
-R007 после публикации остаётся owned fixture без действующего drawing scope;
-новому исполнению потребуется отдельный свежий контекст выбранного документа.
-Нет заявления о 15 часах, художественной/browser/full/Linux/release-приёмке.
+### C006 выполнен: локальные правки не дали убедительного скачка качества
+
+Выбран `prepared32_s02_v2`: ровно **47 изменённых пикселей C005** — три foreground
+additions, семь removals и 37 opaque-color changes. Canvas и bounds сохранены;
+итог native **32×32, 422 opaque / 602 zero-transparent pixels, 25 цветов**.
+Драйвер прошёл 43 offline self-tests и 12 CLI checks. Родитель независимо проверил
+79 preparation entries плюс manifest, 27 read-only dependencies, PNG/raw RGBA/
+six-layer composite и неизменность hash/mtime всех 80 подготовительных файлов.
+Pinned runner — прежний Python 3.14.6. В ранней offline проверке исправили только
+ожидание verifier (`RuntimeError`, не `SystemExit`); драйвер и pixel checks
+не ослаблялись, исходное свидетельство сохранено.
+
+Свежий документ/consent в **том же R007**, build04/guide 1.1.1:
+**18 Graphics calls + 3 guide loads**, все успешны, accepted/applied offer; отчёт через **157.029 s**
+от исходного approval mtime. Все actual stage/native/8×/eyes просмотрены;
+ready RGBA точно совпал с выбранной подготовкой. RGBA SHA256:
+`361983bda72497d0f6a22eb869f97a795f66e70ade10f36ca021aecf8750d918`.
+Кодирование 8× PNG отличается от offline, decoded pixels совпадают; cross-codec
+byte identity не заявляется. Native публикация COMMITTED
+(`plan_216f627ecbd53f55632945bb7014dbec#1`), шесть слоёв, настоящий один Undo
+к нетронутому документу и Redo PASS; pixel-context отозван. Повторов команд,
+продления lease, смены approval hash/mtime не было.
+
+Родитель реально сравнил ORIGINAL / STYLE / C004 / C005 / C006. Вердикт C006 —
+`ARCHIVED_LOCAL_REPAIR_STUDY_NOT_TARGET`, **не автоматически лучше C005**.
+Композиция, раздельные глаза и просвет между ногами сохранены, но широкая ступенчатая
+крона/quills, угловатые глаза, слабые нос/улыбка, polygonal/star-like glove и сжатая
+обувь всё ещё не достигают образца. Технические совпадения/число правок не являются
+мерой красоты, пользовательского выбора победителя нет.
+
+Архив `examples/graphics/sonic-lab/C006/` сохраняет recipe/driver, studies,
+actual evidence, публикацию, parent review, runtime/guide и оба input roles.
+Все sealed C001–C006 hashes проверены; C006 содержит 182 collected files.
+**Общий R007 transcript включает C005:** C006 относится к sequences **26–49**
+из 49 records, внутри интервала независимо сверены именно 18+3 tool calls и
+8 PNG replies, без tool errors. Весь transcript нельзя приписывать C006.
+Board — локальный `comparison-original-style-C004-C005-C006.png`; evidence:
+`C006-preexecution-validation.json`, `C006-final-review-verification.json`,
+`C006-publication-intent.json`, `C006-comparison-collect-intent.json` в прежнем lab.
+Installed build04 и original/style inputs не менялись. Новый runtime quick
+для этой отчётной серии **не запускался**, старые результаты не переобъявляются.
+
+Следующая гипотеза C007 — сравнить 2–3 source-composition-preserving варианта
+выборочного однопиксельного контура и feature ink: ритм quills/кривых, нос/маленькая
+улыбка, открытые глаза, форма ладони и обуви, без универсальной тяжёлой обводки
+или новых шумных деталей. Отдельный артист готовит только offline C007; никакого
+нового production defect/primitive ради следующего рисунка не объявлено.
+R007 остаётся owned fixture без действующего drawing scope; новому исполнению
+нужны готовый проверенный driver и отдельный свежий контекст выбранного документа.
+Цель остаётся 32×32; нет заявления о 15 часах, художественной/browser/full/Linux/
+release-приёмке. `/examples/` остаётся в игноре.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
