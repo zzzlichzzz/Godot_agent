@@ -190,13 +190,43 @@ board локальны/ignored; sealed C001–C006 hashes проверены. Sh
 8 PNG replies, а не все49 records. Installed EXE и original/style не менялись;
 новый runtime profile для отчётной серии не запускался.
 
-C007 готовит сравнительные **selective-contour/feature-ink** studies с сохранением
+C007 подготовил сравнительные **selective-contour/feature-ink** studies с сохранением
 исходной композиции: ритм однопиксельных кривых/quills, читаемые нос/улыбка и
 открытые глаза, округлая ладонь/обувь, без универсальной тяжёлой обводки.
 Подготовка без live scope; готовый driver и parent review предшествуют отдельному
 свежему consent. Художественная проблема не объявляется новым production bug
 ради очередной итерации. Цель32×32 и границы artistic/browser/full/Linux/release
 приёмки остаются прежними; длительность15 часов не заявляется.
+
+Выбранный C007 S02 затем завершён на **build04/guide1.1.1**: 48 RGBA changes
+от C006, native32×32, 423 opaque / 601 zero-transparent pixels, 24 цвета.
+18 Graphics + 3 guide calls, accepted/applied offer, отчёт через263.157s от
+исходного approval mtime; actual images и exact planned/ready/native/editable
+RGBA проверены. Native publication и настоящий один Undo/Redo PASS; контекст
+отозван, R007 завершён. Все sealed C001–C007 hashes сохранены. Shared transcript
+содержит также C005/C006: C007 — sequences51–74 из74, именно18+3 calls и8 PNG.
+Вердикт после labelled ORIGINAL/STYLE/C005/C006/C007 сравнения —
+`ARCHIVED_CONTOUR_STUDY_PLATEAU_NOT_TARGET`, не автоматический новый best.
+Крона/quills, нос/улыбка, ладонь и обувь по-прежнему грубы; малые правки вышли
+на плато. C008 отдельно готовит более разные studies формы/контуров. Архивы и
+boards остаются локальными/ignored; пользователь художественного победителя
+не выбирал. Подробный readback и harmless parent-wrapper stop — в PROGRESS.
+
+Отдельное улучшение shared preview: optional `background:'checkerboard'`
+показывает тёмные контуры на нейтральной подложке, `image_background` явно
+маркирует presentation. Pattern привязан к source coordinates до nearest zoom.
+Source/document alpha, palette/indices/mask и tile-local inspection не меняются;
+default/explicit transparent response прежний, ready raw PNG остаётся прозрачным.
+Это не художественное исправление и не непрозрачный слой/экспорт asset.
+Guide1.2.0 объясняет разделение. RED8/7 refusal passes → GREEN54 source/stdio/
+security cases; actual old-MCP refusal и2 candidate packaged passes сохранены.
+Build05 установлен с backup/process/hash checks; финальный **installed scoped
+quick PASS: 61 selected / 278 unit / 11 corpus**, без ошибок/пропусков; guards
+PASS, 4 limits warnings, `native_complete=false`. Report —
+`quick-build05-installed.json`, подробные boundaries/provenance — в PROGRESS.
+Реальный C008 ещё требует готового driver, parent review и отдельного свежего
+scope в R008; его будущий результат не выводится из технических тестов.
+Никакой browser/full/Linux/release или target-quality приёмки они не устанавливают.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

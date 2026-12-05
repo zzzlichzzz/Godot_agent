@@ -357,15 +357,91 @@ Board — локальный `comparison-original-style-C004-C005-C006.png`; evi
 Installed build04 и original/style inputs не менялись. Новый runtime quick
 для этой отчётной серии **не запускался**, старые результаты не переобъявляются.
 
-Следующая гипотеза C007 — сравнить 2–3 source-composition-preserving варианта
+На этом checkpoint следующей гипотезой C007 было сравнение source-composition-preserving вариантов
 выборочного однопиксельного контура и feature ink: ритм quills/кривых, нос/маленькая
 улыбка, открытые глаза, форма ладони и обуви, без универсальной тяжёлой обводки
-или новых шумных деталей. Отдельный артист готовит только offline C007; никакого
+или новых шумных деталей. Отдельный артист получил offline C007; никакого
 нового production defect/primitive ради следующего рисунка не объявлено.
 R007 остаётся owned fixture без действующего drawing scope; новому исполнению
 нужны готовый проверенный driver и отдельный свежий контекст выбранного документа.
 Цель остаётся 32×32; нет заявления о 15 часах, художественной/browser/full/Linux/
 release-приёмке. `/examples/` остаётся в игноре.
+
+### C007 выполнен: локальные contour-правки вышли на плато
+
+Выбран `prepared32_s02`: **48 изменённых RGBA coordinates относительно C006**,
+один foreground addition без removals; native **32×32, 423 opaque / 601
+zero-transparent pixels, 24 цвета**, прежние bounds. Сохранены три studies.
+Родитель независимо проверил 48 preparation files, 30 external dependencies,
+pure-workflow replay, PNG/raw RGBA/six-layer composite и неизменность hash/mtime.
+Pinned Python 3.14.6 driver self-test — 44 checks PASS; расширенные offline recipe/
+workflow/CLI/reproduction checks остаются отдельным свидетельством подготовки.
+
+Свежий C007 документ/consent в общем R007, **исторические build04/guide 1.1.1**:
+18 Graphics calls + 3 guide loads, все успешны, accepted/applied offer с draft
+revision8 / working revision1; отчёт через **263.157 s** от исходного approval
+mtime, без replay/renewal. Все actual stages/native/8×/eyes просмотрены; ready
+RGBA совпал с подготовкой. RGBA SHA256:
+`6e3f6d2d79d0e0762367eef898fc4c629a132f088d5ab8fefae11e12cf1f61e9`.
+Native публикация COMMITTED (`plan_aeefec908f5a3100e816ee4825cf5cde#1`), шесть
+слоёв, настоящий один Undo к нетронутому документу и Redo PASS; контекст отозван.
+
+Родитель реально сравнил ORIGINAL / STYLE / C005 / C006 / C007. Вердикт —
+`ARCHIVED_CONTOUR_STUDY_PLATEAU_NOT_TARGET`, **не новый автоматически лучший**.
+Небольшая правка непрерывности ладони не исправила широкую ступенчатую крону,
+угловатые глаза, слабую выразительность носа/улыбки, геометричную перчатку и
+сжатую обувь. C005–C007 слишком близки; подсчёт pixel edits и техническое
+совпадение не заменяют художественный прогресс. C008 получил offline задание
+на существенно разные feature/contour studies, а не ещё одну малую цветовую замену.
+
+Локальный ignored архив `examples/graphics/sonic-lab/C007/` содержит 150 sealed
+files; hashes C001–C007, подготовка, original/style и исходный approval сохранены.
+**Общий R007 transcript содержит 74 records:** к C007 относятся sequences51–74,
+внутри них независимо сопоставлены все18 AI + 3 skill requests/responses и
+8 PNG replies. C005/C006 и preflights нельзя приписывать C007. Board:
+`comparison-original-style-C005-C006-C007.png`; proof:
+`C007-final-review-verification.json`. Ранний parent preflight ошибочно вызвал
+guide load с `sections`, а не `section`, и не распаковал MCP text: отказ был
+до journal/native effects; исправлен локальный wrapper без повтора команд.
+R007 завершён своим `finish`, без остановки пользовательских процессов.
+
+### Нейтральная подложка только для MCP preview, не для спрайта
+
+При просмотре actual PNG тёмный контур теряется на тёмной подложке viewer;
+подписанный checkerboard board позволил его рассмотреть. Это проблема удобства
+представления, **не повреждение alpha и не причина всех художественных дефектов**.
+В shared `graphics.editor.ai_preview` добавлен optional
+`background:'checkerboard'`: только PNG presentation получает нейтральные клетки
+4 source pixels и `image_background:'checkerboard'`. Исходный document, alpha,
+palette/indices/mask, tile-local inspection, размеры и one-Undo не меняются.
+Default и explicit `background:'transparent'` сохраняют прежний exact PNG/response;
+ready raw transparent preview обязателен для проверки самого рисунка. Подложка
+не является слоем и не должна попасть в экспортированный игровой asset.
+
+RED до реализации: 8 ожидаемых failures / 7 refusal passes в
+`preview-matte-red.xml`. GREEN source/dispatcher/security/actual stdio:
+**54 tests, zero failures/errors/skips**, `preview-matte-green.xml`.
+Проверены tile/canvas, nearest scales, source-anchored pattern, partial alpha,
+нулевые/opaque pixels, отсутствие мутаций и невозможность approve unseen tiles.
+Старый build04 через реальный child-process MCP ожидаемо отказал новому query
+(`packaged-matte-red.json`), а build05 candidate прошёл оба packaged tests,
+включая checkerboard → raw ready → transparent applied source и brief contention.
+
+Guide discovery **1.2.0** сохраняет workflow/tools/review и прежние authority/
+limits. Candidate собран с return0 и установлен atomically после process/hash
+preflight, без остановки сервисов. SHA256:
+`4ddedf88a223b7887e9c56f7adcf11bf4a1867da43d465b992314ee5019c0f60`;
+backup `installed-before-build05.exe`, journal `install-build05.json` в прежнем
+lab. Финальный **installed scoped quick PASS: 61 selected / 278 unit / 11 corpus**,
+без failures/errors/skips; layers/limits/contract/security PASS, 4 limits warnings.
+Проверены matching packaged source/discovery/guides, реальные MCP checkerboard/
+contention/alpha/Undo, workspace/security и Godot native/startup/lifecycle.
+Report `quick-build05-installed.json`, `native_complete=false`: это не full,
+Linux или release-приёмка. После прогона менялась только запись его результата
+в документации. R008 подготовлен отдельно на build05 без drawing approval,
+пока C008 делает offline studies/driver; старые scope не переиспользуются.
+Свидетельства C007/build04 не переписаны под новую версию. Цель остаётся 32×32;
+нет заявления о target-quality, 15 часах или browser/full/Linux/release-приёмке.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 

@@ -57,6 +57,13 @@ def test_reference_conversion_distinguishes_input_roles_and_read_authority():
         assert criterion in review
 
 
+def test_guidance_distinguishes_checkerboard_presentation_from_transparent_art():
+    review = call(dict(command='load', section='review'))['content']
+    for criterion in ("background:'checkerboard'", 'image_background', 'not an artwork layer',
+                      'raw transparent preview', 'palette, indices and mask stay unchanged'):
+        assert criterion in review
+
+
 @pytest.mark.parametrize('args', [dict(command='approve'), dict(command='load', section='unknown'),
                                  dict(command='discover', approved=True)])
 def test_guidance_cannot_be_used_to_approve_or_expand_drawing_scope(args):

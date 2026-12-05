@@ -83,14 +83,19 @@ def test_scope_replay_and_atomic_stage_guards(tmp_path):
     assert not agent.call('graphics_ai', dict(command='draft_read', identity=identity, draft_id='draft_test', request_id='outside'))['ok']
 
 
-def test_canvas_context_does_not_approve_uninspected_tiles(tmp_path):
+@pytest.mark.parametrize('background', ['transparent', 'checkerboard'])
+def test_canvas_context_does_not_approve_uninspected_tiles(tmp_path, background):
     with drawing(tmp_path) as (agent, ports, identity):
         call(agent, identity, 'draft_create', 'create', plan=PLAN)
         call(agent, identity, 'draft_batch', 'shape', expected_revision=0,
              operations=[dict(op='rectangle', rect=[1, 1, 2, 2], color=[0, 0, 0, 255], filled=True)])
+        working = ports['graphics_store'].load(identity['document_id'])
         overview = call(agent, identity, 'draft_preview', 'overview',
-                        query=dict(x=0, y=0, width=2, height=2, view='canvas', scale=4))
+                        query=dict(x=0, y=0, width=2, height=2, view='canvas', scale=4, background=background))
         assert overview['image_scale'] == 4 and overview['image_rect'] == dict(x=0, y=0, width=4, height=4)
+        assert overview.get('image_background', 'transparent') == background
+        assert [0, 0, 0, 0] in overview['palette']
+        assert ports['graphics_store'].load(identity['document_id']) == working
         assert call(agent, identity, 'draft_advance', 'unseen', expected_revision=1, ok=False)['kind'] == 'denied'
         for x, y in [(2, 0), (0, 2), (2, 2)]:
             call(agent, identity, 'draft_preview', f'tile-{x}-{y}', query=dict(x=x, y=y, width=2, height=2, view='canvas'))
