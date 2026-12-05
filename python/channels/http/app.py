@@ -19,7 +19,7 @@ def create_app(project_root,state_dir,agent=None,native_routes=True):
     refs=NativeServerReferences(project,state).activate() if native_routes else None
     if agent is None:agent=build_http_agent(project,state,session,refs)
     app.extensions.update(godot_agent=agent,godot_session=session)
-    if refs:native_fields.bind(app,refs)
+    if refs:native_fields.bind(app,refs,session)
     services=PanelServices(project,state)
     register_chat_routes(app,agent,session,services.preview_diffs)
     register_panel_routes(app,agent,session,services);register_project_routes(app,agent,session,services)

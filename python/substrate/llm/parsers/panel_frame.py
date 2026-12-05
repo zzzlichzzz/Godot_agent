@@ -5,6 +5,7 @@ import re
 from .panel_action_shape import attached_refs, bad_shape, valid_names
 from .action_spellings import SPELLINGS, canonical_body, normalize, unique
 from .response_safety import parse_action
+from .parser_base import missing_ref_bodies
 
 
 _FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})([^\r\n]*)$')
@@ -191,19 +192,22 @@ def classify(site, adapter, raw, text, action, parser):
         mark = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
         if mark in raw and raw.count(mark)==1:
             tail = raw.partition(mark)[2].strip()
-            if tail not in _DONE | {''}:
+            tail_lines=[line.strip() for line in tail.splitlines() if line.strip()]
+            if tail_lines and tail_lines[-1] not in _DONE:
                 # A real DOM proposal followed by commentary is not a terminal
                 # action frame. Ask the model to resend it in protocol order;
                 # never demote it to a completed prose answer or execute it.
                 # Missing/invalid reference bodies may already have produced a
                 # parse error. They need correction, not silent demotion either.
                 return raw, text, None, 'lost_proposal_boundary', False
-        if mark in raw and raw.count(mark)==1 and raw.split(mark)[1].strip() in _DONE | {''}:
+        if mark in raw and raw.count(mark)==1 and (not tail_lines or tail_lines[-1] in _DONE):
             source = frame['actionRaw']
+            if missing_ref_bodies(source, source):
+                return raw, text, None, 'lost_proposal_boundary', False
             try: body = canonical_body(source, alias_label=frame.get('actionLabel','agent_action') != 'agent_action')
             except (ValueError, RecursionError): return raw, text, None, 'invalid or conflicting action fields', False
             if bad_shape(body): return raw, text, {}, None, False
-            if body != source and not error:
+            if not error and (body != source or action is None):
                 actual, invalid = parse_action(parser, body)
                 if invalid or (action is not None and action != actual and action != parse_action(parser, source)[0]):
                     return raw, text, None, 'action differs from terminal block', False
@@ -216,9 +220,12 @@ def classify(site, adapter, raw, text, action, parser):
             last = before.rsplit('\n', 1)[-1]
             if not tail and last in _DONE:
                 before, tail = before[:-len(last)].rstrip(), last
-            framed = (before+'\n```agent_action\n'+body.rstrip()+'\n```').lstrip()
-            if tail: framed += '\n'+tail
-            return framed, before, action, error, False
+            # Explanatory prose is display-only. Keep the raw proposal in a
+            # canonical fence so the judge sees an action followed directly by
+            # its terminal marker.
+            terminal='\n===DONE===' if tail_lines and tail_lines[-1] in _DONE else ''
+            framed = (before+'\n```agent_action\n'+body.rstrip()+'\n```'+terminal).lstrip()
+            return framed, text, action, error, False
         if mark in raw:
             from ..api.md_to_bbcode import escape
             blocks=iter(frame.get('actionBlocks') or [frame['actionRaw']])

@@ -27,8 +27,12 @@ def register_turns(bp, session, invoke, preview_diffs):
                 gateway=getattr(session,'gateway',None)
                 if gateway is not None:gateway.clear_read_batch()
             session.approved_read.reset(consent);session.turn_context.reset(turn)
+        if cancelled or outcome in ('error','stopped'):
+            session.clear_task()
         if cancelled:return jsonify(error='Ожидание остановлено.',kind='conflict',stopped=True),409
         if isinstance(result,tuple):return result
+        if result.get('state')=='final':
+            session.clear_task()
         if result['state']=='pending_read':
             # An implicit first chat becomes an explicit destination before we offer data.
             if not owner:return jsonify(error='Выберите чат для чтения'),409
@@ -70,9 +74,51 @@ def register_turns(bp, session, invoke, preview_diffs):
             snap=normalize_editor_snapshot(body.get('editor_context',session.editor_snapshot))
             # Only the local path is necessary to bind scene reads to the editor selection.
             session.ticket=session.report_ticket=None
+            session.task_text=text
+            session.task_chat=(cid or '').strip() or None
+            session.task_snap={'scene':snap.get('scene',{})}
+            session.task_steps=0
+            session.continuation_ticket=None
             gateway=getattr(session,'gateway',None)
             if gateway is not None:gateway.clear_read_batch()
             return run(text,(cid or '').strip() or None,{'scene':snap.get('scene',{})},limit)
+
+    @bp.post('/chat/continue')
+    def continue_task():
+        body=request.get_json() or {}
+        key=body.get('turn_id')
+        if not isinstance(key,str) or not key:return invalid(session.turns.format_hint)
+        if not session.turns.valid(key):return invalid(session.turns.format_hint)
+        with session.lock:
+            issued=session.continuation_ticket
+            if not issued or any(body.get(name)!=value for name,value in issued[0].items()):
+                return jsonify(error='Продолжение задачи уже закрыто или устарело',kind='conflict'),409
+            ticket,expires=issued
+            policy_fields={'project_root','user_data_dir','addon_dir','allow_addons','allow_self_edit',
+                           'rename_mode','rename_unverified'}
+            ticket_fields=set(ticket)
+            if not ticket_fields.issubset(body) or body.keys()-ticket_fields-{'turn_id'}-policy_fields:
+                return jsonify(error='Недопустимые поля продолжения задачи',kind='invalid_input'),400
+            if expires<=time.monotonic():
+                session.continuation_ticket=None
+                session.clear_task()
+                return jsonify(error='Время продолжения задачи истекло',kind='conflict'),409
+            if session.pending or (session.last_receipt or {}).get('entry_id')!=ticket['entry_id']:
+                session.continuation_ticket=None
+                session.clear_task()
+                return jsonify(error='Состояние проекта уже изменилось',kind='stale_plan'),409
+            if not session.task_text or session.task_chat!=ticket['chat_id']:
+                session.continuation_ticket=None
+                return jsonify(error='Исходная задача больше недоступна',kind='conflict'),409
+            gateway=getattr(session,'gateway',None)
+            selected=getattr(gateway,'selected_chat_id',None)
+            if selected is not None and selected()!=ticket['chat_id']:
+                session.clear_task()
+                return jsonify(error='Выбран другой чат; продолжение отменено.',kind='conflict'),409
+            session.continuation_ticket=None
+            text=(session.task_text+'\n\nПродолжи исходную задачу после подтверждённого шага. '
+                  'Предложи только следующий необходимый шаг; не повторяй уже применённое и не жди нового сообщения пользователя.')
+            return run(text,ticket['chat_id'],session.task_snap,8)
 
     @bp.post('/chat/read/decision')
     def read_decision():
@@ -87,13 +133,17 @@ def register_turns(bp, session, invoke, preview_diffs):
             ticket,text,snap,limit,step,expires=record
             if expires<=time.monotonic():
                 session.ticket=None
+                session.clear_task()
                 gateway=getattr(session,'gateway',None)
                 if gateway is not None:gateway.clear_read_batch()
                 return jsonify(error='Время подтверждения истекло'),409
             if ticket['id']!=body.get('request_id') or ticket['chat_id']!=body.get('chat_id') or session.pending:
+                session.clear_task()
+                session.ticket=None
                 return jsonify(error='Запрос или чат изменился'),409
             session.ticket=None
             if not body['approved']:
+                session.clear_task()
                 gateway=getattr(session,'gateway',None)
                 if gateway is not None:gateway.clear_read_batch()
                 msg='Чтение отклонено. Данные не отправлены.'

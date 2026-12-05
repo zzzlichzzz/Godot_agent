@@ -56,7 +56,10 @@ class DeepSeekDelivery(PanelFrame, DeepSeekParser):
         # Always verify two whole frames, including separate action bytes.
         if not self.is_generating(driver):
             first = self.extract_answer_snapshot(driver) or {}
-            if complete(driver,first):
+            # Exact action bytes and bounded references are checked by
+            # complete(); they need not be delayed by the approximate height
+            # heuristic. Plain prose keeps the DOM/layout proof.
+            if complete(driver,first,check_layout=not bool(first.get('actionRaw'))):
                 native.time.sleep(self.POLL_INTERVAL)
                 second = self.extract_answer_snapshot(driver)
                 if second == first and not self.is_generating(driver):

@@ -144,6 +144,11 @@ class InteractiveGateway(ChatGateway):
     def current_chat_id(self):
         return (self._record or {}).get('id') or self._implicit_id
 
+    def selected_chat_id(self):
+        """Read the current selection before a continuation binds its old chat."""
+        selected=self._selection() if self._selection else None
+        return selected.get('id') if isinstance(selected,dict) else None
+
     def queue_reads(self,actions,errors=()):
         # The model proposed one series. Every action still needs its own ticket.
         self.read_batch={'chat_id':self.current_chat_id(),'remaining':[dict(action) for action in actions],

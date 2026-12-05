@@ -105,6 +105,74 @@ def _install_composer(app, monkeypatch, mode, reply):
     return composer
 
 
+def test_deepseek_completion_accepts_attached_reference_despite_count_mismatch():
+    from python.substrate.assistant.native_bindings import NativeBindings
+    NativeBindings().register()
+    from python.substrate.llm.parsers.deepseek_completion import PLACEHOLDER, complete
+    from parser_base import answer_transfer_incomplete
+
+    body = '\n'.join(['extends Node2D'] + ['pass'] * 174)
+    action = {
+        'action': 'create_file',
+        'path': 'res://src/player.gd',
+        'content_ref': 'PLAYER_GD',
+        'content_ref_lines': 162,
+    }
+    raw = (json.dumps(action, separators=(',', ':')) + '\n===PLAYER_GD===\n'
+           + body + '\n===END_PLAYER_GD===')
+    frame = {'actionRaw': raw, 'text': PLACEHOLDER + '\n===DONE==='}
+
+    assert len(body.split('\n')) == 175
+    assert answer_transfer_incomplete(raw, frame['text']) == []
+    assert complete(None, frame, check_layout=False) is True
+
+
+def test_deepseek_completion_never_borrows_detached_reference_from_display():
+    from python.substrate.assistant.native_bindings import NativeBindings
+    NativeBindings().register()
+    from python.substrate.llm.parsers.deepseek_completion import PLACEHOLDER, complete
+
+    body = '\n'.join(['extends Node2D'] + ['pass'] * 174)
+    action = {
+        'action': 'create_file',
+        'path': 'res://src/player.gd',
+        'content_ref': 'PLAYER_GD',
+        'content_ref_lines': 162,
+    }
+    raw = json.dumps(action, separators=(',', ':'))
+    text = (PLACEHOLDER + '\n===PLAYER_GD===\n' + body
+            + '\n===END_PLAYER_GD===\n===DONE===')
+
+    assert complete(None, {'actionRaw': raw, 'text': text}, check_layout=False) is False
+
+
+@pytest.mark.parametrize('frame,expected_layout', [
+    ({'actionRaw': '{"action":"create_file"}',
+      'text': '[color=#888888]— агент предлагает действие (см. ниже) —[/color]\n===DONE==='}, False),
+    ({'text': 'Обычный ответ.\n===DONE==='}, True),
+])
+def test_deepseek_fast_completion_skips_layout_only_for_exact_action(
+        monkeypatch, frame, expected_layout):
+    from python.substrate.assistant.native_bindings import NativeBindings
+    NativeBindings().register()
+    from python.substrate.llm.parsers import deepseek_delivery
+    from python.substrate.llm.parsers.deepseek_delivery import DeepSeekDelivery
+
+    checked = []
+    monkeypatch.setattr(DeepSeekDelivery, 'is_generating', lambda *_: False)
+    monkeypatch.setattr(DeepSeekDelivery, 'extract_answer_snapshot',
+                        lambda *_: dict(frame))
+    monkeypatch.setattr(DeepSeekDelivery, 'POLL_INTERVAL', 0)
+    monkeypatch.setattr(deepseek_delivery, 'complete',
+                        lambda _driver, _frame, *, check_layout=True:
+                        checked.append(check_layout) or True)
+
+    result = DeepSeekDelivery.__new__(DeepSeekDelivery).extract_answer(object())
+
+    assert result['text'] == frame['text']
+    assert checked == [expected_layout]
+
+
 def test_deepseek_mirror_types_keyboard_diffs_without_submit(client, cold_tf6, monkeypatch):
     http, headers, state, _, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
     composer = _install_composer(app, monkeypatch, 'ok', lambda _: {})
