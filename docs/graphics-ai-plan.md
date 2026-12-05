@@ -524,13 +524,48 @@ opaque/570 zero-transparent pixels/26 colors; B — 455/569/24, native32×32, д
 catalog не изменены. Нет C018 driver/consent/document/MCP/offer/publication/Undo,
 нового shared staged-domain/native или runtime-profile acceptance.
 
-C019 — отдельно делегированный **offline** тест source-like forehead-hook/rear-point
-topology и face allocation при контролируемом C018 B теле. Внутренний contour не
-равен широкой highlight ribbon; approximate source anchors не forced pixel pins.
-Это hypothesis, не уже полученный winner, новый importer/primitive или разрешение
-на live drawing. ORIGINAL задаёт identity/pose, STYLE visual-only; transparent
-native32×32 обязателен. Driver/fresh native consent после worthwhile nomination;
-art integrity не подменяет artistic approval.
+### C019/C020: локальные gains не складываются в winner
+
+Parent открыл saved C019/C020 boards и actual B/PF native32, ORIGINAL/STYLE,
+HANDOFF/REVIEW. C019 A_HOOKED_LOCK/B_OPTICAL_SWEEP меняют только upper16 C018 B:
+широкая bright cap band исчезла, B eye круглее и nose отделён от blue bridge.
+Но angular hook/rear taper, tiny diagonal nose/weak smile и inherited coarse
+grasp/footwear остаются. B может быть experimental lineage base, не выбором.
+C020 независимо от C019 проверяет palm/cone P, footwear F и их exact union PF.
+Тёплая cone diagonal немного яснее, fist всё ещё boxy; F/PF shoes тяжелее и
+угловатее. **Оба NO WINNER**, selection/live nomination null, no promotion.
+
+Independent `audit_c019_c020.py` без artist-generator imports воспроизвёл C019
+sequential operations и C020 manual spans/union. Production PNG decoder/raw/rows,
+every exact8 pixel, feature crops, background/true32 и coordinate/palette checks
+— PASS, как и read-only child verifiers. C019 **63 files**: A 464 opaque/560
+zero-transparent pixels/24 colors/145 visible changes; B 458/566/24/150,
+lower16 symbols/RGBA и palette точны. C020 **106 files**, numbered study95:
+BASE 455/569/24, P 455/569/25, F 467/557/23, PF 467/557/24; 0/14/41/55 visible
+changes, exact upper16/ice/scopes. Все native32×32/binary alpha/zero exterior.
+C019 ORIGINAL crops используют disclosed prior C005 decoded cache; STYLE не
+копировался в artwork. C020 true32 panels — реальные 192×32 с transparent gaps.
+
+Proofs `C019-offline-rejection-verification.json` и
+`C020-offline-rejection-verification.json`, parent `reviews/C019.json`/
+`reviews/C020.json`. Ignored **68-file** `analysis/offline-rejections/C019/`, board
+`preparation/comparison.png`; **111-file** `analysis/offline-rejections/C020/`, board
+`preparation/study01/comparison.png`; оба archive-intent journals —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. Source SHA256/size/mtime, external
+pins, все archived hashes, 11 published candidates/2075 collected files/catalog
+и installed/committed build06 сохранены. Нет новых driver/consent/document/MCP/
+offer/publication/Undo, shared staged-domain/native или runtime-profile acceptance;
+art integrity не подменяет artistic approval или доказательство production defect.
+
+C021 — отдельно делегированный **offline coherent-gesture** тест от experimental
+C019 B: реально изменить rounded fist/cone и shoe silhouettes/material overlap,
+вместо ещё одного tiny patch или простого union прежних gains. Не более двух
+whole-character alternatives, target-region occupancy не заморожена; restrained
+face repair допустима только ради общего native32 read. ORIGINAL задаёт anatomy/
+pose/open eyes/отдельный nose, STYLE visual-only. Это unproven art hypothesis,
+не importer/primitive или разрешение на live drawing. Transparent native32×32
+обязателен; проверенный driver/fresh owned native consent — только после worthwhile
+visual nomination. Ни artistic/user, ни full/Linux/release/15-hour успех не заявлен.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

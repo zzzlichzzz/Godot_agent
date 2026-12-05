@@ -973,16 +973,65 @@ candidates/catalog и installed/committed build06 сохранены. C018 не 
 published catalog; не было driver, native document/consent, MCP call, offer,
 publication/Undo, shared staged-domain acceptance или нового runtime profile.
 
-C019 отдельно готовит **offline contour-topology controls**: по ORIGINAL проверить
-одну hooked forehead lock и два основных rear points, отделяя внутреннюю strand
-line от value-plane shadow, вместо очередной bright helmet band. C018 B lower body
-служит явно указанным control, не решённым grasp/footwear. Face/iris/nose/smile и
-negative-space cuts проверяются на actual native32 рядом с source, approximate
-anchors — не forced pins или acceptance thresholds. Это unproven art hypothesis,
-не production feature. Никакой live authority нет; worthwhile visual nomination
-и готовый проверенный driver предшествуют свежему context/consent. Цель остаётся
-transparent32×32; artistic/user, browser/full/Linux/release и 15-hour acceptance
-не заявлены.
+### C019/C020: contour и lower-body studies — обе offline rejected
+
+Parent открыл ORIGINAL/STYLE, C019 `comparison.png` и actual B native32,
+C020 `study01/comparison.png` и actual PF native32, прочитал оба HANDOFF/REVIEW.
+C019 A_HOOKED_LOCK/B_OPTICAL_SWEEP вручную меняют upper16 C018 B: убрана широкая
+яркая cap band, B near-eye немного круглее, нос отделён от синего bridge. Но
+hook/rear taper всё ещё угловатые, nose — маленькая diagonal slash, smile — слабый
+corner mark. Inherited lower16 не решает boxy grasp/footwear. B — допустимая
+экспериментальная lineage base, **не winner или пользовательский выбор**.
+
+C020 независимо от C019 проверяет BASE/P/F/PF на C018 B: P меняет palm/cone,
+F — footwear, PF — точный disjoint union. P даёт более тёплую cone diagonal,
+но сохраняет прямоугольный fist; F/PF делают angular shoes тяжелее. Ни локальная
+ясность материалов, ни union не дали убедительного whole-character улучшения.
+Оба parent `reviews/C019.json`/`reviews/C020.json` —
+`OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`, selected study/live nomination null.
+
+Independent `audit_c019_c020.py` — **PASS**, без импортирования artist generators:
+последовательные C019 operations воспроизведены от blank upper/inherited lower,
+C020 manual recipe spans/PF union — от pinned baseline. Отдельный production PNG
+decoder сверяет PNG/raw/rows/alpha; проверены every exact8 pixel, native/enlarged
+feature crops, light/dark/checker, complete coordinate deltas и palette limits.
+Child C019 `verify.py` и C020 `verify_saved.py audit` тоже PASS; creation modes не
+перезапускались, artist files не менялись. Это art integrity, не runtime acceptance.
+
+- C019: **62 manifest entries/63 total preparation files**; A — 464 opaque/560
+  zero-transparent pixels, 24 colors, 145 semantic/visible changes; B — 458/566,
+  24 colors, 150 changes; B отличается от A на 48. Lower16 symbols/RGBA и palette
+  точно сохранены. ORIGINAL crops — disclosed C005 decoded cache, не новый decode.
+- C020: **106 total files**, включая **95-file** numbered study; BASE — 455/569,
+  24 colors; P — 455/569, 25; F — 467/557, 23; PF — 467/557, 24. Changes — 0/14/41/55
+  semantic/visible; upper16, ice и scope/union точны. True32 panels реально 192×32,
+  sprites x0/x48/x96/x144; промежутки прозрачны, STYLE отдельно visual-only.
+
+Оба native32×32/binary alpha/zero exterior. Proofs
+`C019-offline-rejection-verification.json` и `C020-offline-rejection-verification.json`
+сохраняют SHA256/size/mtime; C020 дополнительно pins 76 external files.
+Ignored archives: **68 files** `analysis/offline-rejections/C019/`, board
+`preparation/comparison.png`; **111 files** `analysis/offline-rejections/C020/`, board
+`preparation/study01/comparison.png`. Parent proof/review/audit/log скопированы
+отдельно. Journals `C019-offline-rejection-archive-intent.json` и
+`C020-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes сверены.
+Inputs, все 11 published candidates/2075 collected files/catalog и installed/
+committed build06 сохранены; C019/C020 не добавлены в published catalog. Нет новых
+driver/context/consent, MCP/offer/publication/Undo, shared staged-domain/native
+или runtime-profile acceptance. Production defect на основании плохого art не заявлен.
+
+C021 отдельно делегирован **offline**: от явно experimental C019 B проверить
+цельный gesture/cluster redesign rounded fist/diagonal cone и cuffs/straps/rounded
+toes, не tiny patch с замороженной плохой silhouette. Не более двух whole-character
+alternatives; небольшая согласованная face repair допустима, но не gratuitous
+restyling. ORIGINAL задаёт anatomy/overlap/open eyes/отдельный nose, STYLE только
+visual reference. Изменения occupancy/materials целевых областей разрешены,
+непроверенное сложение прежних локальных gains не считается успехом.
+Это unproven hypothesis, не winner или production feature. Никакой live authority
+нет: worthwhile visual nomination и проверенный driver предшествуют fresh owned
+context/consent. Цель transparent native32×32; artistic/user, browser/full/Linux/
+release и 15-hour acceptance не заявлены.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
