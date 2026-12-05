@@ -53,6 +53,8 @@ def exchange(project,state):
             assert result['diagnostics']['valid'] is True
             assert issue['code']=='coplanar_surface_overlap' and issue['repair_applied'] is False
             assert {issue['element_id'],issue['other_element_id']}=={'a','b'}
+            assert issue['face']==issue['other_face']=='left/-X'
+            assert issue['face_space']=='element' and issue['coordinate_space']=='world'
             assert issue['normal']==[-1,0,0] and issue['overlap_area']==pytest.approx(.5)
         (project/'mcp-batch.marker').touch()
         wait_for(project/'native-draft-checked.marker')

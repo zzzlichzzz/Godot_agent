@@ -96,9 +96,11 @@ def diagnostic_feedback(report, ids, fields, document=None):
         keys = {'code','severity','element_id','other_element_id','repair_applied','hint'}
         if 'name' in approved:
             keys |= {'name','other_name'}
+        if {'type','geometry'} <= approved:
+            keys |= {'face','other_face','face_space'}
         if geometry and all(visible_transform(row[key]) for key in
                             ('element_id','other_element_id') if key in row):
-            keys |= {'triangle','other_triangle','point','normal','overlap_area'}
+            keys |= {'triangle','other_triangle','point','normal','overlap_area','coordinate_space'}
         projected = {key:deepcopy(value) for key,value in row.items() if key in keys}
         if len(projected) != len(row):
             projected['details_omitted'] = True

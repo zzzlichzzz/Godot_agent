@@ -54,6 +54,8 @@ func run() -> void:
 	var issue: Dictionary = report.issues[0]
 	assert(issue.code=="coplanar_surface_overlap" and issue.repair_applied==false)
 	assert(issue.element_id=="a" and issue.other_element_id=="b")
+	assert(issue.face=="left/-X" and issue.other_face=="left/-X",str(issue))
+	assert(issue.face_space=="element" and issue.coordinate_space=="world",str(issue))
 	var outward := Vector3(issue.normal[0],issue.normal[1],issue.normal[2])
 	assert(outward.is_equal_approx(Vector3.LEFT) and is_equal_approx(issue.overlap_area,.5),str(issue))
 	var before: Dictionary = await screen.client.command("state")

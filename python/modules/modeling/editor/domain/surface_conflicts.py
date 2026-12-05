@@ -70,6 +70,7 @@ def _clip(subject, clipper):
 
 def _triangle_rows(part):
     vertices, indices = part['mesh']['vertices'], part['mesh']['indices']
+    faces = part.get('faces', ())
     rows = []
     for offset in range(0, len(indices), 3):
         points = [vertices[indices[offset+i]] for i in range(3)]
@@ -79,6 +80,7 @@ def _triangle_rows(part):
             continue
         # Godot's outward-facing triangles are clockwise, so cross points inward.
         rows.append(dict(index=offset//3, points=points, normal=[-v/length for v in cross],
+                         face=faces[offset//3] if offset//3 < len(faces) else None,
                          bounds=_bounds(points), scale=max(a.length(a.sub(points[i], points[(i+1)%3]))
                                                            for i in range(3))))
     return rows
@@ -155,12 +157,16 @@ def find(parts):
                                 reason='issue_limit', issue_limit=MAX_SURFACE_ISSUES,
                                 checked_pairs=checks))
                             return issues
+                        labels = {key:tri['face'] for key,tri in (('face',ltri),('other_face',rtri))
+                                  if tri['face'] is not None}
+                        if labels:
+                            labels['face_space'] = 'element'
                         issues.append(dict(code='coplanar_surface_overlap', severity='warning',
                             element_id=left['id'], name=left['name'], triangle=ltri['index'],
                             other_element_id=right['id'], other_name=right['name'],
-                            other_triangle=rtri['index'], repair_applied=False,
+                             other_triangle=rtri['index'], repair_applied=False, coordinate_space='world',
                             hint='Overlapping coplanar surfaces detected; no repair was applied. '
-                                 'Changing texture alone does not resolve depth overlap.', **witness))
+                                  'Changing texture alone does not resolve depth overlap.', **labels, **witness))
                         break
                 if witness is not None:
                     break

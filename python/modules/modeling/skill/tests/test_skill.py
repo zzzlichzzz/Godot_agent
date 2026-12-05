@@ -30,7 +30,8 @@ def test_rules_require_autonomous_work_without_repeated_permission_questions():
     assert 'Do not ask for repeated permission to create parts, edit geometry or revise your draft.' in rules
     assert 'Ask only when a material ambiguity blocks the task or the requested action needs a new scope.' in rules
     assert 'Identity, draft_id, fields and IDs are consent-bound' in rules
-    assert 'Save/export is separately confirmed.' in rules
+    assert 'Save/export requires separate native file permission' in rules
+    assert 'draft scope never grants it' in rules
     assert 'never force overwrite or auto-merge' in skill.load(['feedback'])['text']
 
 
@@ -40,3 +41,31 @@ def test_feedback_explains_advisory_surface_conflicts_and_incomplete_analysis():
     assert 'not a camera/depth or moving-part safety guarantee' in feedback
     assert 'surface_analysis_incomplete' in feedback and 'never claim a complete scan' in feedback
     assert 'Do not invent hidden names or geometry' in feedback
+
+
+def test_usability_guidance_names_spaces_hinge_and_real_capability_boundaries():
+    text=build_skill(None).load(['rules','schema','feedback','limits'])['text']
+    assert len(text.encode('utf-8')) <= 16000
+    for phrase in ('face_space=element','coordinate_space=world','front/-Z',
+                   'element-local','center is world-space only','do not mix local/world',
+                   'AI draft |','Native/manual |','Unavailable |','Narrow hinge read:'):
+        assert phrase in text
+    assert 'PNG alpha alone does not enable blending' in text
+    assert 'not a safe-gap recommendation' in text
+    assert 'affected_ids lists directly changed element records' in text
+    assert 'descendants even when their IDs are absent' in text
+
+
+def test_group_hinge_and_native_publication_handoff_are_explicit():
+    import json
+    feedback=build_skill(None).load(['feedback'])['text']
+    setup=json.loads(next(line.removeprefix('Hinge setup: ') for line in feedback.splitlines()
+                          if line.startswith('Hinge setup: ')))
+    added={row['id']:row for row in setup if row['op']=='add'}
+    assert added['lid']['type']=='group'
+    assert added['lid_panel']['parent']==added['lid_band']['parent']=='lid'
+    assert setup[-1]==dict(op='pivot',id='lid',value=[0,-.05,.4])
+    for phrase in ('world-axis-aligned bounds','Модель → Сохранить / экспорт…',
+                   '.gamodel.json','.tscn','Файлы без подтверждений',
+                   'before draft_offer','enabled by default'):
+        assert phrase in feedback
