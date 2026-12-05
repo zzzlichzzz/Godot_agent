@@ -228,9 +228,9 @@ Native публикация COMMITTED (`plan_1b3134378af1cf77c7a8ffb03f1dc7eb#1`
 осмысленной native-grid правкой **исходника**, а не очередное свободное
 перерисовывание. Прежний запрет sampling был условием ручных экспериментов,
 не запретом пользователя. Стилевой образец не подменяет исходник; derivation
-будет описан честно. Пока C005 готовится offline отдельным артистом, без scope
-и live вызовов. Итог по-прежнему должен пройти настоящий staged MCP и native
-публикацию; новый image-import инструмент или художественная приёмка не заявлены.
+описывается отдельно. На checkpoint сборки build04 C005 готовился offline,
+без scope и live вызовов. Выполненный затем staged MCP/native проход записан
+ниже; новый image-import инструмент или художественная приёмка не заявлены.
 
 Отдельно уточнён общий read-only `graphics_skill` **1.1.1**, без смены API/прав:
 `resource.scope.context.identity` / `resource.scope.draft_id`, корневые consent
@@ -261,8 +261,65 @@ startup и Modeling lifecycle в Godot 4.6.3. Отчёт —
 `quick-build04-installed.json` в прежнем Sonic lab, `native_complete=false`.
 После завершения профиля изменена только поясняющая документация.
 
-Следующее действие — проверить подготовку C005, затем выдать отдельный свежий
-scope и выполнить честное сравнение actual результата с original/style.
+### C005 выполнен; следующая гипотеза — локальные правки source-derived основы
+
+C005 `prepared32_v3` сравнил три способа получения геометрии/материальных областей
+из **original**, выбрал area coverage и добавил 200 документированных native-pixel
+правок: 183 изменения тона/материала, 10 foreground additions и 7 removals.
+STYLE использован визуально для качества/палитры, не как скопированный bitmap.
+
+Родительская offline проверка сначала остановилась до consent: Python 3.11.16 /
+zlib 1.3.2 дал другое сжатие только для 8× PNG — 1598 вместо 1599 bytes,
+при одинаковых scanlines/RGBA. Подготовка использовала неприкреплённый тогда
+`python`; среда восстановлена по текущему разрешению и точному воспроизведению:
+**CPython 3.14.6 / built-in 1.3.1.zlib-ng**. Это recovered provenance, не выдуманный
+contemporaneous version dump. Неизменные verifier и driver прошли все прежние
+byte-equality assertions и **42 self-tests** с pinned runner; проверки не ослабляли.
+Все 71 preparation file сохранили hash/mtime. Старый отказ и оба encoding proof
+сохранены; cross-codec PNG-byte воспроизводимость не заявляется.
+
+Свежий scope R007/build04, guide **1.1.1**: **18 Graphics calls + 3 guide loads**,
+все успешны; accepted/applied offer через **125.217 s** от исходного approval mtime.
+Actual stage/native/8×/eyes просмотрены. RGBA точно совпал с планом и editable
+composite: **426 opaque / 598 zero-transparent pixels, 25 цветов**, native 32×32.
+RGBA SHA256: `4abf76d549dc2bfde938fc43d90cbc36a3b22f2ef216a458f8f86ee091c10a05`.
+Native публикация COMMITTED (`plan_b7a724f15d77097622f821973a7cccf6#1`), шесть
+слоёв и настоящий один Undo/Redo PASS; pixel-context затем отозван. Исходные
+approval hash/mtime не менялись. Runtime остался build04, опубликованный в
+`f1060367ba7cde4e6482d41e5fa794440f0ddae2`, без новой реализации/пересборки.
+
+Родитель реально сравнил ORIGINAL / STYLE / C004 / C005. Вердикт —
+`PROVISIONAL_SOURCE_DERIVED_BEST_NOT_TARGET`: исходная композиция, ноги и
+разделение основных форм лучше удержаны, но quills/crown, выражение глаз/мордочки,
+перчатка и cuff/toe curves ещё грубы. Это субъективное промежуточное предпочтение,
+не пользовательский выбор победителя и не желаемое качество. C005 сохранён
+с recipe/driver, environment proof, actual transactions, публикацией и обоими
+input roles в локальном `examples/graphics/sonic-lab/C005/`. Каталог C001–C005 и
+все sealed hashes проверены, старые архивы не менялись. Board:
+`comparison-original-style-C004-C005.png` в том же локальном каталоге.
+
+Отдельный анализ STYLE JPEG обнаружил сильнейший проверенный edge-repeat period
+11 presentation pixels по обеим осям (correlations около 0.830/0.818), foreground
+примерно 308×440: **около 28×40 логических клеток**. Это inference из JPEG/crop/
+threshold, не восстановленная точная исходная матрица. Весь 40-рядный рисунок
+нельзя повторить клетка-в-клетку внутри 32 строк; **цель остаётся 32×32**.
+Нужно осмысленно сокращать детали, а не увеличивать canvas или выдавать это за
+оправдание плохого качества. Analysis-only helper/evidence сохранены в локальном
+`analysis/style-grid-v1/`; стилевые пиксели не превращены в новый artwork.
+
+Независимый readback: PNG/composite/scene/alpha/counts, все 71 preparation baseline,
+approval hash/mtime, 18+3 вызова и 8 image replies, неизменность original/style и
+installed EXE PASS. Evidence: `C005-final-review-verification.json`,
+`C005-preexecution-validation.json`, `C005-parent-validation-stop01.json`,
+`C005-publication-intent.json`, `C005-comparison-collect-intent.json` в прежнем lab.
+Новый runtime quick для этой отчётной серии **не запускался**; прежние результаты
+build04 выше не переобъявляются новым прогоном. `/examples/` остаётся в игноре.
+
+Следующее действие — проверить offline C006: 2–3 контролируемых native-grid
+варианта локальной правки C005, не свободное переизобретение композиции. Новый
+артист имеет только подготовительную область C006, без MCP/native/consent.
+R007 после публикации остаётся owned fixture без действующего drawing scope;
+новому исполнению потребуется отдельный свежий контекст выбранного документа.
 Нет заявления о 15 часах, художественной/browser/full/Linux/release-приёмке.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026

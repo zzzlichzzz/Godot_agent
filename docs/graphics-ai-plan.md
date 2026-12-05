@@ -137,6 +137,40 @@ scoped quick на установленном EXE PASS: **59 selected / 264 modul
 browser/full/Linux/release-приёмка. После профиля обновлена только поясняющая
 документация. C004 исторически выполнен с прежним skill 1.1.0.
 
+C005 затем выполнил source-derived гипотезу на build04/guide 1.1.1: area coverage
+**original** и 200 явных pixel edits, без подстановки STYLE. После отдельного
+свежего consent R007 завершил 18 AI calls + 3 guide loads за 125.217 s до
+accepted/applied offer. Все runtime stages и native/8×/eyes просмотрены;
+426 opaque / 598 zero-transparent pixels, 25 цветов, exact planned/actual/editable
+RGBA. Native публикация, шесть слоёв и один настоящий Undo/Redo PASS. Архив
+`examples/graphics/sonic-lab/C005/`, подписанный board C004/C005 и каталог C001–C005
+проверены и остаются локальными/ignored.
+
+Первый offline byte-reproduction stop не скрыт: только сжатие 8× PNG различалось
+между Python 3.11/zlib 1.3.2 и восстановленной подготовительной средой CPython
+3.14.6/built-in 1.3.1.zlib-ng, при одинаковых scanlines/RGBA. Pinned runner прошёл
+неизменные verifier/42 driver tests; старые proof, artwork, hashes и mtimes
+сохранены. Cross-codec encoded-byte identity не обещается, а pixel equality и
+negative tests не ослабляются. Это экспериментальный controller/environment
+вопрос, не новый отказ общего Graphics API.
+
+После **actual** сравнения C005 — лишь `PROVISIONAL_SOURCE_DERIVED_BEST_NOT_TARGET`:
+композиция и основные формы устойчивее, но quills, глаза/мордочка, перчатка,
+манжеты и обувь не достигают качества образца. C006 готовит контролируемые
+локальные варианты этой основы; offline preparation отдельно от свежего
+MCP consent/исполнения, пользовательской художественной приёмки пока нет.
+
+Анализ повторения сетки STYLE JPEG даёт примерно **28×40 foreground cells**
+(308×440 presentation pixels, dominant pitch 11 по двум осям). Это приблизительный
+вывод из crop/threshold/JPEG, не точная восстановленная матрица. Target 32×32
+не меняется; cell-for-cell identity с 40-рядным foreground невозможна, поэтому
+сравниваются пропорции, выражение, перекрытия и качество clusters после осмысленного
+сокращения деталей. Analysis-only helper/evidence — локальный `analysis/style-grid-v1/`,
+не новый production conversion tool. Этот факт не выдаётся за художественный успех.
+Подробные evidence, environment stop и независимый readback — в [PROGRESS](PROGRESS.md).
+Runtime остался опубликованным build04; нового quick/full/release-прогона эта
+отчётная серия не заявляет.
+
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
 прошли настоящий Graphics MCP и опубликованы для 3D-модели; это полезный пример
