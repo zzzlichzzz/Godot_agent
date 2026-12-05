@@ -1025,18 +1025,69 @@ C030 preparation,11 published candidates/2075 collected files, provenance/catalo
 consent/MCP/offer/publication/Undo/runtime profile или production-defect claim.
 Saved integrity PASS, strict protocol FAIL и artistic rejection сохраняются раздельно.
 
-C032 отдельно повторяет **fresh manual native32 composition**, не algorithmic novelty,
-recolor или гарантированный успех: vertical/oval unequal green irises вместо bars,
-separate nose/gentle smile, cohesive blue planes и source-soft grasp/footwear together.
-Earlier candidate art/boards/recipes/models/palettes не sources. До sole A render
-запрещён complete grid/raw/PNG/hidden buffer даже для preflight; проверять можно
-individual span metadata, не full drawing. Любой complete draft counts as A; нельзя
-поправить его и назвать следующий «первым». Save/seal до actual review, максимум одна
-declared B; failure сохраняется и останавливает trial. Это bounded offline instruction,
-не новая production feature или уже доказанная compliance. C032 ownership отдельная;
-parent actual review/independent preservation ещё нужны. До live нужны whole-character
-nomination/tested driver/fresh owned context/consent. Artistic/user/full/Linux/release/
-15-hour успех не заявлен.
+### C032: одна rejected A; mandatory metadata FAIL не переименован в PASS
+
+Parent actual review: vertical irises лучше bars, но eyes остаются rectilinear/staring,
+nose — blocky dash, smile — blunt brown bar. Glove occludes почти весь cone, отдельные
+orange/pale flecks не дают source-like rounded grasp; arm/body fragmented, toes flat,
+head rigid. `reviews/C032.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**;
+selection/whole nomination null, target/user approval false. После A работа остановлена:
+**B не объявлен/не rendered**, `B NOT RUN` — label на board, не второй authored sprite/BASE.
+
+Fresh authored manual plan:263 spans from blank, interval/overlap metadata-only
+preflight до composed image, fixed pre-A seal, attempt-start и native-before-review
+seal. A=1/B=0 согласуется с saved declarations/chronology. Hidden draft не reported,
+но отсутствие transient intermediates независимо saved seals не доказывают. Earlier
+candidate art/recipes/layout/palettes не sources; это manual retry, не algorithmic novelty.
+
+Independent parent `audit_c032.py` — **saved/count integrity PASS** без artist imports:
+AST plan/spans и полный delta от transparent canvas, PNG/raw/rows/palette/alpha,
+каждый NN/matte/crop pixel, board art/reference tiles, seals/chronology/manifest.
+Reviewed child `audit.py` проверяет complete labelled-board pixels. Production art
+decoder bound не менялся; large saved inspection PNG — separate bounded decoder.
+
+**Aggregate audit pass=false; mandatory expanded metadata unchanged — FAIL.** Child
+final audit завершён с **exit2**; parent также наблюдает `st_atime_ns` changes при
+reads. Stable SHA256/bytes/mtime/mode/attributes не означают full metadata equality.
+Timestamps не восстановлены, filesystem policy не менялась, failed requirement не
+waived. Оба pre-seal failures и original auditors сохранены. Первый stop не даёт
+exact changed field; second diagnostic/final/parent runs указывают atime. Раздельный
+pixel PASS перед failing exit не является overall protocol acceptance.
+
+Preparation exceptions тоже retained: optional exact C016 cache отсутствовал;
+первый PowerShell script получил execution-policy refusal, artist сообщил retry с
+**process-scoped Bypass**. Это отдельное exception, не endorsed success или permission
+повторять bypass. Parent такой retry не выполнял. Render/presentation failures0;
+audit repair не добавил creative trial. Explicit input pins7: actual JPEGs, C025 pure
+helper, C005 ORIGINAL inspection raw, Python/PowerShell и System.Drawing assembly;
+не exhaustive whole-machine read/write telemetry.
+
+**57 read-only preparation files**, manifest56 self-excluded records; **16 PNGs**:
+six standalone full-character views включая sole authored A, six crops, four boards.
+One creative trial reported, не six. A **496 opaque/528 transparent**, **19 used
+opaque colors**, exclusive bounds `[5,1,27,31]`, size22×30. Transparent native32;
+NN16 inspection-only, measurements не likeness score. Actual JPEGs parent открыл;
+ORIGINAL board из disclosed C005 cache, STYLE separate in-package reference decode.
+Нет fresh ORIGINAL JPEG/cache equivalence claim, STYLE art/palette transfer или
+tamperproof-storage attestation.
+
+Proof `C032-offline-rejection-verification.json`, stdout/exit в
+`C032-parent-offline-check.log`; ignored **66-file** archive
+`analysis/offline-rejections/C032/`, board `preparation/boards/ORIGINAL-A-B.png`.
+Journal `C032-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_WITH_METADATA_FAILURE`, все hashes проверены.
+C031 preparation,11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source сохраняют hashes/recorded stable fields,
+не access times. Нет production change/defect claim, driver/context/consent/MCP/
+offer/publication/Undo/new runtime profile или художественной приёмки.
+
+**Дальше:** C033/новый artist не запущен. Сначала явное решение об unmet read-only
+metadata collection condition без restoration timestamps, policy bypass или
+ретроспективной замены failed requirement. Будущие contract decisions — только
+prospectively; integrity, protocol и art judgments остаются раздельными. Новый trial
+не должен маскировать blocker или снова выдавать feature presence за whole-character
+likeness. До live нужны worthwhile nomination/tested driver/fresh owned context/consent.
+Artistic/user/full/Linux/release/15-hour успех не заявлен.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

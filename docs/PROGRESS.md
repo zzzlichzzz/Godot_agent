@@ -1556,19 +1556,76 @@ C030 preparation,11 published candidates/2075 collected files, provenance/catalo
 context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim.
 Saved integrity PASS, strict trial protocol FAIL и artistic rejection не взаимозаменяемы.
 
-C032 — отдельный unproven **fresh manual native32 retry**, не algorithmic novelty,
-recolor или promised solution: unequal open eyes с vertical/oval green identity
-вместо bars, separate dark nose/gentle smile, cohesive blue planes и совместный
-redraw diagonal grasp/cone/footwear. Earlier candidate art/boards/recipes/models/
-palettes не sources. До sole A render нельзя собирать complete grid/RGBA/PNG или
-hidden draft даже для validation; разрешены только individual span metadata checks.
-Любой собранный complete intermediate уже считается A, не silently corrected retry.
-Save/seal до actual review, максимум одна predeclared B; failure требует preserve/stop,
-не обхода через unsaved buffer. Это инструкция bounded offline trial, не новая production
-механика или доказанная protocol compliance. Child владеет только C032; parent review/
-independent preservation ещё нужны. Live — только после worthwhile whole-character
-nomination, tested driver и fresh owned context/consent. Artistic/user/full/Linux/
-release/15-hour успех не заявлен.
+### C032: A-only rejection; saved integrity PASS, mandatory metadata FAIL
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, `HANDOFF.md`, review, saved comparison
+и actual `A/native32.png`. Vertical green irises вместо bars — локальный gain,
+не likeness: eyes rectilinear/staring, dark nose block-like, mouth — blunt brown bar.
+Glove скрывает почти весь cone; orange speck и detached pale fleck не объясняют
+rounded grip. Arm/body fragmented, toes shallow/flat, head square/rigid. Parent
+`reviews/C032.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**; selection/live
+nomination null, target/user approval false. **B не объявлен и не rendered**;
+`B NOT RUN` на board — label, не ещё один authored output.
+
+A — fresh manual spans from blank, не inherited candidate layout. Сохранены
+263 span declarations, metadata-only interval/overlap preflight, fixed plan и
+pre-A seal, attempt-start и native artifacts sealed до review. No hidden draft
+reported; saved chronology согласуется с A=1/B=0, но отсутствие unsaved intermediate
+независимо hashes не доказывают. Palette authored; STYLE artwork/palette не source.
+
+Independent `audit_c032.py` — **saved/count integrity PASS**, без artist imports:
+AST literal plan/spans replay, полный transparent-baseline delta, PNG/raw/rows/
+palette/binary alpha/zero exterior, каждый NN/matte/crop pixel, board art/reference
+tiles, stage chronology/seals/manifest. Reviewed child `audit.py` reconstructs
+complete labelled boards. Production art decoder bound unchanged; большие saved
+inspection PNG проверяются separate bounded decoder. Это не whole-machine write
+attestation, trial-history proof или художественная приёмка.
+
+**Mandatory expanded metadata equality — FAIL; aggregate audit pass=false.**
+Final child audit вернул **exit2**: content/count checks PASS, но на reads меняется
+`st_atime_ns`. Parent независимо наблюдает тот же changed field. SHA256/bytes/
+mtime/mode/attributes остаются stable; это **не** full-metadata unchanged. Access
+times не восстановлены, filesystem policy не менялась, failed check не ослаблен.
+Оба pre-seal failures/original auditor versions retained. Первый stop не содержит
+field-level diagnosis: нельзя задним числом назвать его exact field access time;
+second diagnostic/final/parent runs дают такую diagnosis. Reporting PASS по pixels
+до failing exit не превращает обязательный FAIL в успех.
+
+Отдельная preparation exception: optional exact C016 cache отсутствовал; первый
+PowerShell script отказался запускаться из-за execution policy. Artist сообщил
+повтор через **process-scoped Bypass**. Это retained exception, **не endorsed setup
+или разрешение повторять обход**; parent его не повторял. Нет render/presentation
+failure или нового sprite render для ремонта audit. Семь explicit protected files:
+actual JPEGs, C025 pure helper, C005 ORIGINAL inspection cache, Python/PowerShell
+interpreters и System.Drawing assembly. Не whole-machine exhaustive input telemetry.
+
+- **57 preparation files**, все read-only; path-keyed manifest — **56 self-excluded
+  entries**. Content и перечисленные stable pin fields сохранены; full metadata FAIL.
+- **16 PNGs** = шесть standalone complete-character views, включая sole authored A,
+  шесть crops и четыре boards; не шесть creative trials. **496 opaque/528 transparent**,
+  **19 used opaque colors**, exclusive bounds `[5,1,27,31]`, occupied22×30.
+  Transparent native32; NN16 inspection-only, не новая art resolution/likeness metric.
+- Actual JPEGs открыты. ORIGINAL board использует disclosed C005 cache crop;
+  STYLE — separate in-package reference decode. Нет fresh ORIGINAL JPEG/cache
+  equivalence claim или STYLE art/palette transfer. Local seals не remote immutability.
+
+Proof `C032-offline-rejection-verification.json`, child stdout/exit сохранены в
+`C032-parent-offline-check.log`; ignored **66-file** archive
+`analysis/offline-rejections/C032/`, board `preparation/boards/ORIGINAL-A-B.png`.
+Journal `C032-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_WITH_METADATA_FAILURE`; все archived hashes
+проверены. C031 preparation,11 published candidates/2075 collected files,
+provenance/catalog и installed/committed build06/guide source сохраняют hashes и
+recorded stable metadata, **не access-time equality**. Нет production-defect claim,
+driver/context/consent/MCP/offer/publication/Undo/new runtime profile или promotion.
+
+**Следующее действие:** C033/новый artist не запущен. Сначала разобрать
+неудовлетворённое read-only metadata collection condition без timestamp restoration,
+policy bypass или подмены прошлого FAIL; любое будущее contract decision фиксировать
+prospectively, не выдавать за уже выполненную compliance. Не тратить следующий trial
+на маскировку failure или isolated face patch при неисправленном whole pose. Live —
+только после worthwhile whole-character nomination/tested driver/fresh owned consent.
+Artistic/user/full/Linux/release/15-hour успех не заявлен.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
