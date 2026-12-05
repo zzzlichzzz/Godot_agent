@@ -557,15 +557,49 @@ pins, все archived hashes, 11 published candidates/2075 collected files/catal
 offer/publication/Undo, shared staged-domain/native или runtime-profile acceptance;
 art integrity не подменяет artistic approval или доказательство production defect.
 
-C021 — отдельно делегированный **offline coherent-gesture** тест от experimental
-C019 B: реально изменить rounded fist/cone и shoe silhouettes/material overlap,
-вместо ещё одного tiny patch или простого union прежних gains. Не более двух
-whole-character alternatives, target-region occupancy не заморожена; restrained
-face repair допустима только ради общего native32 read. ORIGINAL задаёт anatomy/
-pose/open eyes/отдельный nose, STYLE visual-only. Это unproven art hypothesis,
-не importer/primitive или разрешение на live drawing. Transparent native32×32
-обязателен; проверенный driver/fresh owned native consent — только после worthwhile
-visual nomination. Ни artistic/user, ни full/Linux/release/15-hour успех не заявлен.
+### C021: lower-body redesign отклонён; C022 меняет подход
+
+Parent открыл ORIGINAL/STYLE, saved board, оба actual native32 и HANDOFF/REVIEW.
+C021 A_GESTURE яснее показывает cone, но fist остаётся flat и footwear дробится.
+B_GESTURE добавляет glove mass, не убедительный wrap; shoes angular/patchy.
+Оба сохраняют exact C019 B upper16 с неудачными head/eyes/nose/smile. Освобождение
+occupancy/material ownership и больше правок не дали whole-character winner.
+Parent `reviews/C021.json`: **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**,
+selected study/live nomination null, target/user approval false.
+
+Independent `audit_c021.py` без artist-generator imports — **PASS**: literal span
+replay, полные semantic/visible deltas, production-decoded PNG/raw/rows/palette,
+binary alpha/zero exterior, every NN/matte/crop pixel, true32 strips и board art
+blocks; большие inspection PNG проверены отдельным bounded parent decoder,
+production limit не менялся. Read-only `run.py audit`/`verify.py audit` — PASS.
+**123 preparation files/55 protected external files** сохранили SHA256/size/mtime.
+A — 460 opaque/564 transparent/24 colors, 100 semantic/visible changes, 65 role
+changes, occupancy +10/−8; B — 467/557/24, 113 changes, 75 role changes, +15/−6.
+A/B отличаются на 43 visible cells; upper16/ice/palette точны. Native32×32;
+root true32 strips — реальные 192×32. ORIGINAL display — verified disclosed C005
+cache crop, не новый JPEG decode; STYLE visual-only, не artwork source.
+
+Proof `C021-offline-rejection-verification.json`; ignored **129-file** archive
+`analysis/offline-rejections/C021/`, board `preparation/comparison.png`; parent
+proof/review/audit/utility/log отдельно. Journal
+`C021-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes проверены.
+11 published candidates/2075 collected files, 11 provenance receipts/catalog и
+installed/committed build06/guide source сохранены. Нет C021 live nomination,
+driver/context/consent/MCP/offer/publication/Undo или нового runtime profile;
+poor art не объявлен production defect, проверки не означают artistic acceptance.
+
+C022 — новый отдельно делегированный **offline fresh whole-character cluster**
+тест от blank, без frozen rejected head и автоматического union прежних gains.
+Крупные цельные blue/white/red areas, restrained вручную выбранная palette,
+dark-navy edge hierarchy и оптическое rounding вместо micro-shading. Не более двух
+альтернатив; source-like open white-green eyes, отдельный nose, rounded grasp,
+cuff/strap/toe overlap проверяются при actual1x. ORIGINAL задаёт likeness/pose,
+STYLE visual-only без sampling/transfer. Transparent native32×32 обязателен;
+проверенный driver/fresh owned consent — только после worthwhile nomination.
+Это unproven art hypothesis, не feature или live authority. Следующий parent шаг —
+completion, actual visual review и independent replay/preservation audit.
+Ни artistic/user, ни full/Linux/release/15-hour успех не заявлен.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

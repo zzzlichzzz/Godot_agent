@@ -1021,16 +1021,56 @@ committed build06 сохранены; C019/C020 не добавлены в publi
 driver/context/consent, MCP/offer/publication/Undo, shared staged-domain/native
 или runtime-profile acceptance. Production defect на основании плохого art не заявлен.
 
-C021 отдельно делегирован **offline**: от явно experimental C019 B проверить
-цельный gesture/cluster redesign rounded fist/diagonal cone и cuffs/straps/rounded
-toes, не tiny patch с замороженной плохой silhouette. Не более двух whole-character
-alternatives; небольшая согласованная face repair допустима, но не gratuitous
-restyling. ORIGINAL задаёт anatomy/overlap/open eyes/отдельный nose, STYLE только
-visual reference. Изменения occupancy/materials целевых областей разрешены,
-непроверенное сложение прежних локальных gains не считается успехом.
-Это unproven hypothesis, не winner или production feature. Никакой live authority
-нет: worthwhile visual nomination и проверенный driver предшествуют fresh owned
-context/consent. Цель transparent native32×32; artistic/user, browser/full/Linux/
+### C021: цельный lower-body gesture не дал winner
+
+Parent открыл saved `comparison.png`, оба actual native32 A_GESTURE/B_GESTURE,
+ORIGINAL/STYLE и HANDOFF/REVIEW. A яснее показывает cone diagonal, но fist остаётся
+сплюснутым white lozenge; footwear распадается на мелкие red/white steps. B даёт
+кисти больше вертикальной массы, но она mitten-like и не обхватывает cone
+убедительно; toes остаются angular/patchy. Exact inherited C019 B upper16 сохраняет
+неудачные head/eye boundaries, tiny diagonal nose и слабый smile. Изменение
+silhouette/material ownership и больше edits сами по себе не решили native32 read.
+Parent `reviews/C021.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`;
+selected study/live nomination null, target/user approval false.
+
+Independent `audit_c021.py` — **PASS**: без artist-generator imports повторены
+literal feature spans и полные semantic/visible deltas. Production PNG decoder
+проверяет native art; отдельный bounded parent decoder читает большие inspection
+boards, не ослабляя production limit. PNG/raw/rows/palette, binary alpha/zero
+exterior, every exact8/matte/crop pixel, true32 strips и character/crop blocks на
+boards совпали. Read-only child `run.py audit`/`verify.py audit` — PASS; creation
+modes не перезапускались. ORIGINAL display — проверенный crop disclosed C005
+decoded cache, не новый JPEG decode; STYLE отдельно visual-only, не art data.
+
+- **123 preparation files**, root/nested manifests; все SHA256/size/mtime сохранены,
+  **55 protected external files** без изменений.
+- A — **460 opaque/564 zero-transparent pixels, 24 colors**, 100 semantic/visible
+  changes, 65 material-role changes, occupancy +10/−8 относительно C019 B.
+- B — **467/557, 24 colors**, 113 semantic/visible changes, 75 role changes,
+  occupancy +15/−6; от A отличается на 43 visible cells. Upper16/ice и palette
+  сохранены. Native32×32, root true32 panels 192×32 с transparent gaps.
+
+Proof `C021-offline-rejection-verification.json`; ignored **129-file** archive
+`analysis/offline-rejections/C021/`, board `preparation/comparison.png`; parent
+review/proof/audit/reused parent utility/log отдельно. Journal
+`C021-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`; каждый archived SHA256 сверен.
+Все 11 published candidates: 2075 collected files, 11 отдельных provenance receipts
+и catalog сохранены; installed/committed build06 и guide source неизменны. C021
+не добавлен в published catalog. Нет driver/context/consent, MCP/offer/publication/
+Undo, нового runtime profile или production-defect claim; integrity не art acceptance.
+
+C022 отдельно делегирован **offline** новому artist context: не наследовать плохую
+голову и не объединять прежние patches, а заново собрать целый character от blank
+крупными цельными clusters, с restrained manually authored palette и осмысленной
+dark-navy edge hierarchy. Проверить rounded palm/cone overlap и cuffs/diagonal
+straps/red toes без checker-like micro-shading. Не более двух alternatives;
+число colors/edits не quality score. ORIGINAL задаёт likeness/pose/open white-green
+eyes/отдельный nose, STYLE visual-only, без sampling/transfer. Native transparent
+32×32 обязателен. Это unproven art hypothesis, не winner или production feature.
+Следующее действие parent: дождаться completion, открыть actual native/boards,
+независимо проверить рецепт/сохранность; live только после worthwhile nomination,
+проверенного driver и fresh owned context/consent. Artistic/user, full/Linux/
 release и 15-hour acceptance не заявлены.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
