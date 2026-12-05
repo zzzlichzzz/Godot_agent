@@ -2,6 +2,59 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
+## Forward-port: release 7cd9b31a и development 9dd71fc3 — 6 декабря 2026
+
+Обновлён тот же кандидат `forward/release-fixes-into-development-20261204` в
+изолированной worktree. В него перенесены release-коммиты `5c579d23`, `34e9598e`
+и документация `7cd9b31a` с `cherry-pick -x`; release-built EXE не импортировался.
+Также включена история development до
+`9dd71fc39d14fcd4ef5d64b627c4ba70bb6a5ae0`, включая Graphics skill 1.3.1 и диагностику
+защищённых локальных правок. Shared `development` и `release/0.10.1`, чужие
+рабочие файлы, процессы и артефакты не изменялись; новая ветка не создавалась.
+
+Совместимость проверена отдельно: сохранены все 19 неизменённых методов gateway
+из development, включая Graphics/Modeling; два намеренных отличия — релизный
+offline-cache-first запуск и безопасное чтение текущего selected chat. Чужой read
+ID/chat отвергается без поглощения действующего read ticket; канонический terminal
+frame сохраняет DONE перед отдельной action-карточкой. Continuation использует
+исходную задачу и одноразовый chat/receipt-bound ticket, не заменяя отдельного
+read-согласия, preview и подтверждения каждой записи. Все семь новых development
+путей совпадают с frozen Git-снимком; остальные runtime-изменения проверены
+трёхсторонним сравнением с прежним кандидатом и release. Tracked `examples/` нет.
+
+Новый внешний continuation source-proof сохраняет исторические goldens и точные
+байты до/после изменения `agent_panel_part2.gd`, воспроизводится из frozen Git и
+отвергает мутации. Development source-proof anchor обновлён до `9dd71fc3` без
+ослабления entry/server pins. HTTP-регрессии проверяют отдельный второй preview,
+реальную запись только после confirm, replay/expiry/chat/receipt/pending/envelope
+отказы, финальную очистку, rollback и лимит восьми подтверждённых шагов.
+
+Свежий Windows EXE собран из объединённых исходников Python 3.11.16 / PyInstaller
+6.21.0 и установлен только в этой worktree. Built/installed SHA256 совпадает:
+`7084e8aa27c13c6a09b7caeb51450dac109de3e5d9e5c0ce7d2fa08d2d65df75`,
+30 795 802 байта. Предыдущий EXE, install intent и build output сохранены вне
+checkout в `release-forward-build-20261206-02` под approved temporary directory.
+
+Итоговый scoped quick на стабильном дереве — **PASS: 851 passed, 1 platform case
+deselected**, без ошибок или skips. Layers/limits/contract/security и module/unit/
+corpus шести владельцев прошли; limits сохранил четыре предупреждения. Включены
+parser/HTTP/security, source/native facts, headless Godot continuation/read controls,
+packaged Graphics/Modeling, restart/WAL/rollback на owned ephemeral ports и примеры
+из frozen внешних снимков. Отчёт:
+`reports/verification/quick-forward-development-9dd71-release-7cd9-win32.json`.
+Отдельные проверки запуска установленного EXE из Godot и отзывчивости — **2 passed**;
+`reports/verification/forward-9dd71-launch-win32.xml`. Ранее занятый чужим release
+сервером порт 5000 не освобождали принудительно; к этому прогону он был свободен.
+Эти два случая не включены в число 851; отдельные промежуточные прогоны не суммируются.
+
+`native_complete=false`: full/Linux/release и настоящий browser/provider continuation
+не приняты. **Следующее действие после публикации:** перед согласованным переносом
+кандидата в `development` сверить новые refs и выполнить ручной dock/provider replay
+исходной задачи с отдельным согласием на чтение и подтверждением каждой записи.
+Все результаты ниже относятся к своим историческим снимкам и рабочим копиям.
+
+## Открытая ручная проверка релизной копии
+
 **Ближайший ручной шаг:** проверить через панель release-копии реальный ответ DeepSeek из `MyLog.txt`: после первого подтверждённого preview агент должен продолжить исходную задачу, а каждую следующую запись снова показать отдельным preview. Записать отдельно время ответа модели и паузу после ответа. Не считать синтетический HTTP-smoke или проверку запуска заменой теста настоящего сайта модели.
 
 ## Рабочая папка и границы релизного ремонта — 5 декабря 2026

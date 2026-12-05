@@ -36,7 +36,8 @@ def test_edit_contract_is_reported_with_exact_baseline_and_frozen_feedback():
     report = inspect_stage(state)['edit']
     assert report == dict(EDIT, baseline_rgba_sha256=sha256(composite(source())).hexdigest(),
                           editable_pixels=2, protected_pixels=14, changed_pixels=0,
-                          changed_bounds=None, protected_pixels_unchanged=True)
+                          changed_bounds=None, changed_sample=[], changed_sample_truncated=False,
+                          protected_pixels_unchanged=True)
     assert state['document']['layers'][0] == source()['layers'][0]
 
 
@@ -139,7 +140,7 @@ def test_multilayer_translucent_baseline_is_exact_and_original_layers_stay_uncha
 
 def test_shared_guidance_exposes_the_contract_and_its_limits():
     from python.modules.graphics.editor.skill import call
-    assert call(dict(command='discover'))['version'] == '1.3.0'
+    assert call(dict(command='discover'))['version'] == '1.3.1'
     guide = call(dict(command='load', section='workflow'))['content']
     for phrase in ('No extra plan fields except optional edit=', '1-256 inclusive', '2048 characters',
                    'frozen', 'atomically', 'draft_read/diagnostics', 'untrusted descriptive data',

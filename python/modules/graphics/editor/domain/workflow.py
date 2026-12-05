@@ -75,20 +75,35 @@ def mask(state):
     return {i//4 for i in range(3, len(raw), 4) if raw[i]}
 
 
+def differences(before, after):
+    return [at for at in range(len(before)//4) if before[4*at:4*at+4] != after[4*at:4*at+4]]
+
+
+def bounds(selected, width):
+    return ([min(at % width for at in selected), min(at//width for at in selected),
+             max(at % width for at in selected)+1, max(at//width for at in selected)+1] if selected else None)
+
+
 def edit_report(state):
     """Exact rendered-RGBA invariant; feedback is inert data, never authority."""
     edit = state['edit']; doc = state['document']; w, h = doc['width'], doc['height']
     baseline = decode_pixels(edit['baseline_rgba'], w, h)
     current = composite(doc); allowed = positions(state, edit['editable_runs'])
-    changed = [at for at in range(w*h) if current[4*at:4*at+4] != baseline[4*at:4*at+4]]
-    if any(at not in allowed for at in changed):
-        raise AppError('denied', 'Correction changes protected pixels; keep the frozen editable_runs or start a new approved draft.')
-    bounds = ([min(at % w for at in changed), min(at//w for at in changed),
-               max(at % w for at in changed)+1, max(at//w for at in changed)+1] if changed else None)
+    changed = differences(baseline, current); escaped = [at for at in changed if at not in allowed]
+    if escaped:
+        raise AppError('denied', 'Correction changes protected pixels; keep the frozen editable_runs or start a new approved draft.',
+            hint='The batch was not applied. Narrow its rendered effect to editable_runs; read the draft before retrying with a new request_id. A wider area needs separate approval.',
+            details=dict(reason='protected_pixels_changed', protected_change_count=len(escaped),
+                         protected_change_bounds=bounds(escaped, w),
+                         protected_change_sample=[[at % w, at//w] for at in escaped[:16]],
+                         sample_truncated=len(escaped) > 16, atomic=True))
     return dict(editable_runs=copy.deepcopy(edit['editable_runs']), feedback=edit['feedback'],
                 baseline_rgba_sha256=sha256(baseline).hexdigest(), editable_pixels=len(allowed),
-                protected_pixels=w*h-len(allowed), changed_pixels=len(changed), changed_bounds=bounds,
-                protected_pixels_unchanged=True)
+                 protected_pixels=w*h-len(allowed), changed_pixels=len(changed), changed_bounds=bounds(changed, w),
+                 changed_sample=[dict(at=[at % w, at//w], before=list(baseline[4*at:4*at+4]),
+                                      after=list(current[4*at:4*at+4])) for at in changed[:16]],
+                 changed_sample_truncated=len(changed) > 16,
+                 protected_pixels_unchanged=True)
 
 
 def region(state, operation):
@@ -119,7 +134,7 @@ def region(state, operation):
 
 
 def change(state, operations):
-    result = copy.deepcopy(state)
+    result = copy.deepcopy(state); cleared = 0
     if not isinstance(operations, list) or not 1 <= len(operations) <= 128: fail('Use 1–128 drawing operations.')
     for operation in operations:
         if not isinstance(operation, dict): fail('Drawing operation must be an object.')
@@ -135,7 +150,11 @@ def change(state, operations):
             if rgba[3] != 255: fail('Use clear to erase; drawing colors are opaque.')
             if phase == 'details' and rgba not in [c for ramp in result['roles'].values() for c in ramp]:
                 fail('Details must use the approved role palette.')
+        before_clear = pixels(result, phase) if kind == 'clear' else None
         result['document'] = apply_batch(result['document'], [dict(operation, layer=result['layers'][phase])])
+        if before_clear is not None:
+            after_clear = pixels(result, phase)
+            cleared += sum(bool(before_clear[at]) and not after_clear[at] for at in range(3, len(before_clear), 4))
         if phase == 'details':
             allowed = mask(result); raw = pixels(result, phase)
             for at in range(len(raw)//4):
@@ -144,6 +163,11 @@ def change(state, operations):
     result['document']['revision'] += 1
     validate(result['document'])
     if 'edit' in result: edit_report(result)
+    visual = len(differences(composite(state['document']), composite(result['document'])))
+    result['last_effect'] = dict(revision=result['document']['revision'], visual_changed_pixels=visual,
+        draft_changed_pixels=sum(len(differences(pixels(state, kind), pixels(result, kind))) for kind in KINDS),
+        cleared_draft_pixels=cleared, source_layers_unchanged=True, source_erasure_supported=False,
+        warnings=['clear_has_no_visible_effect'] if not visual and all(op['op'] == 'clear' for op in operations) else [])
     return result
 
 
@@ -157,6 +181,8 @@ def inspect_stage(state):
                   uncovered_pixels=len(silhouette-covered), bounds=bounds,
                   regions={k: len(v) for k, v in state['regions'].items()}, light=state['light'])
     if 'edit' in state: report['edit'] = edit_report(state)
+    if state.get('last_effect', {}).get('revision') == doc['revision']:
+        report['last_effect'] = copy.deepcopy(state['last_effect'])
     return report
 
 
