@@ -589,7 +589,7 @@ installed/committed build06/guide source сохранены. Нет C021 live no
 driver/context/consent/MCP/offer/publication/Undo или нового runtime profile;
 poor art не объявлен production defect, проверки не означают artistic acceptance.
 
-### C022: blank-grid large clusters отклонены; C023 проверяет geometry
+### C022: blank-grid large clusters отклонены
 
 Parent открыл actual ORIGINAL/STYLE JPEGs, saved board, оба native32 и HANDOFF/
 REVIEW. Более цельные red toes и simpler color masses не решили angular eyes,
@@ -622,18 +622,56 @@ installed/committed build06/guide source неизменны. Нет C022 promoti
 driver/context/consent/MCP/offer/publication/Undo или runtime profile; poor art
 не объявлен production defect, integrity не artistic acceptance.
 
-C023 — отдельно делегированная **offline source-space curve/shape** hypothesis:
-явная геометрия и overlap topology ORIGINAL → прямой final native-cell ownership,
-не повтор C017 bitmap-area reduction или C022 literal-row redraw. Максимум A
-unretouched geometric control и B одна coherent native optical correction после
-actual A review, с точными operations/deltas. Проверить мягкие eye/muzzle curves,
-hook, bent arm/rounded palm, cone overlap и cuff/strap/toe rounding, не просто
-объявить их semantic labels. ORIGINAL определяет pose/likeness, STYLE visual-only,
-без art/palette transfer. Transparent native32×32, не larger downsample. Следующий
-parent шаг — completion, actual visual review и independent replay/preservation.
-Это unproven art hypothesis, не feature, winner или live authority; tested driver/
-fresh owned consent только после worthwhile nomination. Artistic/user и
-full/Linux/release/15-hour успех не заявлены.
+### C023: geometric ownership отклонён; C024 разделяет material и tone
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, saved board, оба native32 и HANDOFF/
+REVIEW. A теряет hook/тонкие границы и соединяет white fills; B возвращает часть
+контуров и crossings, но сохраняет angular face, неясный nose/smile, blocky grasp
+и awkward geometric shoe seams. Улучшение отдельных границ не даёт убедительного
+whole-character winner над rejected C022 B. Parent `reviews/C023.json` —
+**OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**; selection/live nomination null,
+target/user approval false. И curved primitive names не artistic evidence.
+
+**40 source-space primitives/95 cubic/17 quadratic segments/13 landmarks**;
+прямые 49 subpoints ×1024 final cells, не larger artwork raster или bitmap
+classification. A выбирает symbol majority при occupancy >=17/49, tie по z;
+sampled coverage не exact analytic area. B — один **63-cell** native optical pass
+после A review, immutable model/rules/A, occupancy +1/−1. A — **463 opaque/561
+zero-transparent/14 used colors**, B — **463/561/15**; transparent native32×32.
+
+Independent `audit_c023.py` — **PASS**, без artist-module imports: AST data model,
+отдельный iterative curve evaluator, все 50176 visibility samples/1024 ownership
+decisions и literal B operations/evidence/deltas точны. Production PNG decoder
+независимо сверил PNG/raw/rows/alpha и every NN/matte/crop pixel; board art/reference
+blocks проверены parent, entire board — reviewed child `study.py audit` PASS.
+Большие inspection PNG читаются отдельным bounded decoder без изменения art limit.
+**81 preparation files/7 protected external inputs**, все hashes/size/mtime и
+sealed modes/attributes/inventory сохранены. C022 preparation тоже неизменён.
+ORIGINAL display — exact disclosed C005 cache crop, не новый JPEG decode; STYLE
+отдельный pinned cached display без art/palette/model transfer.
+
+Proof `C023-offline-rejection-verification.json`; ignored **88-file** archive
+`analysis/offline-rejections/C023/`, board `preparation/comparison.png`; parent
+review/proof/audit/helpers/log отдельно. Journal
+`C023-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes проверены.
+11 published candidates/2075 collected files, 11 provenance receipts/catalog и
+installed/committed build06/guide source сохранены. Нет C023 promotion или нового
+driver/context/consent/MCP/offer/publication/Undo/runtime profile; poor art не
+production-defect claim, проверки не artistic acceptance.
+
+C024 — отдельный **offline material-first/feature-topology** control на unapproved
+immutable C023 geometry: aggregate material/primitive-family coverage → tone,
+с заранее сохранёнными feature visibility/adjacency constraints, не сплошной
+thick navy outline и не C017 bitmap-area boosts. Максимум A deterministic control
+и B один coherent native optical pass после actual A review; model/A/rules не
+переписывать, все 1024 cell decisions/operations воспроизводимы. Graph checks не
+доказывают gentle eyes, отдельный nose/smile, rounded grasp или footwear. ORIGINAL
+определяет pose/likeness/overlap; STYLE visual-only без sampling/transfer. Native
+transparent32×32, без larger-art resize. Следующий parent шаг — completion, actual
+visual review и independent preservation/replay. Это unproven hypothesis, не
+winner, feature или live authority; tested driver/fresh owned consent только
+после worthwhile nomination. Artistic/user/full/Linux/release/15-hour успех не заявлен.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

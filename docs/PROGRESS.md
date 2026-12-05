@@ -1100,19 +1100,69 @@ review/proof/audit/helpers/log отдельно. Journal
 catalog; нет driver/context/consent, MCP/offer/publication/Undo, нового runtime
 profile, production-defect claim или artistic acceptance.
 
-C023 отдельно делегирован **offline**: явная source-space модель curves/shapes и
-overlap topology по ORIGINAL, с прямым выбором final native-cell ownership. Это
-не повтор C017 bitmap-area reduction и не очередной C022 manual-row redraw.
-Не более двух complete variants: A — geometric unretouched control, B — максимум
-одна coherent native optical correction после actual visual review A, с полными
-operations/deltas. Цель — source-like hook/eyes/muzzle, bent arm/rounded grasp и
-cuff/strap/toe curves; семантические labels не доказывают perceived success.
-ORIGINAL задаёт pose/likeness/overlap, STYLE только visual-only без pixel/palette
-transfer. Transparent native32×32 обязателен; larger art/downsample не подмена.
-Следующее действие parent: completion, actual native/board review и independent
-recipe/preservation audit. Live — только после worthwhile nomination, tested
-driver и fresh owned context/consent. Это unproven art hypothesis, не feature,
-winner или live authority; artistic/user, full/Linux/release/15-hour успех не заявлен.
+### C023: source-space curves не сохранили тонкие границы при native32
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, saved `comparison.png`, оба actual
+native32 и HANDOFF/REVIEW. A теряет hook и тонкие eye/muzzle edges, соединяет white
+areas и оставляет false dark muzzle bar. B возвращает hook и делает некоторые
+palm/cone/cuff crossings различимее, но не восстанавливает gentle expression,
+отдельный oval nose и мягкий smile. Palm остаётся hard white cluster, обувь —
+geometric seams/steps. Большая blue cap и угловатые face boundaries не дали
+убедительного whole-character улучшения над уже rejected C022 B.
+Parent `reviews/C023.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`;
+selected study/live nomination null, target/user approval false.
+
+Метод действительно другой: **40 authored source-space primitives**, 95 cubic и
+17 quadratic segments, ellipses и 13 landmarks, а не source bitmap classification
+или large-art resize. Геометрия прямо оценивается в **49 subpoints каждой из 1024
+native cells** — 50176 visibility evaluations. При occupancy <17/49 cell прозрачна;
+иначе выигрывает palette symbol с наибольшим visible count, z разрешает tie.
+Это deterministic sampled coverage, не exact analytic area. Само наличие curved
+paths/semantic labels не доказывает округлость итогового рисунка: при таком выборе
+symbols тонкая граница может проиграть fill, а общая white область — слиться.
+
+Independent `audit_c023.py` — **PASS**, без artist-module imports: inert AST data
+восстановили source model/palette и literal correction groups; отдельная iterative
+De Casteljau реализация повторила все source-space samples и 1024 saved ownership/
+coverage decisions. Сверены полные A→B operations/reasons/evidence и RGBA deltas.
+Production PNG decoder проверил native PNG/raw/rows/binary alpha/zero exterior;
+every exact NN/matte/crop pixel и board art/reference blocks точны. Большие PNG
+читает отдельный bounded parent decoder; production limit не менялся. Reviewed
+child `study.py audit` — PASS, включая entire labelled board и sealed inventory.
+
+- **81 preparation files**, root/nested manifests; **7 protected external files**
+  сохранили SHA256/size/mtime. Audit не изменил bytes, mtimes, modes или attributes.
+- A — **463 opaque/561 zero-transparent pixels, 14 used colors**; B — **463/561,
+  15 colors**. B — один записанный **63-cell** optical pass поверх immutable A,
+  occupancy +1/−1; model и render rule не переписывались. Native transparent32×32.
+- Actual JPEGs открыты напрямую; ORIGINAL board использует verified disclosed
+  C005 cache crop `[282,148,386,547]`, не новый JPEG decode. STYLE — отдельный
+  pinned cached display, не palette/model/art data; rejected C022 B — comparison.
+
+Proof `C023-offline-rejection-verification.json`; ignored **88-file** archive
+`analysis/offline-rejections/C023/`, board `preparation/comparison.png`; parent
+review/proof/audit/helpers/log отдельно. Journal
+`C023-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived SHA256 сверены.
+C022 preparation, все 11 published candidates/2075 collected files, 11 provenance
+receipts/catalog и installed/committed build06/guide source сохранены. Нет C023
+promotion, driver/context/consent/MCP/offer/publication/Undo или runtime profile;
+poor art не объявлен production defect, integrity не artistic acceptance.
+
+C024 отдельно делегирован **offline** на unapproved immutable C023 geometry:
+сначала агрегировать coverage по material/primitive family, потом выбирать tone,
+с явно сохранёнными feature visibility/adjacency constraints. Не допускать, чтобы
+fill/stroke/tone split сам по себе удалял eye border, nose, hook или glove crossing;
+при этом не утолщать navy повсюду и не выдавать graph checks за perceived quality.
+Максимум A — deterministic material-first/feature-constrained control, B — один
+coherent native optical pass после actual A review; все rules/anchors и cell
+decisions воспроизводимы, A/model неизменны. Это не C017 bitmap-area boost или
+признание C023 удачным. ORIGINAL задаёт likeness/pose/overlap, STYLE visual-only
+без sampling/transfer; native transparent32×32 обязателен, large-art raster нет.
+Следующий parent шаг — completion, actual native/board review и independent
+replay/preservation. Это unproven hypothesis, не winner, production feature или
+live authority; live только после worthwhile nomination, tested driver и fresh
+owned context/consent. Artistic/user, full/Linux/release/15-hour успех не заявлен.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
