@@ -8,11 +8,7 @@ from .ai_context import context
 from .ai_preview import preview
 from .domain.workflow import begin, change, advance, inspect_stage
 from .ai_mcp import require as require_mcp
-
-COMMON = {'command','identity','draft_id','request_id'}
-FIELDS = dict(draft_create={'plan'}, draft_read=set(), draft_diagnostics=set(), draft_preview={'query'},
-    draft_batch={'expected_revision','operations'}, draft_advance={'expected_revision'},
-    draft_back={'expected_revision'}, draft_offer={'expected_revision'}, draft_reject=set())
+from .ai_fields import validate
 
 
 def result(draft):
@@ -21,8 +17,7 @@ def result(draft):
 
 
 def execute(args, ctx):
-    if not isinstance(args,dict) or args.get('command') not in FIELDS or set(args)!=COMMON|FIELDS[args['command']]:
-        fail('Unknown/missing graphics AI command fields.')
+    validate(args)
     identity=args['identity']; authority=ctx.port('graphics_ai_authority')
     scope=authority.require(identity.get('chat_id') if isinstance(identity,dict) else None)
     if scope['draft_id']!=args['draft_id'] or scope['context']['identity']!=identity:
