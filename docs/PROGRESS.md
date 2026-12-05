@@ -438,10 +438,67 @@ lab. Финальный **installed scoped quick PASS: 61 selected / 278 unit / 
 contention/alpha/Undo, workspace/security и Godot native/startup/lifecycle.
 Report `quick-build05-installed.json`, `native_complete=false`: это не full,
 Linux или release-приёмка. После прогона менялась только запись его результата
-в документации. R008 подготовлен отдельно на build05 без drawing approval,
-пока C008 делает offline studies/driver; старые scope не переиспользуются.
+в документации. На том checkpoint R008 был подготовлен отдельно на build05 без
+drawing approval, пока C008 делал offline studies/driver; завершённое исполнение
+записано ниже. Старые scope не переиспользуются.
 Свидетельства C007/build04 не переписаны под новую версию. Цель остаётся 32×32;
 нет заявления о target-quality, 15 часах или browser/full/Linux/release-приёмке.
+
+### C008 выполнен: новый contour-study не исправил ключевые признаки лица
+
+Выбран S02 SWEPT LOCKS V2, `final_02/`: сохранены три studies и первые проходы.
+Parent независимо проверил все 66 preparation files, exact native PNG/raw RGBA/
+six-layer composite, исходный blank layer и pure shared-workflow replay. Pinned
+Python 3.14 driver self-test — 46 checks PASS; дополнительные offline проверки
+артиста остаются отдельными свидетельствами, не новым runtime profile.
+
+Свежий документ и consent в R008, **build05/guide1.2.0**: 18 Graphics + 3 guide
+loads, все успешны; accepted/applied offer, draft revision8 / working revision1,
+через **156.263 s** от исходного approval mtime, без replay/renewal. Actual stages
+просмотрены до advance/offer. Enlarged previews используют checkerboard, native
+и eyes остаются raw; независимый parent oracle подтвердил source-anchored matte
+и nearest zoom. Native **32×32, 447 opaque / 577 zero-transparent pixels,
+21 цвет**, zero mismatches. RGBA SHA256:
+`3cf54cb62bc776a66cc4ce99f07d74b14adefde209e3df3bf2276cc2f9cd4be2`.
+Native PNG SHA256:
+`0f6d728b128ba5038843d99bdb443e9d4fafbc334b7a24bd3fb44da41dd83a92`.
+Native publication COMMITTED (`plan_a30b4508cdeb170dbc9a4180661dc9fe#1`), шесть
+слоёв, настоящий один Undo к нетронутому документу и Redo PASS; scope отозван.
+
+Parent реально просмотрел raw/native/eyes и подписанный wrapped contact sheet
+ORIGINAL / STYLE / C001–C008. Вердикт `ARCHIVED_FORM_STUDY_NOT_TARGET`:
+не доказанный общий выигрыш над C005–C007 и не пользовательский выбор.
+Некоторые точки/кластеры стали осмысленнее, но крона похожа на шлем, near-eye
+остаётся большой белой массой, нос/улыбка плохо читаются, ладонь/рука и обувь
+геометричны. Новая source-specific проверка различает **отсутствующие чёрные
+зрачки и присутствующий в ORIGINAL тёмный овальный нос**: синяя перемычка лба
+не является носом. Approximate feature anchors — визуальный анализ, не
+segmentation truth, обязательные pixel pins, пороги приёмки или новая функция.
+
+Ignored `examples/graphics/sonic-lab/C008/` содержит 168 collected files;
+независимый audit всех sealed C001–C008 hashes, 66 original preparation
+hashes/mtimes, approval bytes/mtime, original/style и installed build05 PASS.
+R008 transcript содержит 25 records: C008 creation-through-publication —
+sequences2–25, внутри ровно 18 AI + 3 skill calls и 8 PNG replies; каждый saved
+relay request/response сопоставлен с transcript, tool errors нет. Это не
+доказательство художественного качества. Proof `C008-final-review-verification.json`.
+Board `examples/graphics/sonic-lab/contact-sheet-C001-C008.png` и helpers/analysis
+`analysis/contact-sheet-and-feature-anchors-v1/` сохранены отдельно от sealed
+candidate archives. Все ресурсы остаются локальными под `/examples/` ignore.
+
+Ранний parent wrapper упал **после успешного native approval** на
+`KeyError: canvas`: размеры/revision находятся прямо в `scope.context`, не `context.canvas`.
+Сохранённый ответ восстановлен без повторного consent и изменения его timestamp;
+это ошибка локального wrapper, не новый production defect.
+
+Следующий C009 — отдельные offline studies носа/открытых глаз, округлой ладони
+поверх диагонального конуса и обуви с сохранением source composition. Исходник
+управляет формой, STYLE — визуальным качеством; готовый driver/parent review
+предшествуют отдельному свежему consent. R008 остаётся owned fixture без C008
+drawing authority. В этой отчётной серии production/installed bytes не менялись,
+новый runtime profile не запускался; исторический scoped PASS build05 не
+становится artistic/browser/full/Linux/release-приёмкой. Цель остаётся 32×32;
+заявления о достигнутом target-quality или 15 часах непрерывной работы нет.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 

@@ -208,8 +208,8 @@ RGBA проверены. Native publication и настоящий один Undo/
 Вердикт после labelled ORIGINAL/STYLE/C005/C006/C007 сравнения —
 `ARCHIVED_CONTOUR_STUDY_PLATEAU_NOT_TARGET`, не автоматический новый best.
 Крона/quills, нос/улыбка, ладонь и обувь по-прежнему грубы; малые правки вышли
-на плато. C008 отдельно готовит более разные studies формы/контуров. Архивы и
-boards остаются локальными/ignored; пользователь художественного победителя
+на плато. Следующей гипотезой C008 стали более разные studies формы/контуров.
+Архивы и boards остаются локальными/ignored; пользователь художественного победителя
 не выбирал. Подробный readback и harmless parent-wrapper stop — в PROGRESS.
 
 Отдельное улучшение shared preview: optional `background:'checkerboard'`
@@ -224,9 +224,38 @@ Build05 установлен с backup/process/hash checks; финальный *
 quick PASS: 61 selected / 278 unit / 11 corpus**, без ошибок/пропусков; guards
 PASS, 4 limits warnings, `native_complete=false`. Report —
 `quick-build05-installed.json`, подробные boundaries/provenance — в PROGRESS.
-Реальный C008 ещё требует готового driver, parent review и отдельного свежего
-scope в R008; его будущий результат не выводится из технических тестов.
-Никакой browser/full/Linux/release или target-quality приёмки они не устанавливают.
+Будущий художественный результат не выводится из технических тестов:
+никакой browser/full/Linux/release или target-quality приёмки они не устанавливают.
+
+C008 S02 SWEPT LOCKS V2 затем выполнен с отдельным свежим scope в R008 на
+**build05/guide1.2.0**: 18 Graphics + 3 guide loads, accepted/applied offer через
+156.263s от исходного approval mtime, без replay/renewal. Actual stages/raw native/
+matte enlargement/eyes просмотрены, exact planned/ready/native/editable RGBA
+совпадает; **32×32, 447 opaque / 577 zero-transparent pixels, 21 цвет**.
+Checkerboard проверен независимым oracle и не попал в artwork. Native publication
+и настоящий один Undo/Redo PASS, контекст отозван. Все sealed C001–C008 hashes,
+66 preparation files, original/style и approval сохранены; C008 архив содержит
+168 collected files. R008 transcript — 25 records, C008 interval2–25: ровно18 AI,
+3 skill и8 PNG, все saved relay requests/responses независимо сопоставлены.
+
+После реального ORIGINAL/STYLE/C001–C008 contact sheet вердикт —
+`ARCHIVED_FORM_STUDY_NOT_TARGET`, не доказанный win над C005–C007. Шлемоподобная
+крона/quills, большая пустая near-eye white mass, слабые нос/улыбка, угловатая
+ладонь и сжатая обувь остаются. Следующий C009 проверяет source-placed **тёмный
+овальный нос**, rounded open eyes/iris и единую ладонь поверх конуса до дальнейшей
+косметики контура. Отсутствие придуманных чёрных зрачков не означает отсутствия
+носа в ORIGINAL; синяя перемычка лба — другой признак. Приблизительные visually
+estimated anchors не являются segmentation truth, pixel pins, порогами приёмки
+или shipped feature. Оригинал управляет формой/выражением, STYLE остаётся visual
+reference, не подставляемым готовым artwork. Готовый tested driver и parent
+review предшествуют отдельному новому consent; offline C009 ещё не live result.
+
+Board `examples/graphics/sonic-lab/contact-sheet-C001-C008.png`, paired-input
+provenance, review и helper/analysis archive остаются локальными/ignored, sealed
+candidates не переписаны. Подробные hashes, harmless local approval-wrapper
+recovery и accounting — в PROGRESS. В отчётной серии production/runtime не
+менялись, новый runtime profile не заявлен; target-quality, user artistic
+approval, 15 часов и browser/full/Linux/release-приёмка не установлены.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
