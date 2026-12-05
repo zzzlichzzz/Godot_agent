@@ -440,14 +440,32 @@ proof `C014-offline-rejection-verification.json`; journal
 `C014-offline-rejection-archive-intent.json` проверяет сохранение source hashes и
 старых published receipts/catalog. C014 не добавляется в MCP-published catalog.
 
-Следующий C015 сравнит **offline** blue value planes/inner ink: более спокойные
-крупные массы вместо широких ярких полос и механического step-shading, с отдельно
-учтёнными palette/shape changes. Сходство нельзя подменять простым затемнением;
-source expression, swept locks и цельность фигуры оцениваются на actual saved
-native32 и integer views. Это unproven artistic hypothesis, не обнаруженный defect
-или новая функция инструмента. Driver и fresh live consent до worthwhile parent
-visual nomination не выдаются. Цель остаётся transparent native32×32, не larger
-resolution и не доказанная reference-quality/user acceptance.
+### C015: локальное улучшение blue planes не стало overall win
+
+Actual saved offline board прочитан parent: A снижает яркую полосу/parallel banding
+на голове; это bounded local gain, не восстановление source likeness. B с теми же
+geometry/face/palette и 22 changed RGBA cells не убедительнее на native32; C сохраняет
+blank/startled eye и bar-like mouth. **NO WINNER**, никакой study не выбран.
+
+Independent **56-file** preservation, deterministic art replay и pixel/presentation
+oracles — PASS. Native32×32, binary alpha/zero exterior; A/B 502 opaque/522 transparent,
+20 colors; C 509/515, 21 colors. Body symbol geometry — C012 control, но shared blue
+RGB изменились и ниже y16; только non-fur RGBA там byte-identical. Grasp/pose/footwear
+не решены. Proof `C015-offline-rejection-verification.json`, verdict
+`reviews/C015.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+Ignored **62-file** `analysis/offline-rejections/C015/` хранит неизменённые studies и
+parent audit, board `preparation/v1/comparison.png`; journal
+`C015-offline-rejection-archive-intent.json` проверяет source и published-receipt
+preservation. Нет C015 MCP/native document, approval, offer, publication/Undo,
+нового shared staged-domain/runtime profile или изменений build06/catalog.
+
+Следующий C016 — **offline** whole-character source-pose/cluster-finish controls,
+с C005/source-derived placement и actual C012/C013, а не ещё одной C012 head patch.
+Оценивать source-like grasp/arm/cone overlap и footwear вместе; явно отделять
+palette/ink changes от shape/pose. Это unproven artistic hypothesis, не дефект или
+новая функция инструмента. Driver/fresh live consent только после worthwhile parent
+visual nomination. Target остаётся transparent native32×32, не larger resolution,
+не доказанная reference-quality/user acceptance.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

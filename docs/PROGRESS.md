@@ -848,13 +848,38 @@ oracles. Все native32×32, 20 цветов, binary alpha/zero exterior; A/B �
 `COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. Published candidate catalog и sealed
 C001–C009/C012/C013 не менялись; rejected art не прогоняется ради счётчика.
 
-C015 отдельно готовит **offline art-only** controls более спокойных blue value
-planes и selective semantic inner ink: проверить, не усиливают ли широкие светлые
-полосы/тёмные bands впечатление «шлема». Palette/geometry changes разделяются и
-логируются; просто затемнить всю картинку не считается улучшением. Это unproven
-art hypothesis, не production defect/новая функция и не заранее победитель.
-Следующий шаг — независимый visual review C015; driver/fresh consent только после
-достойного предложения. Цель остаётся transparent32×32; artistic/browser/full/Linux/
+### C015: quieter planes — локальный плюс, overall winner отсутствует
+
+Parent открыл `v1/comparison.png`: A_QUIET_PLANES убирает яркую crown ribbon и
+часть parallel banding, но helmet-like silhouette и source-unlike face остаются.
+B_SELECTIVE_INK имеет те же geometry/face/palette, меняет 22 RGBA cells и не даёт
+убедительного native-size преимущества. C_CURVE_SOFT остаётся blank/startled с
+bar-like mouth. **NO WINNER**, selected study null;
+`reviews/C015.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+
+`C015-offline-rejection-verification.json` — **PASS**: 55 manifest entries/56 total
+preparation files, hashes/sizes/mtime_ns неизменны; три deterministic art replays,
+exact PNG/raw и independent nearest/checker/light/dark/eye/palm oracles. A/B —
+502 opaque/522 zero-transparent, 20 colors; C — 509/515, 21 colors. Все native32×32,
+binary alpha/zero exterior. Lower-body **symbol geometry** совпадает с C012, но
+общие B/D/L RGB меняют blue body pixels; byte-identical только non-fur RGBA ниже
+y16. Это не исправленный grasp/pose и не полностью byte-identical body art.
+
+Ignored **62-file** archive — `analysis/offline-rejections/C015/`, board
+`preparation/v1/comparison.png`, parent proof/review/audit/oracle/log отдельно.
+Journal `C015-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. Source images, прежние sealed
+published receipts/catalog и installed/committed build06 неизменны. Ни C015
+document, consent, MCP call, offer, publication, Undo, нового shared staged-domain
+или runtime profile не было; integrity не выдана за artistic success.
+
+C016 отдельно исследует **offline whole-character source pose/overlap + native
+cluster finish**: C005/source-derived composition и actual C012/C013 как controls,
+а не очередной face patch C012. Руки/диагональ cone, crossed-arm relationship и
+форма cuffs/toes оцениваются вместе; palette/ink-only control отделяется от
+геометрических изменений. Это unproven art hypothesis, не production defect или
+новая функция. Следующий шаг — независимый visual review, fresh scope/driver только
+после worthwhile nomination. Цель transparent32×32; target/user, browser/full/Linux/
 release и 15-hour acceptance не заявлены.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
