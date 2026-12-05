@@ -871,15 +871,65 @@ C027 preparation, 11 published candidates/2075 collected files, provenance/catal
 consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
 integrity не artistic acceptance и не меняет прошлые verdicts.
 
-C029 отдельно revisits head/face на **rejected C028 A**: можно менять upper16
-silhouette и eye/muzzle allocation, не повторять C026 frozen-silhouette recolors.
-Lower16, весь C/D ice set/RGBA и существующая palette frozen, новых цветов нет.
-Once-declared manual hook/open white-green eyes/separate dark nose/muzzle plan до A,
-максимум одна frozen-review B; без reference transfer или optimizer. Это unproven
-revisit C019/C026, не novelty/обещание успеха. Fixed grasp/footwear disqualifying;
-parent actual review и independent preservation ещё нужны. Whole-character nomination/
-tested driver/fresh owned context/consent требуются до live. Artistic/user/full/Linux/
-release/15-hour успех не заявлен.
+### C029: separate nose — local gain, pointed eye/muzzle — всё ещё rejection
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled BASE/A/B board, оба native32
+и handoff/review. На **rejected C028 A** A отделяет two-cell nose от blue bridge,
+убирает straight highlight cap и brown mouth corner. Но near eye slab-like, green
+chunky, muzzle shelf плоский, nose rectangular dash. B сужает green/tapers cheek,
+но даёт pointed white eye tip и abrupt muzzle corners. Fixed square scoop,
+angular grasp/cone и block shoes не исправлены. `reviews/C029.json` —
+**OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**; selection/live nomination null,
+target/user approval false. Шестнадцать edits не шестнадцать improvements.
+
+Ровно manual upper16 A и одна predeclared **16-cell B** после frozen-A review,
+seals до image reviews. Exact BASE reproduction — не третий authored output.
+Lower16 symbols/RGBA, **все15 C/D ice coordinate-symbol-RGBA**, **17 palette entries
+и palette bytes** exact; новых цветов нет. Upper silhouette не frozen: **11 alpha
+cells** отличаются от BASE. Shape freedom отличает контроль от C026 recolors,
+но это revisit C019/C026 failures, не novelty или обещание likeness.
+
+Independent `audit_c029.py` — **PASS**: literal JSON replay без artist imports,
+exact BASE, все85/89/16 token/RGBA deltas и16 B operations, PNG/raw/rows/alpha,
+every NN/matte/crop pixel, lower16/full ice/palette, board art/reference/native
+tiles, seals/manifests/full inventory. Reviewed child `audit.py --final` проверил
+complete labelled boards; read-only/unchanged inventory PASS. Его один synthetic
+write-guard denial ожидаем, это не actual write attempt. Decoder art bound unchanged;
+large inspection PNG проверены separate bounded decoder.
+
+**87 preparation files/12 explicit external inputs плюс отдельно pinned runner**,
+**41 PNGs** decoded/replayed, hashes/metadata/full inventory unchanged. BASE deltas
+**85/89**, A→B **16**; оба **467 opaque/557 transparent**, **15 used opaque colors**,
+exclusive bounds `[5,0,28,31]`, size23×31 — не art score. Все17 palette entries
+сохранены, включая unused former mouth color. Native transparent32, NN inspection-only.
+
+Initial clipped STYLE labels сохранены в `boards/STYLE_LABEL_FAILURE.png`;
+`STYLE_BOARD_REPAIR.json` описывает presentation-only repair, не sprite rerender.
+Actual JPEGs открыты, C005 ORIGINAL/C016 STYLE caches disclosed inspection-only:
+нет fresh JPEG equivalence, artwork/palette transfer или certified historical
+read telemetry. Local read-only/hash seals не tamperproof storage. Первый parent
+check остановился до proof/log writes из-за mixed spaced/compact scanlines;
+исправлен только parent parser, artist/production unchanged. Это не runtime defect.
+
+Proof `C029-offline-rejection-verification.json`; ignored **96-file** archive
+`analysis/offline-rejections/C029/`, board
+`preparation/boards/ORIGINAL_REJECTED_BASE_A_B.png`; parent review/proof/audit/helpers/
+log отдельно. Journal `C029-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes проверены.
+C028 preparation, 11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет promotion/driver/context/
+consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
+integrity не artistic acceptance и не пересматривает прошлые verdicts.
+
+C030 отдельно revisits **fresh manual whole-character clusters from blank**:
+разрешено совместно менять silhouette/face/scoop/grasp/footwear, а не freeze известные
+failures ради local face gain. Один composition/negative-space/overlap plan до A,
+максимум одна declared B после frozen-A review; prior candidate art/rows/recipes/models
+не используются, STYLE visual-only без pixels/palette sampling. Это deliberate
+revisit failed manual rebuilds, не novelty/classifier/coverage/graph optimizer или
+promised solution. Parent actual review/independent preservation ещё нужны;
+whole-character nomination/tested driver/fresh owned context/consent — до live.
+Artistic/user/full/Linux/release/15-hour успех не заявлен.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
