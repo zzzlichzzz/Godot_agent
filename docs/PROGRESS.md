@@ -1245,18 +1245,65 @@ receipts/catalog и installed/committed build06/guide source сохранены.
 promotion, driver/context/consent/MCP/offer/publication/Undo или runtime profile;
 poor art не production-defect claim, integrity не artistic acceptance.
 
-C026 отдельно делегирован **offline isolated face/forehead topology** на rejected
-C025 B: не ещё один diffuse whole-character rewrite. Rows **16..31 RGBA/symbols**,
-все cyan ice cells и прежние palette tuples exact; only top16 manual clusters,
-никакого geometry/coverage/graph optimizer. A — один face study, B — максимум
-одна optical refinement после immutable A inspection. ORIGINAL определяет gentle
-asymmetrical eyes, отдельный nose/mouth/blue bridge и hooked strand; STYLE visual-
-only без sampling/transfer. Это unproven local hypothesis, не новая algorithmic
-method, не забвение rejected C019/C022 и не обещание вылечить inherited body.
-Следующий parent шаг — completion, actual native/board review и independent
-preservation/replay; live только после worthwhile whole-character nomination,
-tested driver/fresh owned context/consent. Artistic/user/full/Linux/release/15-hour
-успех не заявлен.
+### C026: isolated face study отклонён; пять contrast edits не лечат geometry
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled ORIGINAL/rejected BASE/A/B
+board, оба native32, HANDOFF/REVIEW и pre-B intent. A действительно убирает широкую
+светлую forehead strip. Но curl и eye/muzzle edges остаются angular, near opening
+расширяется низко и читается mask-like; отдельный трёхпиксельный nose square-ended,
+warm smile — blunt stepped corner. B делает face details темнее, не меняет их
+geometry. Inherited grasp/footwear и squat/wide silhouette остаются. **NO WINNER**.
+Parent `reviews/C026.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`;
+selected study/live nomination null, target/user approval false.
+
+Ровно A и одна B refinement на **rejected C025 B**. A — literal manual top16 rows,
+**60** visible BASE changes; B — **61** vs BASE и ровно **5** A→B `n→d` recolors:
+`(8,11),(10,11)` bridge marks отдельно от nose `(5,12),(6,13),(7,13)`.
+Новый authored tuple `d=[23,31,52,255]`, прежние colors exact. Нет resized art,
+curve/coverage/graph optimizer или hidden full-character trial. Initial runpy
+launcher не импортировал local helper и остановился **до art effects**; direct
+pinned `-B` invocation создал один A. Оба variants sealed до их actual image review.
+
+Independent `audit_c026.py` — **PASS**, без artist imports: AST literal A/B rows
+и единственный added-color declaration независимо replayed; PNG/raw/rows/palettes,
+binary alpha/zero exterior, every NN16/matte/crop pixel, complete BASE/A/B deltas.
+Parent проверил board artwork/reference/face/contact tiles; reviewed child
+`audit.py` дополнительно reconstructs entire labelled boards. Native art использует
+неизменённый production decoder bound, большие inspection PNG — отдельный bounded
+decoder. **Rows16..31 symbols/RGBA, весь C/c coordinate-symbol-RGBA set, exterior
+silhouette и old palette tuples independently exact**, не только existing ice cells.
+
+- **72 preparation files/11 explicit external inputs**: SHA256/size/mtime, sealed
+  modes/attributes и full inventory unchanged; audit writes zero, pycache нет.
+- A/B оба **530 opaque/494 transparent**, bounds `[4,1,28,31]`, **15/16 opaque
+  colors**. B увеличивает detail contrast, не silhouette/feature geometry.
+- Native transparent32×32; большие views exact NN only. Clear contact tiles имеют
+  light backing, отдельные clear PNG сохраняют alpha. Actual JPEGs открыты;
+  ORIGINAL display — disclosed C005 cache crop без fresh JPEG-equivalence claim;
+  STYLE — separate exact C016 display, не art/palette input. Eleven pins не full
+  machine/runtime dependency-closure claim.
+
+Proof `C026-offline-rejection-verification.json`; ignored **81-file** archive
+`analysis/offline-rejections/C026/`, board
+`preparation/inspection/ORIGINAL_rejected_BASE_A_B_board.png`; parent review/proof/
+audit/helpers/log отдельно. Journal `C026-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived SHA256 сверены.
+C025 preparation, 11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет C026 promotion/driver/
+context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
+integrity не artistic acceptance, earlier rejected studies не повышены задним числом.
+
+C027 отдельно делегирован **source-proportioned manual whole-character rebuild**:
+один declared source-landmark/native composition plan **до A**, затем максимум A
+и одна documented B refinement. Цель hypothesis — source-like narrower/taller
+силуэт и распределение eyes/muzzle/crossed arm/glove/cone/leg clearance, не ещё один
+inherited face patch. Rough source bbox guide ≈22×31 вместо C025/C026 24×30 —
+**не quality metric/доказательство likeness**. Нет bitmap classifier, source curve
+rasterizer, coverage/graph optimizer, STYLE sampling/transfer. C022/C025 manual и
+C023/C024 geometric studies остаются rejected; algorithmic novelty/успех не обещан.
+Далее parent actual native/board review и independent replay/preservation; live
+только после worthwhile whole-character nomination, tested driver/fresh owned
+context/consent. Artistic/user/full/Linux/release/15-hour успех не заявлен.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
