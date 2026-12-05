@@ -587,15 +587,53 @@ board `preparation/studies_v3/10_comparison.png`, parent review и evidence.
 Это отдельный offline archive, не MCP-published candidate; sealed C001–C009 и
 их catalog не переписаны. Оба reference и installed/committed build05 неизменны.
 
-Следующий **C011** — ограниченные offline studies native feature allocation:
-глаз/iris/тёмный нос/мордочка, связная округлая ладонь и обувь. Сначала реальные
-native/comparison images и parent выбор; executable MCP driver готовится только
-при наличии художественно оправданного варианта, затем отдельный fresh consent.
-Это ещё не доказанная художественная гипотеза, не shipped capability. R008
-остаётся owned fixture после отозванного C009 scope. Production/runtime bytes
-не менялись, новый runtime profile не запускался. Target-quality, user artistic
-approval, browser/full/Linux/release-приёмка и 15 часов работы не заявлены;
-фиксированная цель — прозрачный персонаж **32×32**.
+C011 проверил ограниченную native feature-allocation гипотезу ниже; художественно
+оправданного варианта для подготовки executable MCP driver не нашлось.
+
+### C011: feature allocation воспроизводимо, но все варианты отклонены
+
+Свежие вручную заданные native clusters, не C005 matrix и не уменьшенный STYLE,
+сравнили три размещения глаза/iris/носа/мордочки/ладони при одном силуэте и
+палитре. A — более узкое source-ratio лицо и диагональные nose cells;
+B — более заметный 2×2 нос и увеличенное расстояние глаз; C — peach separator,
+опущенные нос/мордочка и более вертикальная ладонь. Earlier v3 и failures
+сохранены. Эти allocations/row budgets — experiments, не новые pixel pins.
+
+Parent просмотрел actual saved offline board с ORIGINAL/STYLE/actual controls
+и согласился с **NO WINNER**: в A нос распадается на отметки, в B становится
+квадратом, в C лицо тяготеет к клюву/отдельному подбородку. Ладонь занимает более
+компактную область, но читается как плоская варежка/чашка; большая пустая near-eye
+область, шлемообразная голова и клиновидные носки остаются. Не показано общего
+улучшения над controls; это не «лучший C011» и не user artistic approval.
+
+Независимая parent проверка — **PASS: 62 manifest entries / 63 preparation files**,
+SHA256/размеры/mtimes и записанные read-only inputs неизменны. Три current shared
+pure-workflow replays, native PNG/raw RGBA/saved six-layer composites, exact
+nearest8/eye/palm crops и независимый source-anchored checkerboard oracle PASS.
+Original blank layer не менялся. Каждый вариант: **32×32, 487 opaque / 537
+zero-transparent pixels, 24 цвета**, binary alpha. Encoded PNG reproduction
+ограничена pinned Python 3.14.6/zlib-ng; decoded RGBA — межкодековая основа.
+`audit.py` не перезапускался: он записывает evidence/manifest, а не является
+read-only verifier. Проверка выполнена отдельным read-only wrapper.
+
+Вердикт `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`: **0 actual MCP calls**, driver
+не готовился, новый document/approval/offer/publication/Undo не создавались.
+Proof `C011-offline-rejection-verification.json`, journal
+`C011-offline-rejection-archive-intent.json`; **66 archived files** находятся в
+ignored `examples/graphics/sonic-lab/analysis/offline-rejections/C011/`, board —
+`preparation/v4/comparison.png`. Sealed C001–C009/catalog, оба reference и
+installed/committed build05 не изменены. Новый runtime profile не запускался.
+
+Следующий **C012** отдельно исследует finished pixel styling: более насыщенные
+цветовые массы, иерархию near-one-cell semantic contours, округлую ладонь/обувь и
+осмысленное упрощение пропорций для 32×32. Приблизительные source ratios не
+должны запрещать художественное упрощение; STYLE остаётся visual finish reference,
+не sampled/pasted answer. Пока это только неподтверждённая art-method гипотеза,
+не production defect или новая функция. Сначала сохранённые изображения/parent
+review, только затем при обоснованном выборе tested driver и отдельное согласие.
+R008 остаётся owned fixture без C011/C012 drawing authority. Target-quality,
+browser/full/Linux/release-приёмка и 15 часов работы не заявлены; цель прежняя —
+прозрачный персонаж **32×32**, без ослабления authority/inspection/Undo.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 

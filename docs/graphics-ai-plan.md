@@ -300,13 +300,30 @@ archive `examples/graphics/sonic-lab/analysis/offline-rejections/C010/` соде
 Предыдущий board `contact-sheet-C005-C008-C009.png` и notes/helpers под
 `analysis/native-contour-reset-v1/` также сохранены, детали проверки — в PROGRESS.
 
-C011 теперь исследует **native feature allocation**, а не ещё один обязательный
-полный live-прогон: сначала 2–3 осмысленных лицевых/ладонных/обувных варианта,
-native-size и comparison review. Только художественно оправданный parent выбор
-ведёт к подготовке tested executable driver и отдельному fresh consent. Это
-неподтверждённая art-method гипотеза, не новая функция или missing-ellipse bug.
-Production/runtime не менялись, новый runtime profile не заявлен; прежние
-fixed32×32/transparency/authority/inspection/Undo boundaries сохранены.
+C011 сравнил три **native feature-allocation** варианта на свежих вручную
+заданных clusters, с одним силуэтом/палитрой. Parent просмотрел native/comparison
+board и отклонил все три: **NO WINNER**. Разделение носа помогло его найти, но
+диагональные отметки/2×2 квадрат/опущенная мордочка не дали нужного лица; near-eye
+остаётся большой пустой массой, ладонь — варежкой/чашкой, обувь — клиньями.
+Компактная allocation сама по себе не означает художественного улучшения.
+
+Независимо проверены **62 manifest entries / 63 preparation files**, три current
+shared pure-workflow replays и native/raw/six-layer/crop/checkerboard равенства;
+каждый study: **32×32, 487 opaque / 537 zero-transparent, 24 цвета**. Hashes/mtimes,
+blank original, reference inputs и build05 неизменны. Это offline reconstruction,
+не runtime acceptance: driver не готовился, **0 actual MCP calls**, ни document,
+consent, offer, publication или Undo не создавались. Вердикт
+`OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`; **66 archive files** под ignored
+`examples/graphics/sonic-lab/analysis/offline-rejections/C011/`, без добавления к
+MCP-published catalog. Proof и точные ограничения — в PROGRESS.
+
+C012 исследует finished pixel stylization/semantic contour hierarchy и более
+смелое native32 упрощение форм; source-relative approximate anchors — не запрет
+художественной интерпретации. STYLE — reference для finish, не sampled bitmap
+answer. Это неподтверждённая art-method гипотеза, не shipped tool fix. По-прежнему
+сначала actual saved offline images и обоснованный parent выбор, затем tested
+executable driver/fresh consent. Production/runtime не менялись, новый runtime
+profile не заявлен; fixed32×32/transparency/authority/inspection/Undo сохранены.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
