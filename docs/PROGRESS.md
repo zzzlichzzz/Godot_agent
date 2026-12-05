@@ -1341,15 +1341,63 @@ C026 preparation, 11 published candidates/2075 collected files, provenance/catal
 context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
 integrity не artistic acceptance, прошлые rejections не повышены задним числом.
 
-C028 — отдельный unproven **diagonal forearm/rounded glove/cone control** на
-**rejected C027 A**, не B с испорченным scoop. Rows0..14/23..31, весь C/D ice
-coordinate-symbol-RGBA set и palette tuples должны остаться exact; manual edits
-только в y15..22 вне ice, максимум A и одна B после frozen review. Это controlled
-revisit неудачной C020/C021 body hypothesis при других proportions, **не algorithmic
-novelty/обещание успеха**. Fixed face/footwear defects остаются disqualifying. Далее
-parent actual review/independent preservation; live требует worthwhile whole-character
-nomination, tested driver и fresh owned context/consent. Artistic/user/full/Linux/
-release/15-hour успех не заявлен.
+### C028: diagonal grasp control отклонён; cone tip в B отделяется сильнее
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled BASE/A/B board, оба native32
+и HANDOFF/REVIEW. На **rejected C027 A** warm arm идёт down-right яснее, white glove
+более contiguous; B локально срезает square lower-right corner. Но arm остаётся
+stiff staircase, glove angular bulb, rear hand omitted. Cool crease в B похож на
+chip, clear space усиливает detached appearance слабого cone tip. Inherited rigid
+face/brown mouth corner, square scoop и block shoes не исправлены. Parent
+`reviews/C028.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**;
+selected study/live nomination null, target/user approval false. Пять B edits —
+не пять улучшений; локальный taper preference не whole-character selection.
+
+Ровно один manual A и одна predeclared **5-cell B correction** после frozen-A
+review, оба sealed до image review. Exact rejected BASE reproduction — не третий
+authored output. Все изменения только y15..22 вне ice; **rows0..14/23..31**, весь
+**15-pixel C/D coordinate-symbol-RGBA set** и palette tuples exact, без новых цветов.
+Scoop regression C027 B не унаследован, но frozen scoop/face/footwear не approved art.
+Это controlled revisit C020/C021 body failures при новых proportions, не novelty,
+classifier/coverage/graph optimizer или обещание успеха.
+
+Independent `audit_c028.py` — **PASS**, без artist imports: literal JSON scanline
+replay, все BASE→A/BASE→B/A→B coordinate/token/RGBA deltas, native PNG/raw/rows/alpha,
+каждый NN/matte/crop pixel, frozen rows/full ice/palette/bbox и board art/reference/
+native-background tiles. Reviewed child `audit.py --final` проверил entire labelled
+boards; zero-write/denied-effect checks PASS. Production art decoder bound unchanged,
+большие inspection PNG — отдельный bounded decoder.
+
+- **81 preparation files/15 explicit external inputs**, full hashes/metadata/
+  file-directory inventory unchanged; pycache нет. **36 PNGs**: 2 authored native,
+  28 view/crop derivatives, 2 BASE presentation, 2 references, 2 boards.
+- BASE-visible changes **47/48**, A→B **5**; A **476 opaque/548 transparent**,
+  B **474/550**, оба **16 opaque colors**, exclusive bounds `[5,0,27,31]`, size22×31.
+  Это measurements, не likeness metric. Transparent native32×32, enlargements exact NN.
+- Actual JPEGs открыты; ORIGINAL display — disclosed C005 cache crop, STYLE —
+  separate C016 display без art/palette transfer. Нет fresh JPEG/cache-equivalence
+  claim. Artist opening log — observation, не independently certified read telemetry;
+  pins не OS/stdlib closure, local read-only seals не tamperproof ACLs.
+
+Proof `C028-offline-rejection-verification.json`; ignored **90-file** archive
+`analysis/offline-rejections/C028/`, board
+`preparation/boards/ORIGINAL_REJECTED_BASE_A_B.png`; parent review/proof/audit/helpers/
+log отдельно. Journal `C028-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived SHA256 сверены.
+C027 preparation, 11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет C028 promotion/driver/
+context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
+integrity не artistic acceptance и не пересматривает прошлые rejections.
+
+C029 — отдельный unproven **unlocked head/face topology** на **rejected C028 A**,
+не B с более detached cone. Верхние16 rows, включая exterior head silhouette,
+можно перерисовать; lower16, весь C/D ice set/RGBA и palette tuples frozen, новых
+цветов нет. Once-declared manual eye/muzzle/hook/separate-nose plan до A, максимум
+одна B после frozen review. Это revisit C019/C026 head failures с разрешённой shape
+change, не ещё одна recolor при frozen silhouette и не novelty/обещание успеха.
+Inherited grasp/shoes остаются disqualifiers. Далее parent actual review/independent
+preservation; live требует worthwhile whole-character nomination, tested driver и
+fresh owned context/consent. Artistic/user/full/Linux/release/15-hour успех не заявлен.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
