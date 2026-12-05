@@ -823,13 +823,39 @@ proofs, nomination и оба presentation helpers отдельно в **9-file**
 не менялись, guide improvement не выдан за artistic success. R009 пока owned/live,
 но C013 consent отозван и не переиспользуется.
 
-C014 отдельно готовит **offline art-only** head/face/quill controls с ярким finish
-и стабильным body/palette control: swept locks, open white/green eyes, distinct
-source nose/smile вместо нового color micro-patch. C012/C013 grip остаётся явным
-comparison control, не признанным решением анатомии. Это ещё не проверенная
-гипотеза, driver/live authority заранее не выданы. Следующий шаг этой report series
-— guarded commit/push в development и remote-HEAD comparison. Target остаётся
-transparent32×32; artistic/browser/full/Linux/release и 15-hour acceptance не заявлены.
+### C014: head controls отклонены offline, без лишнего MCP-прогона
+
+Parent открыл `comparison-v3.png` с ORIGINAL/STYLE, actual C012/C013 и тремя
+head controls. **NO WINNER**, selected study null; review
+`reviews/C014.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+A_ARC_SWEEP оставляет удивлённый blank-eye expression; B_OPEN_TURN делает глаз
+жёстче/вертикальнее; C_TAPER_LOCKS углубляет quill valley, но нижний кончик может
+читаться как зуб. Кривые swept locks и source expression не решены. Все 512 pixels
+в rows 16–31 byte-identical C012: grip, crossed arm, cuffs и soles не исправлены.
+
+Независимый `C014-offline-rejection-verification.json` — **PASS**: 102 manifest
+entries/103 total preparation files, hashes/sizes/mtime_ns unchanged, три manual
+geometry replays, exact PNG/raw и independent nearest/checker/light/dark/eye/palm
+oracles. Все native32×32, 20 цветов, binary alpha/zero exterior; A/B — 503 opaque /
+521 transparent, C — 497/527. Это art-integrity checks, не новый shared staged-domain
+или runtime profile. Исходные reference images и installed/committed build06 не
+менялись. Ни C014 document, consent, MCP call, offer, publication, ни Undo не было.
+
+Все исследования сохранены без изменения в ignored **108-file**
+`examples/graphics/sonic-lab/analysis/offline-rejections/C014/`; board —
+`preparation/comparison-v3.png`, рядом parent review/proof/audit/log. Journal
+`C014-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. Published candidate catalog и sealed
+C001–C009/C012/C013 не менялись; rejected art не прогоняется ради счётчика.
+
+C015 отдельно готовит **offline art-only** controls более спокойных blue value
+planes и selective semantic inner ink: проверить, не усиливают ли широкие светлые
+полосы/тёмные bands впечатление «шлема». Palette/geometry changes разделяются и
+логируются; просто затемнить всю картинку не считается улучшением. Это unproven
+art hypothesis, не production defect/новая функция и не заранее победитель.
+Следующий шаг — независимый visual review C015; driver/fresh consent только после
+достойного предложения. Цель остаётся transparent32×32; artistic/browser/full/Linux/
+release и 15-hour acceptance не заявлены.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 

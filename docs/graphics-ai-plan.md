@@ -421,12 +421,33 @@ Board `contact-sheet-C012-C013.png`, parent-only evidence и helpers отдел�
 profile не запускался, installed/committed build06 не менялся. R009 остаётся owned
 fixture с revoked C013 scope, не authority для следующего рисунка.
 
-Следующий C014 — **offline art-only** head/face/quill studies: сохранить яркий finish
-и стабильный body/palette control, проверить осмысленные swept pointed locks,
-source-like open white/green eyes и отдельные dark nose/tiny smile. Сравнивать grip
-с C012/C013, не считать более крупную белую ладонь правильным grasp. Это ещё не
-проверенный метод/новая функция/заранее лучший вариант. Driver и live consent до
-parent visual выбора не выдаются; цель по-прежнему transparent native32×32.
+### C014: NO WINNER без actual MCP execution
+
+Три controlled head/face/quill studies визуально прочитаны parent и отклонены.
+A остаётся startled/blank-eyed, B — более rigid/vertical, C даёт tooth-like lower
+quill tip вместо убедительного curved sweep. Ни один не выбран; palette/body/grip/
+footwear control C012 не выдаётся за исправление: все нижние 512 pixels совпадают.
+`reviews/C014.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+
+Independent manifest/preservation/manual-geometry replay и presentation oracles —
+PASS, **103 preparation files** неизменны. Native32×32, binary alpha/zero exterior,
+20 colors; A/B 503 opaque/521 transparent, C 497/527. No C014 document, consent,
+MCP call, offer, native publication или Undo; shared staged-domain/live acceptance
+не подразумевается. Новый runtime profile не запускался, build06 не менялся.
+Ignored rejection archive — **108 files** в
+`analysis/offline-rejections/C014/`, board `preparation/comparison-v3.png`, parent
+proof `C014-offline-rejection-verification.json`; journal
+`C014-offline-rejection-archive-intent.json` проверяет сохранение source hashes и
+старых published receipts/catalog. C014 не добавляется в MCP-published catalog.
+
+Следующий C015 сравнит **offline** blue value planes/inner ink: более спокойные
+крупные массы вместо широких ярких полос и механического step-shading, с отдельно
+учтёнными palette/shape changes. Сходство нельзя подменять простым затемнением;
+source expression, swept locks и цельность фигуры оцениваются на actual saved
+native32 и integer views. Это unproven artistic hypothesis, не обнаруженный defect
+или новая функция инструмента. Driver и fresh live consent до worthwhile parent
+visual nomination не выдаются. Цель остаётся transparent native32×32, не larger
+resolution и не доказанная reference-quality/user acceptance.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
