@@ -140,3 +140,30 @@ def test_mcp_request_budget_idempotency_and_no_manual_scope(tmp_path):
     result=rpc(server,'tools/call',dict(name='modeling_workspace',arguments=dict(action='list')))
     assert json.loads(result['content'][0]['text'])['kind']=='unavailable'
     bridge.close()
+
+
+def test_bounded_surface_report_persists_and_replays_before_and_after_apply(tmp_path):
+    agent,ports,identity,server,bridge=setup(tmp_path)
+    try:
+        scope=permit(agent,ports,server,identity)
+        assert ai(server,scope,'draft_create','create',expected_revision=0)['ok']
+        operations=[dict(op='add',type='box',id='p'+str(i),name='\U0001f600'*256)
+                    for i in range(24)]
+        batch=ai(server,scope,'draft_batch','overlap-limit',expected_revision=0,operations=operations)
+        assert batch['ok'],batch
+        assert ai(server,scope,'draft_batch','overlap-limit',expected_revision=0,operations=operations)==batch
+        report=batch['result']['diagnostics']
+        assert report['valid'] is False
+        assert len(report['issues'])==257
+        assert report['issues'][-1]['reason']=='issue_limit'
+        assert len(json.dumps(batch,ensure_ascii=True).encode('utf-8'))<2*1024*1024
+        assert manual(agent,ports,action='state',identity=identity)['summary']['elements']==0
+        offered=ai(server,scope,'draft_offer','offer')
+        assert offered['ok'] and offered['result']['state']=='APPLIED',offered
+        assert offered['result']['diagnostics']==report
+        assert ai(server,scope,'draft_offer','offer')==offered
+        assert manual(agent,ports,action='state',identity=identity)['summary']['elements']==24
+        assert manual(agent,ports,action='undo',identity=identity,expected_revision=1,
+                      request_id='undo')['summary']['elements']==0
+    finally:
+        bridge.close()

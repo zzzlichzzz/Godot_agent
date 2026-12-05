@@ -7,6 +7,7 @@ import math
 from collections import Counter
 import python.modules.modeling.editor.domain.affine as a
 from .document import fail, triangle_count
+from .surface_conflicts import find as find_surface_conflicts
 
 
 def vertices(element):
@@ -149,12 +150,15 @@ def inspect(mesh):
 
 
 def diagnostics(doc, worlds):
-    issues = []
+    issues, parts = [], []
     for element in doc['elements']:
         if element['type'] == 'group':
             continue
-        errors = inspect(transformed(element, worlds[element['id']]))
+        mesh = transformed(element, worlds[element['id']])
+        errors = inspect(mesh)
         issues.extend(dict(code=code, element_id=element['id'], severity='error') for code in errors)
+        parts.append(dict(id=element['id'], name=element.get('name'), mesh=mesh))
+    issues.extend(find_surface_conflicts(parts))
     return dict(triangles=sum(triangle_count(e) for e in doc['elements']),
-                parts=sum(e['type'] != 'group' for e in doc['elements']),
-                materials=len(doc['materials']), issues=issues, valid=not issues)
+                parts=len(parts), materials=len(doc['materials']), issues=issues,
+                valid=not any(issue['severity'] == 'error' for issue in issues))

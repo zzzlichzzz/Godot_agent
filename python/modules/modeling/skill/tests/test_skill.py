@@ -32,3 +32,11 @@ def test_rules_require_autonomous_work_without_repeated_permission_questions():
     assert 'Identity, draft_id, fields and IDs are consent-bound' in rules
     assert 'Save/export is separately confirmed.' in rules
     assert 'never force overwrite or auto-merge' in skill.load(['feedback'])['text']
+
+
+def test_feedback_explains_advisory_surface_conflicts_and_incomplete_analysis():
+    feedback=build_skill(None).load(['feedback'])['text']
+    assert 'coplanar_surface_overlap' in feedback and 'repair_applied=false' in feedback
+    assert 'not a camera/depth or moving-part safety guarantee' in feedback
+    assert 'surface_analysis_incomplete' in feedback and 'never claim a complete scan' in feedback
+    assert 'Do not invent hidden names or geometry' in feedback

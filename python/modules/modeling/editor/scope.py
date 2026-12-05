@@ -68,3 +68,39 @@ def check_scope(base, candidate, ids):
         if current != previous_materials[id]:
             fail('Shared material lies outside the approved scope.', 'denied')
     return deepcopy(candidate)
+
+
+def diagnostic_feedback(report, ids, fields, document=None):
+    """Project derived feedback through the same ID/field consent as source rows."""
+    selected, approved = set(ids), set(fields)
+    geometry = {'geometry','position','basis','parent','pivot'} <= approved
+    parents = {e['id']:e['parent'] for e in (document or {}).get('elements', [])}
+
+    def visible_transform(id):
+        if id not in parents:
+            return False
+        while id is not None:
+            if id not in selected:
+                return False
+            id = parents[id]
+        return True
+
+    issues = []
+    for row in report['issues']:
+        if row.get('code') == 'surface_analysis_incomplete':
+            issues.append(deepcopy(row))  # bounded status, no part data
+            continue
+        if row.get('element_id') not in selected or (
+                'other_element_id' in row and row['other_element_id'] not in selected):
+            continue
+        keys = {'code','severity','element_id','other_element_id','repair_applied','hint'}
+        if 'name' in approved:
+            keys |= {'name','other_name'}
+        if geometry and all(visible_transform(row[key]) for key in
+                            ('element_id','other_element_id') if key in row):
+            keys |= {'triangle','other_triangle','point','normal','overlap_area'}
+        projected = {key:deepcopy(value) for key,value in row.items() if key in keys}
+        if len(projected) != len(row):
+            projected['details_omitted'] = True
+        issues.append(projected)
+    return dict(deepcopy(report), issues=issues, omitted_issues=len(report['issues'])-len(issues))

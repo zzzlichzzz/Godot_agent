@@ -8,6 +8,7 @@ from python.modules.modeling.editor.domain.document import new_document
 from python.modules.modeling.editor.domain.operations import apply_batch
 from python.modules.modeling.editor.domain.mesh import primitive, transformed, inspect, diagnostics
 from python.modules.modeling.editor.domain.query import world_matrices
+from python.modules.modeling.editor.domain import surface_conflicts
 
 
 def element(kind='box', segments=5):
@@ -68,3 +69,154 @@ def test_structured_diagnostics_bind_problems_to_ids():
     doc, _ = apply_batch(new_document('m'), [dict(op='add', id='box', type='box')], 'add')
     assert diagnostics(doc, world_matrices(doc)) == dict(triangles=12, parts=1, materials=1,
                                                         issues=[], valid=True)
+
+
+def test_coplanar_same_facing_parts_report_both_addresses_and_world_witness():
+    doc, _ = apply_batch(new_document('m'), [
+        dict(op='add', id='body', type='box', name='Body'),
+        dict(op='add', id='deco', type='box', name='Overlay')], 'duplicates')
+
+    report = diagnostics(doc, world_matrices(doc))
+
+    assert report['valid'] is True  # diagnosis is advisory; no geometry is changed
+    issue = next(row for row in report['issues'] if row['code'] == 'coplanar_surface_overlap')
+    assert issue['severity'] == 'warning'
+    assert issue['repair_applied'] is False
+    assert 'Changing texture alone' in issue['hint']
+    assert issue['element_id'] == 'body' and issue['name'] == 'Body'
+    assert issue['other_element_id'] == 'deco' and issue['other_name'] == 'Overlay'
+    assert isinstance(issue['triangle'], int) and isinstance(issue['other_triangle'], int)
+    assert issue['overlap_area'] == pytest.approx(.5)  # witness is one triangle-pair overlap
+    assert len(issue['point']) == 3 and all(math.isfinite(value) for value in issue['point'])
+    assert len(issue['normal']) == 3
+    body_mesh = transformed(doc['elements'][0], world_matrices(doc)['body'])
+    face_vertex = body_mesh['indices'][issue['triangle']*3]
+    assert issue['normal'] == pytest.approx(body_mesh['normals'][face_vertex])
+
+
+def test_coplanar_analysis_ignores_opposite_facing_seam_and_separated_parts():
+    doc, _ = apply_batch(new_document('m'), [
+        dict(op='add', id='left', type='box', position=[-.5, 0, 0]),
+        dict(op='add', id='right', type='box', position=[.5, 0, 0]),
+        dict(op='add', id='far', type='box', position=[4, 0, 0])], 'touching')
+
+    report = diagnostics(doc, world_matrices(doc))
+
+    assert not [row for row in report['issues'] if row['code'] == 'coplanar_surface_overlap']
+
+
+def test_coplanar_analysis_compares_composed_transforms_and_reports_positive_area_only():
+    doc, _ = apply_batch(new_document('m'), [
+        dict(op='add', id='root', type='group', position=[2, 0, 0]),
+        dict(op='add', id='a', type='box', parent='root'),
+        dict(op='add', id='b', type='box', position=[2, 0, 0])], 'nested')
+
+    report = diagnostics(doc, world_matrices(doc))
+
+    issue = next(row for row in report['issues'] if row['code'] == 'coplanar_surface_overlap')
+    assert set((issue['element_id'], issue['other_element_id'])) == {'a', 'b'}
+    assert issue['point'][0] == pytest.approx(1.5)
+    # One-metre boxes meeting only along an edge are not positive-area overlaps.
+    touching, _ = apply_batch(new_document('m'), [
+        dict(op='add', id='edge_a', type='box'),
+        dict(op='add', id='edge_b', type='box', position=[1, 1, 0])], 'edge')
+    edge_report = diagnostics(touching, world_matrices(touching))
+    assert not [row for row in edge_report['issues'] if row['code'] == 'coplanar_surface_overlap']
+
+
+@pytest.mark.parametrize('basis', [[-2, 0, 0, .5, 3, 0, .25, .4, -4],
+                                 [-2, 0, 0, .5, 3, 0, .25, .4, 4]])
+def test_coplanar_analysis_survives_composed_shear_and_reflection(basis):
+    doc, _ = apply_batch(new_document('m'), [
+        dict(op='add', id='root', type='group', position=[5, 2, -1], basis=basis),
+        dict(op='add', id='a', type='box', parent='root'),
+        dict(op='add', id='b', type='box', parent='root')], 'affine-overlap')
+
+    report = diagnostics(doc, world_matrices(doc))
+
+    issue = next(row for row in report['issues'] if row['code'] == 'coplanar_surface_overlap')
+    assert issue['overlap_area'] > 0
+    assert all(math.isfinite(value) for value in issue['point']+issue['normal'])
+    mesh = transformed(doc['elements'][1], world_matrices(doc)['a'])
+    vertex = mesh['indices'][issue['triangle']*3]
+    assert issue['normal'] == pytest.approx(mesh['normals'][vertex])
+
+
+def test_coplanar_classifier_uses_scale_aware_tolerance_not_a_large_epsilon():
+    def triangle(z):
+        return dict(id=str(z), mesh=dict(vertices=[[0, 0, z], [1, 0, z], [0, 1, z]],
+                                          indices=[0, 1, 2]))
+
+    near = surface_conflicts.find([triangle(0), triangle(1e-10)])
+    separated = surface_conflicts.find([triangle(0), triangle(1e-6)])
+
+    assert len(near) == 1 and near[0]['code'] == 'coplanar_surface_overlap'
+    assert separated == []
+
+
+def test_coplanar_analysis_does_not_label_rotated_nearby_surfaces_as_coplanar():
+    doc, _ = apply_batch(new_document('m'), [
+        dict(op='add', id='a', type='box'),
+        dict(op='add', id='b', type='box', basis=a.euler([.01, .01, .01]))], 'angle')
+
+    report = diagnostics(doc, world_matrices(doc))
+
+    assert not [row for row in report['issues'] if row['code'] == 'coplanar_surface_overlap']
+
+
+def test_coplanar_analysis_fails_closed_when_pair_budget_is_exhausted(monkeypatch):
+    doc, _ = apply_batch(new_document('m'), [
+        dict(op='add', id='a', type='box'), dict(op='add', id='b', type='box')], 'budget')
+    monkeypatch.setattr(surface_conflicts, 'MAX_TRIANGLE_PAIR_CHECKS', 0)
+
+    report = diagnostics(doc, world_matrices(doc))
+
+    assert report['valid'] is False
+    issue = next(row for row in report['issues'] if row['code'] == 'surface_analysis_incomplete')
+    assert issue['checked_pairs'] == 0 and issue['severity'] == 'error'
+
+
+@pytest.mark.parametrize('origin,size', [(0, 1e-5), (999999, 1e-5), (-999999, .001)])
+@pytest.mark.parametrize('reverse', [False, True])
+def test_small_coplanar_overlap_is_independent_of_world_translation(origin, size, reverse):
+    points = [[origin, origin, 0], [origin+size, origin, 0], [origin, origin+size, 0]]
+    indices = [0, 2, 1] if reverse else [0, 1, 2]
+    parts = [dict(id=id, mesh=dict(vertices=deepcopy(points), indices=indices)) for id in ('a', 'b')]
+
+    issues = surface_conflicts.find(parts)
+
+    assert len(issues) == 1
+    assert issues[0]['code'] == 'coplanar_surface_overlap'
+    represented_size = points[1][0]-origin
+    assert issues[0]['overlap_area'] == pytest.approx(represented_size**2/2, rel=1e-8)
+    assert all(origin <= value <= origin+size for value in issues[0]['point'][:2])
+
+
+def test_surface_findings_have_a_separate_bounded_output_budget():
+    import json
+    from python.modules.modeling.editor.app import ModelingCore
+    core=ModelingCore()
+    doc,_=core.apply(core.new('bounded'),[dict(op='add',type='box',id='p'+str(i),
+        name='\U0001f600'*256) for i in range(256)],'many-overlaps')
+
+    report=core.diagnose(doc)
+
+    assert len(json.dumps(report,ensure_ascii=True).encode('utf-8'))<2*1024*1024
+    assert report['valid'] is False
+    issue=next(row for row in report['issues'] if row['code']=='surface_analysis_incomplete')
+    assert issue['reason']=='issue_limit' and issue['issue_limit']>0
+
+
+@pytest.mark.parametrize('edge', [1e-12,1e-16])
+def test_near_edge_clipping_does_not_extrapolate_witness_outside_surfaces(edge):
+    tolerance=1e-9
+    doc,_=apply_batch(new_document('m'),[
+        dict(op='add',id='a',type='box',
+             basis=[.5-tolerance+edge,.25,0,2*edge,.5,0,0,0,1],
+             position=[(-.5-tolerance-edge)/2,-.125,0]),
+        dict(op='add',id='b',type='box',basis=[0,1,0,-math.sqrt(3)/2,.5,0,0,0,1],
+             position=[math.sqrt(3)/4,-.25,0])], 'near-edge')
+
+    report=diagnostics(doc,world_matrices(doc))
+
+    assert not [row for row in report['issues'] if row['code']=='coplanar_surface_overlap']

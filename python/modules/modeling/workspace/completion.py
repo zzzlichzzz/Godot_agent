@@ -48,10 +48,9 @@ def complete(args, ctx, scope):
     ids=set(scope['context']['ids'])|({e['id'] for e in document['elements']}-
                                      {e['id'] for e in base['elements']})
     report=core.diagnose(document)
-    issues=[row for row in report['issues'] if row['element_id'] in ids]
     return dict(applied,state='APPLIED',base_revision=payload['base_revision'],
         base_digest=payload['base_digest'],summary=core.read(document),
-        diagnostics=dict(report,issues=issues,omitted_issues=len(report['issues'])-len(issues)))
+        diagnostics=core.diagnostic_feedback(report,ids,scope['context']['fields'],document))
 
 
 def build_completion(_read_files):

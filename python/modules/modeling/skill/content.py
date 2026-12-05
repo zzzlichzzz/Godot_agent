@@ -39,6 +39,8 @@ After adding lid, pivot value[0,-.05,.4] keeps geometry fixed and moves hinge to
 Query only approved selected IDs/fields and your new IDs; never request all vertices/full document.
 Read response next_offset means request the next page. New-ID mappings identify generated copies; rename never changes IDs.
 Diagnostics report bbox, dimensions, triangle/material counts and problem IDs. Attribute seams are not holes.
+coplanar_surface_overlap is advisory, repair_applied=false: it identifies two same-facing static surfaces, not a camera/depth or moving-part safety guarantee. No automatic displacement occurs; changing texture alone does not resolve depth overlap. Do not invent hidden names or geometry when details_omitted=true.
+surface_analysis_incomplete means a comparison/output budget was exhausted: never claim a complete scan or a z-fighting-free model. Explain the limitation and keep proposed geometry changes within the approved draft scope and ordinary Undo workflow.
 Do not retry the same error indefinitely. Keep the best valid draft and explain unresolved issues at the limit.
 Only draft_offer applies the finished result and returns state APPLIED. create/read/batch/diagnostics are isolated feedback. At the limit, leave unfinished work unapplied; never offer it just to exhaust the budget.
 If scope/revision conflicts, stop and ask for a fresh context; never force overwrite or auto-merge.''',
