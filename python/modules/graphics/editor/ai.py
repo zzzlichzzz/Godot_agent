@@ -1,6 +1,7 @@
 """One scoped AI implementation for MCP/browser/API; private WAL before results."""
 import copy
 from time import time
+from python.kernel.errors import AppError
 from .commands import get, fail
 from .session import fingerprint
 from .ai_context import context
@@ -61,7 +62,11 @@ def locked(args,ctx,scope,store):
         if len(draft['receipts'])>=31 and command not in ('draft_offer','draft_reject'):
             fail('Reserve final command for offer/reject.', 'unavailable')
         after=copy.deepcopy(draft)
-        reply=transition(args,after,ctx,scope,before,session,store)
+        try: reply=transition(args,after,ctx,scope,before,session,store)
+        except AppError as error:
+            if isinstance(error.details,dict) and error.details.get('reason')=='protected_pixels_changed':
+                error.details.update(current_revision=draft['workflow']['document']['revision'],draft_unchanged=True)
+            raise
     ctx.port('graphics_ai_authority').require(session.identity['chat_id'])
     after['updated_at']=time(); after['receipts'][request]=dict(digest=digest,result=copy.deepcopy(reply))
     drafts.save(args['draft_id'],store.digest(draft) if draft else None,after)
@@ -71,7 +76,9 @@ def locked(args,ctx,scope,store):
 def transition(args,draft,ctx,scope,before,session,store):
     command=args['command']; wf=draft['workflow']; revision=wf['document']['revision']
     if 'expected_revision' in args and (type(args['expected_revision']) is not int or args['expected_revision']!=revision):
-        fail('Draft revision changed.', 'stale_plan')
+        raise AppError('stale_plan','Draft revision changed.',
+            hint='Use draft_read with a fresh request_id, then the returned revision. Inspect current pixels before retrying; never assume revision zero.',
+            details=dict(current_revision=revision,expected_revision=args['expected_revision'],draft_unchanged=True))
     if command=='draft_create': fail('Draft already exists; use a new request for edits.', 'conflict')
     if command in ('draft_read','draft_diagnostics'): return result(draft)
     if command=='draft_preview':

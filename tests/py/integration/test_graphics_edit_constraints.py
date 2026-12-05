@@ -30,7 +30,8 @@ def test_constraint_is_enforced_atomically_and_survives_dispatcher_restart(tmp_p
                  transport='panel', recipient=dict(kind='browser', name='local-test'))
     with fresh_ports['graphics_ai_authority'].approve(scope), fresh_ports['graphics_ai_authority'].grant('manual'):
         restored = call(restarted, identity, 'draft_read', 'resume')
-        assert restored['edit'] == dict(created['edit'], changed_pixels=1, changed_bounds=[1, 1, 2, 2])
+        assert restored['edit'] == dict(created['edit'], changed_pixels=1, changed_bounds=[1, 1, 2, 2],
+            changed_sample=[dict(at=[1, 1], before=[0, 0, 0, 0], after=[0, 0, 0, 255])])
         assert restored['revision'] == 1
         assert call(restarted, identity, 'draft_create', 'relax', plan=PLAN, ok=False)['kind'] == 'conflict'
 
@@ -128,9 +129,35 @@ def run_stdio_constraint(tmp_path, executable=None):
         response, denied = rpc('draft_batch', 'outside', expected_revision=0,
                                operations=[dict(op='paint', points=[[0, 0]], size=1, color=[0, 0, 0, 255])])
         assert response['isError'] and denied['kind'] == 'denied'
+        assert denied['hint'] and denied['details']['protected_change_sample'] == [[0, 0]]
+        assert denied['details']['protected_change_bounds'] == [0, 0, 1, 1]
+        assert denied['details']['current_revision'] == 0 and denied['details']['draft_unchanged']
         response, restored = rpc('draft_read', 'resume')
         assert not response.get('isError') and restored['result']['revision'] == 0
         assert restored['result']['edit'] == created['result']['edit']
+        response, stale = rpc('draft_batch', 'stale', expected_revision=99,
+                              operations=[dict(op='clear', rect=[1, 1, 1, 1])])
+        assert response['isError'] and stale['kind'] == 'stale_plan' and stale['hint']
+        assert stale['details'] == dict(current_revision=0, expected_revision=99, draft_unchanged=True)
+        response, painted = rpc('draft_batch', 'paint-inside', expected_revision=0,
+                                operations=[dict(op='paint', points=[[1, 1]], size=1, color=[0, 0, 0, 255])])
+        assert not response.get('isError')
+        assert painted['result']['edit']['changed_sample'] == [dict(
+            at=[1, 1], before=[0, 0, 0, 0], after=[0, 0, 0, 255])]
+        assert painted['result']['last_effect']['visual_changed_pixels'] == 1
+        response, cleared = rpc('draft_batch', 'clear-inside', expected_revision=1,
+                                operations=[dict(op='clear', rect=[1, 1, 1, 1])])
+        assert not response.get('isError') and cleared['result']['last_effect']['cleared_draft_pixels'] == 1
+        response, empty = rpc('draft_batch', 'clear-empty', expected_revision=2,
+                              operations=[dict(op='clear', rect=[1, 1, 1, 1])])
+        assert not response.get('isError')
+        assert empty['result']['last_effect']['warnings'] == ['clear_has_no_visible_effect']
+        assert empty['result']['last_effect']['source_erasure_supported'] is False
+        response, rejected = rpc('draft_reject', 'reject-finished-probe')
+        assert not response.get('isError') and rejected['result']['status'] == 'rejected'
+        assert client.resource()['consent'] == 'approved'
+        response, terminal = rpc('draft_read', 'read-terminal')
+        assert response['isError'] and terminal['kind'] == 'conflict'
         assert not ports['graphics_store'].load(identity['document_id'])['dirty']
     finally:
         client.close()
@@ -178,11 +205,15 @@ def test_packaged_mcp_native_edit_contract_and_undo_redo(tmp_path):
                         operations=[dict(op='paint', points=[[0, 0]], size=1, color=[0, 0, 0, 255])]))
                     assert denied['isError']
                     text = next(part['text'] for part in denied['content'] if part['type'] == 'text')
-                    assert json.loads(text)['kind'] == 'denied'
+                    error = json.loads(text)
+                    assert error['kind'] == 'denied' and error['hint']
+                    assert error['details']['protected_change_sample'] == [[0, 0]]
+                    assert error['details']['draft_unchanged']
                 if args.get('command') == 'draft_offer':
                     text = next(part['text'] for part in response['content'] if part['type'] == 'text')
                     receipt = json.loads(text)['result']
                     assert receipt['edit']['protected_pixels_unchanged'] and receipt['edit']['changed_pixels'] == 4
+                    assert [item['at'] for item in receipt['edit']['changed_sample']] == [[1, 1], [2, 1], [1, 2], [2, 2]]
             assert client.resource()['consent'] == 'applied'
             (project/'mcp_done.json').write_text('{}', encoding='utf-8')
             evidence = wait_json(project/'native-verified.json')
