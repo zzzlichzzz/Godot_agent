@@ -48,7 +48,9 @@ def locked(args,ctx,scope,store):
     if not draft:
         if command!='draft_create': fail('Create the approved draft first.', 'not_found')
         plan=args['plan']
-        if not isinstance(plan,dict) or set(plan)!={'roles','brief','light'}: fail('Use roles,brief,light in the drawing plan.')
+        if not isinstance(plan,dict) or set(plan) not in ({'roles','brief','light'}, {'roles','brief','light','edit'}):
+            fail('Use roles,brief,light and optional edit in the drawing plan.')
+        if 'edit' in plan and not isinstance(plan['edit'],dict): fail('Edit must be a bounded correction object.')
         drafts.prune_completed()
         if sum(drafts.load(k).get('status')=='open' for k in drafts.ids())>=2: fail('Two active drawing drafts; reject one.', 'unavailable')
         after=dict(draft_id=args['draft_id'],scope_hash=scope_hash,status='open',created_at=time(),updated_at=time(),
@@ -89,6 +91,7 @@ def transition(args,draft,ctx,scope,before,session,store):
     elif command=='draft_reject': draft['status']='rejected'
     elif command=='draft_offer':
         if wf['phase']!='ready': fail('Complete all drawing stages first.', 'denied')
+        inspect_stage(wf)
         ctx.port('graphics_ai_authority').require(session.identity['chat_id'])
         receipt=session.replace(session.identity,scope['context']['revision'],'ai_'+draft['draft_id'][:60],wf['document'])
         store.save(session.identity['document_id'],store.digest(before),dict(before,session=session.checkpoint(),dirty=True))
