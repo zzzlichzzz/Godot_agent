@@ -974,16 +974,69 @@ C029 preparation,11 published candidates/2075 collected files, provenance/catalo
 consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
 integrity не artistic acceptance и не пересматривает прошлые verdicts.
 
-C031 отдельно проверяет **selective interior contour/feature-space allocation**
-в fresh manual whole-character native32 drawing: убрать continuous navy interior
-borders там, где source поддерживает blue/green/warm boundaries, а не ещё раз
-маскировать angular eye/muzzle/arm. Unequal open eyes без black pupils, separate
-dark nose/gentle smile и diagonal fist/cone/footwear планируются вместе. C030 board/
-review — negative evidence only, не artwork/rows/recipe/palette source. Один pre-A
-plan, максимум A плюс одна declared B; это revisit failed manual drawings, не novelty
-или promised solution. Parent actual review/independent preservation ещё нужны;
-whole-character nomination/tested driver/fresh owned context/consent — до live.
-Artistic/user/full/Linux/release/15-hour успех не заявлен.
+### C031: selective contours отклонены; strict trial failure отдельно от saved integrity
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled A/B board, оба native32,
+`HANDOFF.md` и review. B локально уточняет cone diagonal/cuff separation, но green
+eyes читаются bars, nose теряет separate identity, expression слабый. Angular
+forearm/fist и flat toes не дают rounded source likeness. `reviews/C031.json` —
+**OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**, selection/live nomination null,
+target/user approval false. **104 edits** не означают104 improvements.
+
+**Strict no-hidden-complete-buffer protocol FAIL:** до sole saved A render validation
+собрала unsaved/unopened complete RGBA draft, затем cuff spacing исправили. Это
+extra complete intermediate, даже без persisted PNG. Два sealed outputs и A=1/B=1
+saved render counts не подтверждают strict two-trial compliance. Selection явно
+ставит `strict_no_hidden_complete_buffer_compliance_claimed:false`; parent proof/
+review — `strict_no_hidden_complete_buffer_protocol_pass:false`. Transient draft
+независимо не recoverable; это disclosed protocol exception/failure, не выданная
+задним числом проверка отсутствия drafts. Ранний «only complete A» note retained,
+но superseded explicit disclosure. Saved-artifact PASS не отменяет failure.
+
+Persisted A — manual literal spans from blank; B — одна predeclared104-cell correction
+после frozen-A review, palette unchanged, stage seals до reviews. C030 art/recipe/model
+не used; negative historical-read claims не independently witnessed telemetry.
+C025 pure helper и C005/C016 inspection resources disclosed отдельно, не artwork sources.
+
+Independent `audit_c031.py` — **saved-artifact PASS**: literal JSON span/B declaration
+replay без artist imports, все104 coordinate/token/RGBA/reason changes, PNG/raw/rows/
+palette/alpha, каждый NN/matte/crop pixel, inspection/board artwork/reference/native
+tiles, chronology/seals/manifest/full inventories. Reviewed child `cycle.py audit`
+reconstructs complete labelled boards; local/external entry–exit metadata unchanged.
+Нет whole-machine write/read attestation, strict trial или artistic acceptance.
+Production art decoder bound unchanged; large inspection PNG — separate bounded decoder.
+
+**61 preparation files/6 explicit external inputs**, interpreter включён; metadata/
+inventory exact, manifest60 self-excluded records. **38 saved PNGs**; child44 reconstructed
+artifacts включает non-PNG stage records/boards, не44 PNGs. A **545 opaque/479 transparent**,
+**18 used colors**; B **534/490**, **17 colors**, exclusive bounds `[6,0,30,32]`, size24×32.
+Palette unchanged; measurements не likeness score. Transparent native32; exact NN
+inspection-only. Presentation repairs0, path-string sorting check PASS. Actual JPEGs
+открыты, caches inspection-only; без fresh JPEG/cache equivalence, STYLE artwork/
+palette transfer или tamperproof remote-storage claims.
+
+Proof `C031-offline-rejection-verification.json`; ignored **70-file** archive
+`analysis/offline-rejections/C031/`, board `preparation/boards/comparison.png`;
+parent review/proof/audit/helpers/log отдельно. Journal
+`C031-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes проверены.
+C030 preparation,11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет promotion/driver/context/
+consent/MCP/offer/publication/Undo/runtime profile или production-defect claim.
+Saved integrity PASS, strict protocol FAIL и artistic rejection сохраняются раздельно.
+
+C032 отдельно повторяет **fresh manual native32 composition**, не algorithmic novelty,
+recolor или гарантированный успех: vertical/oval unequal green irises вместо bars,
+separate nose/gentle smile, cohesive blue planes и source-soft grasp/footwear together.
+Earlier candidate art/boards/recipes/models/palettes не sources. До sole A render
+запрещён complete grid/raw/PNG/hidden buffer даже для preflight; проверять можно
+individual span metadata, не full drawing. Любой complete draft counts as A; нельзя
+поправить его и назвать следующий «первым». Save/seal до actual review, максимум одна
+declared B; failure сохраняется и останавливает trial. Это bounded offline instruction,
+не новая production feature или уже доказанная compliance. C032 ownership отдельная;
+parent actual review/independent preservation ещё нужны. До live нужны whole-character
+nomination/tested driver/fresh owned context/consent. Artistic/user/full/Linux/release/
+15-hour успех не заявлен.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

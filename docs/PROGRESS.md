@@ -1499,16 +1499,76 @@ C029 preparation, 11 published candidates/2075 collected files, provenance/catal
 context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
 integrity не artistic acceptance и не пересматривает прошлые rejections.
 
-C031 — отдельный unproven **selective interior contour/feature-space allocation**
-в fresh manual whole-character native32 composition. Гипотеза — не обводить каждую
-tiny eye/muzzle/arm region непрерывным navy: где ORIGINAL поддерживает, использовать
-blue/green/warm boundary colors, сохраняя unequal open eyes без black pupils,
-separate dark nose и gentle smile. Diagonal arm/fist/cone и footwear тоже unlocked.
-C030 board/review разрешены как negative evidence, не pixels/rows/recipe/palette source;
-один pre-A plan, максимум A и одна declared B. Это revisit failed manual drawings,
-не novelty/optimizer или promised solution. Parent review/independent preservation
-ещё нужны; live — только после worthwhile whole-character nomination, tested driver
-и fresh owned context/consent. Artistic/user/full/Linux/release/15-hour успех не заявлен.
+### C031: saved integrity PASS, strict trial protocol FAIL; художественного winner нет
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled A/B board, оба native32,
+`HANDOFF.md` и review. B делает cone diagonal и cuff separation яснее локально,
+но green eyes превращаются в bars, nose теряет separate identity, expression
+остаётся слабым. Forearm/fist angular, toes flat/slab-like; rounded source grasp
+не получился. Parent `reviews/C031.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**;
+selected study/live nomination null, target/user approval false. Selective interior
+contour не дал убедительного whole-character likeness; 104 edits не104 improvements.
+
+**Отдельный protocol failure, не оправданный integrity PASS:** перед единственным
+saved A render validation уже собрала unsaved/unopened complete RGBA draft; после
+этого исправили cuff spacing. Это **extra complete intermediate** по strict
+no-hidden-complete-buffer rule, а не «только два trials» из-за отсутствия PNG-файла.
+Два persisted sealed outputs и render counts A=1/B=1 не доказывают strict compliance.
+`selection.json` явно ставит `strict_no_hidden_complete_buffer_compliance_claimed:false`;
+parent proof/review — `strict_no_hidden_complete_buffer_protocol_pass:false`.
+Transient draft независимо не восстанавливается; disclosure сохраняется как
+exception/failure, не ретроспективно проверенное отсутствие иных drafts. Ранний
+«only complete A» note в `A-author.json` retained и superseded disclosure, не стёрт.
+
+Persisted A реконструируется из manual literal spans from blank; B — одна
+predeclared **104-cell** correction после frozen-A review, palette unchanged.
+Stage seals до image reviews. C030 artwork/recipes/models не использовались;
+negative historical-read claims не independent telemetry. Допущены отдельно
+disclosed C025 pure helper и C005/C016 inspection resources, не artwork inputs.
+
+Independent `audit_c031.py` — **saved-artifact PASS**, без artist imports: literal
+JSON A span replay и все104 B coordinate/token/RGBA/reason changes, PNG/raw/rows/
+palette/binary alpha/zero exterior, каждый NN/matte/crop pixel, inspection/board
+art/reference/native tiles, stage chronology, seals/manifest/full inventories.
+Reviewed child `cycle.py audit` дополнительно reconstructs complete labelled boards;
+local/external entry–exit metadata unchanged. Ни эта проверка, ни opening logs
+не whole-machine write/read attestation, strict trial или artistic acceptance.
+Production art decoder bound unchanged; large inspection PNG — separate bounded decoder.
+
+- **61 preparation files/6 explicit external inputs**, включая interpreter; metadata,
+  bytes и file/directory inventory unchanged. Manifest: **60 self-excluded records**.
+- **38 saved PNGs**, не44: child **44 reconstructed artifacts** включает non-PNG
+  stage records и boards. Два authored sprites не означают два complete trials.
+- A **545 opaque/479 transparent**, **18 used opaque colors**; B **534/490**,
+  **17 colors**; exclusive bounds обоих `[6,0,30,32]`, size24×32. Palette одна;
+  measurements не likeness metric. Artwork transparent native32, exact NN inspection-only.
+- Нет presentation repairs; string-path sorting check passed. Actual JPEGs открыты;
+  disclosed ORIGINAL cache/STYLE display только inspection, без fresh JPEG/cache
+  equivalence или STYLE artwork/palette transfer. Local seals не tamperproof remote storage.
+
+Proof `C031-offline-rejection-verification.json`; ignored **70-file** archive
+`analysis/offline-rejections/C031/`, board `preparation/boards/comparison.png`;
+parent review/proof/audit/helpers/log отдельно. Journal
+`C031-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes проверены.
+C030 preparation,11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет C031 promotion/driver/
+context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim.
+Saved integrity PASS, strict trial protocol FAIL и artistic rejection не взаимозаменяемы.
+
+C032 — отдельный unproven **fresh manual native32 retry**, не algorithmic novelty,
+recolor или promised solution: unequal open eyes с vertical/oval green identity
+вместо bars, separate dark nose/gentle smile, cohesive blue planes и совместный
+redraw diagonal grasp/cone/footwear. Earlier candidate art/boards/recipes/models/
+palettes не sources. До sole A render нельзя собирать complete grid/RGBA/PNG или
+hidden draft даже для validation; разрешены только individual span metadata checks.
+Любой собранный complete intermediate уже считается A, не silently corrected retry.
+Save/seal до actual review, максимум одна predeclared B; failure требует preserve/stop,
+не обхода через unsaved buffer. Это инструкция bounded offline trial, не новая production
+механика или доказанная protocol compliance. Child владеет только C032; parent review/
+independent preservation ещё нужны. Live — только после worthwhile whole-character
+nomination, tested driver и fresh owned context/consent. Artistic/user/full/Linux/
+release/15-hour успех не заявлен.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
