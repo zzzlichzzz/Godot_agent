@@ -1085,7 +1085,7 @@ offer/publication/Undo/new runtime profile или художественной �
 metadata condition. Этот historical FAIL и исходные доказательства остаются без
 изменений; последующее проспективное решение не превращает C032 в PASS.
 
-### C033: повтор с учётом R001-F001, два варианта ждут оценки пользователя
+### C033: повтор с учётом R001-F001, последующая общая оценка — регресс
 
 Пользователь выделил №78/79 за узнаваемость, детали и мультяшные глаза; №77 —
 локально scoop/footwear; №112/113 — лицо/глаза/нос/рот. Это **feature-level praise**,
@@ -1097,7 +1097,7 @@ metadata condition. Этот historical FAIL и исходные доказат�
 Точная пиксельная основа — №79 / `C016/v3/C_SOURCE_ROUND/native32.png`.
 `REUSE_LINEAGE.json` различает заимствованные пиксели и адаптированные идеи:
 077 scoop/shoes, 078/079 silhouette/ears/eyes/pose, 112/113 face treatment.
-В A дополнен clipped ear, уточнены nose/smile, увеличен scoop и rear shoe;
+В A предпринята попытка дополнить clipped ear, уточнены nose/smile, увеличен scoop и rear shoe;
 B меняет larger-eye opening и scoop/palm. Это не автоматическая склейка деталей
 и не объявление каждой правки улучшением. ORIGINAL задаёт pose/expression/overlap;
 STYLE — только visual reference, не источник artwork/palette pixels. Палитра
@@ -1116,12 +1116,13 @@ input-copy full-metadata FAIL сохранены. M001–M003 disposable probes 
 **23 used colors**, exclusive bounds `[5,1,27,31]`. A меняет **87** видимых клеток №79;
 B — **16** от A и **94** от №79. Рецепты/дельты/причины и freeze-before-review seals
 сохранены. Saved chronology согласуется с двумя outputs, но отсутствие transient
-creative buffers независимо не доказывает. Новый artist/C034 не запущен.
+creative buffers независимо не доказывает. На момент этой фиксации C034 ещё не был
+запущен; последующая обратная связь и отдельный ограниченный цикл описаны ниже.
 
 Parent открыл actual native A/B, обе actual reference JPEG copies и saved boards.
 Ухо/считываемость scoop и отдельные shoe/face детали дают материал для сравнения;
 ступенчатые края глаз, upright forearm и angular glove/cone overlap остаются спорными.
-**`OFFLINE_CANDIDATES_PENDING_USER_REVIEW`**: selection/live nomination null,
+Зафиксированный при передаче **`OFFLINE_CANDIDATES_PENDING_USER_REVIEW`**: selection/live nomination null,
 target/user approval false. Локальная польза прежних решений не отменяет прежние
 whole-character rejections и не подменяет нового пользовательского выбора.
 
@@ -1159,12 +1160,68 @@ append-only `<project>/addons/chat_model.txt`: 2D не редактирует cl
 `docs/graphics-ai-plan.md`; чужие dirty/staged файлы не включаются в 2D commit.
 Production/runtime/EXE и live/MCP не менялись этим 2D-циклом.
 
-**Дальше:** получить оценку C033-A/B, а не автоматически объявить победителя или
-скрыто запускать следующий рисунок. Приёмка рисования дополнительно требует
+**Последующая оценка пользователя:** стало хуже в целом; мороженое, ботинки,
+руки и волосы лучше, уши по-прежнему выглядят обрезанными, глаза хуже, морда немного
+хуже. Пользователь не разделил A/B и не выбрал вариант. Отдельный record —
+`review-feedback/C033-F001.json`; прежние reviews/аудиты не переписаны. Ранее
+заявленное исправление уха **не принято**. Ответный ограниченный C034 — ниже.
+Приёмка рисования дополнительно требует
 **новых изображений пользователя**, технических/визуальных проверок на них и
 его **явного принятия** до следующих стадий разработки. Хороший Sonic сам по себе
 этот gate не закрывает. Для будущего live по-прежнему нужны worthwhile nomination,
 tested driver, fresh owned context и отдельное consent.
+
+### C034: два ограниченных контроля лица, удачные части заморожены
+
+После C033-F001 вместо новой переработки всего персонажа сохранена явная
+экспериментальная основа **C033-A**. Это не выбор пользователя между C033-A/B.
+Редактируемая маска лица — x5–15/y8–15; отдельная ушная проба состоит только из
+трёх объявленных spans на y2–4/x6–9. Всё вне объединения масок **byte-identical**
+основе: scoop/мороженое, руки, обувь, тело, crown/rear hair; в частности все
+y>=16 и x>=16. Синий bridge/brow внутри лицевой маски является частью опыта,
+а не ошибочно заявленной полностью замороженной причёской.
+
+- **C034-A:** адаптация точной topology №112 в существующую палитру; **26**
+  видимых изменений от C033-A, **452 opaque/572 transparent**.
+- **C034-B:** восстановление точной лицевой маски №79 с тем же ушным опытом и
+  телом; **39** видимых изменений от A, **32** от C033-A,
+  **449 opaque/575 transparent**. Это контроль восстановления, не новая A-правка.
+
+Только A и один B, оба transparent native32; палитра без новых tuples. Declarations
+предшествуют сборке новых полных grids, seals — visual review; A parent review
+предшествует B. Saved chronology не доказывает отсутствие transient history.
+Номера R001 не менялись. ORIGINAL задаёт anatomy/expression; STYLE не переносился
+в artwork/palette, inspection cache не объявляется fresh JPEG decode/equivalence.
+
+Parent открыл actual native/NN A/B и оба новых boards. A сохраняет angular
+eye/bridge и fragmented muzzle; B возвращает отличимое решение №79, но flat
+muzzle/крупные white-green массы остаются спорными. Ушная проба может по-прежнему
+читаться как жёсткий срез/блок: **ears resolved=false**, победителя и пользовательской
+приёмки нет. `OFFLINE_FACIAL_CONTROLS_PENDING_USER_REVIEW`, selection/live null/false.
+
+Parent `finish_c034.py` независимо от `cycle.py` воспроизводит точные facial/ear
+правила и полные 26/32/39 deltas, проверяет PNG/raw/rows/palette/binary alpha/zero
+exterior, каждый NN pixel и artwork/reference blocks двух boards. Двенадцать
+input copies сверены с source pins. Обязательные recorded non-atime fields и
+закрытые inventories/seals сохранены; atime отдельно, без восстановления timestamps
+или policy bypass. Все **132 files/155 entries** C033 и C033-inputs сохранили
+recorded stable fields. Labels bounds проверены и фактически просмотрены; полного
+независимого labelled-font reconstruction/whole-machine attestation не заявлено.
+
+**44** read-only preparation files; parent proof `C034-parent-verification.json`.
+Ignored user-review archive — **50 files** в `analysis/user-review/C034/`, журнал
+`C034-user-review-archive-intent.json`: `COPIED_AND_VERIFIED_PENDING_USER_REVIEW`.
+Начинать с `preparation/boards/COMPARISON.png` и `HEADS.png`; постоянные новые ID —
+**C034-A/B**, lookup `REVIEW_INDEX.json`. Все archived hashes проверены. Старые
+2075 collected hashes и текущий published namespace сохранены; **415** прежних
+import sidecars и historical exact-inventory FAIL не удалены и не waived.
+
+Только offline art/evidence и этот graphics report; нет production changes,
+нового runtime/native/MCP/Undo acceptance или нового artist после A/B. Coordination
+`[2D-C034-START]` оставляет PROGRESS/3D/editor/modeling/runtime/EXE другим чатам;
+чужой dirty worktree не включается в 2D commit. Работа только development.
+**Дальше:** получить отдельную оценку C034-A/B, особенно лица и ушного контура;
+новые пользовательские изображения и явная приёмка остаются обязательным будущим gate.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32
