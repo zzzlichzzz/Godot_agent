@@ -1149,20 +1149,67 @@ receipts/catalog и installed/committed build06/guide source сохранены.
 promotion, driver/context/consent/MCP/offer/publication/Undo или runtime profile;
 poor art не объявлен production defect, integrity не artistic acceptance.
 
-C024 отдельно делегирован **offline** на unapproved immutable C023 geometry:
-сначала агрегировать coverage по material/primitive family, потом выбирать tone,
-с явно сохранёнными feature visibility/adjacency constraints. Не допускать, чтобы
-fill/stroke/tone split сам по себе удалял eye border, nose, hook или glove crossing;
-при этом не утолщать navy повсюду и не выдавать graph checks за perceived quality.
-Максимум A — deterministic material-first/feature-constrained control, B — один
-coherent native optical pass после actual A review; все rules/anchors и cell
-decisions воспроизводимы, A/model неизменны. Это не C017 bitmap-area boost или
-признание C023 удачным. ORIGINAL задаёт likeness/pose/overlap, STYLE visual-only
-без sampling/transfer; native transparent32×32 обязателен, large-art raster нет.
-Следующий parent шаг — completion, actual native/board review и independent
-replay/preservation. Это unproven hypothesis, не winner, production feature или
-live authority; live только после worthwhile nomination, tested driver и fresh
-owned context/consent. Artistic/user, full/Linux/release/15-hour успех не заявлен.
+### C024: material-first/feature graph отклонён, даже при 16 passed checks
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, saved comparison, оба native32 и
+HANDOFF/REVIEW. B показывает небольшой warm arm crossing и смягчает часть palm
+edge, но angular white/green eyes не стали gentle expression. Compact nose и
+short mouth не читаются убедительно; grasp остаётся hard white cluster, cuffs/
+straps/toes — geometric seams/steps. C024 не стал whole-character winner.
+Parent `reviews/C024.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`;
+selected study/live nomination null, target/user approval false.
+
+Ровно A/B на **byte-identical unapproved C023 model/evaluator/palette**: сначала
+visible samples суммируются по semantic material, затем primitive family и tone.
+Это не bitmap sampling/boosts и не larger artwork raster. Graph — 14 nodes/11
+relations, source-supported reservations; правила/anchors/lock заданы до A.
+**A сохраняет `warm_arm_into_palm` failure**: arm feature есть, но выбран navy,
+а не warm tone. B — один **six-cell** optical pass: две warm arm cells и четыре
+cool palm-edge cells, model/rules/A/alpha неизменны. **B проходит все 16 checks**,
+но глаз/носа/улыбки/скруглённого хвата это не создаёт. Включая check с названием
+`palm_white_core_optical_roundness`: он меряет coarse row-width pattern, не art.
+
+Independent `audit_c024.py` — **PASS**, без artist-module imports: отдельный parent
+source-space evaluator повторил 50176 samples, затем независимо пересчитаны все
+1024 material/feature/tone count groups, chosen tones **при заданных сохранённых
+source-supported reservations**, 16 graph pass booleans и literal six-cell B
+operations/evidence/deltas. **Exact reservation optimization повторяет reviewed
+child, а не независимый parent optimizer**; этот предел проверки записан в proof.
+Production PNG decoder сверил PNG/raw/rows/binary alpha/zero exterior, every
+NN/matte/crop pixel и board art/reference blocks. Отдельный bounded decoder читает
+inspection PNG без изменения art limit. Reviewed `study.py audit` — PASS: полная
+детерминированная allocation/reservation replay, entire labelled board и inventory.
+
+- **96 preparation files/10 protected external inputs**, все SHA256/size/mtime и
+  sealed file/directory modes/attributes/inventory сохранены; audit не пишет в C024.
+- A/B — по **462 opaque/562 zero-transparent pixels, 15 used colors**; ровно шесть
+  RGBA differences, silhouette/alpha exact. Native transparent32×32, не art resize.
+- Actual JPEGs открыты; ORIGINAL board — disclosed C005 cache crop, не новый JPEG
+  decode. STYLE — separate pinned C016 display, не palette/art data; C023 lineage
+  явно rejected/unapproved, не автоматически признанная удачная геометрия.
+
+Proof `C024-offline-rejection-verification.json`; ignored **104-file** archive
+`analysis/offline-rejections/C024/`, board `preparation/comparison.png`; parent
+review/proof/audit/helpers/log отдельно. Journal
+`C024-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived SHA256 сверены.
+C023 preparation, 11 published candidates/2075 collected files, 11 provenance
+receipts/catalog и installed/committed build06/guide source сохранены. Нет C024
+promotion, driver/context/consent/MCP/offer/publication/Undo или runtime profile;
+poor art не production-defect claim, integrity/graph pass не artistic acceptance.
+
+C025 отдельно делегирован **fresh artist, offline face-led native clusters**:
+вернуться к optical pixel craft без наследования прошлых models/rows/images до A,
+не наращивать constraint machinery. Это новая художественная попытка, не заявление
+новизны алгоритма или забвение rejected C022 manual rows. A — один independently
+authored full character от native32, B — максимум одна documented optical refinement
+после actual A review; затем stop. ORIGINAL задаёт likeness/pose/expression, STYLE
+visual-only без pixel/palette sampling. Rejected C024 B разрешён как comparison
+только после immutable A. Parent следующий шаг — completion, actual native/board
+review и scoped independent preservation/replay. Это unproven hypothesis, не
+winner/production feature/live authority. Live требует worthwhile nomination,
+tested driver и fresh owned context/consent; artistic/user/full/Linux/release/
+15-hour успех не заявлен.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
