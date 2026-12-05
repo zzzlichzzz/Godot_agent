@@ -5,7 +5,42 @@
 **Ближайший ручной шаг:** на временной копии проекта, не в рабочей игре, пройти [пять сценариев в панели](d137-retest.md). Для расхождения записать номер сценария, время, ожидаемый и фактический результат. Автоматические прогоны не заменяют проверку настоящего сайта модели.
 
 
-## Кандидат обновлён до development 0b306b7d — 5 декабря 2026
+## Текущий refresh кандидата до development 8ec8b2b6 — 5 декабря 2026
+
+В ту же ветку `forward/release-fixes-into-development-20261204` добавлена вершина
+`8ec8b2b6350f3e3bedc1b5d035163013ecd0f268`; release fixes сохранены. Новое изменение
+Graphics вводит замороженную маску локальной правки и persisted feedback. Добавлены
+unit/integration/security проверки, включая packaged MCP и native Godot/HTTP.
+Source-proof anchor и facts используют frozen снимок `8ec8b2b6`; **508 source/native-facts
+тестов прошли**. Свежая Windows-сборка, установленная только в этой worktree,
+совпадает с output: SHA256
+`45d175c0c68ccd61332feaa36b56666c22761d4f143c470935e7631a76f0d0d9`, 30 781 104 байта.
+Scoped quick и live-запуск установленной версии ещё выполняются; их результаты
+записаны ниже. Первый scoped quick завершился fail: во время параллельного
+обновления дерева source-stability обнаружила изменения и Graphics corpus дал
+одно расхождение `undo.can_redo`; после стабилизации отдельный replay Graphics
+corpus прошёл 4/4. Неуспешный отчёт сохранён как историческое свидетельство и не
+считается приёмкой.
+
+Повторный scoped quick на стабильном дереве — **PASS: 677 passed, 1 platform
+case deselected**; layers/limits/contract/security и module/unit/corpus шести
+выбранных владельцев прошли без ошибок. Отчёт:
+`reports/verification/quick-forward-development-8ec8b2b-stable-win32.json`;
+`native_complete=false`.
+Запуск установленного EXE из Godot и проверка отзывчивости — **2 passed**;
+порт 5000 был свободен до тестов. SHA256 установленного EXE совпадает со
+сборкой: `45d175c0c68ccd61332feaa36b56666c22761d4f143c470935e7631a76f0d0d9`
+(30 781 104 байта).
+
+Аудит merge-base `991bbedc` подтвердил сохранение 67 путей release-интеграции,
+четыре изменённых source-proof пути проверены отдельно, 31 новый development-путь
+совпадает с `8ec8b2b6`. Изменёнными с обеих сторон были только `docs/PROGRESS.md`
+и Windows EXE; исходная история development в журнале сохранена. Конфликтов и
+tracked `examples/` нет. Следующий шаг — проверить refs, создать merge-коммит и
+отправить только эту ветку-кандидат. Shared `development` и `release/0.10.1`
+не изменялись; full/Linux/release и ручная browser/provider приёмка не заявлены.
+
+## Промежуточная приёмка снимка development 0b306b7d — 5 декабря 2026
 
 В единственной изолированной ветке `forward/release-fixes-into-development-20261204`
 включена полная история development до `0b306b7d`, сохранив пять release fixes.
@@ -24,10 +59,9 @@ layers/limits/contract/security и module/unit/corpus у шести владел
 был свободен. `native_complete=false`; это не full/Linux/release-приёмка и не ручной
 browser/provider acceptance.
 
-До публикации кандидат снова требуется обновить: во время этой проверки `development`
-продвинулась до `8ec8b2b6` (защищённые локальные области Graphics). Этот следующий
-снимок ещё не включён и не проверен; предыдущие результаты относятся только к
-`0b306b7d` и не считаются приёмкой более новой вершины.
+Эти результаты относятся только к `0b306b7d`. После них `development` продвинулась
+до `8ec8b2b6`; см. отдельную текущую запись выше. Они не являются приёмкой нового
+снимка.
 
 ## Персонаж 32×32: экспериментальный цикл — 5 декабря 2026
 

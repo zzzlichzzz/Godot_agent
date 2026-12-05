@@ -1,8 +1,10 @@
 """Detached staged artwork transitions. No authority, transport, paths or IO."""
 import copy
+from hashlib import sha256
 from python.kernel.errors import AppError
 from .document import validate, identifier, text, integer, color, decode_pixels, packed
 from .operations import apply_batch
+from .raster import composite
 
 PHASES = ('silhouette', 'flats', 'shading', 'details', 'ready')
 KINDS = ('silhouette', 'flats', 'shadow', 'light', 'details')
@@ -11,7 +13,7 @@ KINDS = ('silhouette', 'flats', 'shadow', 'light', 'details')
 def fail(message): raise AppError('invalid_input', message)
 
 
-def begin(document, roles, brief, light):
+def begin(document, roles, brief, light, edit=None):
     doc = validate(document)
     if max(doc['width'], doc['height']) > 64: fail('AI drawing v1 supports canvases up to 64×64.')
     if len(doc['layers']) > 11: fail('Reserve five layers for the staged drawing.')
@@ -34,8 +36,17 @@ def begin(document, roles, brief, light):
     for ramp in roles.values():
         for rgba in ramp:
             if rgba not in doc['palette']: doc['palette'].append(copy.deepcopy(rgba))
-    return dict(document=validate(doc), phase='silhouette', layers=layers, roles=copy.deepcopy(roles),
-                regions={}, brief=brief, light=light)
+    state = dict(document=validate(doc), phase='silhouette', layers=layers, roles=copy.deepcopy(roles),
+                 regions={}, brief=brief, light=light)
+    if edit is not None:
+        if not isinstance(edit, dict) or set(edit) != {'editable_runs', 'feedback'}:
+            fail('Use editable_runs and feedback for a bounded correction.')
+        text(edit['feedback'], 2048)
+        runs = edit['editable_runs']
+        if not isinstance(runs, list) or not 1 <= len(runs) <= 256: fail('Use 1–256 editable runs.')
+        positions(state, runs)
+        state['edit'] = dict(copy.deepcopy(edit), baseline_rgba=packed(composite(doc)))
+    return state
 
 
 def layer(state, kind):
@@ -62,6 +73,22 @@ def positions(state, runs):
 def mask(state):
     raw = pixels(state, 'silhouette')
     return {i//4 for i in range(3, len(raw), 4) if raw[i]}
+
+
+def edit_report(state):
+    """Exact rendered-RGBA invariant; feedback is inert data, never authority."""
+    edit = state['edit']; doc = state['document']; w, h = doc['width'], doc['height']
+    baseline = decode_pixels(edit['baseline_rgba'], w, h)
+    current = composite(doc); allowed = positions(state, edit['editable_runs'])
+    changed = [at for at in range(w*h) if current[4*at:4*at+4] != baseline[4*at:4*at+4]]
+    if any(at not in allowed for at in changed):
+        raise AppError('denied', 'Correction changes protected pixels; keep the frozen editable_runs or start a new approved draft.')
+    bounds = ([min(at % w for at in changed), min(at//w for at in changed),
+               max(at % w for at in changed)+1, max(at//w for at in changed)+1] if changed else None)
+    return dict(editable_runs=copy.deepcopy(edit['editable_runs']), feedback=edit['feedback'],
+                baseline_rgba_sha256=sha256(baseline).hexdigest(), editable_pixels=len(allowed),
+                protected_pixels=w*h-len(allowed), changed_pixels=len(changed), changed_bounds=bounds,
+                protected_pixels_unchanged=True)
 
 
 def region(state, operation):
@@ -116,6 +143,7 @@ def change(state, operations):
             layer(result, phase)['pixels'] = packed(raw)
     result['document']['revision'] += 1
     validate(result['document'])
+    if 'edit' in result: edit_report(result)
     return result
 
 
@@ -125,9 +153,11 @@ def inspect_stage(state):
     doc = state['document']; w = doc['width']
     bounds = ([min(p % w for p in silhouette), min(p//w for p in silhouette),
                max(p % w for p in silhouette)+1, max(p//w for p in silhouette)+1] if silhouette else None)
-    return dict(phase=state['phase'], revision=doc['revision'], opaque_pixels=len(silhouette),
-                uncovered_pixels=len(silhouette-covered), bounds=bounds,
-                regions={k: len(v) for k, v in state['regions'].items()}, light=state['light'])
+    report = dict(phase=state['phase'], revision=doc['revision'], opaque_pixels=len(silhouette),
+                  uncovered_pixels=len(silhouette-covered), bounds=bounds,
+                  regions={k: len(v) for k, v in state['regions'].items()}, light=state['light'])
+    if 'edit' in state: report['edit'] = edit_report(state)
+    return report
 
 
 def advance(state):
@@ -138,4 +168,5 @@ def advance(state):
     result['phase'] = PHASES[PHASES.index(phase)+1]
     if phase == 'silhouette': layer(result, 'silhouette')['visible'] = False
     result['document']['revision'] += 1
+    if 'edit' in result: edit_report(result)
     return result
