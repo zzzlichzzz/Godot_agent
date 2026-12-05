@@ -55,6 +55,41 @@ def test_shared_material_and_model_metadata_are_protected_outside_scope():
     core.check_scope(doc, changed, ['group','lid','body'])
 
 
+def test_meter_tile_schema_upgrade_is_allowed_only_when_legacy_shared_materials_stay_semantic():
+    core, doc = source()
+    doc, _ = core.apply(doc, [dict(op='material_add', material=dict(
+        id='lidmat', name='Lid', color=[1,1,1,1], metallic=0, roughness=1)),
+        dict(op='set', id='lid', changes=dict(material='lidmat'))], 'separate-material')
+    changed, _ = core.apply(doc, [dict(op='material_texture', id='lidmat', texture=dict(
+        path='res://art/wood.png', source=None, filter='nearest', repeat=True))], 'texture')
+    core.check_scope(doc, changed, ['lid'])
+    default = next(row for row in changed['materials'] if row['id'] == 'default')
+    default['texture'] = dict(path='res://art/wood.png', source=None, filter='nearest',
+                              repeat=True, uv_mode='meter_tile')
+    with pytest.raises(AppError, match='Shared material'):
+        core.check_scope(doc, changed, ['lid'])
+
+
+def test_v2_scope_migration_does_not_allow_remapping_or_replacing_protected_texture():
+    core, doc = source()
+    old_binding = dict(path='res://art/old.png', source=None, filter='nearest', repeat=False)
+    doc['schema_version'] = 2
+    doc['materials'][0]['texture'] = old_binding
+    doc, _ = core.apply(doc, [dict(op='material_add', material=dict(
+        id='lidmat', name='Lid', color=[1,1,1,1], metallic=0, roughness=1)),
+        dict(op='set', id='lid', changes=dict(material='lidmat'))], 'separate')
+    changed, _ = core.apply(doc, [dict(op='material_texture', id='lidmat', texture=dict(
+        path='res://art/new.png', source=None, filter='nearest', repeat=True))], 'upgrade')
+    assert core.check_scope(doc, changed, ['lid']) == changed
+    assert changed['materials'][0]['texture'] == dict(old_binding, uv_mode='legacy')
+    for replacement in (None, dict(old_binding, path='res://art/other.png', uv_mode='legacy'),
+                        dict(old_binding, repeat=True, uv_mode='meter_tile')):
+        forged = deepcopy(changed)
+        forged['materials'][0]['texture'] = replacement
+        with pytest.raises(AppError, match='Shared material'):
+            core.check_scope(doc, forged, ['lid'])
+
+
 @pytest.mark.parametrize('ids,fields', [(['missing'],['id']), (['lid'],['script']),
     (['lid'],[]), ([],['id']*50), ([{}],['id'])])
 def test_invalid_scope_rejected_without_mutation(ids, fields):

@@ -1,4 +1,5 @@
 """Real native serialization and clean-engine instantiation, no project scripts."""
+import math
 import os
 from pathlib import Path
 import shutil
@@ -41,10 +42,12 @@ def test_export_deterministic_scene_load_pivot_materials_and_local_meshes(tmp_pa
     assert (project/'model.tscn').read_bytes() == scene
 
 
-@pytest.mark.parametrize('kind,geometry,uv_count', [
-    ('box', dict(size=[1, 1, 1]), 24),
-    ('cylinder', dict(radius=.5, height=1, segments=8), 50)])
-def test_textured_model_keeps_native_external_png_and_uvs(tmp_path, kind, geometry, uv_count):
+@pytest.mark.parametrize('kind,geometry,uv_count,expected_u,expected_v', [
+    ('box', dict(size=[2, 1, .5]), 24, 2.0, 1.0),
+    ('cylinder', dict(radius=.5, height=2, segments=8), 50,
+     8*.5*2*math.sin(math.pi/8), 2.0)])
+def test_textured_model_keeps_native_external_png_and_meter_uvs(
+        tmp_path, kind, geometry, uv_count, expected_u, expected_v):
     godot = os.environ.get('GODOT_AGENT_GODOT_BIN', '')
     if not godot or not Path(godot).is_file(): pytest.skip('requires actual Godot; not acceptance')
     from python.formats.png import encode
@@ -64,7 +67,15 @@ func _initialize():
     var meshes = scene.find_children("*","MeshInstance3D",true,false)
     assert(meshes.size()==1)
     var mesh = meshes[0].mesh
-    assert(mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV].size()==EXPECTED_UVS)
+    var uvs = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+    assert(uvs.size()==EXPECTED_UVS)
+    var max_u = 0.0
+    var max_v = 0.0
+    for uv in uvs:
+        max_u = max(max_u, uv.x)
+        max_v = max(max_v, uv.y)
+    assert(abs(max_u - EXPECTED_U) < 0.0001)
+    assert(abs(max_v - EXPECTED_V) < 0.0001)
     var material = mesh.surface_get_material(0)
     assert(material.albedo_texture is Texture2D)
     assert(material.albedo_texture.resource_path=="res://pixel.png")
@@ -72,8 +83,48 @@ func _initialize():
     scene.free()
     print("TEXTURED_MODEL_OK")
     quit()
-'''.replace('EXPECTED_UVS', str(uv_count)), 'utf-8')
+'''.replace('EXPECTED_UVS', str(uv_count)).replace('EXPECTED_U', str(expected_u)).replace('EXPECTED_V', str(expected_v)), 'utf-8')
     imported = subprocess.run([godot, '--headless', '--editor', '--path', str(project), '--import'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
     assert imported.returncode == 0, imported.stdout+imported.stderr
     probe = subprocess.run([godot, '--headless', '--path', str(project), '--script', 'verify.gd'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=40)
     assert probe.returncode == 0 and 'TEXTURED_MODEL_OK' in probe.stdout and 'SCRIPT ERROR' not in probe.stderr, probe.stdout+probe.stderr
+
+
+def test_valid_large_meter_uvs_round_trip_through_native_serializer(tmp_path):
+    godot = os.environ.get('GODOT_AGENT_GODOT_BIN', '')
+    if not godot or not Path(godot).is_file(): pytest.skip('requires actual Godot; not acceptance')
+    from python.formats.png import encode
+    core = ModelingCore()
+    document, _ = core.apply(core.new('large_uv', 'Large UV'), [
+        dict(op='add', id='scaled', type='group', basis=[2,0,0,0,1,0,0,0,1]),
+        dict(op='add', id='body', type='box', parent='scaled', geometry=dict(size=[1_000_000,1,1])),
+        dict(op='material_texture', id='default', texture=dict(
+            path='res://pixel.png', source=None, filter='nearest', repeat=True)),
+    ], 'large-uv')
+    spec = core.export_spec(document)
+    mesh = next(row['mesh'] for row in spec['elements'] if row['type'] == 'box')
+    assert max(uv[0] for uv in mesh['uvs']) == 2_000_000
+    scene = ModelingScene().serialize(spec)
+    project = tmp_path/'large'; project.mkdir()
+    (project/'project.godot').write_text('config_version=5\n', 'utf-8')
+    (project/'pixel.png').write_bytes(encode(2, 2, bytes([255, 0, 0, 255])*4))
+    (project/'model.tscn').write_bytes(scene)
+    (project/'verify.gd').write_text('''extends SceneTree
+func _initialize():
+    var root = load("res://model.tscn").instantiate()
+    var meshes = root.find_children("*","MeshInstance3D",true,false)
+    assert(meshes.size()==1)
+    var uvs = meshes[0].mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+    var max_u = 0.0
+    for uv in uvs: max_u = max(max_u, uv.x)
+    assert(abs(max_u-2000000.0)<0.1)
+    root.free()
+    print("LARGE_METER_UV_OK")
+    quit()
+''', 'utf-8')
+    imported = subprocess.run([godot, '--headless', '--editor', '--path', str(project), '--import'],
+        capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
+    assert imported.returncode == 0, imported.stdout+imported.stderr
+    probe = subprocess.run([godot, '--headless', '--path', str(project), '--script', 'verify.gd'],
+        capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=40)
+    assert probe.returncode == 0 and 'LARGE_METER_UV_OK' in probe.stdout, probe.stdout+probe.stderr

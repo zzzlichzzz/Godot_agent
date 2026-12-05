@@ -130,7 +130,9 @@ def test_server_launch_capture_is_reproducible_from_frozen_git_and_independent_r
 
 
 @pytest.mark.parametrize('path', ['editor/native/agent_entry.gd', 'editor/native/agent_server.gd',
-    'editor/native/modeling/actions.gd', 'editor/native/graphics/client.gd'])
+    'editor/native/modeling/actions.gd', 'editor/native/graphics/client.gd',
+    'editor/core/modeling_scene_io.gd', 'editor/native/modeling/inspector.gd',
+    'editor/native/resource_links.gd'])
 def test_capture_rejects_unreviewed_development_source(path):
     import subprocess
     from tools.capture_development_responsiveness import capture

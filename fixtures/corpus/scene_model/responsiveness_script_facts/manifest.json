@@ -400,9 +400,9 @@
     },
     {
       "path": "editor/core/modeling_scene_io.gd",
-      "bytes": 8678,
-      "sha256": "1ca7b28544184b0437f027c64daf028716a07710a64e62519e20ac9cbb664a77",
-      "LF": 218,
+      "bytes": 8834,
+      "sha256": "4229303ee475b7377cf5f863f237aebf5bbe13d4725da9b0be073d080f816c46",
+      "LF": 219,
       "CRLF": 0,
       "handlers": [],
       "custom_signals": [],
@@ -578,9 +578,9 @@
     },
     {
       "path": "editor/native/modeling/inspector.gd",
-      "bytes": 9479,
-      "sha256": "ad37962413fddca83b1a956433d388d0de42457ee190ff382a543c13edde68ae",
-      "LF": 176,
+      "bytes": 9649,
+      "sha256": "47a6db1062ce456fb1a1d7c56c339c4a40be47f53e24b475d6c342e4367d7fb9",
+      "LF": 177,
       "CRLF": 0,
       "handlers": [],
       "custom_signals": [
@@ -679,9 +679,9 @@
     },
     {
       "path": "editor/native/resource_links.gd",
-      "bytes": 3557,
-      "sha256": "f72fb4c3e9caa70cd7cc69e06738ea03e8b7d41b1598d2e1fb04f43ea703e7d6",
-      "LF": 50,
+      "bytes": 3658,
+      "sha256": "637bce47bcf3c2c7505e77155eafe0e7e6841f005e2e785758d1628ea4fb2e6c",
+      "LF": 51,
       "CRLF": 0,
       "handlers": [],
       "custom_signals": [],
@@ -698,5 +698,5 @@
       "connected": {}
     }
   ],
-  "development_commit": "991bbedcec74e80e161d8a1af28eee60ea06aff4"
+  "development_commit": "0b306b7d6609a129aea1a8d2eb03a87dfcae29b6"
 }

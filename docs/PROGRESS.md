@@ -4,67 +4,1653 @@
 
 **Ближайший ручной шаг:** на временной копии проекта, не в рабочей игре, пройти [пять сценариев в панели](d137-retest.md). Для расхождения записать номер сценария, время, ожидаемый и фактический результат. Автоматические прогоны не заменяют проверку настоящего сайта модели.
 
-## Обновление интеграции release → development — 5 декабря 2026
 
-Кандидат `forward/release-fixes-into-development-20261204` обновлён до
-`development` `991bbedcec74e80e161d8a1af28eee60ea06aff4` через merge её истории,
-а не только копирование отдельных патчей. Сохранены прежние release-исправления,
-новые правила Modeling Skill 1.0.1 и 33 добавленных script UID. `release/0.10.1`
-остаётся на `1191f893`; общую `development` и рабочие копии других сеансов не меняли.
-Локальный `/examples/` остаётся исключённым из Git: тесты используют внешние
-снимки сундука/спрайтов из замороженной истории, а не изменяемые ассеты пользователя.
+## Кандидат обновлён до development 0b306b7d — 5 декабря 2026
 
-На обновлённом коде scoped quick — **PASS: 143 selected passed, 1 platform case
-deselected**, без ошибок/skip; guards и module/unit/corpus для `assistant.chat`,
-`assistant.write`, `context.gather`, `graphics.editor`, `modeling.skill`,
-`modeling.editor` — PASS. Отчёт:
-`reports/verification/quick-forward-development-991-final-win32.json`.
-Отдельные проверки source/hash/reversible proofs, native semantics, scene facts,
-HTTP/receipts, безопасности запуска и verification tooling — **589 passed**.
-Дополнительно прошли **3** live-проверки установленного EXE и **12** проверок
-примеров/Graphics startup. Эти наборы частично пересекаются; числа не суммируются.
+В единственной изолированной ветке `forward/release-fixes-into-development-20261204`
+включена полная история development до `0b306b7d`, сохранив пять release fixes.
+Merge-base был `991bbedc`; 26 development-only путей совпали с новым development,
+пересечение изменений — только `docs/PROGRESS.md` и собранный Windows EXE. Локальная
+`examples/` не добавлена в Git. Общие `development` и `release/0.10.1` не изменялись.
 
-Во время дополнительного прогона воспроизведены шесть старых падений provider-matrix
-на опубликованном `f031864f`: тест ожидал `report_warning`, хотя принятый release-fix
-возвращает `ACTION_REJECTED_NOTICE` при действии вместо итогового отчёта. Исправлено
-только это ожидание; запрет новых действий/чтения, привязка получателя, одноразовый
-ticket, ограничение передаваемых фактов и точный rollback продолжают проверяться.
-Runtime ради зелёного теста не менялся, исторические source/hash-пины не ослаблены.
+После обновления source-proof anchor и трёх фактов GDScript до точного frozen Git
+снимка `0b306b7d` source/native-facts проверки прошли: **508 passed**. Scoped quick
+на объединённом дереве — **669 passed, 1 platform case deselected**, без ошибок;
+layers/limits/contract/security и module/unit/corpus у шести владельцев прошли.
+Отчёт: `reports/verification/quick-forward-development-0b306-win32.json`.
+Установленный только в этой worktree Windows EXE: SHA256
+`aa4d94eb3b913e934f59a74ca031329b3c6ad05d321d30078cd0aa183ed07638`, 30 777 921 байт.
+Тесты установленного EXE из Godot и отзывчивости запуска — **2 passed**; порт 5000
+был свободен. `native_complete=false`; это не full/Linux/release-приёмка и не ручной
+browser/provider acceptance.
 
-Windows EXE пересобран из объединённых исходников, установлен и проверен только
-в этой изолированной worktree. SHA256:
-`7bc3d54152a886b4084b9f5b06206a91241f6fd9431ad9d3c8d144e5940f2852`
-(30 766 676 байт). Это **не full/Linux/release-приёмка**; `native_complete=false`,
-настоящий browser/provider-loop остаётся отдельной проверкой.
+До публикации кандидат снова требуется обновить: во время этой проверки `development`
+продвинулась до `8ec8b2b6` (защищённые локальные области Graphics). Этот следующий
+снимок ещё не включён и не проверен; предыдущие результаты относятся только к
+`0b306b7d` и не считаются приёмкой более новой вершины.
 
-Следующий шаг — в согласованный момент снова сверить вершины веток и выполнить
-перенос кандидата в `development`. При новых коммитах сначала обновить этот
-кандидат и повторить затронутые проверки; текущая подготовка не выполняет merge
-в общую разработку автоматически.
+## Персонаж 32×32: экспериментальный цикл — 5 декабря 2026
 
-## Forward-port release fixes → development — 4 декабря 2026
+По запросу пользователя возобновлён цикл «правка общего Graphics → отдельный
+рисующий субагент → визуальное сравнение с `assets/sprites/sonic.jpg`».
+Уточнённая цель — строго **32×32** с прозрачным фоном и чёткими глазами;
+48×48/64×64 не считаются заменой. Первоначальная рекомендация увеличить холст
+исправлена до новой отрисовки: guidance теперь уважает заданное разрешение.
 
-В изолированной worktree `forward/release-fixes-into-development-20261204`
-перенесены пять source-fix коммитов `release/0.10.1` через `-x`, сохранены
-development-функции Graphics и включены два новых development-коммита до
-`ee524f8493eea290221f092ce91e168bf423df77`. Зафиксированная интеграция пока не
-перенесена в общую ветку `development`: её рабочая копия используется параллельно,
-поэтому этот кандидат не менял её файлы.
+Общий `draft_preview` получил whole-canvas контекст и целочисленный
+nearest-neighbor zoom. Текст/coverage остаются адресованными: полный PNG не
+даёт права пропустить обязательный просмотр остальных tile. Для обеих правок
+получен RED до реализации, затем локальные 24 preview/skill/dispatcher случая
+PASS. Windows-кандидаты собраны с реальным return code 0; первый прошёл два
+packaged-теста до доработки zoom. Финальный scoped quick на build02 —
+**PASS: 20 selected / 68 unit / 4 corpus**, без ошибок и пропусков;
+layers/limits/contract/security — PASS (4 limits warnings). Включены реальные
+Godot/native Graphics, startup, stdio, turn, security и packaged Graphics/Modeling.
+После установки build02 оба packaged-теста повторены именно на установленном
+EXE — **PASS, 2 случая**. SHA256 установленной и проверенной сборки:
+`a0cb428823553f2afa6e21db8d59983e47a0e530ffb62b8f212a9a501cdcda09`.
+Предыдущая сборка сохранена и проверена; intent/result — `install-build02.json`
+в evidence-каталоге. Пользовательские редакторы и MMORPG-процессы не остановлены.
 
-На точном кандидате scoped quick **PASS**: guards, модули
-`assistant.chat` / `assistant.write` / `context.gather` / `graphics.editor`,
-**647 selected passed, 1 platform case deselected**, без ошибок/skip;
-`native_complete=false`. Отдельно на установленном Windows-кандидате прошли
-**2 live server-launch** проверки, и **7** проверок Graphics startup/примеров.
-Windows EXE собран внешне и установлен только в этой worktree; SHA256:
-`165c9c2ee0952ac7effe8c5c8b472280affed589924110dff0fcc717dd202e56`.
-Release-пруфы адаптированы к актуальной development-вершине, снимки
-воспроизводятся из замороженного Git; рабочую копию параллельного сеанса не меняли.
+Артист C001 сначала подготовил ручные кластеры, затем в отдельной subagent-сессии
+нарисовал их настоящими staged MCP-вызовами после native consent родителя:
+16/32 Graphics AI calls и 3 skill loads, без ошибок. Ready RGBA совпал с планом
+и native PNG; 477 непрозрачных / 547 прозрачных пикселей, 24 используемых цвета.
+Публикация — COMMITTED, шесть слоёв и настоящий один Undo/Redo проверены.
+Родитель посмотрел реальный PNG рядом с референсом и **не принял художественное
+качество**: потеря выражения/убедительного ближнего глаза, выпрямленная поза,
+прямоугольные ботинки и упрощённые scoop/glove. C001 сохранён как отрицательный
+baseline, не как достигнутая цель. C002 поручен отдельному артисту с этими
+конкретными замечаниями; сам выдавать native consent субагент не вправе.
+Временные native-проекты — только acceptance fixtures; единственная реализация
+агента остаётся в этом checkout. Результаты C001… и provenance локальны:
+`examples/graphics/sonic-lab/`. Коллектор сверяет source composite / настоящий
+ready / native PNG / planned RGBA, сохраняет код/patch, хеши EXE и референса,
+конструкцию, этапы, MCP transcript и parent review. PNG не возвращаются в Git.
 
-Следующий шаг — согласовать с владельцем/параллельным сеансом перенос проверенного
-кандидата в актуальную `development` (или cherry-pick её release-fix коммитов туда).
-Это не full/Linux/release-приёмка; настоящий browser/provider-loop также остаётся
-отдельным сценарием.
+Evidence: `C:/Users/Lich/AppData/Local/Temp/opencode/sonic-lab-20261205/`;
+C001 и первая попытка C002 — `runs/R002`, EXE `sonic-lab-build02-20261205/dist/` рядом.
+Первый пустой fixture штатно закрыт без artwork/consent при переходе на новую
+сборку; он не создавал artwork. `quick-build02.json` и
+`sonic-lab-installed02-20261205/` фиксируют отдельные scoped/installed проверки.
+Вспомогательный PowerShell presentation script был отклонён execution policy;
+политика не менялась. Сравнение создано обычными Godot Image API, не изменяя
+PNG рисунка. Не заявлены качество уровня референса, 15 часов непрерывной работы,
+browser/full/Linux/release-приёмка; `native_complete=false`.
+Дальнейшие попытки и завершение C002 записаны ниже; отрицательный baseline
+и исходные неудачные evidence не заменяются успешными результатами.
+
+### Краткая межпроцессная занятость workspace: C002 / build03
+
+Первая MCP-попытка C002 остановлена без offer: на первом `draft_advance`
+получен `conflict` с текстом `Recovery моделирования заблокировано другим процессом.`
+Подтверждён только силуэт revision 1, 521 opaque pixels: 4 AI calls, из них
+3 успешны, и 3 skill loads. Лицо/цвета не проверены настоящим MCP. Старая область
+согласия считается истёкшей; завершённые вызовы и approval не переигрываются.
+Исторический владелец lock не установлен; более поздняя свободная блокировка
+не доказывает причину прошлого сбоя. Не удалён ни один lock/чужой процесс.
+
+В общем `ModelingStore`, используемом обоими workspace, OS lease раньше
+проверялся однократно. Реальные subprocess-регрессии сначала дали RED; после
+ограниченного ожидания до 2 s — GREEN, вместе с соседними state/security
+проверками **41 случай PASS**. Ожидается только получение прежнего OS lease,
+не повторяются пользовательские команды. Долгая занятость по-прежнему даёт
+`conflict` без входа в операцию, подмены lock или изменения checkpoint;
+вложенный отказ не освобождает внешнюю lease. OSLease/WAL/consent не изменены.
+
+Добавлена проверка настоящего MCP child во время короткого native read:
+на прежнем build02 воспроизведён **тот же точный conflict (RED)**; build03
+прошёл этот сценарий, пакетную сверку исходников/skill и процессные регрессии —
+**9 случаев PASS**. Evidence: `contention-{red,green}.xml`,
+`packaged-contention-{red,green}.xml` и одноимённые pytest-каталоги.
+Build03 собран с return code 0 и установлен с проверкой хеша/конфликта,
+без остановки пользовательских сервисов. EXE SHA256:
+`58803df18071ecb2b6a8c7dc77c6166c8fbef2664b3021495d1dd19dd415cd5d`.
+Backup/journal: `installed-before-build03.exe`, `install-build03.json`.
+После штатного закрытия R002 создан owned fixture `runs/R003` для новой
+отдельно согласованной попытки C002; её итог и следующий fixture — ниже.
+Итоговый scoped quick на **установленном build03 — PASS: 59 selected /
+260 unit / 11 corpus**, без ошибок/пропусков. Layers/limits/contract/security
+PASS, 4 limits warnings; включены реальные HTTP/MCP, оба packaged runtime,
+Graphics native/startup и жизненный цикл Modeling-панели в Godot 4.6.3.
+Отчёт — `quick-build03-installed.json`, `native_complete=false`.
+Художественный результат и browser/full/Linux/release не приняты.
+
+### C002 завершён через MCP; художественная цель не достигнута
+
+В R003 внешний исполняющий драйвер ошибочно потребовал `image_scale` у
+успешного native32 preview: в совместимом ответе scale 1 поле необязательно.
+Это **локальная ошибка acceptance-оркестрации**, не отказ Graphics. Сохранены
+исходный stop report и снимок драйвера. Родитель отдельно разрешил продолжение
+из четырёх сохранённых успешных ответов, без повторов, новой области согласия
+или изменения её timestamp. Всего получены 10 успешных AI calls и 3 guide loads,
+shading revision 5; последний ответ — через 275.520 s от исходного approval.
+Драйвер остановился по исходному lease guard до details/ready/offer. R003 закрыт
+штатно; незавершённый private draft не назван готовым рисунком. Evidence:
+`candidates/C002/actual_mcp_attempt02/execution_report_expired.json`,
+`local_recovery_001/` и `reviews/C002-attempt02-parent-checkpoint.json`.
+
+Перед новым consent подготовлен и проверен исправленный внешний драйвер.
+В свежем R004 C002 выполнен полностью: **18 Graphics AI calls + 3 guide loads**,
+все успешны, offer принят через **153.261 s**, draft revision 8 / working
+revision 1. Лимиты 32 calls / 300 s, проверка каждой стадии и резерв offer
+сохранены. Настоящие native32, nearest8 и eye-crop PNG просмотрены; RGBA точно
+совпал с ручным planned v4: 521 opaque / 503 transparent pixels, 22 цвета.
+Native публикация COMMITTED, шесть слоёв и один настоящий Undo/Redo проверены.
+PNG SHA256:
+`2bcb26c8c36ded0eb61274d5f1dfaed6b1dcf6a0d3715860f5f12a52f9c16ea3`.
+
+Коллектор сохранил проверенный вариант в локальном
+`examples/graphics/sonic-lab/C002/`; `catalog.json`/`README.md` связывают C001/C002
+с кодом, EXE/референсом, операциями, этапами и неизменными хешами. В базе C002 —
+commit `82071a824005018cb1d7d482a4dcfb6e6af76551`, build03. Сам PNG и исходники
+artwork по-прежнему исключены из Git. Новая сборка для отчёта не требовалась.
+
+Родитель посмотрел `C002-parent-comparison.png`: слева референс, в центре C001,
+справа C002. У C002 лучше отдельные формы позы/обуви/scoop, но голова и quills
+остаются слишком массивными, pupil/iris слабо разделены, выражение и улыбка
+теряются, glove/jaw грубые, ноги зажаты. Статус — только субъективный
+`PROVISIONAL_LOCAL_BEST_NOT_TARGET`; пользователь рисунок не принимал.
+Новому артисту C003 передана конкретная гипотеза: нативный landmark/row budget,
+заострённые quills с negative space, контрастные pupils/улыбка, место для ног
+и формы ботинок. На том checkpoint это была **offline-подготовка**, без
+MCP/consent C003. Уточнение исходника и выполненная попытка записаны ниже.
+Цель всё ещё
+строго 32×32; качество референса, 15 часов и full/Linux/release не заявлены.
+
+### Добавлен настоящий исходник для C003 — 5 декабря 2026
+
+Пользователь добавил `assets/sprites/sonic_ishodnik.jpg` родительского игрового
+проекта. Файл открыт и визуально проверен: это гладкий исходный рисунок,
+определяющий позу, форму, выражение и перекрытие мороженого/перчатки.
+`assets/sprites/sonic.jpg` остаётся образцом желаемого пиксельного результата,
+а не входным изображением. Цель — **32×32 с прозрачным фоном и чёткими глазами**.
+В тот же C003 subagent отправлено уточнение: сверяться с обоими изображениями,
+пересмотреть подготовленную геометрию/выражение и сохранить предыдущие studies,
+если они уже созданы. MCP/consent C003 этим не выдавались.
+
+Роли, пути и SHA256 записаны локально в
+`examples/graphics/sonic-lab/source-reference.json`; pre-effect/result journal —
+`sonic-lab-20261205/source-update-20261205.json` во временном каталоге OpenCode.
+SHA256 нового исходника:
+`382c94d27e9a89870d362faa22a228a50f26ab5ebac315b22c1013fd61b8f787`.
+Хеш прежнего референса не изменился; оба изображения оставлены без правок.
+C001/C002 и их provenance сохранены как выполненные до появления исходника,
+не как доказательство преобразования именно этого входа. Уточнение входных
+данных само по себе не меняет production/runtime и не означает художественную
+победу. Итоги актуализированной попытки — ниже.
+
+### C003 выполнен; следующая гипотеза — координаты исходника
+
+Артист сохранил studies до/после получения исходника и выбрал `prepared32_v6`.
+Родитель проверил SHA256 всех 79 файлов handoff и обоих изображений, повторил
+28 offline self-checks внешнего драйвера, затем отдельно создал/согласовал новый
+32×32 документ в R005 на прежнем build03. Это не повтор старого scope.
+
+Выполнение C003: **18 Graphics AI calls + 3 guide loads**, все успешны;
+accepted/applied offer через **164.819 s** от исходного approval mtime. Каждая
+стадия и actual ready/native/eye-crop просмотрены; RGBA точно совпал с планом.
+536 opaque / 488 transparent pixels, 22 цвета; native публикация COMMITTED,
+шесть слоёв и один настоящий Undo/Redo проверены. Evidence:
+`candidates/C003/actual_mcp_R005/`, `runs/R005/C003-publication.json` и
+`reviews/C003.json` в прежнем временном каталоге Sonic lab.
+
+Родитель посмотрел новое сравнение с подписанными колонками ORIGINAL / STYLE /
+C001 / C002 / C003. Вердикт — `ARCHIVED_SOURCE_AWARE_STUDY_NOT_TARGET`:
+диагональ рожка улучшена, но убедительного общего улучшения относительно C002
+нет. Голова/глаза угловаты, выражение и розовая линия рта грубые, рука и
+мороженое слишком далеко справа, ноги зажаты, обувь и контуры всё ещё блоковые.
+Точная передача PNG не доказывает сохранение композиции или художественную цель.
+
+Проверенный архив — локальный `examples/graphics/sonic-lab/C003/`; каталог
+перепроверил хеши C001/C002/C003. Новое сравнение —
+`examples/graphics/sonic-lab/comparison-original-style-C001-C002-C003.png`.
+Оригинал и стилистический образец различены, старые provenance не переписаны.
+
+Для следующей гипотезы родитель построил **аналитическую**, не выходную картинку:
+гладкий исходник помещён в координатную сетку 32×32 с единым масштабом.
+Грубые внешние bounds `[282,148,386,547]` получены порогом цвета, а смысловые
+области глаз/руки/обуви оценены визуально; это не точная сегментация или новые
+эталонные пиксельные пины. Анализ и код сохранены отдельно от sealed-кандидатов
+в `examples/graphics/sonic-lab/analysis/source-grid-v2/`.
+C004 поручен новому артисту: сначала удержать положение глаз, центральной руки,
+диагонального рожка и обуви по исходнику, затем стилизовать. На этом checkpoint
+это ещё offline-подготовка без согласия/MCP; завершение записано ниже. Метод
+не объявлен доказанным улучшением или критерием автоматической красоты.
+
+Production-код и установленный build03 не менялись. Для этой отчётной серии
+проверяются сохранённые артефакты, их хеши, документация и отсутствие
+отслеживаемых `examples/`; прежний scoped quick не назван новым запуском.
+Художественная, browser/full/Linux/release-приёмка и 15 часов работы не заявлены.
+Следующее действие — проверить offline C004, затем выдать отдельный новый scope
+только для подготовленного исполняющего драйвера и оценить фактические PNG.
+
+### C004 выполнен; C005 проверяет другой способ преобразования исходника
+
+C004 `prepared32_v4` прошёл R006 на прежнем build03: **18 Graphics calls +
+3 guides**, все успешны, accepted/applied offer через **192.778 s** от
+первоначального approval mtime. Actual native/8×/eye crop просмотрены; RGBA
+точно совпал с планом: 433 opaque / 591 zero-transparent pixels, 24 цвета.
+Native публикация COMMITTED (`plan_1b3134378af1cf77c7a8ffb03f1dc7eb#1`),
+шесть слоёв и один настоящий Undo/Redo PASS. Все 63 preparation baseline и
+исходный approval hash/mtime сохранены. R006 затем штатно закрыт своим `finish`.
+До исполнения родитель неверно прочитал форму уже успешного approval-ответа
+(`KeyError: context`); сохранённый resource восстановлен по `scope.context.identity`
+без повторного согласия/изменения времени. Это локальная ошибка контроллера,
+не отказ Graphics; уточнение общего guide ниже не расширяет полномочия.
+
+Родитель просмотрел ORIGINAL / STYLE / C001 / C002 / C003 / C004. Вердикт —
+`PROVISIONAL_SOURCE_COMPOSITION_BEST_NOT_TARGET`: центральная рука, предмет,
+ноги/обувь и общие пропорции смещены меньше; это предпочтение по композиции,
+не пользовательский выбор победителя. Quills, глаза/рот, перчатка и обувь ещё
+грубые; желаемое качество **не достигнуто**. Локальные C001–C004 и их хеши
+проверены каталогом; архив C004 впервые явно фиксирует original и style
+отдельными input roles. Board: `examples/graphics/sonic-lab/` +
+`comparison-original-style-C001-C002-C003-C004.png`; evidence и квитанции —
+в прежнем временном Sonic lab, `actual_mcp_R006`, `reviews/C004.json`.
+
+Для C005 разрешена проверка source-derived геометрии/квантизации палитры с
+осмысленной native-grid правкой **исходника**, а не очередное свободное
+перерисовывание. Прежний запрет sampling был условием ручных экспериментов,
+не запретом пользователя. Стилевой образец не подменяет исходник; derivation
+описывается отдельно. На checkpoint сборки build04 C005 готовился offline,
+без scope и live вызовов. Выполненный затем staged MCP/native проход записан
+ниже; новый image-import инструмент или художественная приёмка не заявлены.
+
+Отдельно уточнён общий read-only `graphics_skill` **1.1.1**, без смены API/прав:
+`resource.scope.context.identity` / `resource.scope.draft_id`, корневые consent
+и remaining_commands; существующие brief≤160 / 1–16 roles / light enum;
+необязательные native-preview metadata (отсутствующий scale означает 1), без
+повтора успешной команды; разные роли original/style и отдельное разрешение
+на чтение/передачу иных файлов. RED — четыре отсутствовавшие подсказки; GREEN —
+**37 source checks**, без ошибок/пропусков. Candidate build04 и два packaged
+теста PASS, включая discovery/all-three-guides equality и реальный MCP при краткой
+занятости workspace. Установленный build04 SHA256:
+`14d5a0c2ce76e8f6ab6a62a4ec06dfdeb0bad48b23f84144247a08eab138f316`;
+backup `installed-before-build04.exe`, journal `install-build04.json`. Процессы
+пользователя не останавливались. C004 сохраняет прежний guide 1.1.0 provenance.
+
+Локальный collector больше не ставит всем будущим receipts версию 1.1.0:
+сверяет skill source в выбранном EXE с текущим исходником, получает discovery
+version и повторно проверяет runtime/source до sealing. RED 4 / GREEN 9 без
+skips; реальный build04 принят как 1.1.1, для build03 collector отказал из-за
+несовпадения с новым source.
+Старые sealed архивы не менялись. Helper/tests/evidence сохранены локально в
+`analysis/archival-runtime-version-v3/`; это не production-функция рисования.
+
+Итоговый frozen-tree scoped quick на **установленном build04 — PASS:
+59 selected / 264 module unit / 11 corpus**, без ошибок и пропусков. Guards
+layers/limits/contract/security PASS, четыре прежних limits warnings; проверены
+реальные HTTP/MCP, matching packaged source/discovery/guides, native Graphics,
+startup и Modeling lifecycle в Godot 4.6.3. Отчёт —
+`quick-build04-installed.json` в прежнем Sonic lab, `native_complete=false`.
+После завершения профиля изменена только поясняющая документация.
+
+### C005 выполнен; следующая гипотеза — локальные правки source-derived основы
+
+C005 `prepared32_v3` сравнил три способа получения геометрии/материальных областей
+из **original**, выбрал area coverage и добавил 200 документированных native-pixel
+правок: 183 изменения тона/материала, 10 foreground additions и 7 removals.
+STYLE использован визуально для качества/палитры, не как скопированный bitmap.
+
+Родительская offline проверка сначала остановилась до consent: Python 3.11.16 /
+zlib 1.3.2 дал другое сжатие только для 8× PNG — 1598 вместо 1599 bytes,
+при одинаковых scanlines/RGBA. Подготовка использовала неприкреплённый тогда
+`python`; среда восстановлена по текущему разрешению и точному воспроизведению:
+**CPython 3.14.6 / built-in 1.3.1.zlib-ng**. Это recovered provenance, не выдуманный
+contemporaneous version dump. Неизменные verifier и driver прошли все прежние
+byte-equality assertions и **42 self-tests** с pinned runner; проверки не ослабляли.
+Все 71 preparation file сохранили hash/mtime. Старый отказ и оба encoding proof
+сохранены; cross-codec PNG-byte воспроизводимость не заявляется.
+
+Свежий scope R007/build04, guide **1.1.1**: **18 Graphics calls + 3 guide loads**,
+все успешны; accepted/applied offer через **125.217 s** от исходного approval mtime.
+Actual stage/native/8×/eyes просмотрены. RGBA точно совпал с планом и editable
+composite: **426 opaque / 598 zero-transparent pixels, 25 цветов**, native 32×32.
+RGBA SHA256: `4abf76d549dc2bfde938fc43d90cbc36a3b22f2ef216a458f8f86ee091c10a05`.
+Native публикация COMMITTED (`plan_b7a724f15d77097622f821973a7cccf6#1`), шесть
+слоёв и настоящий один Undo/Redo PASS; pixel-context затем отозван. Исходные
+approval hash/mtime не менялись. Runtime остался build04, опубликованный в
+`f1060367ba7cde4e6482d41e5fa794440f0ddae2`, без новой реализации/пересборки.
+
+Родитель реально сравнил ORIGINAL / STYLE / C004 / C005. Вердикт —
+`PROVISIONAL_SOURCE_DERIVED_BEST_NOT_TARGET`: исходная композиция, ноги и
+разделение основных форм лучше удержаны, но quills/crown, выражение глаз/мордочки,
+перчатка и cuff/toe curves ещё грубы. Это субъективное промежуточное предпочтение,
+не пользовательский выбор победителя и не желаемое качество. C005 сохранён
+с recipe/driver, environment proof, actual transactions, публикацией и обоими
+input roles в локальном `examples/graphics/sonic-lab/C005/`. Каталог C001–C005 и
+все sealed hashes проверены, старые архивы не менялись. Board:
+`comparison-original-style-C004-C005.png` в том же локальном каталоге.
+
+Отдельный анализ STYLE JPEG обнаружил сильнейший проверенный edge-repeat period
+11 presentation pixels по обеим осям (correlations около 0.830/0.818), foreground
+примерно 308×440: **около 28×40 логических клеток**. Это inference из JPEG/crop/
+threshold, не восстановленная точная исходная матрица. Весь 40-рядный рисунок
+нельзя повторить клетка-в-клетку внутри 32 строк; **цель остаётся 32×32**.
+Нужно осмысленно сокращать детали, а не увеличивать canvas или выдавать это за
+оправдание плохого качества. Analysis-only helper/evidence сохранены в локальном
+`analysis/style-grid-v1/`; стилевые пиксели не превращены в новый artwork.
+
+Независимый readback: PNG/composite/scene/alpha/counts, все 71 preparation baseline,
+approval hash/mtime, 18+3 вызова и 8 image replies, неизменность original/style и
+installed EXE PASS. Evidence: `C005-final-review-verification.json`,
+`C005-preexecution-validation.json`, `C005-parent-validation-stop01.json`,
+`C005-publication-intent.json`, `C005-comparison-collect-intent.json` в прежнем lab.
+Новый runtime quick для этой отчётной серии **не запускался**; прежние результаты
+build04 выше не переобъявляются новым прогоном. `/examples/` остаётся в игноре.
+
+### C006 выполнен: локальные правки не дали убедительного скачка качества
+
+Выбран `prepared32_s02_v2`: ровно **47 изменённых пикселей C005** — три foreground
+additions, семь removals и 37 opaque-color changes. Canvas и bounds сохранены;
+итог native **32×32, 422 opaque / 602 zero-transparent pixels, 25 цветов**.
+Драйвер прошёл 43 offline self-tests и 12 CLI checks. Родитель независимо проверил
+79 preparation entries плюс manifest, 27 read-only dependencies, PNG/raw RGBA/
+six-layer composite и неизменность hash/mtime всех 80 подготовительных файлов.
+Pinned runner — прежний Python 3.14.6. В ранней offline проверке исправили только
+ожидание verifier (`RuntimeError`, не `SystemExit`); драйвер и pixel checks
+не ослаблялись, исходное свидетельство сохранено.
+
+Свежий документ/consent в **том же R007**, build04/guide 1.1.1:
+**18 Graphics calls + 3 guide loads**, все успешны, accepted/applied offer; отчёт через **157.029 s**
+от исходного approval mtime. Все actual stage/native/8×/eyes просмотрены;
+ready RGBA точно совпал с выбранной подготовкой. RGBA SHA256:
+`361983bda72497d0f6a22eb869f97a795f66e70ade10f36ca021aecf8750d918`.
+Кодирование 8× PNG отличается от offline, decoded pixels совпадают; cross-codec
+byte identity не заявляется. Native публикация COMMITTED
+(`plan_216f627ecbd53f55632945bb7014dbec#1`), шесть слоёв, настоящий один Undo
+к нетронутому документу и Redo PASS; pixel-context отозван. Повторов команд,
+продления lease, смены approval hash/mtime не было.
+
+Родитель реально сравнил ORIGINAL / STYLE / C004 / C005 / C006. Вердикт C006 —
+`ARCHIVED_LOCAL_REPAIR_STUDY_NOT_TARGET`, **не автоматически лучше C005**.
+Композиция, раздельные глаза и просвет между ногами сохранены, но широкая ступенчатая
+крона/quills, угловатые глаза, слабые нос/улыбка, polygonal/star-like glove и сжатая
+обувь всё ещё не достигают образца. Технические совпадения/число правок не являются
+мерой красоты, пользовательского выбора победителя нет.
+
+Архив `examples/graphics/sonic-lab/C006/` сохраняет recipe/driver, studies,
+actual evidence, публикацию, parent review, runtime/guide и оба input roles.
+Все sealed C001–C006 hashes проверены; C006 содержит 182 collected files.
+**Общий R007 transcript включает C005:** C006 относится к sequences **26–49**
+из 49 records, внутри интервала независимо сверены именно 18+3 tool calls и
+8 PNG replies, без tool errors. Весь transcript нельзя приписывать C006.
+Board — локальный `comparison-original-style-C004-C005-C006.png`; evidence:
+`C006-preexecution-validation.json`, `C006-final-review-verification.json`,
+`C006-publication-intent.json`, `C006-comparison-collect-intent.json` в прежнем lab.
+Installed build04 и original/style inputs не менялись. Новый runtime quick
+для этой отчётной серии **не запускался**, старые результаты не переобъявляются.
+
+На этом checkpoint следующей гипотезой C007 было сравнение source-composition-preserving вариантов
+выборочного однопиксельного контура и feature ink: ритм quills/кривых, нос/маленькая
+улыбка, открытые глаза, форма ладони и обуви, без универсальной тяжёлой обводки
+или новых шумных деталей. Отдельный артист получил offline C007; никакого
+нового production defect/primitive ради следующего рисунка не объявлено.
+R007 остаётся owned fixture без действующего drawing scope; новому исполнению
+нужны готовый проверенный driver и отдельный свежий контекст выбранного документа.
+Цель остаётся 32×32; нет заявления о 15 часах, художественной/browser/full/Linux/
+release-приёмке. `/examples/` остаётся в игноре.
+
+### C007 выполнен: локальные contour-правки вышли на плато
+
+Выбран `prepared32_s02`: **48 изменённых RGBA coordinates относительно C006**,
+один foreground addition без removals; native **32×32, 423 opaque / 601
+zero-transparent pixels, 24 цвета**, прежние bounds. Сохранены три studies.
+Родитель независимо проверил 48 preparation files, 30 external dependencies,
+pure-workflow replay, PNG/raw RGBA/six-layer composite и неизменность hash/mtime.
+Pinned Python 3.14.6 driver self-test — 44 checks PASS; расширенные offline recipe/
+workflow/CLI/reproduction checks остаются отдельным свидетельством подготовки.
+
+Свежий C007 документ/consent в общем R007, **исторические build04/guide 1.1.1**:
+18 Graphics calls + 3 guide loads, все успешны, accepted/applied offer с draft
+revision8 / working revision1; отчёт через **263.157 s** от исходного approval
+mtime, без replay/renewal. Все actual stages/native/8×/eyes просмотрены; ready
+RGBA совпал с подготовкой. RGBA SHA256:
+`6e3f6d2d79d0e0762367eef898fc4c629a132f088d5ab8fefae11e12cf1f61e9`.
+Native публикация COMMITTED (`plan_aeefec908f5a3100e816ee4825cf5cde#1`), шесть
+слоёв, настоящий один Undo к нетронутому документу и Redo PASS; контекст отозван.
+
+Родитель реально сравнил ORIGINAL / STYLE / C005 / C006 / C007. Вердикт —
+`ARCHIVED_CONTOUR_STUDY_PLATEAU_NOT_TARGET`, **не новый автоматически лучший**.
+Небольшая правка непрерывности ладони не исправила широкую ступенчатую крону,
+угловатые глаза, слабую выразительность носа/улыбки, геометричную перчатку и
+сжатую обувь. C005–C007 слишком близки; подсчёт pixel edits и техническое
+совпадение не заменяют художественный прогресс. C008 получил offline задание
+на существенно разные feature/contour studies, а не ещё одну малую цветовую замену.
+
+Локальный ignored архив `examples/graphics/sonic-lab/C007/` содержит 150 sealed
+files; hashes C001–C007, подготовка, original/style и исходный approval сохранены.
+**Общий R007 transcript содержит 74 records:** к C007 относятся sequences51–74,
+внутри них независимо сопоставлены все18 AI + 3 skill requests/responses и
+8 PNG replies. C005/C006 и preflights нельзя приписывать C007. Board:
+`comparison-original-style-C005-C006-C007.png`; proof:
+`C007-final-review-verification.json`. Ранний parent preflight ошибочно вызвал
+guide load с `sections`, а не `section`, и не распаковал MCP text: отказ был
+до journal/native effects; исправлен локальный wrapper без повтора команд.
+R007 завершён своим `finish`, без остановки пользовательских процессов.
+
+### Нейтральная подложка только для MCP preview, не для спрайта
+
+При просмотре actual PNG тёмный контур теряется на тёмной подложке viewer;
+подписанный checkerboard board позволил его рассмотреть. Это проблема удобства
+представления, **не повреждение alpha и не причина всех художественных дефектов**.
+В shared `graphics.editor.ai_preview` добавлен optional
+`background:'checkerboard'`: только PNG presentation получает нейтральные клетки
+4 source pixels и `image_background:'checkerboard'`. Исходный document, alpha,
+palette/indices/mask, tile-local inspection, размеры и one-Undo не меняются.
+Default и explicit `background:'transparent'` сохраняют прежний exact PNG/response;
+ready raw transparent preview обязателен для проверки самого рисунка. Подложка
+не является слоем и не должна попасть в экспортированный игровой asset.
+
+RED до реализации: 8 ожидаемых failures / 7 refusal passes в
+`preview-matte-red.xml`. GREEN source/dispatcher/security/actual stdio:
+**54 tests, zero failures/errors/skips**, `preview-matte-green.xml`.
+Проверены tile/canvas, nearest scales, source-anchored pattern, partial alpha,
+нулевые/opaque pixels, отсутствие мутаций и невозможность approve unseen tiles.
+Старый build04 через реальный child-process MCP ожидаемо отказал новому query
+(`packaged-matte-red.json`), а build05 candidate прошёл оба packaged tests,
+включая checkerboard → raw ready → transparent applied source и brief contention.
+
+Guide discovery **1.2.0** сохраняет workflow/tools/review и прежние authority/
+limits. Candidate собран с return0 и установлен atomically после process/hash
+preflight, без остановки сервисов. SHA256:
+`4ddedf88a223b7887e9c56f7adcf11bf4a1867da43d465b992314ee5019c0f60`;
+backup `installed-before-build05.exe`, journal `install-build05.json` в прежнем
+lab. Финальный **installed scoped quick PASS: 61 selected / 278 unit / 11 corpus**,
+без failures/errors/skips; layers/limits/contract/security PASS, 4 limits warnings.
+Проверены matching packaged source/discovery/guides, реальные MCP checkerboard/
+contention/alpha/Undo, workspace/security и Godot native/startup/lifecycle.
+Report `quick-build05-installed.json`, `native_complete=false`: это не full,
+Linux или release-приёмка. После прогона менялась только запись его результата
+в документации. На том checkpoint R008 был подготовлен отдельно на build05 без
+drawing approval, пока C008 делал offline studies/driver; завершённое исполнение
+записано ниже. Старые scope не переиспользуются.
+Свидетельства C007/build04 не переписаны под новую версию. Цель остаётся 32×32;
+нет заявления о target-quality, 15 часах или browser/full/Linux/release-приёмке.
+
+### C008 выполнен: новый contour-study не исправил ключевые признаки лица
+
+Выбран S02 SWEPT LOCKS V2, `final_02/`: сохранены три studies и первые проходы.
+Parent независимо проверил все 66 preparation files, exact native PNG/raw RGBA/
+six-layer composite, исходный blank layer и pure shared-workflow replay. Pinned
+Python 3.14 driver self-test — 46 checks PASS; дополнительные offline проверки
+артиста остаются отдельными свидетельствами, не новым runtime profile.
+
+Свежий документ и consent в R008, **build05/guide1.2.0**: 18 Graphics + 3 guide
+loads, все успешны; accepted/applied offer, draft revision8 / working revision1,
+через **156.263 s** от исходного approval mtime, без replay/renewal. Actual stages
+просмотрены до advance/offer. Enlarged previews используют checkerboard, native
+и eyes остаются raw; независимый parent oracle подтвердил source-anchored matte
+и nearest zoom. Native **32×32, 447 opaque / 577 zero-transparent pixels,
+21 цвет**, zero mismatches. RGBA SHA256:
+`3cf54cb62bc776a66cc4ce99f07d74b14adefde209e3df3bf2276cc2f9cd4be2`.
+Native PNG SHA256:
+`0f6d728b128ba5038843d99bdb443e9d4fafbc334b7a24bd3fb44da41dd83a92`.
+Native publication COMMITTED (`plan_a30b4508cdeb170dbc9a4180661dc9fe#1`), шесть
+слоёв, настоящий один Undo к нетронутому документу и Redo PASS; scope отозван.
+
+Parent реально просмотрел raw/native/eyes и подписанный wrapped contact sheet
+ORIGINAL / STYLE / C001–C008. Вердикт `ARCHIVED_FORM_STUDY_NOT_TARGET`:
+не доказанный общий выигрыш над C005–C007 и не пользовательский выбор.
+Некоторые точки/кластеры стали осмысленнее, но крона похожа на шлем, near-eye
+остаётся большой белой массой, нос/улыбка плохо читаются, ладонь/рука и обувь
+геометричны. Новая source-specific проверка различает **отсутствующие чёрные
+зрачки и присутствующий в ORIGINAL тёмный овальный нос**: синяя перемычка лба
+не является носом. Approximate feature anchors — визуальный анализ, не
+segmentation truth, обязательные pixel pins, пороги приёмки или новая функция.
+
+Ignored `examples/graphics/sonic-lab/C008/` содержит 168 collected files;
+независимый audit всех sealed C001–C008 hashes, 66 original preparation
+hashes/mtimes, approval bytes/mtime, original/style и installed build05 PASS.
+R008 transcript содержит 25 records: C008 creation-through-publication —
+sequences2–25, внутри ровно 18 AI + 3 skill calls и 8 PNG replies; каждый saved
+relay request/response сопоставлен с transcript, tool errors нет. Это не
+доказательство художественного качества. Proof `C008-final-review-verification.json`.
+Board `examples/graphics/sonic-lab/contact-sheet-C001-C008.png` и helpers/analysis
+`analysis/contact-sheet-and-feature-anchors-v1/` сохранены отдельно от sealed
+candidate archives. Все ресурсы остаются локальными под `/examples/` ignore.
+
+Ранний parent wrapper упал **после успешного native approval** на
+`KeyError: canvas`: размеры/revision находятся прямо в `scope.context`, не `context.canvas`.
+Сохранённый ответ восстановлен без повторного consent и изменения его timestamp;
+это ошибка локального wrapper, не новый production defect.
+
+Гипотеза отдельных studies носа/открытых глаз, округлой ладони поверх
+диагонального конуса и обуви далее проверена в C009 ниже. Исходник управляет
+формой, STYLE — визуальным качеством; готовый driver/parent review предшествуют
+отдельному свежему consent. Исторический C008 scope отозван. В этой отчётной
+серии production/installed bytes не менялись, новый runtime profile не
+запускался; scoped PASS build05 не становится художественной приёмкой.
+
+### C009 выполнен: уточнение признаков также не преодолело плато
+
+Сохранены три C005-derived studies: S01 — 22 изменённых пикселя без изменения
+силуэта/палитры/обуви; выбранный **S02 ROUNDED** — 110 изменений, из них 15 alpha
+changes; S03 — та же геометрия S02 с семью заменами palette ramps. Parent
+просмотрел offline board и независимо проверил все **57 preparation files**,
+шесть snapshot dependencies, exact native/raw RGBA/six-layer composite,
+исходный blank layer и pure shared-workflow replay. Pinned Python 3.14 v2-driver
+self-test — 47 checks PASS. Дополнительные 92 offline checks артиста не выдаются
+за отдельный parent runtime profile. Retained v1 и ранние evidence не переписаны.
+
+Свежие native32 document/consent в R008, **build05/guide1.2.0**; выполнены
+**18 Graphics + 3 guide calls**, все успешны. Offer accepted/applied, draft
+revision8 / working revision1 через **166.305s** от исходного approval mtime,
+без replay/renewal. Семь отдельных invocations сохраняют immutable phase reports;
+actual guides/stages просмотрены до продолжения. Raw ready/native/eyes остаются
+прозрачными; checker enlargements проверены независимо. Результат **32×32,
+439 opaque / 585 zero-transparent pixels, 24 цвета**, zero mismatches.
+RGBA SHA256:
+`5754f04240d92a5337f76cd5c222bbcef517a6b0ec61c0b64309db00763741c1`.
+Native PNG SHA256:
+`d8bb1a5ad39edd4e89df953831bb9b153de7902c853f155aa6352c32e6f25c91`.
+Native publication COMMITTED (`plan_d65b287f3ff1bd865173324b2da37d3d#1`),
+шесть слоёв, настоящий один Undo к нетронутому документу и Redo PASS;
+export совпал с raw ready. Scope отозван.
+
+После реального сравнения ORIGINAL / STYLE / C005 / C008 / C009 вердикт —
+`ARCHIVED_FEATURE_STUDY_PLATEAU_NOT_TARGET`, без автоматического предпочтения
+над C005/C008 и без пользовательского выбора. Связный iris и общая композиция
+сохранились, но крона/quills всё ещё похожи на шлем, near-eye угловат и почти
+пуст, ладонь/конус и короткая обувь грубы. **Тёмный нос уже был в C005 на
+`(7,12),(8,12)` и сохранён C009**, а не добавлен заново; он сливается с краем
+мордочки, улыбка слаба. Наличие признака не равно его читаемости. Чёрные зрачки
+не добавлялись, STYLE artwork не семплировался/не подставлялся.
+
+Ignored `examples/graphics/sonic-lab/C009/` содержит **165 collected files**;
+все sealed C001–C009 hashes, 57 preparation hashes/mtimes, исходные approval
+bytes/mtime, оба references и installed/committed build05 независимо проверены.
+Shared R008 transcript — **50 records**, C009 creation-through-publication —
+**sequences27–50**: внутри ровно 18 AI + 3 skill calls, 8 PNG replies, каждый
+saved relay request/response сопоставлен, tool errors нет. Первые records
+принадлежат также C008/preflights, не C009. Proof
+`C009-final-review-verification.json` не является художественной приёмкой.
+Board `examples/graphics/sonic-lab/contact-sheet-C005-C008-C009.png` и parent
+method notes/helpers под `analysis/native-contour-reset-v1/` сохранены отдельно
+от immutable candidate archives. Один локальный notes-wrapper остановился до
+эффектов из-за Cyrillic path в PowerShell pipe; путь затем получен от cwd,
+исходные файлы не менялись. Это не production defect.
+
+Гипотеза нового geometry/contour метода проверена offline в C010 ниже;
+это не стало доказательством художественного улучшения или production defect.
+
+### C010: все три offline studies отклонены, без MCP-прогона
+
+C010 построил **новую ORIGINAL-coordinate semantic Bézier geometry**, а не
+очередную перекраску унаследованных C005/C009 rows. Три matched controls имеют
+одинаковые semantic geometry, силуэт и палитру: S01 — тонкие feature curves;
+S02 — selective material-aware native ink; S03 — S02 с inward one-cell outer
+contour. Ранние partial/полные studies и исправления offline compiler сохранены.
+Это исследование рецепта рисунка, не новый production importer или primitive.
+
+Parent просмотрел сохранённый ORIGINAL / STYLE / actual C005/C008/C009 /
+S01/S02/S03 board и согласился с **NO WINNER**. S01 теряет границы глаза/мордочки;
+S02 оставляет нос плохо отличимым от соседнего контура, ладонь угловата;
+S03 усиливает шлемоподобную голову и блочную обувь. Больше ink и другое
+распределение footwear rows сами по себе не исправили форму. Диагностика
+артиста поддерживает потерю тонких source lines при одном конкретном majority
+reduction, но не доказывает общую причину, segmentation truth или необходимость
+обводить каждый тёмный source cell. Anchors/row budgets не стали pixel pins.
+
+Независимая parent проверка — **PASS: 119 sealed content files / 122 preparation
+files вместе с metadata**, исходные SHA256/размеры/mtimes сохранены. Pinned
+Python 3.14.6: seal verify, **141 driver self-checks** (47 для каждого study) и
+три current shared pure-workflow replays PASS. Saved native/raw RGBA/six-layer
+composites совпали, original blank layer неизменён. Все три study — **32×32,
+402 opaque / 622 zero-transparent pixels, 21 цвет**, binary alpha. Отдельные
+24 unittest cases артиста не выдаются за новый parent runtime profile.
+
+Вердикт `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`: **не выбрано ни одного study,
+0 actual MCP calls, новый document/consent не создавался, offer/publication/Undo
+не выполнялись**. Нельзя выдавать подготовленный driver за actual integration
+или гонять заведомо отклонённый рисунок лишь ради счётчика кандидатов.
+Proof `C010-offline-rejection-verification.json`; archive journal
+`C010-offline-rejection-archive-intent.json`. Все **126 archive files** сохранены
+в ignored `examples/graphics/sonic-lab/analysis/offline-rejections/C010/`, включая
+board `preparation/studies_v3/10_comparison.png`, parent review и evidence.
+Это отдельный offline archive, не MCP-published candidate; sealed C001–C009 и
+их catalog не переписаны. Оба reference и installed/committed build05 неизменны.
+
+C011 проверил ограниченную native feature-allocation гипотезу ниже; художественно
+оправданного варианта для подготовки executable MCP driver не нашлось.
+
+### C011: feature allocation воспроизводимо, но все варианты отклонены
+
+Свежие вручную заданные native clusters, не C005 matrix и не уменьшенный STYLE,
+сравнили три размещения глаза/iris/носа/мордочки/ладони при одном силуэте и
+палитре. A — более узкое source-ratio лицо и диагональные nose cells;
+B — более заметный 2×2 нос и увеличенное расстояние глаз; C — peach separator,
+опущенные нос/мордочка и более вертикальная ладонь. Earlier v3 и failures
+сохранены. Эти allocations/row budgets — experiments, не новые pixel pins.
+
+Parent просмотрел actual saved offline board с ORIGINAL/STYLE/actual controls
+и согласился с **NO WINNER**: в A нос распадается на отметки, в B становится
+квадратом, в C лицо тяготеет к клюву/отдельному подбородку. Ладонь занимает более
+компактную область, но читается как плоская варежка/чашка; большая пустая near-eye
+область, шлемообразная голова и клиновидные носки остаются. Не показано общего
+улучшения над controls; это не «лучший C011» и не user artistic approval.
+
+Независимая parent проверка — **PASS: 62 manifest entries / 63 preparation files**,
+SHA256/размеры/mtimes и записанные read-only inputs неизменны. Три current shared
+pure-workflow replays, native PNG/raw RGBA/saved six-layer composites, exact
+nearest8/eye/palm crops и независимый source-anchored checkerboard oracle PASS.
+Original blank layer не менялся. Каждый вариант: **32×32, 487 opaque / 537
+zero-transparent pixels, 24 цвета**, binary alpha. Encoded PNG reproduction
+ограничена pinned Python 3.14.6/zlib-ng; decoded RGBA — межкодековая основа.
+`audit.py` не перезапускался: он записывает evidence/manifest, а не является
+read-only verifier. Проверка выполнена отдельным read-only wrapper.
+
+Вердикт `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`: **0 actual MCP calls**, driver
+не готовился, новый document/approval/offer/publication/Undo не создавались.
+Proof `C011-offline-rejection-verification.json`, journal
+`C011-offline-rejection-archive-intent.json`; **66 archived files** находятся в
+ignored `examples/graphics/sonic-lab/analysis/offline-rejections/C011/`, board —
+`preparation/v4/comparison.png`. Sealed C001–C009/catalog, оба reference и
+installed/committed build05 не изменены. Новый runtime profile не запускался.
+
+C012 проверил finished pixel styling ниже: более насыщенные цветовые массы,
+semantic contour hierarchy и более смелое упрощение форм для 32×32. Приблизительные
+source ratios не стали обязательными pixel pins; STYLE остался visual finish
+reference, не sampled/pasted answer. C011 при этом остался offline rejection.
+
+### C012-A: новый finish сохранён, локальные protocol stops не скрыты
+
+Два свежих вручную заданных native32 study не наследуют candidate matrix и не
+копируют JPEG. После просмотра board ORIGINAL/STYLE/actual controls parent выбрал
+**A cobalt sweep** для технической подготовки, не как target-quality winner.
+По фактическим raw native32/checker8/eyes и board ORIGINAL/STYLE/C005/C009/C012
+насыщенные cobalt clusters, компактные глаза и более широкая красная обувь дают
+полезную альтернативу finish. Но cap-like crown, ступенчатый нос/мордочка, слабая
+улыбка, схематичный grip, смещённый вправо prop/ладонь и bar-like cuffs/soles не
+совпадают с исходником/STYLE. Вердикт **`PROVISIONAL_FINISH_CANDIDATE_NOT_TARGET`**:
+это субъективный finish candidate, не доказанный overall source-fidelity win,
+target achievement или выбор пользователя. B и ранние studies сохранены.
+
+75 art files сохранены; **44 v1 preparation files** и selected A независимо
+проверены current shared-domain replay; 96 memory-only checks PASS. Затем parent до нового согласия
+воспроизвёл local driver defect: ожидалась несуществующая JSON-обёртка `resource`,
+тогда как saved approval сам является resource с root `scope`. Успех mock tests
+не выдавался за фактическую protocol compatibility. V1/proofs не исправлялись.
+В отдельном **46-file v2** parser исправлен на direct `scope.context.identity`,
+context width/height/revision и root allowance; wrapper/hybrid запрещены.
+**105 offline checks PASS**, сохранены все 119 прежних файлов. Parent повторил
+verify-only replay, self-test и pure-memory actual historical keyshape regression
+без использования старого scope как authority. Всего **165 preparation files**,
+их hashes/sizes/mtimes неизменны; selected PNG/raw/six-layer composite совпадают.
+Recipe: 8 roles с допустимым padding существующих оттенков, **63 operations
+(42 silhouette / 8 flats / 12 shading / 1 details)**, original blank неизменён.
+
+Отдельное fresh native согласие в R008: actual **18 Graphics + 3 guide loads**,
+шесть review gates, восемь PNG replies. Все реальные guide sections совпали с
+shared source; version **1.2.0** подтверждена отдельно packaged-source/discover,
+не выдуманным version field в load replies. Ready строго совпал с A: **32×32,
+502 opaque / 522 zero-transparent pixels, 20 цветов**, binary alpha; raw indexed,
+source-anchored checker8 и raw 96×72 eye crop проверены независимо.
+
+Единственный `draft_offer` сервер **принял и применил**: `accepted`, `applied:true`,
+draft revision 8 / working revision 1. После сохранения этого успешного ответа
+v2 остановился на втором local contract defect: ожидал `offered`. Stopped
+checkpoint с active offer и отсутствие `offer.report.json` сохранены; успешный
+ответ не переотправлялся и report не фабриковался. Approval age saved response
+**209.031 s**, ниже исходного 285-second guard; file timing windows не называются
+server processing time. Parent сверил saved result, без resume/replay/renewal
+выполнил native one-Undo/Redo и publication: **COMMITTED**, revision 3,
+`plan_2ca913ec8f49684b4a69f65084745699#1`; pixel context отозван.
+
+Guarded collection и независимый audit **PASS**: sealed C001–C009/C012,
+**279 C012 collected files**, все 165 preparation files/approval bytes/mtime,
+references, exact composite/raw/export, Nearest scene/path и checker/eye oracles.
+RGBA SHA256 `fcd79eb411409bb589a1815099f76acc115861c0486af782d8419ccfd71fcdd2`;
+native PNG `9bafd52af609dd3ce00d262bc15fb2dd81dc7c20df5833c444a9fbf31aad4536`.
+Archived R008 transcript: **76 records**, C012 creation-through-publication —
+**53–76**, 24 records; ровно 18 AI/3 skill calls и восемь PNG replies сверены с
+каждым сохранённым relay request/response. Tool errors — 0; local post-success
+assertion отдельно отмечен выше. Earlier records принадлежат другим candidates/preflights
+того же session, не C012. Base `f36c8395b69d015cf101ad7345a4d4809175e424`,
+build05 SHA256 `4ddedf88a223b7887e9c56f7adcf11bf4a1867da43d465b992314ee5019c0f60`;
+installed/committed runtime и оба input images не менялись.
+
+Local ignored `examples/graphics/sonic-lab/C012/` содержит sealed art/code/receipts;
+board — `contact-sheet-C005-C009-C012.png`. Parent-only protocol stops/reconciliation
+и audit отдельно сохранены в **8-file** `analysis/C012-protocol-recovery-v1/`,
+не внесены задним числом в sealed artist archive. Proofs/journals под lab:
+`C012-v2-preexecution-validation.json`, `C012-accepted-offer-reconciliation.json`,
+`C012-final-review-verification.json`, `C012-contact-sheet-analysis-collect-intent.json`.
+R008 закрыт своим `finish`, `SONIC_LAB_SESSION_COMPLETE`; user services не тронуты.
+
+C013 отдельно проверил whole-character controls с finish C012 и source-like
+palm/cone placement. A был выбран только для placement-focused technical/live
+сравнения; завершённый результат и отрицательный overall verdict записаны ниже.
+Это art-method эксперимент, не новая production функция. Technical preparation
+проверяла реальный direct-resource и accepted/applied result contract, не только
+самосогласованные mocks. Новый runtime profile для C012 report не запускался;
+прозрачный 32×32 target, authority/inspection/Undo сохранены. Artistic/browser/
+full/Linux/release-приёмка и 15 часов работы не заявлены.
+
+### После C012: точные MCP shapes в read-only guidance 1.2.1
+
+Два сбоя C012 принадлежали внешнему driver, не executor: выдуманная resource
+обёртка до согласия и ожидание `offered` после сохранённого server `accepted`.
+В shared `graphics_skill` уточнено: decoded object сам является resource;
+dimensions/revision находятся прямо в `scope.context`, не `context.canvas` или
+`identity.revision`. Workflow теперь явно называет `status:'accepted'`,
+`applied:true`, `working_revision`, отличает это от художественной приёмки и
+file publication. После known applied response local assertion не является
+основанием resend/renewal; сохранить failure evidence, не фабриковать report,
+отдельная native publication требует отдельной authority. Sections по-прежнему
+`workflow`, `tools`, `review`; discovery **1.2.1**. Executor, permissions, limits,
+inspection coverage, replay/WAL/Undo и artwork bytes не менялись.
+
+До реализации targeted RED — **4 failures**, 0 errors/skips: три отсутствующих
+пояснения и current-dispatcher guide/actual-offer consistency. Actual executor
+уже возвращал `accepted` — меняется guidance, не runtime application contract.
+После реализации **57 source tests PASS**, 0 failures/errors/skips: skill,
+preview, workflow, AI/stdio integration и AI security. Существующие assertions
+сохранены; actual stdio теперь также проверяет direct approval resource/context
+и accepted/applied/working_revision в единственном offer response. До сих пор
+проверяются реальное contention, пять PNG, source alpha, one-Undo и cleanup.
+Evidence: `skill-offer-contract-red.xml`, `skill-offer-contract-green.xml`.
+
+Matching Windows **build06 собран, actual build return code 0**. Candidate
+packaged Graphics/Modeling checks — **2 PASS**, 0 failures/errors/skips;
+`packaged-build06.xml`. Все 21 production Graphics source совпадают с pinned
+build intent и packaged bytes; реальный packaged discovery даёт **1.2.1**.
+Fresh executable-use preflight не нашёл процессов на installed path; выполнена
+atomic installation с fsynced intent, проверенными backup/staging/conflicts и
+`os.replace`, без остановки user services. Installed SHA256:
+`fb26d9e8d698c5b41ff6a7bc20023b196eaeced51c5af59912b450eaaef6cb3f`.
+Backup `installed-before-build06.exe` сохраняет build05;
+`install-build06.json` — `INSTALLED_HASH_VERIFIED`.
+
+Intent/log `build06-intent.json`, `build06.log` под lab. **Installed scoped quick
+PASS: 61 selected / 281 unit / 11 corpus**, 0 errors/skips; layers/limits/contract/
+security PASS, 4 limits warnings, **native_complete=false**. Report
+`quick-build06-installed.json` фиксирует actual installed hash выше и все checks
+`ok`: packaged/source/guidance consistency, реальные HTTP/MCP workspace/contention,
+security, Godot Graphics native/startup и Modeling lifecycle. Это scoped, не
+full/Linux/release или browser-provider acceptance. После verification изменено
+только пояснение его результата в документации; runtime/source не менялись.
+Серия опубликована в development commit
+`cc08b2129657f692c19e4b621c5a169a4eb889d9`; local/remote HEAD сверены.
+
+Старые C001–C009/C012 receipts остаются историческими, их versions задним числом
+не обновляются. R009 стартовал без drawing approval; отдельные C013 authority и
+actual execution описаны ниже. Parent открыл offline boards и независимо проверил
+128 manifest entries/129 total art files, все 9 сохранённых studies, raw/PNG/geometry
+и presentation oracles без изменения art. A — 507 opaque/517 zero-transparent,
+20 colors, 96 changed C012 coordinates; ни A, ни B/C не объявлены overall winner.
+Proof `C013-art-review-verification.json`. Улучшение guidance само по себе не
+объявляется улучшением рисунка или достижением target.
+
+### C013: inward-grip comparison выполнен, overall win не установлен
+
+После parent nomination A_INWARD_GRIP подготовлена отдельная
+`candidates/C013/mcp_preparation_v1/`: 65 новых файлов и 129 исходных art files,
+**194 preparation files total**, выбранные pixels не менялись. Parent независимо
+проверил hashes/sizes/mtimes, 14 source inventory entries и current production
+pure-domain replay всех пяти стадий. Batches **41/8/12/1/0**, восемь ролей,
+шесть raster layers, исходный blank сохранён. Read-only pinned Python3.14
+`verify_preparation.py` — **32 offline checks PASS**. Это не live acceptance;
+проверка выбранных production protocol bodies с memory-only ports отдельно
+квалифицирована в `C013-mcp-preexecution-validation.json`.
+
+Matching actual build06/guide **1.2.1**, installed bytes и R009 image capability
+проверены parent до отдельного нового native document/context approval. Driver
+потребляет direct resource и server `accepted`/`applied:true`, не wrapper/`offered`;
+в actual execution выполнены семь отдельных phases с честным чтением guides и
+просмотром полученных stage images. **18 Graphics + 3 guide calls**, offer
+request/response artifacts — **226.040/226.199 s** от исходного approval mtime,
+ниже local guard 285 s; server authority по-прежнему 300 s. Повторов, renewal,
+изменения preparation/approval или native controls со стороны child не было.
+
+Сохранённый единственный offer — `accepted`, `applied:true`, ready revision8,
+working revision1. Все семь immutable phase reports существуют; checkpoint
+не stopped, active/next phase отсутствуют, ready validation завершена.
+Actual raw native32/eye и checker8 images прочитаны parent. Независимые raw/indexed,
+source-anchored runtime checker/nearest и eye-crop oracles PASS. Runtime checker
+232/208, четыре source cells — не старый offline C013 checker 230/201 по две cells.
+Строгий результат: **32×32, 507 opaque / 517 zero-transparent pixels, 20 colors**,
+binary alpha/zero exterior и exact selected/actual/editable/native equality.
+RGBA SHA256 `ce54efad6ea225d5c6be406f5b8e0f73bc60a593d65482680b055a8b28809958`;
+native/export PNG `e7ca2f69c152b32d21a028fb21fdeaee6f2804d063413abb4bd315e06f9516d2`.
+
+Parent отдельно выполнил реальный one Undo к untouched single blank layer и Redo
+к шести слоям, затем native publication в безопасный `res://art/sonic-lab/C013/`.
+Working revision3, COMMITTED `plan_905e3f5c0f8c640fd233c5ccf7cb4cc6#1`; publication
+отозвала MCP context. Ни drawing, ни approval/offer не replayed. Receipt
+`runs/R009/C013-publication.json`, journal `C013-publication-intent.json`.
+
+Parent открыл actual native/checker/eyes и labelled ORIGINAL/STYLE/C012/C013 board.
+Verdict **ARCHIVED_PLACEMENT_COMPARISON_NOT_TARGET**: inward palm/prop и видимая
+диагональ cone полезны для сравнения размещения, cobalt finish и разделение обуви
+сохранены. Но большой geometric palm теснит torso; grasp/elbow/crossed-arm relation
+остаётся schematic. Cap-like quills/crown, compressed eye/nose/smile, короткие legs
+и bar cuffs/stepped soles от C012 не исправлены. Обувь не менялась. Overall
+предпочтения над C012, target achievement или user artistic approval нет.
+
+Guarded collection/catalog PASS. Ignored `examples/graphics/sonic-lab/C013/`
+содержит **310 sealed collected files**, base
+`cc08b2129657f692c19e4b621c5a169a4eb889d9`, guide1.2.1 и build06 SHA256
+`fb26d9e8d698c5b41ff6a7bc20023b196eaeced51c5af59912b450eaaef6cb3f`.
+`C013-final-review-verification.json` независимо проверил все sealed published
+C001–C009/C012/C013 hashes, все 194 preparation hashes/mtimes, approval bytes/mtime,
+reference inputs, raw/editable/scene и committed/installed runtime equality.
+Archived R009 transcript содержит **27 records**; C013 creation-through-publication
+— **4–27**, 24 records, ровно **18 AI/3 skill calls и 8 PNG replies**. Каждый saved
+request/response сверён, tool errors 0; первые три preflights не выданы за C013 calls.
+
+Board сохранён без overwrite в local `contact-sheet-C012-C013.png`; parent-only
+proofs, nomination и оба presentation helpers отдельно в **9-file**
+`analysis/C013-placement-comparison-v1/`, не внутри sealed candidate. Journal
+`C013-contact-sheet-analysis-collect-intent.json` — `COPIED_AND_ARCHIVED_VERIFIED`.
+Новый runtime profile для этого art/report series не запускался; source/runtime
+не менялись, guide improvement не выдан за artistic success. R009 пока owned/live,
+но C013 consent отозван и не переиспользуется.
+
+### C014: head controls отклонены offline, без лишнего MCP-прогона
+
+Parent открыл `comparison-v3.png` с ORIGINAL/STYLE, actual C012/C013 и тремя
+head controls. **NO WINNER**, selected study null; review
+`reviews/C014.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+A_ARC_SWEEP оставляет удивлённый blank-eye expression; B_OPEN_TURN делает глаз
+жёстче/вертикальнее; C_TAPER_LOCKS углубляет quill valley, но нижний кончик может
+читаться как зуб. Кривые swept locks и source expression не решены. Все 512 pixels
+в rows 16–31 byte-identical C012: grip, crossed arm, cuffs и soles не исправлены.
+
+Независимый `C014-offline-rejection-verification.json` — **PASS**: 102 manifest
+entries/103 total preparation files, hashes/sizes/mtime_ns unchanged, три manual
+geometry replays, exact PNG/raw и independent nearest/checker/light/dark/eye/palm
+oracles. Все native32×32, 20 цветов, binary alpha/zero exterior; A/B — 503 opaque /
+521 transparent, C — 497/527. Это art-integrity checks, не новый shared staged-domain
+или runtime profile. Исходные reference images и installed/committed build06 не
+менялись. Ни C014 document, consent, MCP call, offer, publication, ни Undo не было.
+
+Все исследования сохранены без изменения в ignored **108-file**
+`examples/graphics/sonic-lab/analysis/offline-rejections/C014/`; board —
+`preparation/comparison-v3.png`, рядом parent review/proof/audit/log. Journal
+`C014-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. Published candidate catalog и sealed
+C001–C009/C012/C013 не менялись; rejected art не прогоняется ради счётчика.
+
+### C015: quieter planes — локальный плюс, overall winner отсутствует
+
+Parent открыл `v1/comparison.png`: A_QUIET_PLANES убирает яркую crown ribbon и
+часть parallel banding, но helmet-like silhouette и source-unlike face остаются.
+B_SELECTIVE_INK имеет те же geometry/face/palette, меняет 22 RGBA cells и не даёт
+убедительного native-size преимущества. C_CURVE_SOFT остаётся blank/startled с
+bar-like mouth. **NO WINNER**, selected study null;
+`reviews/C015.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+
+`C015-offline-rejection-verification.json` — **PASS**: 55 manifest entries/56 total
+preparation files, hashes/sizes/mtime_ns неизменны; три deterministic art replays,
+exact PNG/raw и independent nearest/checker/light/dark/eye/palm oracles. A/B —
+502 opaque/522 zero-transparent, 20 colors; C — 509/515, 21 colors. Все native32×32,
+binary alpha/zero exterior. Lower-body **symbol geometry** совпадает с C012, но
+общие B/D/L RGB меняют blue body pixels; byte-identical только non-fur RGBA ниже
+y16. Это не исправленный grasp/pose и не полностью byte-identical body art.
+
+Ignored **62-file** archive — `analysis/offline-rejections/C015/`, board
+`preparation/v1/comparison.png`, parent proof/review/audit/oracle/log отдельно.
+Journal `C015-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. Source images, прежние sealed
+published receipts/catalog и installed/committed build06 неизменны. Ни C015
+document, consent, MCP call, offer, publication, Undo, нового shared staged-domain
+или runtime profile не было; integrity не выдана за artistic success.
+
+### C016: source-pose controls — без отбора и live replay
+
+Parent прочитал `v3/comparison.png` и REVIEW: A_C005_PALETTE_CONTROL сохраняет
+точную C005 occupancy/symbol geometry, меняя RGB palette, а не форму. B_SOURCE_CROSS
+заново задаёт native spans по ORIGINAL; меньшие white/cyan masses открывают часть
+cone, но helmet-like head, blank expression и crossed-arm grasp остаются слабыми.
+C_SOURCE_ROUND имеет точные B silhouette/face и 19 lower material/contour changes,
+без доказанного преимущества. **NO WINNER**, selected study null;
+`reviews/C016.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+
+`C016-offline-rejection-verification.json` — **PASS**: 110 manifest entries/111
+total files, hashes/sizes/mtime_ns сохранены; read-only archived-recipe verification
+и три final art replays, exact PNG/raw, independent production PNG decoder и
+nearest/light/dark/checker/eye/palm/shoe oracles. A — 426 opaque/598 zero-transparent,
+25 colors; B/C — 438/586, 24 colors. Все native32×32, binary alpha/zero exterior,
+девять roles по ≤3 tones. Offline matte 236/210/four cells не выдан за runtime
+checker 232/208. Это art integrity, не shared staged-domain/native acceptance.
+
+Ignored **116-file** archive — `analysis/offline-rejections/C016/`, board
+`preparation/v3/comparison.png`; proof/review/audit/log отдельно. Journal
+`C016-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. References, sealed published
+receipts/catalog и installed/committed build06 неизменны. Не было C016 document,
+consent, MCP calls, offer, publication/Undo или нового runtime profile.
+
+### C017: прямое уменьшение ORIGINAL — NO WINNER
+
+Parent открыл `final/comparison.png`, HANDOFF и automatic controls. Исследование
+использует pinned C005 decoded ORIGINAL cache, не новый JPEG decoder или STYLE
+pixels. Border-connected near-white exterior, явно описанные material heuristics,
+uniform fit всего source crop и coverage интегрируются в native32×32. Final S —
+majority coverage, T — material/ink ownership, U — material-shadow relabelling при
+неизменной occupancy. STYLE только показан как visual reference.
+
+Одна **ручная source-аннотация** leg-gap seed `[382,538]` удаляет 713 source pixels
+через flood; это не автоматическая anatomical segmentation. Ручных native edits
+нет. Final fit: height31, dx+0.25, top0.75, alpha cutoff0.45. S→T меняет 95 RGBA
+coordinates, T→U — 117, silhouette сохранён. Все три результата — 454 opaque/570
+zero-transparent pixels; S/T 11 colors, U 14. Majority теряет выражение, ink priority
+перегружает лицо/обувь, более мягкий contour не исправляет grasp/anatomy. **NO
+WINNER**, selected study null; `reviews/C017.json` —
+`OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+
+`C017-offline-rejection-verification.json` — **PASS**: 124 manifest entries/125
+total files, hashes/sizes/mtime_ns сохранены; pinned Python3.14 `reduce.py check`,
+fresh source-derived reconstruction, independent PNG/raw/alpha, coordinate,
+nearest/background/feature-crop oracles, девять input pins. Offline checker —
+223/225/228 versus 246/246/243, two-source-cell squares, не runtime checker.
+Это art integrity, не shared staged-domain/native или новая runtime-приёмка.
+
+Ignored **130-file** archive — `analysis/offline-rejections/C017/`, board
+`preparation/final/comparison.png`, automatic board
+`preparation/automatic/automatic-contact.png`; parent proof/review/audit/log
+отдельно. Journal `C017-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. Source images/cache, все 11 sealed
+published candidates/catalog и installed/committed build06 сохранены. Нет C017
+document, consent, MCP call, offer, publication/Undo или нового runtime profile;
+отклонённая study не добавлена в published catalog.
+
+Owned R009 после revoked C013 context завершён через собственный native `finish`:
+`runs/R009/finish-response.json`, `R009-finish-intent.json`,
+`OWNED_NATIVE_FINISHED`; session сообщил `SONIC_LAB_SESSION_COMPLETE`. Первый
+process guard остановился до journal/native effects: вместо одного процесса
+обнаружена проверенная venv/base-interpreter parent-child pair. После read-only
+проверки завершён только owned fixture, без остановки пользовательских сервисов.
+Исторические approvals не переиспользуются.
+
+### C018: отделка source-grounded geometry — без winner
+
+Parent открыл `study01/comparison.png`, actual saved B native32, HANDOFF и REVIEW.
+A_SOURCE_PLANES сохраняет точные C017 T occupancy/materials, добавляя authored
+cobalt planes и selective ink tones. Объём заметнее, но stepped bright crown band
+по-прежнему читается как cap. B_FEATURE_REPAIR сохраняет A crown, меняет eye,
+nose/muzzle, palm/cone и footwear: 103 semantic/symbol coordinates, **102 visible
+RGBA changes**, два additions и одно removal. Один ink→nose retag имеет прежний
+RGBA; число semantic edits не выдано за число видимых изменений.
+
+A — 454 opaque/570 zero-transparent pixels, 26 colors; B — 455/569, 24 colors.
+У B местами яснее white/green eyes и shoe materials, но nose/smile остаются
+короткими marks, palm — boxy, exposed cone — слишком вертикальным, toes/cuffs —
+схематичными. Ни palette/plane gain, ни closer source placement не доказывают
+целостный художественный выигрыш. **NO WINNER**, selected study null;
+`reviews/C018.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`.
+
+`C018-offline-rejection-verification.json` — **PASS**: 67 manifest entries/68
+total preparation files, hashes/sizes/mtime_ns сохранены; pinned Python3.14
+read-only `study.py audit` и manual-recipe replay, independent production PNG
+decoder и raw/rows/alpha/nearest/background/true32/eye/palm/shoe oracles. A material
+ownership сохранён; B additions `(16,21)`, `(14,25)`, removal `(13,30)` проверены,
+первые восемь rows A/B совпадают. До 10 roles/трёх tones; binary alpha/zero exterior.
+Offline checker — 223/225/228 versus 246/246/243, two cells, не runtime matte.
+
+Ignored **73-file** archive — `analysis/offline-rejections/C018/`, board
+`preparation/study01/comparison.png`; parent proof/review/audit/log отдельно.
+Journal `C018-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`. Inputs, все 11 sealed published
+candidates/catalog и installed/committed build06 сохранены. C018 не добавлен в
+published catalog; не было driver, native document/consent, MCP call, offer,
+publication/Undo, shared staged-domain acceptance или нового runtime profile.
+
+### C019/C020: contour и lower-body studies — обе offline rejected
+
+Parent открыл ORIGINAL/STYLE, C019 `comparison.png` и actual B native32,
+C020 `study01/comparison.png` и actual PF native32, прочитал оба HANDOFF/REVIEW.
+C019 A_HOOKED_LOCK/B_OPTICAL_SWEEP вручную меняют upper16 C018 B: убрана широкая
+яркая cap band, B near-eye немного круглее, нос отделён от синего bridge. Но
+hook/rear taper всё ещё угловатые, nose — маленькая diagonal slash, smile — слабый
+corner mark. Inherited lower16 не решает boxy grasp/footwear. B — допустимая
+экспериментальная lineage base, **не winner или пользовательский выбор**.
+
+C020 независимо от C019 проверяет BASE/P/F/PF на C018 B: P меняет palm/cone,
+F — footwear, PF — точный disjoint union. P даёт более тёплую cone diagonal,
+но сохраняет прямоугольный fist; F/PF делают angular shoes тяжелее. Ни локальная
+ясность материалов, ни union не дали убедительного whole-character улучшения.
+Оба parent `reviews/C019.json`/`reviews/C020.json` —
+`OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`, selected study/live nomination null.
+
+Independent `audit_c019_c020.py` — **PASS**, без импортирования artist generators:
+последовательные C019 operations воспроизведены от blank upper/inherited lower,
+C020 manual recipe spans/PF union — от pinned baseline. Отдельный production PNG
+decoder сверяет PNG/raw/rows/alpha; проверены every exact8 pixel, native/enlarged
+feature crops, light/dark/checker, complete coordinate deltas и palette limits.
+Child C019 `verify.py` и C020 `verify_saved.py audit` тоже PASS; creation modes не
+перезапускались, artist files не менялись. Это art integrity, не runtime acceptance.
+
+- C019: **62 manifest entries/63 total preparation files**; A — 464 opaque/560
+  zero-transparent pixels, 24 colors, 145 semantic/visible changes; B — 458/566,
+  24 colors, 150 changes; B отличается от A на 48. Lower16 symbols/RGBA и palette
+  точно сохранены. ORIGINAL crops — disclosed C005 decoded cache, не новый decode.
+- C020: **106 total files**, включая **95-file** numbered study; BASE — 455/569,
+  24 colors; P — 455/569, 25; F — 467/557, 23; PF — 467/557, 24. Changes — 0/14/41/55
+  semantic/visible; upper16, ice и scope/union точны. True32 panels реально 192×32,
+  sprites x0/x48/x96/x144; промежутки прозрачны, STYLE отдельно visual-only.
+
+Оба native32×32/binary alpha/zero exterior. Proofs
+`C019-offline-rejection-verification.json` и `C020-offline-rejection-verification.json`
+сохраняют SHA256/size/mtime; C020 дополнительно pins 76 external files.
+Ignored archives: **68 files** `analysis/offline-rejections/C019/`, board
+`preparation/comparison.png`; **111 files** `analysis/offline-rejections/C020/`, board
+`preparation/study01/comparison.png`. Parent proof/review/audit/log скопированы
+отдельно. Journals `C019-offline-rejection-archive-intent.json` и
+`C020-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes сверены.
+Inputs, все 11 published candidates/2075 collected files/catalog и installed/
+committed build06 сохранены; C019/C020 не добавлены в published catalog. Нет новых
+driver/context/consent, MCP/offer/publication/Undo, shared staged-domain/native
+или runtime-profile acceptance. Production defect на основании плохого art не заявлен.
+
+### C021: цельный lower-body gesture не дал winner
+
+Parent открыл saved `comparison.png`, оба actual native32 A_GESTURE/B_GESTURE,
+ORIGINAL/STYLE и HANDOFF/REVIEW. A яснее показывает cone diagonal, но fist остаётся
+сплюснутым white lozenge; footwear распадается на мелкие red/white steps. B даёт
+кисти больше вертикальной массы, но она mitten-like и не обхватывает cone
+убедительно; toes остаются angular/patchy. Exact inherited C019 B upper16 сохраняет
+неудачные head/eye boundaries, tiny diagonal nose и слабый smile. Изменение
+silhouette/material ownership и больше edits сами по себе не решили native32 read.
+Parent `reviews/C021.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`;
+selected study/live nomination null, target/user approval false.
+
+Independent `audit_c021.py` — **PASS**: без artist-generator imports повторены
+literal feature spans и полные semantic/visible deltas. Production PNG decoder
+проверяет native art; отдельный bounded parent decoder читает большие inspection
+boards, не ослабляя production limit. PNG/raw/rows/palette, binary alpha/zero
+exterior, every exact8/matte/crop pixel, true32 strips и character/crop blocks на
+boards совпали. Read-only child `run.py audit`/`verify.py audit` — PASS; creation
+modes не перезапускались. ORIGINAL display — проверенный crop disclosed C005
+decoded cache, не новый JPEG decode; STYLE отдельно visual-only, не art data.
+
+- **123 preparation files**, root/nested manifests; все SHA256/size/mtime сохранены,
+  **55 protected external files** без изменений.
+- A — **460 opaque/564 zero-transparent pixels, 24 colors**, 100 semantic/visible
+  changes, 65 material-role changes, occupancy +10/−8 относительно C019 B.
+- B — **467/557, 24 colors**, 113 semantic/visible changes, 75 role changes,
+  occupancy +15/−6; от A отличается на 43 visible cells. Upper16/ice и palette
+  сохранены. Native32×32, root true32 panels 192×32 с transparent gaps.
+
+Proof `C021-offline-rejection-verification.json`; ignored **129-file** archive
+`analysis/offline-rejections/C021/`, board `preparation/comparison.png`; parent
+review/proof/audit/reused parent utility/log отдельно. Journal
+`C021-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`; каждый archived SHA256 сверен.
+Все 11 published candidates: 2075 collected files, 11 отдельных provenance receipts
+и catalog сохранены; installed/committed build06 и guide source неизменны. C021
+не добавлен в published catalog. Нет driver/context/consent, MCP/offer/publication/
+Undo, нового runtime profile или production-defect claim; integrity не art acceptance.
+
+### C022: fresh blank-grid clusters тоже не дали winner
+
+Parent повторно открыл actual ORIGINAL/STYLE JPEGs, saved `comparison.png`, оба
+native32 `01_A`/`02_B` и HANDOFF/REVIEW. Более цельные red toes и упрощённые color
+masses — локальные наблюдения, не whole-character успех. У A far eye слишком узок,
+near-eye угловат; B добавляет white area без мягкого исходного expression. Nose
+сливается с eye/muzzle boundary, mouth становится ступенчатой pink band. Crossed
+arm слишком вертикален, white palm остаётся block-like и не обхватывает diagonal
+cone убедительно. Тяжёлый flat sole и stepped straps не дают rounded footwear.
+Parent `reviews/C022.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`;
+selected study/live nomination null, target/user approval false.
+
+Independent `audit_c022.py` — **PASS**: без artist-generator imports повторены
+сохранённые blank-grid segments, порядок overpainting и каждая per-cell operation;
+literal constants безопасно прочитаны через AST. Production PNG decoder независимо
+сверяет native PNG/raw/rows; binary alpha/zero exterior, все NN/matte/crop pixels,
+true32 panel blocks и character/crop blocks на board совпали. Большие inspection
+images проверены отдельным bounded parent decoder, production limit не менялся.
+Reviewed child `study.py audit` — PASS, inventory/bytes/mtime/modes до/после точны;
+creation/seal modes не перезапускались, artist evidence не изменялось.
+
+- **70 preparation files**, root/nested self-excluding manifests и **10 protected
+  external inputs** сохранили SHA256/size/mtime; все artist files read-only.
+- A — **511 opaque/513 zero-transparent pixels, 18 colors**; B — **522/502,
+  18 colors**. Обе studies независимо созданы от blank, не наследуют C019 rows;
+  **180 visible A/B differences** — сравнение, не derivation или quality score.
+- Native art — transparent **32×32**. ORIGINAL board — exact verified crop
+  disclosed C005 decoded cache, не новый JPEG decode. STYLE отдельно visual-only;
+  C019 B отображён только как явно rejected comparison, не art lineage.
+
+Proof `C022-offline-rejection-verification.json`; ignored **77-file** archive
+`analysis/offline-rejections/C022/`, board `preparation/comparison.png`; parent
+review/proof/audit/helpers/log отдельно. Journal
+`C022-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, каждый archived SHA256 сверен.
+Все 11 published candidates/2075 collected files, 11 provenance receipts/catalog
+и installed/committed build06/guide source сохранены. C022 не попал в published
+catalog; нет driver/context/consent, MCP/offer/publication/Undo, нового runtime
+profile, production-defect claim или artistic acceptance.
+
+### C023: source-space curves не сохранили тонкие границы при native32
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, saved `comparison.png`, оба actual
+native32 и HANDOFF/REVIEW. A теряет hook и тонкие eye/muzzle edges, соединяет white
+areas и оставляет false dark muzzle bar. B возвращает hook и делает некоторые
+palm/cone/cuff crossings различимее, но не восстанавливает gentle expression,
+отдельный oval nose и мягкий smile. Palm остаётся hard white cluster, обувь —
+geometric seams/steps. Большая blue cap и угловатые face boundaries не дали
+убедительного whole-character улучшения над уже rejected C022 B.
+Parent `reviews/C023.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`;
+selected study/live nomination null, target/user approval false.
+
+Метод действительно другой: **40 authored source-space primitives**, 95 cubic и
+17 quadratic segments, ellipses и 13 landmarks, а не source bitmap classification
+или large-art resize. Геометрия прямо оценивается в **49 subpoints каждой из 1024
+native cells** — 50176 visibility evaluations. При occupancy <17/49 cell прозрачна;
+иначе выигрывает palette symbol с наибольшим visible count, z разрешает tie.
+Это deterministic sampled coverage, не exact analytic area. Само наличие curved
+paths/semantic labels не доказывает округлость итогового рисунка: при таком выборе
+symbols тонкая граница может проиграть fill, а общая white область — слиться.
+
+Independent `audit_c023.py` — **PASS**, без artist-module imports: inert AST data
+восстановили source model/palette и literal correction groups; отдельная iterative
+De Casteljau реализация повторила все source-space samples и 1024 saved ownership/
+coverage decisions. Сверены полные A→B operations/reasons/evidence и RGBA deltas.
+Production PNG decoder проверил native PNG/raw/rows/binary alpha/zero exterior;
+every exact NN/matte/crop pixel и board art/reference blocks точны. Большие PNG
+читает отдельный bounded parent decoder; production limit не менялся. Reviewed
+child `study.py audit` — PASS, включая entire labelled board и sealed inventory.
+
+- **81 preparation files**, root/nested manifests; **7 protected external files**
+  сохранили SHA256/size/mtime. Audit не изменил bytes, mtimes, modes или attributes.
+- A — **463 opaque/561 zero-transparent pixels, 14 used colors**; B — **463/561,
+  15 colors**. B — один записанный **63-cell** optical pass поверх immutable A,
+  occupancy +1/−1; model и render rule не переписывались. Native transparent32×32.
+- Actual JPEGs открыты напрямую; ORIGINAL board использует verified disclosed
+  C005 cache crop `[282,148,386,547]`, не новый JPEG decode. STYLE — отдельный
+  pinned cached display, не palette/model/art data; rejected C022 B — comparison.
+
+Proof `C023-offline-rejection-verification.json`; ignored **88-file** archive
+`analysis/offline-rejections/C023/`, board `preparation/comparison.png`; parent
+review/proof/audit/helpers/log отдельно. Journal
+`C023-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived SHA256 сверены.
+C022 preparation, все 11 published candidates/2075 collected files, 11 provenance
+receipts/catalog и installed/committed build06/guide source сохранены. Нет C023
+promotion, driver/context/consent/MCP/offer/publication/Undo или runtime profile;
+poor art не объявлен production defect, integrity не artistic acceptance.
+
+### C024: material-first/feature graph отклонён, даже при 16 passed checks
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, saved comparison, оба native32 и
+HANDOFF/REVIEW. B показывает небольшой warm arm crossing и смягчает часть palm
+edge, но angular white/green eyes не стали gentle expression. Compact nose и
+short mouth не читаются убедительно; grasp остаётся hard white cluster, cuffs/
+straps/toes — geometric seams/steps. C024 не стал whole-character winner.
+Parent `reviews/C024.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`;
+selected study/live nomination null, target/user approval false.
+
+Ровно A/B на **byte-identical unapproved C023 model/evaluator/palette**: сначала
+visible samples суммируются по semantic material, затем primitive family и tone.
+Это не bitmap sampling/boosts и не larger artwork raster. Graph — 14 nodes/11
+relations, source-supported reservations; правила/anchors/lock заданы до A.
+**A сохраняет `warm_arm_into_palm` failure**: arm feature есть, но выбран navy,
+а не warm tone. B — один **six-cell** optical pass: две warm arm cells и четыре
+cool palm-edge cells, model/rules/A/alpha неизменны. **B проходит все 16 checks**,
+но глаз/носа/улыбки/скруглённого хвата это не создаёт. Включая check с названием
+`palm_white_core_optical_roundness`: он меряет coarse row-width pattern, не art.
+
+Independent `audit_c024.py` — **PASS**, без artist-module imports: отдельный parent
+source-space evaluator повторил 50176 samples, затем независимо пересчитаны все
+1024 material/feature/tone count groups, chosen tones **при заданных сохранённых
+source-supported reservations**, 16 graph pass booleans и literal six-cell B
+operations/evidence/deltas. **Exact reservation optimization повторяет reviewed
+child, а не независимый parent optimizer**; этот предел проверки записан в proof.
+Production PNG decoder сверил PNG/raw/rows/binary alpha/zero exterior, every
+NN/matte/crop pixel и board art/reference blocks. Отдельный bounded decoder читает
+inspection PNG без изменения art limit. Reviewed `study.py audit` — PASS: полная
+детерминированная allocation/reservation replay, entire labelled board и inventory.
+
+- **96 preparation files/10 protected external inputs**, все SHA256/size/mtime и
+  sealed file/directory modes/attributes/inventory сохранены; audit не пишет в C024.
+- A/B — по **462 opaque/562 zero-transparent pixels, 15 used colors**; ровно шесть
+  RGBA differences, silhouette/alpha exact. Native transparent32×32, не art resize.
+- Actual JPEGs открыты; ORIGINAL board — disclosed C005 cache crop, не новый JPEG
+  decode. STYLE — separate pinned C016 display, не palette/art data; C023 lineage
+  явно rejected/unapproved, не автоматически признанная удачная геометрия.
+
+Proof `C024-offline-rejection-verification.json`; ignored **104-file** archive
+`analysis/offline-rejections/C024/`, board `preparation/comparison.png`; parent
+review/proof/audit/helpers/log отдельно. Journal
+`C024-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived SHA256 сверены.
+C023 preparation, 11 published candidates/2075 collected files, 11 provenance
+receipts/catalog и installed/committed build06/guide source сохранены. Нет C024
+promotion, driver/context/consent/MCP/offer/publication/Undo или runtime profile;
+poor art не production-defect claim, integrity/graph pass не artistic acceptance.
+
+### C025: fresh native rows тоже отклонены; следующий контроль — только face topology
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, saved ORIGINAL/A/B board, оба native32
+и HANDOFF/REVIEW. B перемещает green внутрь white margins, сокращает mouth, меняет
+hook endpoint, открывает часть diagonal cone и сдвигает shoe whites. Но broad
+light-blue forehead strip и ступенчатый hook всё ещё дают cap/helmet; eyes — mask,
+отдельный square-ended dark nose и mouth не передают gentle expression. Near glove
+остаётся pale block, cone узкий/вертикальный, cuffs/straps/toes — flat slabs/steps;
+весь персонаж squat/wide относительно ORIGINAL. **NO WINNER**. Parent
+`reviews/C025.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`; selected study/
+live nomination null, target/user approval false.
+
+Ровно два full-character manual native32 studies: A — literal authored coordinate
+runs от blank grid, **sealed before inspection**; B — одна explicit **62-cell**
+refinement, A не переписан. Нет bitmap reduction/vector coverage/optimizer,
+предыдущих art/models/rows или C023 PNG helper; optional C024 comparison **не читали**.
+Palette author-chosen: A **14 opaque colors**, B **15**; добавлен только третий red
+tone для двух toe cells, прежние tuples exact. Ни один material не больше трёх tones.
+Это не новая algorithmic method и не признание C022 manual-row опыта удачным.
+
+Independent `audit_c025.py` — **PASS**, без artist-module imports: AST literal A
+runs независимо восстановлены с blank grid, B — из всех 62 before/after/reason
+operations. Production PNG decoder сверил native PNG/raw/rows/palettes, binary
+alpha/zero exterior, every NN/matte/crop pixel. Отдельный bounded decoder читает
+inspection PNG; parent проверил board artwork/reference/contact tiles, reviewed
+child `audit.py` — entire labelled boards, все **30 PNG assets**, manifest/seals.
+Контактный `clear` tile показан на light canvas; сам clear native PNG transparent.
+
+- **58 preparation files/5 protected external inputs**: SHA256/size/mtime и полный
+  sealed file/directory modes/attributes/inventory сохранены; audits не пишут в C025.
+- A **531 opaque/493 transparent/14 colors**; B **530/494/15**, bounds обоих
+  `[4,1,28,31]`, ровно 62 visible cell changes, одна occupied cell удалена.
+- Native transparent32×32, enlargements — exact integer NN inspection, не art resize.
+  Actual JPEGs открыты; ORIGINAL board — disclosed C005 cache crop, не новый JPEG
+  decode/equivalence test. STYLE — separate verbatim pinned C016 display, не art/
+  palette input; five pins не являются runtime/stdlib dependency-closure claim.
+
+Proof `C025-offline-rejection-verification.json`; ignored **66-file** archive
+`analysis/offline-rejections/C025/`, board
+`preparation/inspection/ORIGINAL_A_B_board.png`; parent review/proof/audit/helpers/
+log отдельно. Journal `C025-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived SHA256 сверены.
+C024 preparation, 11 published candidates/2075 collected files, 11 provenance
+receipts/catalog и installed/committed build06/guide source сохранены. Нет C025
+promotion, driver/context/consent/MCP/offer/publication/Undo или runtime profile;
+poor art не production-defect claim, integrity не artistic acceptance.
+
+### C026: isolated face study отклонён; пять contrast edits не лечат geometry
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled ORIGINAL/rejected BASE/A/B
+board, оба native32, HANDOFF/REVIEW и pre-B intent. A действительно убирает широкую
+светлую forehead strip. Но curl и eye/muzzle edges остаются angular, near opening
+расширяется низко и читается mask-like; отдельный трёхпиксельный nose square-ended,
+warm smile — blunt stepped corner. B делает face details темнее, не меняет их
+geometry. Inherited grasp/footwear и squat/wide silhouette остаются. **NO WINNER**.
+Parent `reviews/C026.json` — `OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET`;
+selected study/live nomination null, target/user approval false.
+
+Ровно A и одна B refinement на **rejected C025 B**. A — literal manual top16 rows,
+**60** visible BASE changes; B — **61** vs BASE и ровно **5** A→B `n→d` recolors:
+`(8,11),(10,11)` bridge marks отдельно от nose `(5,12),(6,13),(7,13)`.
+Новый authored tuple `d=[23,31,52,255]`, прежние colors exact. Нет resized art,
+curve/coverage/graph optimizer или hidden full-character trial. Initial runpy
+launcher не импортировал local helper и остановился **до art effects**; direct
+pinned `-B` invocation создал один A. Оба variants sealed до их actual image review.
+
+Independent `audit_c026.py` — **PASS**, без artist imports: AST literal A/B rows
+и единственный added-color declaration независимо replayed; PNG/raw/rows/palettes,
+binary alpha/zero exterior, every NN16/matte/crop pixel, complete BASE/A/B deltas.
+Parent проверил board artwork/reference/face/contact tiles; reviewed child
+`audit.py` дополнительно reconstructs entire labelled boards. Native art использует
+неизменённый production decoder bound, большие inspection PNG — отдельный bounded
+decoder. **Rows16..31 symbols/RGBA, весь C/c coordinate-symbol-RGBA set, exterior
+silhouette и old palette tuples independently exact**, не только existing ice cells.
+
+- **72 preparation files/11 explicit external inputs**: SHA256/size/mtime, sealed
+  modes/attributes и full inventory unchanged; audit writes zero, pycache нет.
+- A/B оба **530 opaque/494 transparent**, bounds `[4,1,28,31]`, **15/16 opaque
+  colors**. B увеличивает detail contrast, не silhouette/feature geometry.
+- Native transparent32×32; большие views exact NN only. Clear contact tiles имеют
+  light backing, отдельные clear PNG сохраняют alpha. Actual JPEGs открыты;
+  ORIGINAL display — disclosed C005 cache crop без fresh JPEG-equivalence claim;
+  STYLE — separate exact C016 display, не art/palette input. Eleven pins не full
+  machine/runtime dependency-closure claim.
+
+Proof `C026-offline-rejection-verification.json`; ignored **81-file** archive
+`analysis/offline-rejections/C026/`, board
+`preparation/inspection/ORIGINAL_rejected_BASE_A_B_board.png`; parent review/proof/
+audit/helpers/log отдельно. Journal `C026-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived SHA256 сверены.
+C025 preparation, 11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет C026 promotion/driver/
+context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
+integrity не artistic acceptance, earlier rejected studies не повышены задним числом.
+
+### C027: taller native rebuild отклонён; B ухудшает scoop
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled ORIGINAL/A/B board, оба
+native32, HANDOFF/REVIEW и declared B changes. Occupied **22×31** composition
+вытянутее C025/C026; unequal white/green openings, два dominant rear points и leg
+clearance присутствуют. Но curl/eye/muzzle/nose остаются angular, expression rigid;
+warm forearm почти вертикален, glove/cone overlap schematic, footwear block-like.
+B убирает brown mouth corner и достраивает часть нижней glove curve, но
+**регрессирует ice scoop в staircase/wedge**. Это не 29 улучшений и не whole-character
+winner. Parent `reviews/C027.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**;
+selected study/live nomination null, target/user approval false.
+
+Ровно fresh manual A из once-declared source-landmark/native plan **до A** и одна
+predeclared **29-cell B correction** после frozen-A review. A/B sealed до своих
+image reviews. `SOURCE_PLAN_SEAL.json` и `B_CORRECTION_SEAL.json` сохранены; B
+добавляет **1** и убирает **2** occupied cells, palette unchanged. Нет source bitmap
+classifier, curve/coverage/graph optimizer или hidden trial. Artist сообщает, что
+earlier candidate art/rows/models не читал; parent не выдаёт это за independently
+certified historical read telemetry. Ни narrower bbox, ни semantic labels не likeness
+metric; C022/C025 manual и C023/C024 geometric studies остаются rejected.
+
+Independent `audit_c027.py` — **PASS**, без artist imports: JSON scanlines replayed
+с blank32, full A→B coordinate/token/RGBA changes independently exact; PNG/raw/rows/
+palette, binary alpha/zero exterior, каждый NN/matte/crop pixel. Parent проверил
+board artwork/reference/native-background tiles; reviewed child `audit.py --final`
+дополнительно reconstructs entire labelled boards. Production art decoder bound
+не изменён, большие inspection PNG проверены отдельным bounded decoder.
+
+- **71 preparation files/6 explicit external inputs**, hashes/size/mtime, sealed
+  modes/attributes и full file/directory inventory unchanged; audit writes/denied
+  effect attempts zero, pycache нет. **35 PNGs**: 2 art, 28 views/crops, 5 presentation.
+- A **476 opaque/548 transparent**, B **475/549**, оба **16 opaque colors**,
+  exclusive bounds `[5,0,27,31]`, occupied size22×31; это не quality score.
+- Native transparent32×32, enlarged views exact NN only. Actual JPEGs открыты;
+  ORIGINAL board — disclosed C005 cache crop, STYLE — separate C016 display,
+  не artwork/palette input. Нет fresh JPEG/cache-equivalence claim. Six pins не
+  full OS/runtime dependency closure; local read-only seals не tamperproof ACLs.
+
+Proof `C027-offline-rejection-verification.json`; ignored **80-file** archive
+`analysis/offline-rejections/C027/`, board `preparation/boards/ORIGINAL_A_B.png`;
+parent review/proof/audit/helpers/log отдельно. Journal
+`C027-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived SHA256 сверены.
+C026 preparation, 11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет C027 promotion/driver/
+context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
+integrity не artistic acceptance, прошлые rejections не повышены задним числом.
+
+### C028: diagonal grasp control отклонён; cone tip в B отделяется сильнее
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled BASE/A/B board, оба native32
+и HANDOFF/REVIEW. На **rejected C027 A** warm arm идёт down-right яснее, white glove
+более contiguous; B локально срезает square lower-right corner. Но arm остаётся
+stiff staircase, glove angular bulb, rear hand omitted. Cool crease в B похож на
+chip, clear space усиливает detached appearance слабого cone tip. Inherited rigid
+face/brown mouth corner, square scoop и block shoes не исправлены. Parent
+`reviews/C028.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**;
+selected study/live nomination null, target/user approval false. Пять B edits —
+не пять улучшений; локальный taper preference не whole-character selection.
+
+Ровно один manual A и одна predeclared **5-cell B correction** после frozen-A
+review, оба sealed до image review. Exact rejected BASE reproduction — не третий
+authored output. Все изменения только y15..22 вне ice; **rows0..14/23..31**, весь
+**15-pixel C/D coordinate-symbol-RGBA set** и palette tuples exact, без новых цветов.
+Scoop regression C027 B не унаследован, но frozen scoop/face/footwear не approved art.
+Это controlled revisit C020/C021 body failures при новых proportions, не novelty,
+classifier/coverage/graph optimizer или обещание успеха.
+
+Independent `audit_c028.py` — **PASS**, без artist imports: literal JSON scanline
+replay, все BASE→A/BASE→B/A→B coordinate/token/RGBA deltas, native PNG/raw/rows/alpha,
+каждый NN/matte/crop pixel, frozen rows/full ice/palette/bbox и board art/reference/
+native-background tiles. Reviewed child `audit.py --final` проверил entire labelled
+boards; zero-write/denied-effect checks PASS. Production art decoder bound unchanged,
+большие inspection PNG — отдельный bounded decoder.
+
+- **81 preparation files/15 explicit external inputs**, full hashes/metadata/
+  file-directory inventory unchanged; pycache нет. **36 PNGs**: 2 authored native,
+  28 view/crop derivatives, 2 BASE presentation, 2 references, 2 boards.
+- BASE-visible changes **47/48**, A→B **5**; A **476 opaque/548 transparent**,
+  B **474/550**, оба **16 opaque colors**, exclusive bounds `[5,0,27,31]`, size22×31.
+  Это measurements, не likeness metric. Transparent native32×32, enlargements exact NN.
+- Actual JPEGs открыты; ORIGINAL display — disclosed C005 cache crop, STYLE —
+  separate C016 display без art/palette transfer. Нет fresh JPEG/cache-equivalence
+  claim. Artist opening log — observation, не independently certified read telemetry;
+  pins не OS/stdlib closure, local read-only seals не tamperproof ACLs.
+
+Proof `C028-offline-rejection-verification.json`; ignored **90-file** archive
+`analysis/offline-rejections/C028/`, board
+`preparation/boards/ORIGINAL_REJECTED_BASE_A_B.png`; parent review/proof/audit/helpers/
+log отдельно. Journal `C028-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived SHA256 сверены.
+C027 preparation, 11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет C028 promotion/driver/
+context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
+integrity не artistic acceptance и не пересматривает прошлые rejections.
+
+### C029: unlocked head отклонён; B даёт pointed eye tip, не gentle expression
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled BASE/A/B board, оба native32
+и handoff/review. На **rejected C028 A** A отделяет two-cell dark nose ниже/слева
+от blue bridge, убирает broad straight highlight cap и prominent brown mouth corner.
+Но near eye остаётся slab-like, green chunky, muzzle flat shelf, nose rectangular
+dash. B сужает green и taper cheek, но вводит pointed white lower eye tip и abrupt
+muzzle corners. Fixed square scoop, stiff angular grasp/cone и block shoes всё ещё
+disqualifying. Parent `reviews/C029.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**;
+selected study/live nomination null, target/user approval false. Шестнадцать edits —
+не шестнадцать улучшений; local nose separation не whole-character selection.
+
+Ровно manual unlocked-upper16 A и одна predeclared **16-cell B correction** после
+frozen-A review, seals до image reviews. Exact rejected BASE reproduction — не третий
+authored output. **Lower16 symbols/RGBA**, весь **15-pixel C/D coordinate-symbol-RGBA
+set**, все **17 palette entries и palette file bytes** exact, новых цветов нет.
+Upper silhouette намеренно не frozen: **11 alpha cells** отличаются от BASE. Это
+revisit C019/C026 head failures с shape freedom, не novelty или обещание успеха.
+
+Independent `audit_c029.py` — **PASS**, без artist imports: literal JSON replay,
+exact BASE, полные BASE→A/BASE→B/A→B token/RGBA deltas и все16 B operations,
+PNG/raw/rows/alpha, каждый NN/matte/crop pixel, lower16/full ice/palette,
+board art/reference/native-background tiles, seals/manifests/full inventory.
+Reviewed child `audit.py --final` дополнительно reconstructs complete labelled
+boards; read-only/unchanged inventory PASS. Один synthetic write-guard denial —
+преднамеренная проверка guard, не actual write attempt. Production decoder bound
+unchanged; большие inspection PNG проверены отдельным bounded decoder.
+
+- **87 preparation files/12 explicit external inputs плюс отдельно fingerprinted
+  runner**, full hashes/metadata/file-directory inventory unchanged; **41 PNGs**
+  decoded/replayed, не утверждение, что parent визуально открыл каждый файл.
+- BASE-visible deltas **85/89**, A→B **16**; оба **467 opaque/557 transparent**,
+  **15 used opaque colors**, exclusive bounds `[5,0,28,31]`, size23×31. Unused former
+  mouth color остаётся в palette. Measurements не likeness metric; native transparent32.
+- Initial clipped STYLE labels сохранены в `boards/STYLE_LABEL_FAILURE.png`;
+  `STYLE_BOARD_REPAIR.json` — presentation-only repair, не sprite rerender. Actual JPEGs
+  открыты; disclosed C005 ORIGINAL/C016 STYLE caches inspection-only, без fresh
+  JPEG/cache equivalence, artwork/palette transfer или independent historical
+  read-telemetry claim. Local read-only/hash seals не tamperproof remote storage.
+- Первый parent check остановился **до proof/log writes**: parser ожидал только
+  spaced scanlines, хотя inherited lower rows compact. Parent parser исправлен;
+  artist/production unchanged. Это checker misuse, не production defect или art retry.
+
+Proof `C029-offline-rejection-verification.json`; ignored **96-file** archive
+`analysis/offline-rejections/C029/`, board
+`preparation/boards/ORIGINAL_REJECTED_BASE_A_B.png`; parent review/proof/audit/helpers/
+log отдельно. Journal `C029-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes проверены.
+C028 preparation, 11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет C029 promotion/driver/
+context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
+integrity не artistic acceptance и не меняет прошлые rejections.
+
+### C030: fresh whole-character clusters отклонены; scoop/straps не спасают expression/grasp
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled A/B board, оба native32,
+`HANDOFF-final.md` и review. B закрывает cyan scoop и делает shoe straps более
+continuous, но white/green eyes остаются mask-like, nose/smile слабыми, muzzle
+angular. Arm читается почти upright tan bar/wedge, fist — geometric mitten/diamond,
+а не rounded diagonal grasp. Удаление forehead highlight уплощает broad blue head;
+feet всё ещё широкие/slab-like. Parent `reviews/C030.json` —
+**OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**; selected study/live nomination null,
+target/user approval false. Восемьдесят два changed cells не восемьдесят два improvements.
+
+Ровно fresh manual whole-character A from blank и одна predeclared **82-cell B**
+после frozen-A review; stage seals до image reviews. Silhouette/face/scoop/grasp/
+footwear unlocked вместе; prior candidate artwork/rows/recipes/models не reused.
+Disclosed C025 pure helper и C005/C016 inspection resources разрешены отдельно.
+Palette одна для A/B; B использует ранее unused tuple, не добавляет новый цвет.
+Это deliberate revisit failed manual rebuilds, не novelty или promised solution.
+
+Independent `audit_c030.py` — **PASS**, без artist imports: literal JSON manual-run
+replay from blank, полная B declaration и все82 coordinate/token/RGBA/reason deltas,
+PNG/raw/rows/palette/binary alpha/zero exterior, каждый NN/matte/crop pixel,
+board art/reference/native tiles, stage chronology, оба manifests/full inventories.
+Reviewed child `audit-final.py` дополнительно reconstructs complete labelled boards;
+local/external entry–exit metadata unchanged. Это scoped consistency, не whole-machine
+write attestation. Production decoder art bound unchanged; large inspection PNG —
+отдельный bounded decoder.
+
+- **67 preparation files/6 explicit external inputs**, включая runner; hashes,
+  metadata/file-directory inventory unchanged. **30 PNGs**: 8 native backgrounds
+  (включая2 authored clear sprites), 8 whole NN12 views, 12 crop images, 2 boards.
+- A **539 opaque/485 transparent**, **16 used opaque colors**; B **538/486**,
+  **17 colors**, exclusive bounds обоих `[5,1,29,31]`, size24×30. Measurements не
+  likeness metric; artwork transparent native32, exact NN только inspection.
+- `HANDOFF-final.md`/`audit-final.py`/`manifest-final.json` authoritative для final
+  command/count/inventory: **66 self-excluded records/67 files**. Исторические
+  handoff/audit/manifest retained, все62 original manifest records exact. Initial
+  audit failure — Windows Path sorting против case-sensitive strings, не bytes drift;
+  repaired audit сравнивает по path key, без изменения read-only evidence/sprite.
+- Pre-output STYLE subtitle boundary failure retained в `presentation-initial-failed.py`,
+  repair disclosed в `presentation-repair.json`; failed attempt не записал boards.
+  Initialization quoting/encoding failures были до art effects. Actual JPEGs открыты;
+  disclosed caches inspection-only, без fresh JPEG/cache equivalence или STYLE art/
+  palette transfer. Local seals не tamperproof remote storage/read telemetry.
+- Первый parent check остановился **до proof/log writes**: JSON path string передан
+  в inspection decoder, ожидавший `Path`. Исправлен только caller; artist/production
+  unchanged. Это checker misuse, не production defect или дополнительный art trial.
+
+Proof `C030-offline-rejection-verification.json`; ignored **76-file** archive
+`analysis/offline-rejections/C030/`, board `preparation/boards/comparison.png`;
+parent review/proof/audit/helpers/log отдельно. Journal
+`C030-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes проверены.
+C029 preparation, 11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет C030 promotion/driver/
+context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
+integrity не artistic acceptance и не пересматривает прошлые rejections.
+
+### C031: saved integrity PASS, strict trial protocol FAIL; художественного winner нет
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled A/B board, оба native32,
+`HANDOFF.md` и review. B делает cone diagonal и cuff separation яснее локально,
+но green eyes превращаются в bars, nose теряет separate identity, expression
+остаётся слабым. Forearm/fist angular, toes flat/slab-like; rounded source grasp
+не получился. Parent `reviews/C031.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**;
+selected study/live nomination null, target/user approval false. Selective interior
+contour не дал убедительного whole-character likeness; 104 edits не104 improvements.
+
+**Отдельный protocol failure, не оправданный integrity PASS:** перед единственным
+saved A render validation уже собрала unsaved/unopened complete RGBA draft; после
+этого исправили cuff spacing. Это **extra complete intermediate** по strict
+no-hidden-complete-buffer rule, а не «только два trials» из-за отсутствия PNG-файла.
+Два persisted sealed outputs и render counts A=1/B=1 не доказывают strict compliance.
+`selection.json` явно ставит `strict_no_hidden_complete_buffer_compliance_claimed:false`;
+parent proof/review — `strict_no_hidden_complete_buffer_protocol_pass:false`.
+Transient draft независимо не восстанавливается; disclosure сохраняется как
+exception/failure, не ретроспективно проверенное отсутствие иных drafts. Ранний
+«only complete A» note в `A-author.json` retained и superseded disclosure, не стёрт.
+
+Persisted A реконструируется из manual literal spans from blank; B — одна
+predeclared **104-cell** correction после frozen-A review, palette unchanged.
+Stage seals до image reviews. C030 artwork/recipes/models не использовались;
+negative historical-read claims не independent telemetry. Допущены отдельно
+disclosed C025 pure helper и C005/C016 inspection resources, не artwork inputs.
+
+Independent `audit_c031.py` — **saved-artifact PASS**, без artist imports: literal
+JSON A span replay и все104 B coordinate/token/RGBA/reason changes, PNG/raw/rows/
+palette/binary alpha/zero exterior, каждый NN/matte/crop pixel, inspection/board
+art/reference/native tiles, stage chronology, seals/manifest/full inventories.
+Reviewed child `cycle.py audit` дополнительно reconstructs complete labelled boards;
+local/external entry–exit metadata unchanged. Ни эта проверка, ни opening logs
+не whole-machine write/read attestation, strict trial или artistic acceptance.
+Production art decoder bound unchanged; large inspection PNG — separate bounded decoder.
+
+- **61 preparation files/6 explicit external inputs**, включая interpreter; metadata,
+  bytes и file/directory inventory unchanged. Manifest: **60 self-excluded records**.
+- **38 saved PNGs**, не44: child **44 reconstructed artifacts** включает non-PNG
+  stage records и boards. Два authored sprites не означают два complete trials.
+- A **545 opaque/479 transparent**, **18 used opaque colors**; B **534/490**,
+  **17 colors**; exclusive bounds обоих `[6,0,30,32]`, size24×32. Palette одна;
+  measurements не likeness metric. Artwork transparent native32, exact NN inspection-only.
+- Нет presentation repairs; string-path sorting check passed. Actual JPEGs открыты;
+  disclosed ORIGINAL cache/STYLE display только inspection, без fresh JPEG/cache
+  equivalence или STYLE artwork/palette transfer. Local seals не tamperproof remote storage.
+
+Proof `C031-offline-rejection-verification.json`; ignored **70-file** archive
+`analysis/offline-rejections/C031/`, board `preparation/boards/comparison.png`;
+parent review/proof/audit/helpers/log отдельно. Journal
+`C031-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes проверены.
+C030 preparation,11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет C031 promotion/driver/
+context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim.
+Saved integrity PASS, strict trial protocol FAIL и artistic rejection не взаимозаменяемы.
+
+### C032: A-only rejection; saved integrity PASS, mandatory metadata FAIL
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, `HANDOFF.md`, review, saved comparison
+и actual `A/native32.png`. Vertical green irises вместо bars — локальный gain,
+не likeness: eyes rectilinear/staring, dark nose block-like, mouth — blunt brown bar.
+Glove скрывает почти весь cone; orange speck и detached pale fleck не объясняют
+rounded grip. Arm/body fragmented, toes shallow/flat, head square/rigid. Parent
+`reviews/C032.json` — **OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**; selection/live
+nomination null, target/user approval false. **B не объявлен и не rendered**;
+`B NOT RUN` на board — label, не ещё один authored output.
+
+A — fresh manual spans from blank, не inherited candidate layout. Сохранены
+263 span declarations, metadata-only interval/overlap preflight, fixed plan и
+pre-A seal, attempt-start и native artifacts sealed до review. No hidden draft
+reported; saved chronology согласуется с A=1/B=0, но отсутствие unsaved intermediate
+независимо hashes не доказывают. Palette authored; STYLE artwork/palette не source.
+
+Independent `audit_c032.py` — **saved/count integrity PASS**, без artist imports:
+AST literal plan/spans replay, полный transparent-baseline delta, PNG/raw/rows/
+palette/binary alpha/zero exterior, каждый NN/matte/crop pixel, board art/reference
+tiles, stage chronology/seals/manifest. Reviewed child `audit.py` reconstructs
+complete labelled boards. Production art decoder bound unchanged; большие saved
+inspection PNG проверяются separate bounded decoder. Это не whole-machine write
+attestation, trial-history proof или художественная приёмка.
+
+**Mandatory expanded metadata equality — FAIL; aggregate audit pass=false.**
+Final child audit вернул **exit2**: content/count checks PASS, но на reads меняется
+`st_atime_ns`. Parent независимо наблюдает тот же changed field. SHA256/bytes/
+mtime/mode/attributes остаются stable; это **не** full-metadata unchanged. Access
+times не восстановлены, filesystem policy не менялась, failed check не ослаблен.
+Оба pre-seal failures/original auditor versions retained. Первый stop не содержит
+field-level diagnosis: нельзя задним числом назвать его exact field access time;
+second diagnostic/final/parent runs дают такую diagnosis. Reporting PASS по pixels
+до failing exit не превращает обязательный FAIL в успех.
+
+Отдельная preparation exception: optional exact C016 cache отсутствовал; первый
+PowerShell script отказался запускаться из-за execution policy. Artist сообщил
+повтор через **process-scoped Bypass**. Это retained exception, **не endorsed setup
+или разрешение повторять обход**; parent его не повторял. Нет render/presentation
+failure или нового sprite render для ремонта audit. Семь explicit protected files:
+actual JPEGs, C025 pure helper, C005 ORIGINAL inspection cache, Python/PowerShell
+interpreters и System.Drawing assembly. Не whole-machine exhaustive input telemetry.
+
+- **57 preparation files**, все read-only; path-keyed manifest — **56 self-excluded
+  entries**. Content и перечисленные stable pin fields сохранены; full metadata FAIL.
+- **16 PNGs** = шесть standalone complete-character views, включая sole authored A,
+  шесть crops и четыре boards; не шесть creative trials. **496 opaque/528 transparent**,
+  **19 used opaque colors**, exclusive bounds `[5,1,27,31]`, occupied22×30.
+  Transparent native32; NN16 inspection-only, не новая art resolution/likeness metric.
+- Actual JPEGs открыты. ORIGINAL board использует disclosed C005 cache crop;
+  STYLE — separate in-package reference decode. Нет fresh ORIGINAL JPEG/cache
+  equivalence claim или STYLE art/palette transfer. Local seals не remote immutability.
+
+Proof `C032-offline-rejection-verification.json`, child stdout/exit сохранены в
+`C032-parent-offline-check.log`; ignored **66-file** archive
+`analysis/offline-rejections/C032/`, board `preparation/boards/ORIGINAL-A-B.png`.
+Journal `C032-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_WITH_METADATA_FAILURE`; все archived hashes
+проверены. C031 preparation,11 published candidates/2075 collected files,
+provenance/catalog и installed/committed build06/guide source сохраняют hashes и
+recorded stable metadata, **не access-time equality**. Нет production-defect claim,
+driver/context/consent/MCP/offer/publication/Undo/new runtime profile или promotion.
+
+**Следующее действие:** C033/новый artist не запущен. Сначала разобрать
+неудовлетворённое read-only metadata collection condition без timestamp restoration,
+policy bypass или подмены прошлого FAIL; любое будущее contract decision фиксировать
+prospectively, не выдавать за уже выполненную compliance. Не тратить следующий trial
+на маскировку failure или isolated face patch при неисправленном whole pose. Live —
+только после worthwhile whole-character nomination/tested driver/fresh owned consent.
+Artistic/user/full/Linux/release/15-hour успех не заявлен.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
@@ -180,6 +1766,50 @@ import-настроек. История Git не переписывается. �
 и не откатывали. Проверка выше относится к указанному снимку, не к этой новой
 редакции сцены; наблюдение сохранено в том же index-journal.
 Реализация агента и установленный runtime не менялись; full/Linux/release не заявлены.
+
+## Физическая плитка текстуры для 3D — 5 декабря 2026
+
+По последнему решению пользователя целая PNG соответствует тайлу 1×1 м:
+например, 32×32 означает 32 текселя на метр, а 16×16 — 16 текселей на метр.
+Это заменяет прежнюю трактовку о равном физическом размере пикселя у PNG разных
+разрешений. Новые назначения текстур используют schema v3 и повторяемый режим
+`meter_tile`; UV-привязки моделей v1/v2 сохраняются в прежнем режиме, а их
+существующие материалы при явной миграции остаются `legacy`.
+
+В домене Modeling добавлено физическое построение UV коробок и цилиндров с учётом
+полной трансформации родителей; превью и экспорт используют одну логику. Для
+коробок UV-оси отделены от порядка вершин, поэтому winding и видимость граней
+при back-face culling не меняются из-за ориентации текстуры. Диалог назначения
+поясняет метрический размер и включает repeat; инспектор различает новые и
+legacy-привязки. Дополнены правила modeling skill, сериализатор и
+[ADR-0120](adr/0120-meter-tile-uv.md).
+
+Регрессии покрывают миграцию, legacy-сохранность, Undo/Redo, отражение/shear,
+движение деталей, ориентации граней коробки, боковины и торцы цилиндра,
+атомарный отказ и совпадение UV preview/export. На Godot 4.6.3 прошёл live
+экспорт; изолированный OpenGL-снимок синтетической коробки показывает все грани
+и горизонтальные доски спереди и сбоку. Godot headless editor разобрал 142 скрипта.
+Modeling editor/skill, live, integration и security тесты завершились успешно;
+scoped `quick --module modeling.editor` прошёл: 206 unit / 7 corpus / 16 selected,
+guards PASS, четыре предупреждения лимитов, `native_complete=false`.
+
+Windows-кандидат собран и прошёл packaged smoke на временном проекте:
+SHA256 `1907c20e657f2a0f536fc2b467b9ec189355fb40a1644af7244003a4d4a62bd0`.
+После проверки процессов кандидат установлен в
+`python/dist/godot_agent_server.exe`; packaged live-тест на установленном файле
+тоже прошёл. SHA256 установленного EXE совпадает с кандидатом:
+`1907c20e657f2a0f536fc2b467b9ec189355fb40a1644af7244003a4d4a62bd0`.
+Прежний EXE сохранён во внешней резервной копии
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-uv-installed-backup-c3034b21b61340289086cf5bd763293f.exe`.
+Пользовательские и посторонние процессы не останавливались. Native Modeling-вкладка
+и удобство полного рабочего процесса в этом окружении недоступны; делегированная
+проба модели также не смогла получить native draft, поэтому это не считается
+пользовательской приёмкой.
+
+Это изменение UV, а не исправление жалобы на исчезающие/просвечивающие части
+сундука: исходный дефект и его причина не воспроизведены. Z-fighting-инвариант
+и объединение статических деталей с сохранением редактируемого исходника
+остаются будущей работой. Полная, Linux- и release-приёмка не выполнялись.
 
 ## Графика в разработке; сундук через MCP — 4 декабря 2026
 
@@ -615,216 +2245,6 @@ read-only окружении; системный Python — 3.14.6, поэтом
 python/modules/modeling/editor/tests` под Python 3.11, включая независимые числа,
 невалидные документы, атомарность/ревизии/idempotency. Этап 0 — только обследование
 и архитектурное решение, не поставленная функция и не подтверждение аудита.
-## Ручная приёмка 0.10.1 — FAIL, 3 декабря 2026
-
-Владелец отклонил кандидат `831e6a5`: подвисание при включении плагина,
-медленные подключение/начало навигации и завершение ответа DeepSeek, слишком
-низкая кнопка отправки и две кнопки «Ждём…»/«Стоп» вместо одной меняющейся.
-После подтверждённого создания скрипта панель не получила итог модели.
-Прежние успешные native/release-прогоны остаются историческими результатами,
-но не означают ручной приёмки или разрешения на выпуск.
-
-В изолированном профиле ручной проверки обнаружено повторяющееся ожидание
-около 22,6 с после `verify_ms`. Сохранённая форма ответа:
-`===DONE===` перед `agent_actionКопироватьСкачать` и карточкой действия.
-Исправлено и проверено в настоящем Chrome и wait/settle-тесте: toolbar убирается
-только при положительном DOM-доказательстве, полнота байтов/виртуальные пустоты
-и два стабильных снимка сохранены. Terminal-card сохраняет настоящий DONE после
-action, не придумывая его; HTTP preview → confirm → report → rollback проверен.
-
-Единственная увеличенная кнопка меняет Send → Stop → Stopping и допускает retry
-неудачной остановки. Enter, health/locale, reconnect, non-chat busy и узкая
-раскладка проверены в настоящем доке. Изолированный замер нашёл 22–24-секундную
-паузу в copy/create доверенного update helper на главном потоке; chat server
-при enable не запускался. После переноса примитивов на worker enable — 859 мс,
-худший кадр — 17 мс. Отмена/retry, уже одобренный apply и удаление владельца
-worker проверены; согласие, trusted source, fixed argv и digest не менялись.
-
-В отдельном профиле Chrome автоматический поиск драйвера занимал 20,15 с.
-Offline-cache-first с обычным fallback сократил полный запуск с 21,00 до 1,53 с,
-первая навигация — 0,66 с. Явный driver сохранён; facade/ownership/stealth прежние.
-Старое write_report: 31,5 с, outcome:error; причина отказа не доказана. Добавлена
-закрытая локальная summary_result без текстов/путей/исключений; все восемь исходов,
-one-shot ticket и запрет исполнения receipt-action проверены. Ошибка инструкций
-не подтверждена. Рабочий проект/профиль владельца не менялся.
-
-Исторические пины/эталоны сохранены обратимым outer revision; новые текущие
-факты захвачены независимым закреплённым extractor, SEC-05 — exact paired pins.
-
-Профильный quick после исправления изоляции тестовых поколений: **1040 passed**,
-без failures/errors/skips; layers/limits/contract/security и оба owner-профиля
-прошли, `native_complete=false`. Отчёт: внешний
-`release-manual-repair-0.10.1-20261203/responsiveness-quick-v2.json`.
-Кандидат Windows собран во внешнем каталоге, SHA256
-`8D99817E0069AAA0A39B94C4CE49143EAFD2897C9ECE7483D14726484A13DDD4`, размер
-46 368 544 байт. Реальный Godot/standalone запуск кандидата — **1 passed**;
-после установки в `python/dist/godot_agent_server.exe` SHA256 совпал с кандидатом.
-Проверка установленного файла с реальным Godot и standalone — **1 passed**;
-подтверждение/перезапуск/точный rollback и later-edit conflict на ephemeral-портах
-— **2 passed**. Для Godot/standalone launch-check порт 5000 был проверен свободным
-и использован только disposable тестом; restart/rollback проверки использовали
-собственные ephemeral-порты.
-
-Ремонт опубликован в release `8348d21`; независимый forward-port на базу
-development `a85622f` — `7f5c181` (отдельная ветка, не слита в более новый
-development HEAD). Это не меняет ручной FAIL и не заменяет полный/native/release gate.
-
-## Повторная ручная проверка DeepSeek — FAIL, 3 декабря 2026
-
-На подготовленной копии владелец сообщил: чтение DeepSeek срабатывает примерно в
-половине попыток, остальное из проверенного работает, но один корректно выглядящий
-запрос/ответ не был обработан. Проверены локальные логи и сама тестовая копия:
-`res://src/mini_game.gd` и `mini_game.tscn` не созданы, файлы проекта не менялись.
-В транскрипте действие `create_file` содержит повреждённое тело; объявлено 63
-строки, фактически передано 49, с нарушенной структурой и идентификаторами.
-
-У соответствующего хода `kind=message`, `outcome=final`, `total_ms=29418`,
-`verify_ms=6770`, `first_text_ms=null`, `visible_done_ms=null`; чтение не
-записано. Успешный `analyze_rename` зафиксирован в предыдущем отдельном ходе,
-поэтому он не подтверждает чтение этого запроса. Воспроизведение классификатора
-показало причину молчаливого сброса карточки: после отдельной DOM-карточки действия
-следовало пояснение до терминального DONE, из-за чего карточка превращалась в
-обычный текст и обходила ограниченный путь коррекции.
-
-Добавлена регрессия на полном HTTP/send/write-пути: такая карточка теперь вызывает
-bounded correction; первое предложение не исполняется и не становится preview,
-preview возможен только после корректного повторного terminal action. Отдельная
-проверка mismatched `content_ref_lines` подтверждает коррекцию повреждённой передачи
-до preview. Проверки также сохраняют различие между реальным DOM-действием и
-цитированными примерами. Профильный `quick --module assistant.write` — **151 passed**;
-`native_complete=false`. Windows-кандидат собран во внешнем каталоге, SHA256
-`35EE89DEC42FE836008F1F98721AEE4FD460AC387E98F645B2A3FBE1BA96BE01`, размер
-46,369,259 байт. Его запуск через Godot/standalone — **1 passed**; после установки
-в `python/dist/godot_agent_server.exe` хэш совпал, restart/rollback и later-edit
-conflict на owned ephemeral-портах — **2 passed**. Повторного ручного прогона на
-настоящем DeepSeek с этой сборкой пока нет; статус остаётся **FAIL**, полный/native/
-release gates открыты. Следующий шаг — подготовить обновление пользовательской
-тестовой копии через журналируемый workflow после проверки, что редактор её не
-держит, и повторить только затронутый сценарий. Публикация в main/tag не разрешена.
-
-## Повторная проверка live input и запуска сервера — 4 декабря 2026
-
-В предыдущем ручном ходе черновик не доходил до DeepSeek-композитора открытого
-сохранённого чата. Причина была в том, что панель трактовала любой открытый DeepSeek
-чат как ручной вход. Теперь `/chats/open` получает `live_input_ready` только из
-подтверждённого, warning-free восстановления постоянного conversation route;
-новая/home/login-страница по-прежнему молчит до явной отправки. Два реальных dock/
-HTTP/Chrome-теста прошли: текст появился в локальном composer без Submit, а
-`/sign_in` остался quiet-until-Send. Это не заменяет повтор с настоящей сессией
-DeepSeek и не подтверждает результат прежнего ручного сценария.
-
-Отдельный disposable editor замер до изменения показал синхронный
-`OS.create_process` длительностью около 11,46 с и такой же худший кадр; готовность
-сервера занимала около 16,3 с. Теперь создание packaged-процесса выполняется в
-root-owned worker: при том же классе проверки вызов на editor thread занял 9,84 мс,
-худший кадр — 15,86 мс, сервер готов за 13,12 с; worker сообщил примерно 10,11 с
-на создание процесса. Поиск executable кандидатов остаётся синхронным, как и
-отдельный Python fallback; не заявляем, что весь поиск/запуск переведён в поток.
-Root worker разделяет один запуск, сохраняет положительный owned PID и переживает
-удаление dock. Lifecycle/failure-retry тест прошёл.
-
-Scoped Windows `quick` с владельцами `assistant.write` и `deployment.updates` —
-**944 passed**, без failures/errors/skips; один Linux-only test node был корректно
-deselected на Windows. Shared guards и оба owner module/unit/corpus прошли;
-`native_complete=false`. Отчёт: внешний
-`release-manual-repair-0.10.1-20261203/server-launch-quick-v2.json`.
-Candidate v3, собранный из этих runtime-исходников, — 46 370 379 байт,
-SHA256 `E14B8165A80DC3898B3A8D033F5DC5EECD872DCE948CBB371CB0F92817AFB83A`.
-Тест packaged launch через реальный Godot и последующий zero-argument standalone,
-вместе с responsiveness probe — **2 passed**. Кандидат установлен в
-`python/dist/godot_agent_server.exe` с совпадающими SHA256/размером; installed
-restart/rollback и later-edit conflict на disposable ephemeral-портах — **2 passed**.
-
-Эти проверки не закрывают повторную ручную приёмку. Сборка v3 была установлена в
-пользовательскую тестовую копию отдельным journaled workflow; это подтверждает
-версию файлов, но не результат настоящего DeepSeek retest. Остаточное ожидание
-после verification не объявляется исправленным. Manual status остаётся **FAIL**;
-full/native/release gates открыты, main/tag/publication не разрешены.
-
-## Новые замечания после установки v3 — FAIL
-
-Последние доступные локальные transcript/timing файлы на момент проверки были
-обновлены `2026-12-04T09:40:41Z` и не содержали более позднего ручного хода. В
-запросе «сделай маленькую игру со сценой и скриптом» журнал подтверждает только
-один committed `create_file` (`res://src/mini_game.gd`); отдельного `create_scene`
-или изменения сцены нет. Значит запрошенный мини-проект не завершён. Это не даёт
-основания считать, что парсер потерял сцену: записи такого действия в журнале нет.
-
-Связанный `write_report` завершился за 33 773 мс с
-`summary_result=action_rejected`, `verify_ms=7 178`, `chars=5 586`. Это
-устанавливает причину прежнего общего предупреждения: одноразовый итоговый ход
-вернул дополнительное действие, которое безопасно не исполнялось, а причина
-не была показана в панели. Сам текст/операция отклонённого действия в лог не
-сохранялись; утверждать, что это была именно сцена, нельзя. Исправление показывает
-короткое объяснение и предлагает отправить отдельное обычное сообщение; оно не
-запускает action, не повторяет запрос и не минует preview/confirm. Проверки
-сохраняют `action_rejected`, one-shot билет и отсутствие dispatch; новая сборка и
-installed EXE identity теперь проверены выше. Нового ответа модели после фикса пока
-нет.
-
-Для живого ввода регрессия теперь проходит путь открытый сохранённый чат → кнопка
-«+» → выбор DeepSeek → новый чат: черновик попадает в изолированный Chrome composer
-без Submit. `/sign_in` по-прежнему не вызывает page-status/live-input и ждёт явного
-Send. Тест использует локальный composer, а не вошедший аккаунт DeepSeek; реальная
-provider-сессия этой новой ветки пока не проверена. Тестовый редактор владельца
-был открыт во время диагностики, поэтому его проект и браузерная сессия не
-перезапускались и не перезаписывались. Позже scoped `quick --module assistant.write`
-с контекстными, summary, parser, login, dock, recovery и browser-mirror регрессиями
-завершился **139 passed**, без ошибок/пропусков; shared layers/limits/contract/security
-PASS, `native_complete=false`. Отчёт: внешний
-`release-manual-repair-0.10.1-20261203/summary-liveinput-quick-v3.json`.
-Candidate and installed Windows EXE are identical: 46 371 540 bytes, SHA256
-`a0bf981ad65e3b210d71a1f6a1f79eabe37aa2e8f46cd9d524260ef568822807`. Packaged
-Godot → server → zero-argument standalone, async responsiveness and installed
-restart/rollback checks: **4 passed**; measured `launch_call_ms=8.44`,
-`worst_frame_ms=13.107`, `ready_ms=14105`. These checks do not establish provider
-or manual acceptance.
-Ранее отдельно прошли 15 focused новых-chat/receipt-dock случаев; это не добавляется
-к quick как новый набор.
-
-Для action-bearing receipt summary теперь возвращается только фиксированное
-объяснение: дополнительное действие не выполнялось и для продолжения нужно новое
-обычное сообщение. Тесты подтверждают отсутствие action dispatch, retry и обхода
-preview/confirm. Ручная копия проекта не менялась: её Godot editor был открыт, и
-файлы проекта не трогались. Journaled обновление возможно только после подтверждения
-закрытия редактора и повторной проверки активных процессов.
-Реальный доступ к текущей сессии DeepSeek не подтверждён: встроенный браузер не
-загрузил WAF challenge (`ERR_TUNNEL_CONNECTION_FAILED`), а локальный agent Chrome
-на 9222 не был доступен. Поэтому эти проверки не доказывают работу на странице
-DeepSeek; manual acceptance остаётся **FAIL**, full/native/release gates открыты.
-
-## Plain JSON после inline-code — FAIL до уточнения, исправлено в рабочей ветке
-
-Новый ручной пример показал ответ DeepSeek, где после вводного текста с
-`src/scenes/main.tscn` и `src/mini_game.gd` в отдельном абзаце находился bare JSON
-`read_file`, а часть второго пути была разбита ссылкой. Native extractor корректно
-не считал такой абзац dedicated action card: `<a href>` не становится action bytes,
-а сохранённый transcript сам по себе не доказывает наличие DONE. Старый fallback
-возвращал **0** intent-кандидатов, поэтому корректное чтение могло выглядеть как
-обычный текстовый ответ.
-
-Добавлен узкий DOM-подтверждённый fallback только для завершающей последовательности
-самостоятельных JSON-абзацев. Он принимает видимый текст дочерних узлов ссылки, но
-никогда не использует `href`; отказывает для blockquote, code/pre, списков, таблиц,
-скрытых/inert-узлов и комментария после JSON. Результат остаётся только кандидатом
-для `AGENT_READ`: сначала требуется подтверждение намерения модели, затем обычное
-отдельное согласие на каждое чтение. Автоматического action dispatch нет, strict
-completion/two-snapshot проверки и quoted-example guards не изменены.
-
-Проверки: реальный Chrome DOM — **6 passed**; HTTP/gateway unframed-read сценарий
-с двумя отправками, intent-confirmation и отсутствием эффектов — **1 passed**;
-соседние DeepSeek terminal-card/parser/report-boundary и unframed suites — **80
-passed, 5 skipped**; scoped `quick --module assistant.write` — **106 passed**,
-без ошибок/пропусков, shared layers/limits/contract/security PASS,
-`native_complete=false`. Отчёт: внешний
-`release-manual-repair-0.10.1-20261203/paragraph-json-quick.json`.
-
-Свежий Windows candidate собран из этих исходников: 46 374 210 bytes,
-SHA256 `997293ed1f26b5410443e4cf74ec3602f6b04429e64033936a0c8a6c4ab35e00`;
-Godot → packaged server запуск — **1 passed**, установленный EXE с тем же hash;
-restart/rollback на ephemeral-портах — **2 passed**. Этот candidate ещё не
-установлен в пользовательскую ручную копию. Manual acceptance остаётся **FAIL**:
-нужны journaled deployment и настоящий повтор на странице DeepSeek.
 
 ## Разделение разработки и релизной подготовки — 3 декабря 2026
 
@@ -1345,3 +2765,68 @@ Bounded `quick` по этой test/tooling правке — **58 PASS**, без 
 Подробные протоколы исправлений, сборок и перенумерации выпуска сохранены в [PROGRESS до этой очистки, commit f62e1e5](https://github.com/zzzlichzzz/Godot_agent/blob/f62e1e50676b006eb2f4f7e938eab14f74c4295f/docs/PROGRESS.md). Например: `git show f62e1e5:docs/PROGRESS.md`.
 
 Более ранняя таблица этапов переноса доступна в [снимке e0e0758b](https://github.com/zzzlichzzz/Godot_agent/blob/e0e0758bd58da147c0f8eca818fde26f3514fcca/docs/PROGRESS.md). Старые «следующие шаги» и SHA256 в этих снимках — исторические свидетельства, не текущая очередь или идентификаторы установленной сборки.
+
+
+## История предыдущего кандидата
+
+## Предыдущая проверка кандидата (development 991bbedc) — 5 декабря 2026
+
+Кандидат `forward/release-fixes-into-development-20261204` обновлён до
+`development` `991bbedcec74e80e161d8a1af28eee60ea06aff4` через merge её истории,
+а не только копирование отдельных патчей. Сохранены прежние release-исправления,
+новые правила Modeling Skill 1.0.1 и 33 добавленных script UID. `release/0.10.1`
+остаётся на `1191f893`; общую `development` и рабочие копии других сеансов не меняли.
+Локальный `/examples/` остаётся исключённым из Git: тесты используют внешние
+снимки сундука/спрайтов из замороженной истории, а не изменяемые ассеты пользователя.
+
+На обновлённом коде scoped quick — **PASS: 143 selected passed, 1 platform case
+deselected**, без ошибок/skip; guards и module/unit/corpus для `assistant.chat`,
+`assistant.write`, `context.gather`, `graphics.editor`, `modeling.skill`,
+`modeling.editor` — PASS. Отчёт:
+`reports/verification/quick-forward-development-991-final-win32.json`.
+Отдельные проверки source/hash/reversible proofs, native semantics, scene facts,
+HTTP/receipts, безопасности запуска и verification tooling — **589 passed**.
+Дополнительно прошли **3** live-проверки установленного EXE и **12** проверок
+примеров/Graphics startup. Эти наборы частично пересекаются; числа не суммируются.
+
+Во время дополнительного прогона воспроизведены шесть старых падений provider-matrix
+на опубликованном `f031864f`: тест ожидал `report_warning`, хотя принятый release-fix
+возвращает `ACTION_REJECTED_NOTICE` при действии вместо итогового отчёта. Исправлено
+только это ожидание; запрет новых действий/чтения, привязка получателя, одноразовый
+ticket, ограничение передаваемых фактов и точный rollback продолжают проверяться.
+Runtime ради зелёного теста не менялся, исторические source/hash-пины не ослаблены.
+
+Windows EXE пересобран из объединённых исходников, установлен и проверен только
+в этой изолированной worktree. SHA256:
+`7bc3d54152a886b4084b9f5b06206a91241f6fd9431ad9d3c8d144e5940f2852`
+(30 766 676 байт). Это **не full/Linux/release-приёмка**; `native_complete=false`,
+настоящий browser/provider-loop остаётся отдельной проверкой.
+
+Следующий шаг — в согласованный момент снова сверить вершины веток и выполнить
+перенос кандидата в `development`. При новых коммитах сначала обновить этот
+кандидат и повторить затронутые проверки; текущая подготовка не выполняет merge
+в общую разработку автоматически.
+
+## Исходная интеграция release fixes → development — 4 декабря 2026
+
+В изолированной worktree `forward/release-fixes-into-development-20261204`
+перенесены пять source-fix коммитов `release/0.10.1` через `-x`, сохранены
+development-функции Graphics и включены два новых development-коммита до
+`ee524f8493eea290221f092ce91e168bf423df77`. Зафиксированная интеграция пока не
+перенесена в общую ветку `development`: её рабочая копия используется параллельно,
+поэтому этот кандидат не менял её файлы.
+
+На точном кандидате scoped quick **PASS**: guards, модули
+`assistant.chat` / `assistant.write` / `context.gather` / `graphics.editor`,
+**647 selected passed, 1 platform case deselected**, без ошибок/skip;
+`native_complete=false`. Отдельно на установленном Windows-кандидате прошли
+**2 live server-launch** проверки, и **7** проверок Graphics startup/примеров.
+Windows EXE собран внешне и установлен только в этой worktree; SHA256:
+`165c9c2ee0952ac7effe8c5c8b472280affed589924110dff0fcc717dd202e56`.
+Release-пруфы адаптированы к актуальной development-вершине, снимки
+воспроизводятся из замороженного Git; рабочую копию параллельного сеанса не меняли.
+
+Следующий шаг — согласовать с владельцем/параллельным сеансом перенос проверенного
+кандидата в актуальную `development` (или cherry-pick её release-fix коммитов туда).
+Это не full/Linux/release-приёмка; настоящий browser/provider-loop также остаётся
+отдельным сценарием.

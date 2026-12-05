@@ -21,8 +21,16 @@ def vertices(element):
     return []
 
 
-def primitive(element):
+def _axis_length(basis, axis):
+    unit = [0., 0., 0.]
+    unit[axis] = 1.
+    return a.length(a.vector(basis, unit))
+
+
+def primitive(element, world=None, uv_mode='legacy'):
     vs, normals, indices, uvs = [], [], [], []
+    basis = world[0] if world is not None else a.I
+    tiled = uv_mode == 'meter_tile'
     def quad(points, ns, clockwise=True, uv=None):
         start = len(vs)
         vs.extend(points)
@@ -34,39 +42,65 @@ def primitive(element):
     if element['type'] == 'box':
         half = [v/2 for v in g['size']]
         for axis in range(3):
-            u, v = (axis+1) % 3, (axis+2) % 3
+            # Keep front faces horizontal, side boards upright, and top grain
+            # aligned with local X. Geometry order stays independent of UV axes:
+            # swapping the latter must not reverse a face under Godot back-face culling.
+            point_u, point_v = (axis+1) % 3, (axis+2) % 3
+            u, v = ({0:(2,1), 1:(0,2), 2:(0,1)}[axis] if tiled else
+                    (point_u, point_v))
             for sign in (-1, 1):
                 n = [0, 0, 0]
                 n[axis] = sign
                 points = []
                 for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
                     p = [0., 0., 0.]
-                    p[axis], p[u], p[v] = sign*half[axis], su*half[u], sv*half[v]*sign
+                    p[axis] = sign*half[axis]
+                    p[point_u], p[point_v] = su*half[point_u], sv*half[point_v]*sign
                     points.append(p)
-                quad(points, [n[:] for _ in range(4)])
+                if tiled:
+                    scale_u = _axis_length(basis, u)
+                    scale_v = _axis_length(basis, v)
+                    uv = [[(p[u]+half[u])*scale_u, (p[v]+half[v])*scale_v]
+                          for p in points]
+                else:
+                    uv = None
+                quad(points, [n[:] for _ in range(4)], uv=uv)
     elif element['type'] == 'cylinder':
         n, h, r = g['segments'], g['height']/2, g['radius']
         ring = [[math.cos(2*math.pi*i/n), 0., math.sin(2*math.pi*i/n)] for i in range(n)]
+        circumference = [0.]
+        for i in range(n):
+            left, right = ring[i], ring[(i+1) % n]
+            edge = [r*(right[k]-left[k]) for k in range(3)]
+            circumference.append(circumference[-1]+a.length(a.vector(basis, edge)))
+        height_scale = _axis_length(basis, 1)
         for i in range(n):
             j = (i+1) % n
             points = [[r*ring[k][0], y, r*ring[k][2]] for k, y in ((i,-h),(j,-h),(j,h),(i,h))]
-            quad(points, [ring[k][:] for k in (i,j,j,i)], clockwise=False,
-                 uv=[[i/n,1],[(i+1)/n,1],[(i+1)/n,0],[i/n,0]])
+            uv = ([[circumference[i], 0], [circumference[i+1], 0],
+                   [circumference[i+1], h*2*height_scale], [circumference[i], h*2*height_scale]]
+                  if tiled else [[i/n,1],[(i+1)/n,1],[(i+1)/n,0],[i/n,0]])
+            quad(points, [ring[k][:] for k in (i,j,j,i)], clockwise=False, uv=uv)
         for sign in (-1, 1):
             start = len(vs)
             vs.append([0., sign*h, 0.])
             vs.extend([[r*p[0], sign*h, r*p[2]] for p in ring])
             normals.extend([[0., sign, 0.] for _ in range(n+1)])
-            uvs.append([.5,.5])
-            uvs.extend([[.5+p[0]*.5,.5+p[2]*.5] for p in ring])
+            if tiled:
+                scale_x, scale_z = _axis_length(basis, 0), _axis_length(basis, 2)
+                uvs.append([.5,.5])
+                uvs.extend([[.5+p[0]*r*scale_x,.5+p[2]*r*scale_z] for p in ring])
+            else:
+                uvs.append([.5,.5])
+                uvs.extend([[.5+p[0]*.5,.5+p[2]*.5] for p in ring])
             for i in range(n):
                 t = [start, start+1+i, start+1+(i+1) % n]
                 indices.extend(t if sign == 1 else [t[0], t[2], t[1]])
     return dict(vertices=vs, normals=normals, indices=indices, uvs=uvs, front_face='clockwise')
 
 
-def transformed(element, world):
-    result = primitive(element)
+def transformed(element, world, uv_mode='legacy'):
+    result = primitive(element, world, uv_mode)
     inv_t = a.transpose(a.inverse(world[0]))
     result['vertices'] = [a.point(world, p) for p in result['vertices']]
     result['normals'] = [a.normal(a.vector(inv_t, n)) for n in result['normals']]

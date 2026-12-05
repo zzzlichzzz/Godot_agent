@@ -6,12 +6,14 @@ import re
 import tempfile
 from contextlib import contextmanager
 from threading import RLock
+from time import monotonic, sleep
 from python.kernel.errors import AppError
 from python.substrate.fs.modeling_identity import project_digest
 from .workspace_lock import WorkspaceLock
 
 MAX_BYTES = 64*1024*1024
 MAX_TOTAL = 256*1024*1024
+LOCK_WAIT_SECONDS = 2.0
 NAME = re.compile(r'^[a-zA-Z0-9_-]{1,64}$')
 
 
@@ -38,9 +40,13 @@ class ModelingStore:
     @contextmanager
     def locked(self):
         with self._thread_lock:
-            if not self._file_lock.acquire():
-                raise AppError('conflict', 'Recovery моделирования заблокировано другим процессом.',
-                               hint='Дождитесь завершения владельца; не удаляйте активный lock.')
+            deadline = monotonic() + LOCK_WAIT_SECONDS
+            while not self._file_lock.acquire():
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise AppError('conflict', 'Рабочее состояние занято другим процессом.',
+                                   hint='Дождитесь завершения владельца; не удаляйте активный lock.')
+                sleep(min(.01, remaining))
             try:
                 yield
             finally:

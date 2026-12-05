@@ -30,8 +30,9 @@ func bind_texture(path: String, source) -> void:
 	var body := VBoxContainer.new()
 	Ui.label(body,"Текстура: "+path)
 	Ui.label(body,"Деталь: "+str(element.name)+". Назначение изменит рабочую модель; файлы модели сохраняются отдельно.")
+	Ui.label(body,"Вся текстура покрывает 1×1 м; разрешение PNG задаёт число текселей на метр.")
 	var scope := Ui.choice(body,["Отдельный материал для этой детали","Общий материал: все использующие его детали"])
-	var repeat := CheckBox.new(); repeat.text = "Повторять текстуру"; repeat.button_pressed = true; body.add_child(repeat)
+	Ui.label(body,"Повтор включён — он нужен для метровой плитки.")
 	var dialog := ConfirmationDialog.new(); dialog.title = "Назначить текстуру модели"; dialog.get_ok_button().text = "Назначить"
 	Ui.style_dialog(dialog,body); host.add_child(dialog)
 	dialog.confirmed.connect(func():
@@ -45,6 +46,6 @@ func bind_texture(path: String, source) -> void:
 			material.erase("texture")
 			operations.append({"op":"material_add","material":material})
 			operations.append({"op":"set","id":element.id,"changes":{"material":id}})
-		operations.append({"op":"material_texture","id":id,"texture":{"path":path,"source":source,"filter":"nearest","repeat":repeat.button_pressed}})
+		operations.append({"op":"material_texture","id":id,"texture":{"path":path,"source":source,"filter":"nearest","repeat":true}})
 		dialog.queue_free(); host.current_tab = 0; host.modeling.edit(operations))
 	dialog.canceled.connect(dialog.queue_free); Ui.popup(dialog,Vector2i(620,420))

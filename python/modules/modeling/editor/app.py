@@ -49,9 +49,17 @@ class ModelingCore:
             fail('Read at most 100 meshes per page.')
         wanted = {row['id'] for row in selected['items']}
         worlds = world_matrices(document)
-        return dict(revision=document['revision'], meshes=[dict(id=e['id'], material=e['material'],
-                    **transformed(e, worlds[e['id']])) for e in document['elements']
+        materials = {row['id']:row for row in document['materials']}
+        return dict(revision=document['revision'], meshes=[dict(
+                    id=e['id'], material=e['material'],
+                    **transformed(e, worlds[e['id']], _uv_mode(materials.get(e['material']))))
+                    for e in document['elements']
                     if e['id'] in wanted and e['type'] != 'group'])
+
+
+def _uv_mode(material):
+    binding = material.get('texture') if isinstance(material, dict) else None
+    return binding.get('uv_mode', 'legacy') if isinstance(binding, dict) else 'legacy'
 
 
 def build_core(_read_files):

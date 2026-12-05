@@ -1,4 +1,4 @@
-"""Strict bounded version-1 document. Input is always data, never instructions."""
+"""Strict bounded model document. Input is always data, never instructions."""
 import math
 import re
 from python.kernel.paths import normalize_rel
@@ -62,9 +62,10 @@ def boolean(value):
     return value
 
 
-def texture(value):
+def texture(value, version=2):
     if value is None: return None
     fields = {'path', 'source', 'filter', 'repeat'}
+    if version == 3: fields.add('uv_mode')
     keys(value, fields, fields)
     for key, suffix in [('path', '.png'), ('source', '.gagraphics.json')]:
         path = value[key]
@@ -74,18 +75,24 @@ def texture(value):
                 or any(ord(c) < 32 for c in path)):
             fail('Texture must reference a normalized project PNG/source, never a script or URL.')
     if value['filter'] not in ('nearest', 'linear'): fail('Unsupported texture filter.')
-    return dict(path=value['path'], source=value['source'], filter=value['filter'], repeat=boolean(value['repeat']))
+    result = dict(path=value['path'], source=value['source'], filter=value['filter'], repeat=boolean(value['repeat']))
+    if version == 3:
+        if value['uv_mode'] not in ('legacy', 'meter_tile'): fail('Unsupported texture UV mode.')
+        if value['uv_mode'] == 'meter_tile' and not result['repeat']:
+            fail('Metre-tile UV mapping requires texture repeat to be enabled.')
+        result['uv_mode'] = value['uv_mode']
+    return result
 
 
 def material(row, version=1):
     fields = {'id', 'name', 'color', 'metallic', 'roughness'}
-    keys(row, fields | ({'texture'} if version == 2 else set()), fields)
+    keys(row, fields | ({'texture'} if version in (2, 3) else set()), fields)
     color = vec(row['color'], 4)
     if any(not 0 <= v <= 1 for v in color):
         fail('Material color must be RGBA in [0,1].')
     result = dict(id=ident(row['id']), name=text(row['name']), color=color,
                   metallic=number(row['metallic'], 0, 1), roughness=number(row['roughness'], 0, 1))
-    if version == 2: result['texture'] = texture(row.get('texture'))
+    if version in (2, 3): result['texture'] = texture(row.get('texture'), version)
     return result
 
 
@@ -113,7 +120,7 @@ def triangle_count(element):
 def validate(doc):
     fields = {'schema_version', 'model_id', 'revision', 'name', 'units', 'elements', 'materials'}
     keys(doc, fields, fields)
-    if type(doc['schema_version']) is not int or doc['schema_version'] not in (1, 2):
+    if type(doc['schema_version']) is not int or doc['schema_version'] not in (1, 2, 3):
         fail('Unsupported model schema version; original source was not changed.')
     if doc['units'] != 'meters':
         fail('Model units must be meters.')

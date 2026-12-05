@@ -44,10 +44,19 @@ def material_texture(ctx, op):
     row = next((m for m in ctx.doc['materials'] if m['id'] == ident(op['id'])), None)
     if row is None: fail('Material ID not found.', 'not_found')
     ctx.editable([e['id'] for e in ctx.doc['elements'] if e['material'] == row['id']])
-    value = texture(op['texture'])
-    ctx.doc['schema_version'] = 2
-    for item in ctx.doc['materials']: item.setdefault('texture', None)
-    row['texture'] = value
+    value = texture(op['texture'], 2)
+    if value is not None:
+        if ctx.doc['schema_version'] < 3:
+            if ctx.doc['schema_version'] == 2:
+                for item in ctx.doc['materials']:
+                    binding = item.get('texture')
+                    if binding is not None: binding['uv_mode'] = 'legacy'
+            ctx.doc['schema_version'] = 3
+        value['uv_mode'] = 'meter_tile'
+    if ctx.doc['schema_version'] in (2, 3):
+        for item in ctx.doc['materials']: item.setdefault('texture', None)
+    if ctx.doc['schema_version'] in (2, 3):
+        row['texture'] = value
 
 
 def rename(ctx, op):

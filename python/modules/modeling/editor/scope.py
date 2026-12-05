@@ -32,9 +32,12 @@ def check_scope(base, candidate, ids):
     new = {e['id']:e for e in candidate['elements']}
     if not selected <= old.keys():
         fail('Unknown scope ID.', 'denied')
-    for key in ('schema_version','model_id','units'):
+    migrated_texture_schema = base['schema_version'] in (1, 2) and candidate['schema_version'] == 3
+    for key in ('model_id','units'):
         if base[key]!=candidate[key]:
             fail('Proposal changed immutable scope metadata.', 'denied')
+    if base['schema_version'] != candidate['schema_version'] and not migrated_texture_schema:
+        fail('Proposal changed immutable scope metadata.', 'denied')
     if selected!=old.keys() and base['name']!=candidate['name']:
         fail('Model name lies outside the selected scope.', 'denied')
     for id, row in old.items():
@@ -48,6 +51,20 @@ def check_scope(base, candidate, ids):
     protected = {e['material'] for e in old.values() if e['id'] not in selected and e['material']}
     previous_materials = {m['id']:m for m in base['materials']}
     current_materials = {m['id']:m for m in candidate['materials']}
-    if any(current_materials.get(id)!=previous_materials[id] for id in protected):
-        fail('Shared material lies outside the approved scope.', 'denied')
+    for id in protected:
+        current = current_materials.get(id)
+        if migrated_texture_schema and current is not None:
+            current = deepcopy(current)
+            binding = current.get('texture')
+            if base['schema_version'] == 1:
+                if binding is not None:
+                    fail('Shared material lies outside the approved scope.', 'denied')
+                current.pop('texture', None)
+            else:
+                if binding is not None:
+                    if binding.get('uv_mode') != 'legacy':
+                        fail('Shared material lies outside the approved scope.', 'denied')
+                    binding.pop('uv_mode')
+        if current != previous_materials[id]:
+            fail('Shared material lies outside the approved scope.', 'denied')
     return deepcopy(candidate)
