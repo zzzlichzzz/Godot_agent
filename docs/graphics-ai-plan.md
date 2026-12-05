@@ -355,13 +355,13 @@ sealed candidates не правятся. ORIGINAL определял identity/re
 STYLE — visual finish reference only. Installed/committed build05 не изменён,
 новый runtime profile не запускался. R008 закрыт собственным finish.
 
-C013 готовится **offline art-only**: source-like grip/prop placement и
-eye/muzzle/quill controls с сохранением читаемого C012 finish. Пока это только
-гипотеза. До parent visual выбора driver/approval не требуются; будущий driver
-должен тестировать реальные direct-resource и accepted/applied shapes, а не
-выдуманные wrappers/statuses. Fixed32×32/transparency/authority/inspection/Undo
-остаются; target-quality, user artistic, browser/full/Linux/release и 15-hour
-acceptance не заявлены. Graphics остаётся **в разработке**.
+C013 проверил source-like grip/prop placement с сохранением читаемого C012 finish;
+A выбран только для placement-focused actual comparison. Завершённый результат
+и отрицательный overall verdict ниже. Driver после отдельного parent выбора
+проверял реальные direct-resource и accepted/applied shapes, не выдуманные
+wrappers/statuses. Fixed32×32/transparency/authority/inspection/Undo остаются;
+target-quality, user artistic, browser/full/Linux/release и 15-hour acceptance
+не заявлены. Graphics остаётся **в разработке**.
 
 После C012 в read-only guide **1.2.1** уточнены реальные protocol shapes: decoded
 MCP object уже resource, context dimensions/revision не вложены в canvas/identity;
@@ -378,9 +378,55 @@ installed scoped quick PASS: 61 selected / 281 unit / 11 corpus**, 0 errors/skip
 guards PASS с 4 limits warnings, `native_complete=false`. Проверены actual runtime
 source/guidance, HTTP/MCP/contention/security и Godot native/startup/lifecycle;
 это не full/Linux/release/browser или художественная приёмка. Backup/journal/hash/
-evidence — в PROGRESS; исторические receipts не переписываются. C013-A номинирован
-лишь для offline technical preparation после independent art readback, без fresh
-consent/live calls, automatic overall-win или target-quality claim.
+evidence — в PROGRESS; исторические receipts не переписываются. Серия опубликована
+в development `cc08b2129657f692c19e4b621c5a169a4eb889d9`; local/remote HEAD сверены.
+Успех guidance/runtime tests сам по себе не доказывает улучшение artwork.
+
+### C013: placement comparison, а не overall winner
+
+Parent визуально сравнил все C013 controls с ORIGINAL/STYLE и actual C012,
+номинировал только A_INWARD_GRIP. Независимо проверены 129 art files, затем
+65 technical-preparation files: **194 hashes/sizes/mtimes**, current-domain replay,
+все пять стадий/шесть layers/untouched blank и 32 offline protocol-driver checks.
+Recipe batches **41/8/12/1/0** воспроизводят те же selected pixels, не новый рисунок.
+
+После fresh native32×32 context consent child выполнил на build06/guide1.2.1
+семь реально reviewed phases, **18 AI + 3 guide calls**. Единственный offer
+сохранён как server `accepted`, `applied:true`, ready revision8/working1; artifact
+request/response age **226.040/226.199 s**, исходный approval/285 s guard не менялись.
+Все семь phase reports существуют, local status mismatch C012 не повторён.
+Raw native/eyes проверены отдельно от checker8; runtime matte — только presentation,
+не source alpha или inspected coverage. Exact raw/indexed/composite/export equality:
+**32×32, 507 opaque / 517 zero-transparent pixels, 20 colors**. Parent отдельно
+выполнил настоящий one Undo/Redo и COMMITTED native publication, working revision3;
+контекст отозван без replay/renewal.
+
+Actual board ORIGINAL/STYLE/C012/C013 и три ready views прочитаны parent.
+Verdict **ARCHIVED_PLACEMENT_COMPARISON_NOT_TARGET**: ладонь/prop сдвинуты внутрь,
+диагональ cone легче найти, но большая geometric palm теснит torso, grasp/elbow
+остаётся schematic. Cap-like quills, compressed eyes/nose/smile и bar-like cuffs/
+soles от C012 не решены; обувь не менялась. Overall preference над C012 или user
+artistic approval не установлены. Counts/точное исполнение не являются art score.
+
+Ignored `examples/graphics/sonic-lab/C013/` хранит **310 sealed collected files**,
+recipe/code/actual receipts с отдельными ORIGINAL/STYLE roles; base commit
+`cc08b2129657f692c19e4b621c5a169a4eb889d9`. Independent proof
+`C013-final-review-verification.json` проверяет sealed published C001–C009/C012/C013,
+194 preparation records, actual guides, source inputs, runtime и alpha/matte/eye
+oracles. Archived R009 **27 records**, candidate interval **4–27**: 18 AI/3 guides,
+8 PNG replies, zero tool errors; preflights отдельно. Native PNG SHA256
+`e7ca2f69c152b32d21a028fb21fdeaee6f2804d063413abb4bd315e06f9516d2`.
+Board `contact-sheet-C012-C013.png`, parent-only evidence и helpers отдельно в
+`analysis/C013-placement-comparison-v1/`; sealed files не правятся. Новый runtime
+profile не запускался, installed/committed build06 не менялся. R009 остаётся owned
+fixture с revoked C013 scope, не authority для следующего рисунка.
+
+Следующий C014 — **offline art-only** head/face/quill studies: сохранить яркий finish
+и стабильный body/palette control, проверить осмысленные swept pointed locks,
+source-like open white/green eyes и отдельные dark nose/tiny smile. Сравнивать grip
+с C012/C013, не считать более крупную белую ладонь правильным grasp. Это ещё не
+проверенный метод/новая функция/заранее лучший вариант. Driver и live consent до
+parent visual выбора не выдаются; цель по-прежнему transparent native32×32.
 
 Прикладной опыт после решения оставить инструмент в разработке:
 [сундук с MCP-текстурами](chest-mcp-usability.md). Два материальных тайла 32×32

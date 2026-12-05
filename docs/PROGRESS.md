@@ -694,14 +694,14 @@ board — `contact-sheet-C005-C009-C012.png`. Parent-only protocol stops/reconci
 `C012-final-review-verification.json`, `C012-contact-sheet-analysis-collect-intent.json`.
 R008 закрыт своим `finish`, `SONIC_LAB_SESSION_COMPLETE`; user services не тронуты.
 
-C013 отдельно готовит offline whole-character controls: сохранить finish C012,
-проверить source-like palm/cone placement, eye/muzzle relationships и swept quills.
-Это неподтверждённая art-method гипотеза, не новая production функция; driver до
-обоснованного parent выбора не требуется. Будущая technical preparation должна
-проверять реальный direct-resource и accepted/applied result contract, не только
-самосогласованные mocks. Новый runtime profile здесь не запускался; прозрачный
-32×32 target, authority/inspection/Undo сохранены. Artistic/browser/full/Linux/
-release-приёмка и 15 часов работы не заявлены.
+C013 отдельно проверил whole-character controls с finish C012 и source-like
+palm/cone placement. A был выбран только для placement-focused technical/live
+сравнения; завершённый результат и отрицательный overall verdict записаны ниже.
+Это art-method эксперимент, не новая production функция. Technical preparation
+проверяла реальный direct-resource и accepted/applied result contract, не только
+самосогласованные mocks. Новый runtime profile для C012 report не запускался;
+прозрачный 32×32 target, authority/inspection/Undo сохранены. Artistic/browser/
+full/Linux/release-приёмка и 15 часов работы не заявлены.
 
 ### После C012: точные MCP shapes в read-only guidance 1.2.1
 
@@ -746,17 +746,90 @@ security PASS, 4 limits warnings, **native_complete=false**. Report
 security, Godot Graphics native/startup и Modeling lifecycle. Это scoped, не
 full/Linux/release или browser-provider acceptance. После verification изменено
 только пояснение его результата в документации; runtime/source не менялись.
-Следующий шаг серии — guarded commit/push в development и remote-HEAD comparison.
+Серия опубликована в development commit
+`cc08b2129657f692c19e4b621c5a169a4eb889d9`; local/remote HEAD сверены.
 
 Старые C001–C009/C012 receipts остаются историческими, их versions задним числом
-не обновляются. R009 — новая owned acceptance fixture без drawing approval.
-C013-A только номинирован для placement-focused technical preparation: parent
-открыл offline boards и независимо проверил 128 manifest entries/129 total files,
-все 9 сохранённых studies, raw/PNG/geometry и presentation oracles без изменения
-art. A — 507 opaque/517 zero-transparent, 20 colors, 96 changed C012 coordinates;
-ни A, ни B/C не объявлены overall winner. Proof `C013-art-review-verification.json`.
-Новая preparation отдельно offline, без свежего consent/actual calls; улучшение
-guidance не объявляется улучшением рисунка или достижением target.
+не обновляются. R009 стартовал без drawing approval; отдельные C013 authority и
+actual execution описаны ниже. Parent открыл offline boards и независимо проверил
+128 manifest entries/129 total art files, все 9 сохранённых studies, raw/PNG/geometry
+и presentation oracles без изменения art. A — 507 opaque/517 zero-transparent,
+20 colors, 96 changed C012 coordinates; ни A, ни B/C не объявлены overall winner.
+Proof `C013-art-review-verification.json`. Улучшение guidance само по себе не
+объявляется улучшением рисунка или достижением target.
+
+### C013: inward-grip comparison выполнен, overall win не установлен
+
+После parent nomination A_INWARD_GRIP подготовлена отдельная
+`candidates/C013/mcp_preparation_v1/`: 65 новых файлов и 129 исходных art files,
+**194 preparation files total**, выбранные pixels не менялись. Parent независимо
+проверил hashes/sizes/mtimes, 14 source inventory entries и current production
+pure-domain replay всех пяти стадий. Batches **41/8/12/1/0**, восемь ролей,
+шесть raster layers, исходный blank сохранён. Read-only pinned Python3.14
+`verify_preparation.py` — **32 offline checks PASS**. Это не live acceptance;
+проверка выбранных production protocol bodies с memory-only ports отдельно
+квалифицирована в `C013-mcp-preexecution-validation.json`.
+
+Matching actual build06/guide **1.2.1**, installed bytes и R009 image capability
+проверены parent до отдельного нового native document/context approval. Driver
+потребляет direct resource и server `accepted`/`applied:true`, не wrapper/`offered`;
+в actual execution выполнены семь отдельных phases с честным чтением guides и
+просмотром полученных stage images. **18 Graphics + 3 guide calls**, offer
+request/response artifacts — **226.040/226.199 s** от исходного approval mtime,
+ниже local guard 285 s; server authority по-прежнему 300 s. Повторов, renewal,
+изменения preparation/approval или native controls со стороны child не было.
+
+Сохранённый единственный offer — `accepted`, `applied:true`, ready revision8,
+working revision1. Все семь immutable phase reports существуют; checkpoint
+не stopped, active/next phase отсутствуют, ready validation завершена.
+Actual raw native32/eye и checker8 images прочитаны parent. Независимые raw/indexed,
+source-anchored runtime checker/nearest и eye-crop oracles PASS. Runtime checker
+232/208, четыре source cells — не старый offline C013 checker 230/201 по две cells.
+Строгий результат: **32×32, 507 opaque / 517 zero-transparent pixels, 20 colors**,
+binary alpha/zero exterior и exact selected/actual/editable/native equality.
+RGBA SHA256 `ce54efad6ea225d5c6be406f5b8e0f73bc60a593d65482680b055a8b28809958`;
+native/export PNG `e7ca2f69c152b32d21a028fb21fdeaee6f2804d063413abb4bd315e06f9516d2`.
+
+Parent отдельно выполнил реальный one Undo к untouched single blank layer и Redo
+к шести слоям, затем native publication в безопасный `res://art/sonic-lab/C013/`.
+Working revision3, COMMITTED `plan_905e3f5c0f8c640fd233c5ccf7cb4cc6#1`; publication
+отозвала MCP context. Ни drawing, ни approval/offer не replayed. Receipt
+`runs/R009/C013-publication.json`, journal `C013-publication-intent.json`.
+
+Parent открыл actual native/checker/eyes и labelled ORIGINAL/STYLE/C012/C013 board.
+Verdict **ARCHIVED_PLACEMENT_COMPARISON_NOT_TARGET**: inward palm/prop и видимая
+диагональ cone полезны для сравнения размещения, cobalt finish и разделение обуви
+сохранены. Но большой geometric palm теснит torso; grasp/elbow/crossed-arm relation
+остаётся schematic. Cap-like quills/crown, compressed eye/nose/smile, короткие legs
+и bar cuffs/stepped soles от C012 не исправлены. Обувь не менялась. Overall
+предпочтения над C012, target achievement или user artistic approval нет.
+
+Guarded collection/catalog PASS. Ignored `examples/graphics/sonic-lab/C013/`
+содержит **310 sealed collected files**, base
+`cc08b2129657f692c19e4b621c5a169a4eb889d9`, guide1.2.1 и build06 SHA256
+`fb26d9e8d698c5b41ff6a7bc20023b196eaeced51c5af59912b450eaaef6cb3f`.
+`C013-final-review-verification.json` независимо проверил все sealed published
+C001–C009/C012/C013 hashes, все 194 preparation hashes/mtimes, approval bytes/mtime,
+reference inputs, raw/editable/scene и committed/installed runtime equality.
+Archived R009 transcript содержит **27 records**; C013 creation-through-publication
+— **4–27**, 24 records, ровно **18 AI/3 skill calls и 8 PNG replies**. Каждый saved
+request/response сверён, tool errors 0; первые три preflights не выданы за C013 calls.
+
+Board сохранён без overwrite в local `contact-sheet-C012-C013.png`; parent-only
+proofs, nomination и оба presentation helpers отдельно в **9-file**
+`analysis/C013-placement-comparison-v1/`, не внутри sealed candidate. Journal
+`C013-contact-sheet-analysis-collect-intent.json` — `COPIED_AND_ARCHIVED_VERIFIED`.
+Новый runtime profile для этого art/report series не запускался; source/runtime
+не менялись, guide improvement не выдан за artistic success. R009 пока owned/live,
+но C013 consent отозван и не переиспользуется.
+
+C014 отдельно готовит **offline art-only** head/face/quill controls с ярким finish
+и стабильным body/palette control: swept locks, open white/green eyes, distinct
+source nose/smile вместо нового color micro-patch. C012/C013 grip остаётся явным
+comparison control, не признанным решением анатомии. Это ещё не проверенная
+гипотеза, driver/live authority заранее не выданы. Следующий шаг этой report series
+— guarded commit/push в development и remote-HEAD comparison. Target остаётся
+transparent32×32; artistic/browser/full/Linux/release и 15-hour acceptance не заявлены.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
