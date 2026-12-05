@@ -54,6 +54,23 @@ def api_conversation(client, monkeypatch):
     return project, app.extensions['godot_session'], responses, sent, post
 
 
+def test_effective_prompt_defines_task_completion_and_step_boundaries():
+    from python.modules.assistant.shared.prompts import instructions
+
+    prompt = ' '.join(instructions(None, True).split())
+    assert 'DONE ends this response only' in prompt
+    assert 'Continue the same task after an approved write or read' in prompt
+    assert 'do not ask the user to repeat it' in prompt
+    assert 'For dependent work, propose one write action at a time' in prompt
+    assert "Wait for that write's separate preview and explicit approval" in prompt
+    assert 'each read request also requires its own consent' in prompt
+    assert 'only a matching COMMITTED receipt confirms a write' in prompt
+    assert 'Use a transaction only when the user explicitly requests one atomic batch' in prompt
+    assert 'all requested deliverables are confirmed complete' in prompt
+    assert 'state that the task is incomplete' in prompt
+    assert 'line-count estimate is not grounds to reject' in prompt
+
+
 @pytest.mark.parametrize('case', CORPUS['accepted'], ids=lambda case: case['id'])
 def test_explicit_markdown_variants_keep_one_read_ticket(case, api_conversation):
     project, session, replies, sent, post = api_conversation
