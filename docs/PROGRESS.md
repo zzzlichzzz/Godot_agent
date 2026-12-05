@@ -1442,16 +1442,73 @@ C028 preparation, 11 published candidates/2075 collected files, provenance/catal
 context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
 integrity не artistic acceptance и не меняет прошлые rejections.
 
-C030 — отдельный unproven **fresh whole-character native clusters**: silhouette,
-face, rounded scoop, diagonal arm/fist/cone overlap и footwear unlocked вместе,
-без наследования известных failures как frozen controls. Manual blank-grid plan
-до A, максимум одна declared B после frozen-A review; prior candidate artwork/rows/
-recipes/models не используются, STYLE не источник pixels/palette. Это deliberate
-revisit failed fresh manual studies, не novelty/optimizer или promised solution.
-Прозрачный native32 обязателен; exact NN только inspection. Далее parent actual
-review/independent preservation; live требует worthwhile whole-character nomination,
-tested driver и fresh owned context/consent. Artistic/user/full/Linux/release/15-hour
-успех не заявлен.
+### C030: fresh whole-character clusters отклонены; scoop/straps не спасают expression/grasp
+
+Parent открыл actual ORIGINAL/STYLE JPEGs, labelled A/B board, оба native32,
+`HANDOFF-final.md` и review. B закрывает cyan scoop и делает shoe straps более
+continuous, но white/green eyes остаются mask-like, nose/smile слабыми, muzzle
+angular. Arm читается почти upright tan bar/wedge, fist — geometric mitten/diamond,
+а не rounded diagonal grasp. Удаление forehead highlight уплощает broad blue head;
+feet всё ещё широкие/slab-like. Parent `reviews/C030.json` —
+**OFFLINE_REJECTED_NO_SELECTION_NOT_TARGET**; selected study/live nomination null,
+target/user approval false. Восемьдесят два changed cells не восемьдесят два improvements.
+
+Ровно fresh manual whole-character A from blank и одна predeclared **82-cell B**
+после frozen-A review; stage seals до image reviews. Silhouette/face/scoop/grasp/
+footwear unlocked вместе; prior candidate artwork/rows/recipes/models не reused.
+Disclosed C025 pure helper и C005/C016 inspection resources разрешены отдельно.
+Palette одна для A/B; B использует ранее unused tuple, не добавляет новый цвет.
+Это deliberate revisit failed manual rebuilds, не novelty или promised solution.
+
+Independent `audit_c030.py` — **PASS**, без artist imports: literal JSON manual-run
+replay from blank, полная B declaration и все82 coordinate/token/RGBA/reason deltas,
+PNG/raw/rows/palette/binary alpha/zero exterior, каждый NN/matte/crop pixel,
+board art/reference/native tiles, stage chronology, оба manifests/full inventories.
+Reviewed child `audit-final.py` дополнительно reconstructs complete labelled boards;
+local/external entry–exit metadata unchanged. Это scoped consistency, не whole-machine
+write attestation. Production decoder art bound unchanged; large inspection PNG —
+отдельный bounded decoder.
+
+- **67 preparation files/6 explicit external inputs**, включая runner; hashes,
+  metadata/file-directory inventory unchanged. **30 PNGs**: 8 native backgrounds
+  (включая2 authored clear sprites), 8 whole NN12 views, 12 crop images, 2 boards.
+- A **539 opaque/485 transparent**, **16 used opaque colors**; B **538/486**,
+  **17 colors**, exclusive bounds обоих `[5,1,29,31]`, size24×30. Measurements не
+  likeness metric; artwork transparent native32, exact NN только inspection.
+- `HANDOFF-final.md`/`audit-final.py`/`manifest-final.json` authoritative для final
+  command/count/inventory: **66 self-excluded records/67 files**. Исторические
+  handoff/audit/manifest retained, все62 original manifest records exact. Initial
+  audit failure — Windows Path sorting против case-sensitive strings, не bytes drift;
+  repaired audit сравнивает по path key, без изменения read-only evidence/sprite.
+- Pre-output STYLE subtitle boundary failure retained в `presentation-initial-failed.py`,
+  repair disclosed в `presentation-repair.json`; failed attempt не записал boards.
+  Initialization quoting/encoding failures были до art effects. Actual JPEGs открыты;
+  disclosed caches inspection-only, без fresh JPEG/cache equivalence или STYLE art/
+  palette transfer. Local seals не tamperproof remote storage/read telemetry.
+- Первый parent check остановился **до proof/log writes**: JSON path string передан
+  в inspection decoder, ожидавший `Path`. Исправлен только caller; artist/production
+  unchanged. Это checker misuse, не production defect или дополнительный art trial.
+
+Proof `C030-offline-rejection-verification.json`; ignored **76-file** archive
+`analysis/offline-rejections/C030/`, board `preparation/boards/comparison.png`;
+parent review/proof/audit/helpers/log отдельно. Journal
+`C030-offline-rejection-archive-intent.json` —
+`COPIED_AND_VERIFIED_OFFLINE_REJECTION_ONLY`, все archived hashes проверены.
+C029 preparation, 11 published candidates/2075 collected files, provenance/catalog
+и installed/committed build06/guide source unchanged. Нет C030 promotion/driver/
+context/consent/MCP/offer/publication/Undo/runtime profile или production-defect claim;
+integrity не artistic acceptance и не пересматривает прошлые rejections.
+
+C031 — отдельный unproven **selective interior contour/feature-space allocation**
+в fresh manual whole-character native32 composition. Гипотеза — не обводить каждую
+tiny eye/muzzle/arm region непрерывным navy: где ORIGINAL поддерживает, использовать
+blue/green/warm boundary colors, сохраняя unequal open eyes без black pupils,
+separate dark nose и gentle smile. Diagonal arm/fist/cone и footwear тоже unlocked.
+C030 board/review разрешены как negative evidence, не pixels/rows/recipe/palette source;
+один pre-A plan, максимум A и одна declared B. Это revisit failed manual drawings,
+не novelty/optimizer или promised solution. Parent review/independent preservation
+ещё нужны; live — только после worthwhile whole-character nomination, tested driver
+и fresh owned context/consent. Artistic/user/full/Linux/release/15-hour успех не заявлен.
 
 ## Оставшиеся скрипты и UID: проверенная серия — 5 декабря 2026
 
