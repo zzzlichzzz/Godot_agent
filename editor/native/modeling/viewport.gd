@@ -88,7 +88,7 @@ func add_meshes(rows: Array, materials: Dictionary, hidden: Dictionary) -> void:
 		var color: Array = data.get("color", [.6,.65,.7,1])
 		material.albedo_color = Color(color[0],color[1],color[2],color[3])
 		# Match publication: material color alpha opts in to blending, not PNG presence.
-		if material.albedo_color.a < 1.0:
+		if color[3] < 1.0:
 			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.metallic = data.get("metallic", 0.0)
 		material.roughness = data.get("roughness", .7)

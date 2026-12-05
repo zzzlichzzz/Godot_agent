@@ -1930,10 +1930,21 @@ RED → GREEN в Godot 4.6.3, без изменения рабочего сун�
 перед заменой проверено отсутствие процесса на точном installed-пути,
 пользовательские процессы не останавливались. Installed evidence:
 `C:/Users/Lich/AppData/Local/Temp/opencode/modeling-material-installed-native-773309a595d84cf59ea17f8bc467400e/`.
-Следующее действие: закончить независимый review, затем опубликовать только
-собственную серию в `development`. Python 3.14 scoped-проверки не являются
-full/Linux/release-приёмкой. Полный anti-z-fighting, motion/repair/gates и
-объединение статических деталей остаются открытыми.
+Основная серия опубликована в `development` коммитом `d594d308`.
+Независимый review подтвердил shared-PNG исправление, но обнаружил дополнительный
+граничный случай: `alpha=0.999999999` округляется до 1 в Godot `Color`, хотя в
+исходных данных она меньше 1. Native выбирал opaque по округлённому цвету,
+а экспорт — blending по исходному числу. Новый RED воспроизвёл три расхождения
+transparency и разность каналов до 167. Native теперь проверяет исходный
+`color[3]`, как сериализатор. В регрессии две матрицы по шесть случаев, включая
+alpha непосредственно ниже 1 и 0; обе GREEN с `max_channel_difference=0`.
+Evidence: `C:/Users/Lich/AppData/Local/Temp/opencode/modeling-material-alpha-boundary-green-a07f06faebb24dd1b814aa9aa30e507e/`.
+Это только native-коррекция: сервер и встроенный в EXE сериализатор не менялись,
+SHA256 установленной сборки остаётся указанным выше.
+
+Python 3.14 scoped-проверки не являются full/Linux/release-приёмкой. Полный
+anti-z-fighting, motion/repair/gates и объединение статических деталей остаются
+открытыми; следующая отдельная серия отвечает на usability-замечания U001.
 
 ## Графика в разработке; сундук через MCP — 4 декабря 2026
 

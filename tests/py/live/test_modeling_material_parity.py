@@ -14,7 +14,8 @@ from python.substrate.engine.modeling_scene import ModelingScene
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def test_native_preview_and_export_share_material_alpha_and_render(tmp_path):
+@pytest.mark.parametrize('boundary', [False, True], ids=['alpha-matrix', 'alpha-boundary'])
+def test_native_preview_and_export_share_material_alpha_and_render(tmp_path, boundary):
     godot = os.environ.get('GODOT_AGENT_GODOT_BIN', '')
     if not godot or not Path(godot).is_file():
         pytest.skip('explicit real Godot required; skip is not native acceptance')
@@ -24,6 +25,11 @@ def test_native_preview_and_export_share_material_alpha_and_render(tmp_path):
         ('opaque_png', 1, 'opaque.png'), ('png_alpha', 1, 'alpha.png'),
         ('png_color_alpha', .4, 'opaque.png'), ('both_alpha', .4, 'alpha.png'),
     ]
+    if boundary:
+        cases = [('solid', 1, None), ('near_one', .999999999, None),
+                 ('near_one_opaque', .999999999, 'opaque.png'),
+                 ('near_one_png', .999999999, 'alpha.png'),
+                 ('below_one_png', .9999999, 'alpha.png'), ('zero', 0, 'alpha.png')]
     operations = [dict(op='material_add', material=dict(
         id='backdrop', name='Backdrop', color=[.05, .2, .8, 1], metallic=0, roughness=.8))]
     for index, (id_, alpha, texture) in enumerate(cases):
