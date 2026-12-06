@@ -1,0 +1,6 @@
+[
+  {"groups": [], "expected": {}},
+  {"groups": ["body"], "expected": {"body": ["a", "b"]}},
+  {"groups": ["lid"], "error": "fewer than two direct visible opaque primitives"},
+  {"groups": ["a"], "error": "not a group"}
+]

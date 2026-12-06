@@ -9,6 +9,9 @@ var resource_note := "Открытие не импортирует правки 
 var automatic_enabled := true
 var automatic_toggle: CheckButton
 var permission_generation := 0
+var _static_path := ""
+var _static_groups: Array = []
+var _static_identity: Dictionary = {}
 const MAX_FILE := 4 * 1024 * 1024
 const Ui = preload("ui.gd")
 const T = preload("../agent_theme.gd")
@@ -20,6 +23,76 @@ func add_toggle(parent: Control) -> void:
 	automatic_toggle.set_pressed_no_signal(automatic_enabled)
 	parent.add_child(automatic_toggle)
 	automatic_toggle.toggled.connect(set_automatic)
+	if source_suffix == ".gamodel.json":
+		var button := Ui.button(parent,"Экспорт статики…",choose_static_save)
+		button.tooltip_text = "Объединить только выбранные группы в экспортированной сцене. Исходник и подвижные группы сохраняются. Всегда с preview."
+
+func choose_static_save() -> void:
+	if workspace._working or workspace.client.identity.is_empty(): return
+	var captured := _permission()
+	workspace._working = true
+	var answer: Dictionary = await workspace.client.command("publish_groups")
+	workspace._working = false
+	if not _unchanged(captured) or not workspace._answer(answer): return
+	if int(answer.result.revision) != workspace.client.revision: return
+	if _static_identity != workspace.client.identity:
+		_static_identity = workspace.client.identity.duplicate(true)
+		_static_groups.clear()
+		_static_path = ""
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Статические группы — только для этого экспорта"
+	dialog.ok_button_text = "Подготовить полный preview"
+	dialog.dialog_hide_on_ok = false
+	var box := VBoxContainer.new()
+	Ui.label(box,"Исходник остаётся редактируемым. Сливаются только прямые видимые непрозрачные детали выбранной группы.\nВложенные группы (например крышка), скрытые и прозрачные детали остаются отдельно.\nОтдельное движение объединённых деталей в .tscn недоступно. Это не weld и не исправление z-fighting.\nОбычное последующее сохранение без выбора групп снова экспортирует отдельные детали.",true)
+	var input := LineEdit.new()
+	input.name = "StaticExportPath"
+	input.text = workspace._state.get("source_path",default_path)
+	if not _static_path.is_empty(): input.text = _static_path
+	if input.text.is_empty(): input.text = default_path
+	T.style_input(input)
+	box.add_child(input)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0,180)
+	box.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	var choices: Array = []
+	for row in answer.result.items:
+		var check := CheckBox.new()
+		check.text = "%s · %s · подходящих деталей: %d" % [row.name,row.id,int(row.eligible_parts)]
+		check.disabled = not row.eligible
+		check.tooltip_text = row.reason
+		check.set_meta("static_group_id",row.id)
+		check.button_pressed = row.eligible and _static_groups.has(row.id)
+		list.add_child(check)
+		choices.append(check)
+		check.toggled.connect(func(_value): _static_ready(dialog,choices))
+	if choices.is_empty(): Ui.label(list,"Создайте группу минимум из двух неподвижных деталей.",true)
+	var error := Ui.label(box,"",true)
+	Ui.style_dialog(dialog,box)
+	_static_ready(dialog,choices)
+	dialog.confirmed.connect(func():
+		var ids: Array = []
+		for check in choices:
+			if not check.disabled and check.button_pressed: ids.append(check.get_meta("static_group_id"))
+		if ids.is_empty() or not _unchanged(captured): return
+		_static_path = input.text.strip_edges()
+		_static_groups = ids.duplicate()
+		dialog.hide()
+		if await prepare(_static_path,Callable(),ids):
+			dialog.queue_free()
+		elif _unchanged(captured):
+			error.text = workspace.status.text
+			Ui.popup(dialog,Vector2i(760,480))
+		else: dialog.queue_free())
+	dialog.canceled.connect(dialog.queue_free)
+	workspace.add_child(dialog)
+	Ui.popup(dialog,Vector2i(760,480))
+
+func _static_ready(dialog: ConfirmationDialog, choices: Array) -> void:
+	dialog.get_ok_button().disabled = not choices.any(func(check): return not check.disabled and check.button_pressed)
 
 func set_automatic(enabled: bool) -> void:
 	automatic_enabled = enabled
@@ -83,15 +156,20 @@ func _path_dialog(title: String, previous: String, callback: Callable) -> void:
 	Ui.popup(dialog,Vector2i(680,220))
 	input.grab_focus()
 
-func prepare(path: String, after_save: Callable = Callable()) -> void:
-	if workspace._working or workspace.client.identity.is_empty(): return
+func prepare(path: String, after_save: Callable = Callable(), static_groups: Array = [], require_preview: bool = false) -> bool:
+	if workspace._working or workspace.client.identity.is_empty(): return false
 	var permission := _permission()
 	workspace._working = true
 	workspace.status.text = "Подготовка одной файловой транзакции. Игра пока не изменяется…"
-	var answer: Dictionary = await workspace.client.command("publish_prepare",{"path":path})
+	var args := {"path":path}
+	if not static_groups.is_empty(): args["merge_groups"] = static_groups.duplicate()
+	var answer: Dictionary = await workspace.client.command("publish_prepare",args)
 	workspace._working = false
-	if not _unchanged(permission): return
-	if workspace._answer(answer): await show_preview(answer["result"],after_save,permission)
+	if not _unchanged(permission) or not workspace._answer(answer): return false
+	# Compilation changes leaf addressability: always show its complete immutable plan,
+	# even when the user separately permits ordinary artwork autosaves.
+	await show_preview(answer["result"],after_save,permission if static_groups.is_empty() and not require_preview else {})
+	return true
 
 func _read_bytes(plan: Dictionary, file: Dictionary, side: String, context: Dictionary = {}) -> Dictionary:
 	var raw := PackedByteArray()
@@ -169,7 +247,28 @@ func show_preview(plan: Dictionary, after_save: Callable = Callable(), permissio
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.text = "Plan: %s\nDigest: %s\nКаталоги: %s\nВсе before/after загружены целиком. Ручные правки выходных ресурсов будут заменены; обратно в исходник они не переносятся. Undo документа не откатывает эти файлы." % [
 		plan["plan_id"],plan["digest"],str(plan["directories"])]
+	if plan.has("optimization"):
+		var stats: Dictionary = plan.optimization
+		note.text += "\nСтатические группы: %s · mesh-узлы %d → %d. Это не обещание FPS; исходник сохранён без объединения." % [str(stats.static_groups),int(stats.source_meshes),int(stats.output_meshes)]
+		note.text += " Только этот экспорт: обычное сохранение снова создаст отдельные детали."
+	var can_confirm: bool = plan.get("confirmation_available",true)
+	if not can_confirm:
+		note.text += "\nСессия или модель изменились: старый план доступен только для просмотра. Нужна новая подготовка и полный preview."
+		dialog.get_ok_button().disabled = true
+		dialog.cancel_button_text = "Закрыть — не применять старый план"
 	box.add_child(note)
+	if plan.has("optimization"):
+		var once := Ui.label(box,"Только этот экспорт: обычное сохранение снова создаст отдельные детали.")
+		once.name = "StaticOneShotNotice"
+	if not can_confirm:
+		var readonly := Ui.label(box,"Старый план — только просмотр. Переподготовьте новый план и проверьте полный preview.")
+		readonly.name = "RecoveredViewOnlyNotice"
+	if not can_confirm and plan.has("reprepare"):
+		var retry := Ui.button(box,"Переподготовить — новый план и полный preview",func():
+			if not _unchanged(context): return
+			dialog.hide(); dialog.queue_free()
+			await prepare(plan.reprepare.path,Callable(),plan.reprepare.merge_groups,true))
+		retry.name = "RepreparePublication"
 	var tabs := TabContainer.new()
 	tabs.custom_minimum_size = Vector2(popup_size.x-40,maxi(100,popup_size.y-260))
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -209,8 +308,12 @@ func show_preview(plan: Dictionary, after_save: Callable = Callable(), permissio
 			column.add_child(editor)
 			split.add_child(column)
 	Ui.style_dialog(dialog,box)
-	dialog.confirmed.connect(func(): await _decide(plan,true,after_save); dialog.queue_free())
-	dialog.canceled.connect(func(): await _decide(plan,false); dialog.queue_free())
+	dialog.confirmed.connect(func():
+		if can_confirm: await _decide(plan,true,after_save)
+		dialog.queue_free())
+	dialog.canceled.connect(func():
+		if can_confirm: await _decide(plan,false)
+		dialog.queue_free())
 	workspace.add_child(dialog)
 	dialog.popup_centered(popup_size)
 
@@ -242,7 +345,7 @@ func show_records() -> void:
 	var choices := Ui.choice(box,[])
 	for plan in plans: choices.add_item(plan["state"] + " · " + plan["plan_id"])
 	var preview := Button.new()
-	preview.text = "Полный preview / решение для PREPARED"
+	preview.text = "Полный preview PREPARED / переподготовка старой сессии"
 	T.style_button(preview)
 	preview.pressed.connect(func():
 		var plan: Dictionary = plans[choices.selected]

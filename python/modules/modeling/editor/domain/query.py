@@ -58,7 +58,15 @@ def roots(doc, ids):
 
 
 def frame(doc, space, worlds=None):
-    if space == 'world':
+    # Explicit group selectors avoid colliding with a valid group ID "world".
+    explicit = isinstance(space, dict)
+    if explicit:
+        if set(space) != {'group'}:
+            fail('Explicit coordinate frame requires exactly one group ID.')
+        space = space['group']
+    if not isinstance(space, str):
+        fail('Coordinate frame must be world or an explicit group ID.')
+    if space == 'world' and not explicit:
         return a.I[:], a.ZERO[:]
     group = element(doc, space)
     if group['type'] != 'group':

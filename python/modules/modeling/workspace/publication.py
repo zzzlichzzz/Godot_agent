@@ -7,6 +7,7 @@ from .commands import fail, get, opaque, state
 FIELDS = {
     'open':{'request_id','chat_id','path'},
     'publish_prepare':{'identity','expected_revision','request_id','path'},
+    'publish_groups':{'identity'},
     'publish_list':{'identity'},
     'publish_preview':{'identity','plan_id','digest','path','side','offset','limit'},
     'publish_confirm':{'identity','expected_revision','request_id','plan_id','digest','approved'},
@@ -49,15 +50,29 @@ def opened(args, core, store, ctx, files):
 
 def publication(args, core, store, ctx):
     action = args.get('action')
-    if action not in FIELDS or set(args)!={'action'}|FIELDS[action]:
+    required = {'action'}|FIELDS.get(action,set())
+    optional = {'merge_groups'} if action=='publish_prepare' else set()
+    if action not in FIELDS or not required<=set(args) or set(args)-required-optional:
         fail('Неверные поля файлового действия моделирования.')
     files = ctx.port('file_publication')
     if action=='open':
         return opened(args,core,store,ctx,files)
     before, session = get(args,core,store)
     plans = dict(before.get('publications',{}))
+    if action=='publish_groups':
+        return dict(revision=session.document['revision'],items=ctx.port('modeling_compiler').choices(core,session.document))
     if action=='publish_list':
-        return dict(items=[files.info(ctx,id,p['digest'],p['owner']) for id,p in plans.items()])
+        digest = sha256(core.serialize(session.document)).hexdigest()
+        items = []
+        for id, plan in plans.items():
+            row = files.info(ctx,id,plan['digest'],plan['owner'])
+            row['confirmation_available'] = (row['state']=='PREPARED' and
+                plan['owner']['identity']==session.identity and plan['owner']['source_sha256']==digest)
+            if plan.get('optimization'): row['optimization'] = plan['optimization']
+            if row['state']=='PREPARED' and not row['confirmation_available']:
+                row['reprepare'] = dict(path=plan['path'],merge_groups=plan['owner'].get('static_groups',[]))
+            items.append(row)
+        return dict(items=items)
     if action in ('publish_prepare','publish_confirm','publish_rollback'):
         opaque(args['request_id'])
         if type(args['expected_revision']) is not int or args['expected_revision']!=session.document['revision']:
@@ -72,21 +87,29 @@ def publication(args, core, store, ctx):
             fail('Исходник превышает существующий файловый лимит; экспорт не запускался.')
         owner = dict(tool='modeling_workspace',identity=session.identity,revision=session.document['revision'],
                      source_sha256=sha256(source).hexdigest())
+        compiler = ctx.port('modeling_compiler')
+        groups = compiler.groups(core,session.document,args.get('merge_groups',[]))
+        if groups: owner['static_groups'] = groups
         for id, previous in plans.items():
             if previous.get('request_id')==args['request_id']:
                 if previous['owner']!=owner or previous['path']!=target:
                     fail('Request ID уже связан с другой публикацией.', 'conflict')
                 result = files.info(ctx,id,previous['digest'],owner)
                 result.pop('state')
+                if previous.get('optimization'): result['optimization'] = previous['optimization']
                 return result
         def validate_previous(path, raw):
             if path==target and core.parse(raw)['model_id']!=session.identity['model_id']:
                 fail('В целевом исходнике другая модель; выберите новый путь.', 'conflict')
         if len(plans)>=256 and not any(p.get('request_id')==args['request_id'] for p in plans.values()):
             fail('Индекс публикаций сессии исчерпан; переоткройте сохранённый исходник.', 'unavailable')
-        scene = ctx.port('modeling_scene').serialize(core.export_spec(session.document))
+        spec = compiler.compile(core,session.document,groups)
+        scene = ctx.port('modeling_scene').serialize(spec)
         preview = files.prepare(ctx,{target:source,scene_path:scene},owner,args['request_id'],validate_previous)
         plans[preview['plan_id']] = dict(digest=preview['digest'],owner=owner,path=target,request_id=args['request_id'])
+        if spec.get('optimization'):
+            plans[preview['plan_id']]['optimization'] = spec['optimization']
+            preview['optimization'] = spec['optimization']
         after = dict(before,publications=plans)
         store.save(session.identity['model_id'],store.digest(before),after)
         return preview

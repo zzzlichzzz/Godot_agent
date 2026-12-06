@@ -3,7 +3,8 @@ from .domain.document import new_document, validate
 from .serialization import canonical, parse
 from .domain.mesh import diagnostics, transformed
 from .domain.operations import apply_batch
-from .domain.query import read, world_matrices, placements
+from .domain.query import read, world_matrices, placements, frame
+from .domain.affine import compose, invert
 from .session import Session
 from .checkpoint import checkpoint, restore, reopen
 from .export import export_spec
@@ -40,7 +41,7 @@ class ModelingCore:
         return diagnostics(document, world_matrices(document))
 
     @staticmethod
-    def meshes(document, ids):
+    def meshes(document, ids, relative_to='world'):
         """Explicit addressed display data, never an implicit provider context."""
         document = validate(document)
         # Reuse the addressed reader to validate IDs and enforce page budgets.
@@ -50,10 +51,12 @@ class ModelingCore:
             fail('Read at most 100 meshes per page.')
         wanted = {row['id'] for row in selected['items']}
         worlds = world_matrices(document)
+        inverse_frame = invert(frame(document, relative_to, worlds))
         materials = {row['id']:row for row in document['materials']}
         return dict(revision=document['revision'], meshes=[dict(
                     id=e['id'], material=e['material'],
-                    **transformed(e, worlds[e['id']], _uv_mode(materials.get(e['material']))))
+                    **transformed(e, compose(inverse_frame, worlds[e['id']]),
+                                  _uv_mode(materials.get(e['material'])), worlds[e['id']]))
                     for e in document['elements']
                     if e['id'] in wanted and e['type'] != 'group'])
 

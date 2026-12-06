@@ -2058,6 +2058,118 @@ Manifest, embedded allowlist и installed record:
 acceptance/export gates и static merging остаются открытыми. Рабочие chest-ассеты,
 Graphics-код, native production UI и чужие документы этой серией не меняются.
 
+### Оставшийся 3D-план: явный статический экспорт — 6 декабря 2026
+
+Пользователь запросил завершение всех оставшихся этапов. Это не переобъявляет
+весь backlog закрытым: independent acceptance-аудит отдельно сохранил M01–M17,
+genuine panel/provider, native chest/UV, whole-action completion и depth/motion
+как незавершённые. Отчёт:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-remaining-audit-20261206-cb06a698b8944115aa6687880a3dff04/REPORT.md`.
+Для anti-z-fighting пользователь выбрал **проверяемый профиль**, не универсальную
+гарантию для любых камер/GPU/анимации. Численный/continuous-motion review показал
+потерю 10 µm геометрии в binary32 около X=999999 и контакт между сэмплами hinge;
+фиксированный нанометр и проверка только нескольких углов недопустимы.
+Точные новые ограничения и проверяемый repair/gate пока не реализованы.
+
+По [ADR-0122](adr/0122-static-group-export.md) добавлен владелец `modeling.compiler`:
+opt-in compilation прямых видимых непрозрачных primitive-детей выбранных групп,
+материальные поверхности в одном mesh, исходные UV/нормали/треугольники и source
+без изменения. Nested moving groups, hidden/translucent parts не сливаются.
+Default export остаётся прежним DTO 1. Новый data-only DTO 2 сохраняет старые
+primitive/aggregate/координатные/файловые лимиты и изоляцию serializer от игры.
+«Цельная модель» здесь означает batching, не weld, Boolean или удаление внутренних
+поверхностей. Не обещается ни FPS, ни решение z-fighting.
+
+Native «Экспорт статики…» предлагает явный выбор и полный before/after preview;
+этот путь не auto-confirms даже при обычном autosave-разрешении. Выбор связан
+с immutable publication/replay; смена выбора с тем же request ID — конфликт.
+Обычное следующее сохранение снова обычное, оптимизация не скрытый глобальный режим.
+Источник и сцена проходят прежние confirmation/WAL/rollback. SEC-MODEL6 и
+security-тесты проверяют native-only authority, отказы до записи и malformed DTO.
+
+Независимый audit проверил affine/shear/reflection, UV/materials, пагинацию 205
+деталей и 21 malformed DTO. Он нашёл valid group ID `world`, ошибочно совпавший
+с world-frame sentinel, и потерю optimization-summary в recovered preview.
+Оба исправлены с RED→GREEN: `{'group':id}` не меняет старую строку `world`,
+а `publish_list` возвращает уже сохранённую summary без перекомпиляции.
+Report: `C:/Users/Lich/AppData/Local/Temp/opencode/modeling-static-audit-6fecb90878fb4e74b6c25c4003fbeb43/`.
+
+Compiler unit/integration/security/real-Godot selection прошёл (30 тестов).
+Реальный renderer сравнил world positions/normals/UV/materials, независимую крышку
+при 0°/45°/75° и 7 → 4 mesh-узла, сохраняя source/scene bytes. Первый fixture
+дал zero pixel/channel difference; допуск до 307 edge-пикселей из 307200 остаётся
+явным из-за различного float baking. Добавлена отдельная проверка valid ID `world`.
+Это не benchmark FPS и не native/provider/full/Linux/release acceptance.
+Compiler selfcheck теперь исполняет четыре hand-enumerated случая через реальные
+активированные public ports, без пустого корпуса и ослабления общих guards.
+
+Отдельная временная копия исходного сундука сравнена при 0°/45°/98° в одинаковой
+Godot 4.6.3 Compatibility demo: 77 mesh / 77 surfaces → 2 mesh / 8 surfaces,
+1 256 треугольников в обоих вариантах. Двенадцать post-warmup samples на угол
+показали 156 → 18 draw calls всего viewport, включая окружение/UI/проходы.
+Это парное измерение этой сцены, не FPS-бенчмарк и не универсальное ускорение.
+Оба итоговых кадра просмотрены: корпус полый, крышка независима, рисунок сохраняется.
+Source/пользовательские сцены не менялись; команды/хеши/счётчики/изображения:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-static-chest-comparison-706acf942a3049448c8f8b3046279d82/`.
+
+Stable scoped quick `modeling.compiler`/`modeling.editor`/`modeling.workspace`
+прошёл: 282 owner unit, 14 corpus и 25 selected (включая real-Godot и security),
+guards PASS, четыре прежних limits warnings, `native_complete=false`.
+
+Независимая actual native/HTTP usability-проба проверила valid `world`, nested lid,
+неизменный source, восстановление PREPARED и возврат ordinary-save к отдельным
+деталям. Три подтверждённых UX-дефекта исправлены: пустой список разворачивается
+по ширине и не разрешает подготовку; eligibility/count/reason возвращает compiler
+через `publish_groups`, неподходящие группы отключены, отказ сохраняет выбор/путь;
+старый PREPARED view-only, явная переподготовка создаёт новый план и полный preview.
+Старое подтверждение по-прежнему отклоняется `stale_plan`, без обхода authority.
+Report: `C:/Users/Lich/AppData/Local/Temp/opencode/modeling-static-usability-1a7bdd46197242628ab0b5962749843d/`.
+
+UX-кандидат `a35abb8779bf3c10d2347b17a4813b481bc4c5461c0ffc0f4ef649d18b3485d5`
+собран из tracked committed G004 плюс объявленные static overrides/new compiler;
+локальные ignored Python не перечислялись и не читались. Все 786 embedded raw
+Python совпали с allowlist/хешами. Точные static native, packaged-source/runtime
+и inherited Graphics roundtrip прошли (3 теста):
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-static-ux-native-2e549d3b07d94fdd860bbd84d9763a8b/`.
+Native fixture проверяет пустой/ineligible выбор, отказ с сохранением пути,
+cancel без файлов, session renewal, view-only preview, новый reprepare,
+confirm, independent hinge и точный rollback. Итоговый кадр просмотрен.
+Независимая перепроверка всех трёх UX-исправлений прошла: 44 actual native/HTTP
+обращения, readable empty state, server eligibility и retained refusal,
+view-only recovered plan, обязательный новый preview перед первой записью.
+Report: `C:/Users/Lich/AppData/Local/Temp/opencode/modeling-static-usability-recheck-1a3db10f6398404ba38510748b82138a/REPORT.md`.
+Её дополнительное замечание тоже исправлено: критичные one-shot/view-only notices
+теперь отдельные видимые labels рядом с действиями, вне прокручиваемой summary.
+
+Точный Windows UX-кандидат установлен; предыдущий EXE сохранён вне проекта,
+чужие процессы не останавливались. Installed native static и inherited Graphics
+прошли. Обычный packaged-check текущего общего checkout честно завершился FAIL:
+параллельный safety-worker уже создал новый `safety/api.py`, отсутствующий в
+замороженной static-сборке. Проверка source equality не ослаблялась и safety не
+исключался из её списка. Для публикации этой отдельной серии unchanged quick
+выполнен на полной frozen reference (committed G004 + только объявленная static
+серия) с настоящим установленным EXE: все guards, 282 owner unit, 14 corpus и
+30 selected, включая real-Godot render/security/native/packaged/Graphics,
+PASS без skips; `native_complete=false`. Производственные байты, 786-source
+allowlist и installed SHA256 `a35abb8779bf3c10d2347b17a4813b481bc4c5461c0ffc0f4ef649d18b3485d5`
+совпали. Frozen source и отчёт:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-static-verified-series-3b6436c0033747da8680263f26c202e2/`.
+Read-only Git identity использована от development, без новой ветки/worktree;
+source-stability guard прошёл без исключений. Это приёмка static-серии, **не**
+общего дерева с незавершёнными safety/UV/async или full/Linux/release.
+Чужой Graphics WIP, debugger-документы, рабочие chest-ассеты и процессы сохранены.
+
+По просьбе пользователя внешние provider API больше не вызываются. OpenCode-
+субагент выполнил genuine model-directed MCP-пробу через отдельный copied installed
+`69e06c82…`: 9 настоящих `modeling_ai` вызовов в двух native-approved scopes,
+полый hinged box, адресный repair накладки и два APPLIED offer. Native проверил
+полный one-Undo, ручную крышку → только выбранные накладки → scope-Undo с сохранением
+manual edit; без публикации ассетов. Процессы/consent закрыты. Это actual MCP
+workflow evidence, не genuine panel-provider или clean native/release gate:
+в логе startup/teardown renderer/resource errors, и более новый UX-кандидат
+этой пробой не сертифицирован. Report:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-opencode-live-aa3cc848d916/trial-report.md`.
+
 ## Графика в разработке; сундук через MCP — 4 декабря 2026
 
 Пользователь оценил повторные два рисунка как сомнительные. Художественная

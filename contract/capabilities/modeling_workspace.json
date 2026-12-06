@@ -26,6 +26,7 @@
           "reopen",
           "open",
           "publish_prepare",
+          "publish_groups",
           "publish_list",
           "publish_preview",
           "publish_confirm",
@@ -87,6 +88,16 @@
       "path": {
         "type": "string",
         "maxLength": 240
+      },
+      "merge_groups": {
+        "type": "array",
+        "maxItems": 100,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
       },
       "plan_id": {
         "type": "string",
