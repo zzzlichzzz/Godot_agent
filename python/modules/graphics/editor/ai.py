@@ -11,8 +11,9 @@ from .ai_mcp import require as require_mcp
 from .ai_fields import validate
 
 
-def result(draft):
-    return dict(inspect_stage(draft['workflow']), draft_id=draft['draft_id'], status=draft['status'],
+def result(draft, *, include_region_runs=False):
+    return dict(inspect_stage(draft['workflow'], include_region_runs=include_region_runs),
+                draft_id=draft['draft_id'], status=draft['status'],
                 roles=copy.deepcopy(draft['workflow']['roles']))
 
 
@@ -75,7 +76,9 @@ def transition(args,draft,ctx,scope,before,session,store):
             hint='Use draft_read with a fresh request_id, then the returned revision. Inspect current pixels before retrying; never assume revision zero.',
             details=dict(current_revision=revision,expected_revision=args['expected_revision'],draft_unchanged=True))
     if command=='draft_create': fail('Draft already exists; use a new request for edits.', 'conflict')
-    if command in ('draft_read','draft_diagnostics'): return result(draft)
+    if command=='draft_read':
+        return result(draft, include_region_runs=args.get('query',{}).get('include_region_runs',False))
+    if command=='draft_diagnostics': return result(draft)
     if command=='draft_preview':
         reply,covered=preview(wf,args['query'])
         if draft['seen_revision']!=revision: draft['seen']=[]
