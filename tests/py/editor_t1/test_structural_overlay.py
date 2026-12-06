@@ -58,6 +58,11 @@ def test_overlay_preserves_trusted_observer_relative_dependency(setup):
         sdk = observer.parent / '../native/agent_resource_executor.gd'
         assert observer.read_bytes() == (ROOT / 'editor/core/resource_publication_observer.gd').read_bytes()
         assert sdk.read_bytes() == (ROOT / 'editor/native/agent_resource_executor.gd').read_bytes()
+        scene_adapter = overlay/'core/scene_properties.gd'
+        scene_sdk = scene_adapter.parent/'../native/agent_scene_executor.gd'
+        assert scene_adapter.read_bytes() == (ROOT/'editor/core/scene_property_adapter.gd').read_bytes()
+        assert scene_sdk.read_bytes() == (ROOT/'editor/native/agent_scene_executor.gd').read_bytes()
+        assert 'core/scene_properties.gd' in (overlay/'harness.gd').read_text('utf-8')
         return original(argv, **options)
     adapter.runner = inspect
     adapter.prepare(action())
