@@ -100,8 +100,8 @@ def primitive(element, world=None, uv_mode='legacy'):
     return dict(vertices=vs, normals=normals, indices=indices, uvs=uvs, front_face='clockwise')
 
 
-def transformed(element, world, uv_mode='legacy'):
-    result = primitive(element, world, uv_mode)
+def transformed(element, world, uv_mode='legacy', uv_world=None):
+    result = primitive(element, world if uv_world is None else uv_world, uv_mode)
     inv_t = a.transpose(a.inverse(world[0]))
     result['vertices'] = [a.point(world, p) for p in result['vertices']]
     result['normals'] = [a.normal(a.vector(inv_t, n)) for n in result['normals']]

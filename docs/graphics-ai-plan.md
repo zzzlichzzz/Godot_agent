@@ -32,6 +32,137 @@ Live-браузерная, full/release-приёмка не закрыты. 6 д
 правкой не меняются. Новые изображения пользователя и его явная художественная
 приёмка по-прежнему нужны независимо от выбранного способа.
 
+## G005 — выбранный перенос материала и атомарное восстановление
+
+Продолжение G004 у общего владельца `graphics.editor`, доступное любой
+подключённой модели. Постоянный ID новой bounded-пробы — **G005-U001**;
+это самостоятельная небольшая иконка, не новый принятый персонаж и не замена
+прежним №077/079/112, G003-A001/A002/R001 или их обратной связи.
+Полная donor-first замена масок остаётся рабочей альтернативой; раньше
+невозможность такой коррекции не утверждалась.
+
+Во flats добавлена операция внутри прежнего `draft_batch.operations`:
+
+```json
+{"op":"region_transfer","from_role":"a","to_role":"b","runs":[[1,1,1]]}
+```
+
+Runs — inclusive `[y,x0,x1]`. Две различные роли должны быть объявлены и уже
+назначены; каждый выбранный пиксель обязан принадлежать донору. Меняется только
+владение выбранных клеток, без повторной подачи полных masks, `back`, изменения
+silhouette, исходных слоёв или нарушения замороженных RGBA-пикселей. Полный перенос
+может оставить **назначенную пустую** маску; она сохраняется и снова принимает
+перенос, в отличие от неназначенной роли. Прежний `region(runs:[])` всё ещё
+отказан. Не добавлены source eraser, автоповтор, продление consent, новый
+получатель, file/network IO или обход preview/offer/одного Undo.
+
+Пакет с transfer сообщает `last_effect.region_changed_pixels`: уникальные
+**net** изменения владельца за весь batch, включая прежние full replacements
+в том же пакете. Передача туда-обратно даёт 0; между одинаковыми RGBA может
+измениться владелец без визуальной разницы. Это не художественная оценка.
+`region_overlap` и `region_transfer_source_mismatch` возвращают bounded count,
+exclusive bounds и до 16 row-major `[x,y]` samples с truncation/atomic flags.
+Dispatcher указывает неизменённую **сохранённую** revision и `draft_unchanged`,
+а не состояние после ранней операции отклонённого batch. Recovery — fresh
+opt-in readback, исправление выделения, новый request ID на сохранённой revision;
+не repaint всего draft, renewal или автоматическое расширение маски. Guide
+**1.5.0** описывает эти правила и точный пример. Отдельный
+[инвариант переноса](security/graphics-region-transfer.md) и security-тесты
+фиксируют прежние границы полномочий, не редактируя занятый 3D документ.
+
+RED сохранён: 33 случая, **11 ожидаемых failures**, 0 errors/skips. Первый
+расширенный GREEN — 230 PASS; после замечаний независимого read-only static
+review добавлены mixed legacy/transfer net2/net0, persisted-empty refill,
+повтор одного донора и поздний overlap, saved-state/replay и настоящий child MCP.
+Подтверждённого correctness/security блокера review не нашёл. Итоговый source:
+**235 PASS, 0 failures/errors/skips**, исходники стабильны. Это source-only набор,
+не успех за счёт пропуска обязательной native-проверки.
+
+Внешний candidate01: committed `f7694d9509cf8ea2c3d1881ab10e8b9f7e9c8743`
+плюс ровно три production overrides (`ai.py`, `domain/workflow.py`, `skill.py`),
+без dirty/untracked/ignored foreign production и локальных секретов. SHA256
+`4360a06466cae796c627e53edd129d89c85e5bdb00248de6569751c833b5a7e4`.
+Кандидат **не установлен** поверх параллельной combined 3D сборки. Отдельный
+exact packaged/native набор: **6 PASS, 0 failures/skips**, EXE и тесты неизменны.
+Проверены публичный MCP transfer/late refusal/recovery, прежние readback и
+защищённая правка; две реальные Godot fixtures подтверждают native consent,
+manual-source preservation и один Undo/Redo. Новый native случай делает
+selected transfer, поздний wrong-owner отказ и protected-pixel отказ до offer.
+Родитель просмотрел оба нативных снимка экрана. Этот отдельный native run использует
+редакторские файлы текущего checkout в изолированном проекте и pinned внешний
+EXE — не sanitized editor snapshot и не аттестация установленного пути.
+
+Первый полный scoped quick сохранён **FAIL source-stability**: все guards,
+149 unit / 4 corpus / 131 selected прошли без skips, но общий checkout менялся
+во время проверки. Точный виновник не приписывается 3D; guard не ослаблен.
+Повтор вынесен в приватную detached Git-копию committed candidate base плюс
+девять собственных overlays, без новой ветки, регистрации worktree, shared
+index, installed EXE или остановки чужих workers. Первая настройка этой копии
+остановилась **до quick**: Windows CR в alternates стал частью Git object path.
+6940 файлов неуспешной копии/журналы сохранены; исправлен только драйвер для
+новой копии с LF. Повторный полный scoped quick (`phase=all`): **149 unit /
+4 corpus / 131 selected PASS**, без ошибок/пропусков, все общие guards и
+source-stability сохранены; limits — четыре warnings, `native_complete=false`.
+Входы приватной копии и общие собственные код/тесты неизменны. Этот результат
+относится к candidate-base-plus-owned snapshot, не к приёмке dirty 3D checkout;
+финальный текст этого отчёта дописан после проверки, production/tests не менялись.
+
+Независимый packaged black-box **G005-U001 завершён** в одном approval/draft,
+native прозрачные **32×32**, inspection-only enlargement 4×. Три назначенные
+роли: две teal с одинаковыми RGBA и одна amber; silhouette 262 opaque/762
+transparent. Один selected run передал двух владельцев без изменения actual
+PNG. Намеренный wrong-owner отказ после ранней валидной операции сохранил
+revision4, все masks и все 1024 RGBA. Recovery под новым ID дал revision5:
+три изменения владельца и ровно два видимых teal→amber пикселя. Все 257
+невыбранных владельцев и остальные 1022 RGBA при recovery сохранены. Draft
+штатно rejected/closed, working source остался blank revision0/один слой.
+
+22 Graphics submissions: 21 успех и один намеренный отказ, **0 неожиданных API
+ошибок**. Четыре skill-вызова до consent; approval-send→close envelope
+97,936785 с при прежних 300 с/32 командах, без renewal. Тестировщик открыл все
+восемь actual PNG; manifest закрывает 177 файлов плюс сам manifest. Три собственные
+ошибки тестировщика сохранены отдельно: пропуск CLI-аргумента до approval,
+parser после уже успешного close и неверное предположение о source hash
+в дополнительном checker. Повторения эффекта или рисунка для их ремонта нет;
+opaque approval hash не объявлен равным ни raw RGBA, ни PNG hash.
+
+Отдельный независимый **offline saved-evidence audit завершён**: из публичных
+requests/replies заново восстановлены owners/RGBA, проверены байты всех восьми
+PNG и три точных 4× nearest-neighbor увеличения, durable receipts и persisted
+source. Блокера этих bounded transfer/refusal/recovery claims не найдено.
+Сверены 177 файлов плюс manifest до/после; outputs аудитора отдельно закрыты
+`independent-audit01/OUTPUT-MANIFEST.json` (10 файлов плюс сам manifest).
+Поправка **G005-U001-AUDIT01**: `U001/TRANSCRIPT.md` ошибочно называет событие 13
+«initial-context image»; в фактическом transcript это synthetic approval marker,
+изображения там нет. Закрытый индекс не переписан, ошибка сохранена и отмечена
+здесь и в audit report. Измеренные masks/PNG и восстановление она не меняет.
+Ошибки schema-assumption/декодирования самого аудитора также сохранены отдельно,
+не превращены в API defects. Parent proof повторно сверяет candidate/source и
+transport pins, текущий seal и прежние артефакты; согласованность локальных pins
+не объявляется криптографической аутентификацией binary→transcript. Аудит
+не устанавливает encoding opaque source hash, исходные shell totals или порядок
+человеческого просмотра и не заменяет отдельный live/native run выше.
+
+Оценки одного тестировщика: discovery **3/5**, local edit **5/5**, recovery
+**5/5**, effort **3/5** (меньше лучше). Это bounded опыт, не статистическое
+доказательство превосходства над G004. Постоянные **G005-U001-F01–F06** находятся
+в `U001/REPORT.md`: положительные selected transfer/diagnostics, оставшаяся
+prose-heavy nested-schema discovery, необходимость различать last successful
+effect и отказ, неочевидная сериализация source hash, ошибки тестового клиента.
+Последние три темы — кандидаты следующего улучшения, не найденная порча данных
+или разрешение менять контракт без нового regression/fix/retest.
+
+Материалы: `Temp/opencode/sonic-lab-20261205/tool-improvement-G005/` — RED/GREEN,
+candidate provenance, quick/native journals, `U001`, `independent-audit01` и
+`U001-parent-proof.json`. Повторная read-only сверка прежних G004/U001 (250 файлов) и G003
+A001/A002/R001 (599 файлов) подтвердила прежние SHA256/size/mtime/mode/attributes;
+atime только диагностический, не восстанавливался.
+Никакие PROGRESS/future/modeling/compiler/runtime/native/чужие документы,
+установленные сборки или ветки этой серией не меняются. Не закрыты art quality,
+native-complete/full/Linux/release; SVG выше остаётся будущим сравнительным
+опытом. Для художественного результата нужны новые изображения пользователя
+и его явная приёмка, а не успешные маски или высокий usability score.
+
 ## G004 — точные маски для локальной коррекции, без угадывания по цвету
 
 Продолжение фактической коррекции через общий инструмент, не новая инструкция

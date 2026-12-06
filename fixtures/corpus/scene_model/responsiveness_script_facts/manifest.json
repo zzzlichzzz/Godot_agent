@@ -400,9 +400,9 @@
     },
     {
       "path": "editor/core/modeling_scene_io.gd",
-      "bytes": 9026,
-      "sha256": "0cd6e1bcfff9b2c049d499b04b7ced0011bbe98ecc20e890123bc605b25afd8a",
-      "LF": 223,
+      "bytes": 12428,
+      "sha256": "a7dfba735807c02a90868d878b4233d2e9265732c16f10d6800eac2ee824ad03",
+      "LF": 279,
       "CRLF": 0,
       "handlers": [],
       "custom_signals": [],
@@ -624,9 +624,9 @@
     },
     {
       "path": "editor/native/modeling/publication.gd",
-      "bytes": 15174,
-      "sha256": "106e6d2ffd8f5bbb2c6e2ef61a76a311705647f365a59172980516f90a55908c",
-      "LF": 282,
+      "bytes": 21495,
+      "sha256": "789105395f643fdc837120133d9317fbd02292d39f52eb559f08b276ad1d642d",
+      "LF": 385,
       "CRLF": 0,
       "handlers": [],
       "custom_signals": [
@@ -698,5 +698,5 @@
       "connected": {}
     }
   ],
-  "development_commit": "f7694d9509cf8ea2c3d1881ab10e8b9f7e9c8743"
+  "development_commit": "12e86038d7d40cd296ce1160992ee788de6dc1b4"
 }

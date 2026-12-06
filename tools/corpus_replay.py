@@ -139,6 +139,11 @@ def corpus_routes(compare):
                     return 0, 0, []
                 from tools.modeling_replay import replay_workspace
                 return replay_workspace(folder, compare)
+            if isinstance(declared,dict) and declared.get('module')=='modeling.compiler':
+                if only and 'compiler' not in only:
+                    return 0,0,[]
+                from tools.modeling_compiler_replay import replay
+                return replay(folder,compare)
             if isinstance(declared, dict) and declared.get('module') == 'modeling.editor':
                 if only and 'editor' not in only:
                     return 0, 0, []

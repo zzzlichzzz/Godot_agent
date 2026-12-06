@@ -60,7 +60,8 @@ def locked(args,ctx,scope,store):
         after=copy.deepcopy(draft)
         try: reply=transition(args,after,ctx,scope,before,session,store)
         except AppError as error:
-            if isinstance(error.details,dict) and error.details.get('reason')=='protected_pixels_changed':
+            if isinstance(error.details,dict) and error.details.get('reason') in (
+                    'protected_pixels_changed','region_overlap','region_transfer_source_mismatch'):
                 error.details.update(current_revision=draft['workflow']['document']['revision'],draft_unchanged=True)
             raise
     ctx.port('graphics_ai_authority').require(session.identity['chat_id'])

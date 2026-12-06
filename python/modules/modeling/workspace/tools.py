@@ -3,7 +3,7 @@ from python.kernel.tool_spec import ToolSpec
 
 ARGS = dict(type='object', additionalProperties=False, required=['action'], properties={
     'action':dict(type='string', enum=['list','new','state','read','meshes','batch','undo','redo','close','reopen',
-        'open','publish_prepare','publish_list','publish_preview','publish_confirm','publish_rollback',
+        'open','publish_prepare','publish_groups','publish_list','publish_preview','publish_confirm','publish_rollback',
         'draft_accept','draft_reject','draft_list','draft_state','draft_read','draft_meshes','ai_context','bind_chat',
         'mcp_list','mcp_prepare','mcp_decision']),
     'identity':dict(type='object'), 'request_id':dict(type='string', maxLength=64),
@@ -11,6 +11,7 @@ ARGS = dict(type='object', additionalProperties=False, required=['action'], prop
     'chat_id':dict(type='string', maxLength=64), 'operations':dict(type='array', minItems=1,maxItems=256,items=dict(type='object')),
     'query':dict(type='object'), 'ids':dict(type='array', maxItems=100,items=dict(type='string',maxLength=64)),
     'discard':dict(type='boolean'), 'path':dict(type='string',maxLength=240),
+    'merge_groups':dict(type='array',maxItems=100,uniqueItems=True,items=dict(type='string',minLength=1,maxLength=64)),
     'plan_id':dict(type='string',maxLength=64), 'digest':dict(type='string',maxLength=64),
     'approved':dict(type='boolean'), 'side':dict(type='string',enum=['before','after']),
     'draft_id':dict(type='string',maxLength=64),
