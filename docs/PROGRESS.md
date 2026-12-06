@@ -3352,9 +3352,11 @@ external Windows candidate was built from `da51878e` plus 11 hash-pinned Modelin
 source/contract overlays (`9d5ed38e630fd9bd062805ec89aa028c6abf326750bad7c27ed828b48d6bbb8f`);
 the packaged update/start checks passed (3 tests). It was not installed. The old
 Q002 shared Git/index and installed-EXE reservation was explicitly released in
-`chat_model.txt`; its earlier candidate is stale and will not be reused. `HEAD` and
-`origin/development` remain `da51878e`. This Q003 source set remains uncommitted
-pending a short owned Git window; foreign Graphics/README changes remain excluded.
+`chat_model.txt`; its earlier candidate is stale and will not be reused. The Q003
+source/contract/tests are committed and pushed to `origin/development` as
+`650e54bd48720e74b6d169fcfd9318e3f6f00f6c`
+([commit](https://github.com/zzzlichzzz/Godot_agent/commit/650e54bd48720e74b6d169fcfd9318e3f6f00f6c)).
+The installed EXE remains unchanged. Foreign Graphics/README changes remain excluded.
 
 **Next:** establish the isolated public MCP binding and genuine native scope; then
 continue the accepted pipeline in owner-sized tested increments.
