@@ -36,6 +36,9 @@ def mirror(ctx, op):
     keys(op, fields, fields)
     selected = roots(ctx.doc, op['ids'])
     ctx.editable(selected, subtree=True)
+    wanted = descendants(ctx.doc, selected)
+    if any(row['id'] in wanted and row['type'] == 'mesh' for row in ctx.doc['elements']):
+        fail('Mirroring editable meshes is unavailable until authored topology can be reflected safely.', 'unavailable')
     if op['axis'] not in ('x','y','z'):
         fail('Mirror axis must be x, y or z.')
     axis, plane = ('x','y','z').index(op['axis']), number(op['plane'])

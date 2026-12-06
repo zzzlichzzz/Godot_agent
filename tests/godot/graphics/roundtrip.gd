@@ -63,7 +63,7 @@ func run():
 	var baked = await screen.generator.bake(32,32,recipe); assert(baked.ok)
 	await screen.edit([{"op":"shader_add","id":"shader_native","name":"GPU checker","generator":recipe,"pixels":baked.pixels}])
 	assert(screen._document.layers.size() == 2,screen.status.text)
-	var expected_recipe = JSON.parse_string(JSON.stringify(recipe))
+	var expected_recipe = recipe.duplicate(true)
 	assert(screen._document.layers[1].generator == expected_recipe,str(screen._document.layers[1].generator))
 	# Reopening generator settings is non-destructive; cancellation changes no revision.
 	screen.select_layer(0)

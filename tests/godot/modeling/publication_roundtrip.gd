@@ -1,9 +1,18 @@
-extends SceneTree
+@tool
+extends EditorPlugin
 ## Production native preview/decision -> installed HTTP -> Godot files and recovery.
 const TARGET := "res://models/chest/chest.gamodel.json"
 const SCENE := "res://models/chest/chest.tscn"
+var root: Window:
+	get: return get_tree().root
+var process_frame: Signal:
+	get: return get_tree().process_frame
 
-func _initialize():
+func create_timer(seconds): return get_tree().create_timer(seconds)
+func quit(code = 0): get_tree().quit(code)
+
+func _enter_tree():
+	root.show()
 	call_deferred("check_publication")
 
 func idle(screen):
@@ -25,6 +34,8 @@ func check_publication():
 	var window = Window.new()
 	window.title = "Modeling isolated publication test"
 	window.size = Vector2i(1440,900)
+	window.transient = true
+	window.exclusive = true
 	root.add_child(window)
 	var screen = load("res://addons/godot_agent/editor/native/modeling/workspace.gd").new()
 	window.add_child(screen)
@@ -89,6 +100,7 @@ func check_publication():
 	assert(lid!=null and lid.get_meta("gamodel_pivot")==Vector3(0,-.05,.4))
 	assert(lid.get_child(0).position.is_equal_approx(Vector3(0,.05,-.4)))
 	instance.free()
+	packed = null
 	var records = await screen.client.command("publish_list")
 	assert(records.get("ok",false),str(records))
 	var committed = {}
@@ -143,6 +155,10 @@ func check_publication():
 	assert(not FileAccess.file_exists(TARGET) and not FileAccess.file_exists(SCENE),screen.status.text)
 	assert(not DirAccess.dir_exists_absolute("res://models"))
 	window.queue_free()
+	screen = null
+	preview = null
+	rollback = null
+	await process_frame
 	await process_frame
 	print("MODELING_NATIVE_PUBLICATION_OK")
 	quit(0)

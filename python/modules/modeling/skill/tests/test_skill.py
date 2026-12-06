@@ -69,3 +69,24 @@ def test_group_hinge_and_native_publication_handoff_are_explicit():
                    '.gamodel.json','.tscn','Файлы без подтверждений',
                    'before draft_offer','enabled by default'):
         assert phrase in feedback
+
+
+def test_per_face_uv_controls_are_manual_not_invented_ai_or_path_authority():
+    skill=build_skill(None)
+    text=skill.load(['rules','feedback'])['text']
+    for phrase in ('loading never remaps','manual native handoff','copies PNG/UV',
+                   '0/90/180/270','metres per tile','Legacy UV stays unchanged',
+                   'explicit Перевести этот материал','undoable'):
+        assert phrase in text
+    assert 'material_uv' not in skill.load(['schema'])['text']
+
+
+def test_editable_polygon_contract_is_bounded_authored_and_keeps_unsupported_tools_explicit():
+    skill = build_skill(None)
+    text = skill.load(['rules', 'schema', 'feedback', 'limits'])['text']
+    for phrase in ('upgrade_schema', 'version:5', 'uv_islands', 'mesh_vertex_set',
+                   'mesh_corner_uv_set', 'component:"vertices"|"faces"|"corners"',
+                   'without holes', 'authored per corner', '<=8192 total face corners',
+                   'No bevel, extrude, unwrap'):
+        assert phrase in text
+    assert 'Only box/cylinder/group' not in text

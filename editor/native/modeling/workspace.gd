@@ -1,6 +1,7 @@
 @tool
 extends VBoxContainer
 ## Native main screen. Durable authority and geometry remain on the shared server.
+signal action_completed(answer: Dictionary)
 var client: Node
 var viewport: SubViewportContainer
 var inspector: VBoxContainer
@@ -10,6 +11,7 @@ var sessions: OptionButton
 var port_selector: SpinBox
 var actions: Node
 var publication: Node
+var safety: Node
 var ai: Node
 var mcp: Node
 var consent: Node
@@ -31,6 +33,9 @@ func _ready() -> void:
 	publication = load(_directory.path_join("publication.gd")).new()
 	publication.workspace = self
 	add_child(publication)
+	safety = load(_directory.path_join("safety.gd")).new()
+	safety.workspace = self
+	add_child(safety)
 	actions = load(_directory.path_join("actions.gd")).new()
 	add_child(actions)
 	actions.operations_requested.connect(edit)
@@ -45,6 +50,8 @@ func _ready() -> void:
 	add_child(consent)
 	_layout = load(_directory.path_join("layout.gd")).new()
 	_layout.build(self)
+	ai.attach_budget_label()
+	mcp.attach_budget_label()
 	tooltip_text = "Изменения подтверждаются общим ядром и сохраняются для восстановления вне игры. Undo геометрии не откатывает файлы."
 
 func _answer(answer: Dictionary) -> bool:
@@ -92,35 +99,69 @@ func _pages(view: String, fields: Array, revision: int) -> Dictionary:
 	var offset := 0
 	while true:
 		var answer: Dictionary = await client.command("read",{"query":{"view":view,"fields":fields,"offset":offset,"limit":100}})
-		if not _answer(answer): return {"ok":false}
+		if not answer.get("ok",false): return answer
 		if int(answer["result"]["revision"]) != revision:
-			return {"ok":false,"conflict":true}
+			return _failure("stale_plan","Ревизия изменилась во время чтения. Нажмите Обновить.","refresh")
 		rows.append_array(answer["result"]["items"])
 		if answer["result"]["next_offset"] == null: break
 		offset = int(answer["result"]["next_offset"])
 	return {"ok":true,"items":rows}
 
-func refresh() -> void:
-	if _working or client.identity.is_empty(): return
+func _failure(kind: String, message: String, phase: String) -> Dictionary:
+	return {"ok":false,"kind":kind,"message":message,"phase":phase}
+
+func _complete(answer: Dictionary, applied: bool = false) -> Dictionary:
+	var result := answer.duplicate(true)
+	result["applied"] = applied
+	result["revision"] = client.revision
+	if not result.has("phase"): result["phase"] = "ready" if result.get("ok",false) else "edit"
+	if not _answer(result) and applied:
+		status.text = "Изменение применено, но вид/выделение не готовы. Не повторяйте изменение; Модель → Подключение и черновики… → Обновить / подключиться. " + status.text
+	action_completed.emit(result)
+	return result
+
+func refresh() -> Dictionary:
+	if _working: return _complete(_failure("unavailable","Дождитесь завершения текущей операции, включая обновление и выделение.","refresh"))
+	if client.identity.is_empty(): return _complete(_failure("not_found","Сначала создайте или откройте модель.","refresh"))
 	_working = true
+	var answer := await _refresh_locked()
+	_working = false
+	return _complete(answer)
+
+func _refresh_locked() -> Dictionary:
+	# The caller owns _working until the inspector and placement selection are ready.
 	status.text = "Чтение подтверждённой ревизии…"
 	var answer: Dictionary = await client.command("state")
-	if not _answer(answer): _working = false; return
+	if not answer.get("ok",false): answer["phase"] = "refresh"; return answer
 	var state: Dictionary = answer["result"]
 	var target_revision := int(state["summary"]["revision"])
-	var rows := await _pages("elements",["id","type","name","parent","order","position","basis","pivot","geometry","material","visible","locked"],target_revision)
+	var rows := await _pages("elements",["id","type","name","parent","order","position","basis","pivot","material","visible","locked"],target_revision)
+	if not rows.get("ok",false): rows["phase"] = "refresh"; return rows
+	var primitive_ids: Array = []
+	for row in rows["items"]:
+		if row["type"] != "group" and row["type"] != "mesh": primitive_ids.append(row["id"])
+	var by_id: Dictionary = {}
+	for offset in range(0,primitive_ids.size(),100):
+		var geometry: Dictionary = await client.command("read",{"query":{
+			"view":"elements", "ids":primitive_ids.slice(offset,offset+100), "fields":["id","geometry"],
+			"offset":0, "limit":100}})
+		if not geometry.get("ok",false): geometry["phase"] = "refresh"; return geometry
+		if int(geometry.get("result",{}).get("revision",-1)) != target_revision:
+			return _failure("stale_plan","Ревизия геометрии изменилась. Нажмите Обновить.","refresh")
+		for item in geometry["result"]["items"]: by_id[item["id"]] = item["geometry"]
+	for row in rows["items"]:
+		if by_id.has(row["id"]): row["geometry"] = by_id[row["id"]]
 	var mats := await _pages("materials",["id","name","color","metallic","roughness","texture"],target_revision)
-	if not rows.get("ok",false) or not mats.get("ok",false):
-		status.text = "Чтение не завершено или ревизия изменилась. Предыдущий вид сохранён; нажмите Обновить."
-		_working = false; return
+	if not mats.get("ok",false): mats["phase"] = "refresh"; return mats
 	var ids: Array = []
 	var all_meshes: Array = []
 	for row in rows["items"]:
 		if row["type"] != "group": ids.append(row["id"])
 	for offset in range(0,ids.size(),10):
 		var meshes: Dictionary = await client.command("meshes",{"ids":ids.slice(offset,offset+10)})
-		if not _answer(meshes) or int(meshes.get("result",{}).get("revision",-1)) != target_revision:
-			_working = false; return
+		if not meshes.get("ok",false): meshes["phase"] = "refresh"; return meshes
+		if int(meshes.get("result",{}).get("revision",-1)) != target_revision:
+			return _failure("stale_plan","Ревизия геометрии изменилась. Нажмите Обновить.","refresh")
 		all_meshes.append_array(meshes["result"]["meshes"])
 	_elements.clear(); _materials.clear()
 	for row in rows["items"]: _elements[row["id"]] = row
@@ -137,11 +178,12 @@ func refresh() -> void:
 			row = _elements.get(row["parent"],{})
 	viewport.clear()
 	viewport.add_meshes(all_meshes,_materials,hidden)
-	_working = false
+	var selection := await _selection_locked()
+	if not selection.get("ok",false): return selection
 	status.text = "%s · ревизия %d · %d деталей · %d треугольников%s. %s" % [
 		state["summary"]["name"],client.revision,state["summary"]["parts"],state["summary"]["triangles"]," · НЕ СОХРАНЕНО" if state["dirty"] else "",
 		"Доступно локальное восстановление." if state.get("source_path","").is_empty() else "Исходник: " + state["source_path"]]
-	await _show_selection()
+	return {"ok":true,"phase":"ready"}
 
 func _build_tree() -> void:
 	_building = true
@@ -169,38 +211,87 @@ func _tree_item(id: String, root: TreeItem, built: Dictionary) -> TreeItem:
 	if id in _selection: item.select(0)
 	return item
 
-func _tree_selection() -> void:
-	if _building or _working: return
+func _tree_selection() -> Dictionary:
+	if _building: return {}
+	if _working: return _complete(_failure("unavailable","Дождитесь текущей операции перед изменением выделения.","selection"))
 	_selection.clear()
 	var item := tree.get_next_selected(null)
 	while item != null:
 		_selection.append(item.get_metadata(0))
 		item = tree.get_next_selected(item)
-	await _show_selection()
+	return await _show_selection()
 
-func _viewport_selection(id: String) -> void:
-	if _working: return
+func _viewport_selection(id: String) -> Dictionary:
+	if _working: return _complete(_failure("unavailable","Дождитесь текущей операции перед изменением выделения.","selection"))
 	_selection = [id]
 	_build_tree()
-	await _show_selection()
+	return await _show_selection()
 
-func _show_selection() -> void:
+func _viewport_component_selection(id: String, face_id: String, _corner_ids: Array) -> Dictionary:
+	if _working: return _complete(_failure("unavailable","Дождитесь текущей операции перед изменением выделения.","selection"))
+	if not _elements.has(id) or _elements[id].get("type") != "mesh":
+		return _complete(_failure("not_found","Исходная грань детали недоступна. Нажмите Обновить.","selection"))
+	_selection = [id]
+	_build_tree()
+	var answer := await _show_selection()
+	if answer.get("ok",false): inspector.focus_topology("faces", face_id)
+	return answer
+
+func _topology_requested(component: String, offset: int) -> Dictionary:
+	if _working: return _complete(_failure("unavailable","Дождитесь текущей операции перед чтением топологии.","selection"))
+	if _selection.size() != 1 or not _elements.has(_selection[0]) or _elements[_selection[0]].get("type") != "mesh":
+		return _complete(_failure("not_found","Выберите одну редактируемую mesh-деталь.","selection"))
+	if component not in ["vertices", "faces", "corners"] or offset < 0:
+		return _complete(_failure("invalid","Недопустимая страница топологии.","selection"))
+	var selected_id: String = _selection[0]
+	var expected_revision: int = client.revision
+	_working = true
+	var answer: Dictionary = await client.command("read", {"query":{
+		"view":"topology", "ids":[selected_id], "component":component,
+		"offset":offset, "limit":100}})
+	if answer.get("ok",false):
+		var result: Dictionary = answer["result"]
+		if int(result.get("revision",-1)) != expected_revision or client.revision != expected_revision:
+			answer = _failure("stale_plan","Ревизия топологии изменилась. Нажмите Обновить.","selection")
+		elif _selection.size() != 1 or _selection[0] != selected_id:
+			answer = _failure("stale_plan","Выделение изменилось во время чтения топологии.","selection")
+		else:
+			inspector.show_topology(component,result.get("items",[]),int(result.get("total",0)),offset)
+	else:
+		answer["phase"] = "selection"
+	_working = false
+	return _complete(answer)
+
+func _show_selection() -> Dictionary:
+	if _working: return _complete(_failure("unavailable","Дождитесь текущей операции перед изменением выделения.","selection"))
+	_working = true
+	var answer := await _selection_locked()
+	_working = false
+	return _complete(answer)
+
+func _selection_locked() -> Dictionary:
 	inspector.display(_elements.get(_selection[0],{}) if not _selection.is_empty() else {},_materials)
 	viewport.selection({},false)
-	if _selection.size() != 1 or _working: return
-	_working = true
+	if _selection.size() != 1: return {"ok":true,"phase":"ready"}
 	var answer: Dictionary = await client.command("read",{"query":{"view":"placements","ids":_selection}})
-	_working = false
-	if _answer(answer) and int(answer["result"]["revision"]) == client.revision:
-		viewport.selection(answer["result"]["items"][0],not _elements[_selection[0]]["locked"])
+	if not answer.get("ok",false): answer["phase"] = "selection"; return answer
+	if int(answer["result"]["revision"]) != client.revision:
+		return _failure("stale_plan","Ревизия выделения изменилась. Нажмите Обновить.","selection")
+	if answer["result"]["items"].size() != 1:
+		return _failure("not_found","Выбранная деталь недоступна. Нажмите Обновить.","selection")
+	viewport.selection(answer["result"]["items"][0],not _elements[_selection[0]]["locked"])
+	return {"ok":true,"phase":"ready"}
 
-func edit(operations: Array) -> void:
-	if _working or client.identity.is_empty(): return
+func edit(operations: Array) -> Dictionary:
+	if _working: return _complete(_failure("unavailable","Дождитесь завершения текущей операции, включая обновление и выделение.","edit"))
+	if client.identity.is_empty(): return _complete(_failure("not_found","Сначала создайте или откройте модель.","edit"))
 	_working = true
 	var answer: Dictionary = await client.command("batch",{"operations":operations})
-	_working = false
 	viewport.cancel_preview()
-	if _answer(answer): await refresh()
+	var applied: bool = answer.get("ok",false)
+	if applied: answer = await _refresh_locked()
+	_working = false
+	return _complete(answer,applied)
 
 func _history(direction: String) -> void:
 	if _working or client.identity.is_empty(): return

@@ -2,6 +2,7 @@
 from python.kernel.errors import AppError
 from time import time
 from .commands import get, state, opaque
+from .safety import accepted, validate_draft
 
 
 def context(args, core, store):
@@ -58,13 +59,16 @@ def inspect(args,core,store,ctx):
     payload=drafts.load(opaque(args['draft_id']))
     if not payload or payload.get('owner')!=session.identity:
         raise AppError('not_found','Нет draft в этой modeling-сессии.')
-    draft=core.restore(payload['checkpoint'])
+    draft=(validate_draft(payload,core,store) if payload.get('origin')=='safety_repair'
+           else core.restore(payload['checkpoint']))
     if action=='draft_read':return core.read(draft.document,**args['query'])
     if action=='draft_meshes':return core.meshes(draft.document,args['ids'])
     if action!='draft_state':raise AppError('invalid_input','Неизвестный preview action.')
-    return dict(draft_id=args['draft_id'],status=payload['status'],summary=core.read(draft.document),
+    result=dict(draft_id=args['draft_id'],status=payload['status'],summary=core.read(draft.document),
         base_revision=payload['base_revision'],stale=payload['checkpoint']['base_document']!=session.document,
         diagnostics=core.diagnose(draft.document))
+    if payload.get('origin')=='safety_repair':result.update(origin='safety_repair',safety=payload['safety'])
+    return result
 
 
 def decision(args, core, store, ctx):
@@ -84,14 +88,16 @@ def decision(args, core, store, ctx):
     if command=='draft_reject':
         result = dict(state='REJECTED',draft_id=draft_id)
     else:
-        draft = core.restore(payload['checkpoint'])
+        draft = (validate_draft(payload,core,store) if payload.get('origin')=='safety_repair'
+                 else core.restore(payload['checkpoint']))
         receipt = session.accept(identity,args['expected_revision'],args['request_id'],draft)
+        safety = accepted(payload,core,session.document,store,ctx) if payload.get('origin')=='safety_repair' else {}
         checkpoint=core.checkpoint(session)
         after = dict(before,session=checkpoint,dirty=True)
         # Checkpoints cross JSON: receipt pairs may be tuples before persistence, lists after.
         if store.digest(checkpoint)!=store.digest(before['session']):
             store.save(identity['model_id'],store.digest(before),after)
-        result = dict(state='ACCEPTED',draft_id=draft_id,revision=receipt['revision'],receipt=receipt)
+        result = dict(state='ACCEPTED',draft_id=draft_id,revision=receipt['revision'],receipt=receipt,**safety)
     updated = dict(payload,status=result['state'].lower(),updated_at=time(),
         decision=[command,args['expected_revision'],args['request_id']],decision_result=result)
     drafts.save(draft_id,store.digest(payload),updated)

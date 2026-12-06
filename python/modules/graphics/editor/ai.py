@@ -7,14 +7,18 @@ from .session import fingerprint
 from .ai_context import context
 from .ai_preview import preview
 from .domain.workflow import begin, change, advance, inspect_stage
+from .domain.comparison import snapshot, pair
 from .ai_mcp import require as require_mcp
 from .ai_fields import validate
 
 
 def result(draft, *, include_region_runs=False):
-    return dict(inspect_stage(draft['workflow'], include_region_runs=include_region_runs),
+    reply = dict(inspect_stage(draft['workflow'], include_region_runs=include_region_runs),
                 draft_id=draft['draft_id'], status=draft['status'],
                 roles=copy.deepcopy(draft['workflow']['roles']))
+    available = pair(draft['workflow'], draft.get('comparison_base'))
+    if available: reply['comparison_pair'] = available
+    return reply
 
 
 def execute(args, ctx):
@@ -61,7 +65,7 @@ def locked(args,ctx,scope,store):
         try: reply=transition(args,after,ctx,scope,before,session,store)
         except AppError as error:
             if isinstance(error.details,dict) and error.details.get('reason') in (
-                    'protected_pixels_changed','region_overlap','region_transfer_source_mismatch'):
+                    'protected_pixels_changed','region_overlap','region_transfer_source_mismatch','local_edit_escaped'):
                 error.details.update(current_revision=draft['workflow']['document']['revision'],draft_unchanged=True)
             raise
     ctx.port('graphics_ai_authority').require(session.identity['chat_id'])
@@ -81,20 +85,25 @@ def transition(args,draft,ctx,scope,before,session,store):
         return result(draft, include_region_runs=args.get('query',{}).get('include_region_runs',False))
     if command=='draft_diagnostics': return result(draft)
     if command=='draft_preview':
-        reply,covered=preview(wf,args['query'])
+        reply,covered=preview(wf,args['query'],comparison_base=draft.get('comparison_base'))
         if draft['seen_revision']!=revision: draft['seen']=[]
         draft['seen_revision']=revision; draft['seen']=sorted(set(draft['seen'])|set(covered))
         return dict(reply,draft_id=draft['draft_id'])
     if command in ('draft_advance','draft_offer'):
         if draft['seen_revision']!=revision or len(draft['seen'])!=wf['document']['width']*wf['document']['height']:
             fail('Inspect all current-revision tiles with draft_preview before advancing/applying.', 'denied')
-    if command=='draft_batch': draft['workflow']=change(wf,args['operations'])
+    if command=='draft_batch':
+        draft['workflow']=change(wf,args['operations'],editable_runs=args.get('query',{}).get('editable_runs'))
+        draft['comparison_base']=snapshot(wf,draft['workflow'])
     elif command=='draft_advance':
+        draft.pop('comparison_base',None)
         next_wf=advance(wf); draft['stages'].append(copy.deepcopy(wf)); draft['workflow']=next_wf
     elif command=='draft_back':
         if not draft['stages']: fail('No earlier drawing stage.', 'unavailable')
+        draft.pop('comparison_base',None)
         draft['workflow']=draft['stages'].pop(); draft['workflow']['document']['revision']=revision+1
-    elif command=='draft_reject': draft['status']='rejected'
+    elif command=='draft_reject':
+        draft.pop('comparison_base',None); draft['status']='rejected'
     elif command=='draft_offer':
         if wf['phase']!='ready': fail('Complete all drawing stages first.', 'denied')
         inspect_stage(wf)

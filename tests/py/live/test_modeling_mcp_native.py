@@ -15,6 +15,7 @@ from urllib.request import build_opener,ProxyHandler
 
 import pytest
 from tests.py.live.modeling_runtime import stop_owned_runtime
+from tests.py.live.editor_probe import enable_probe
 
 ROOT=Path(__file__).resolve().parents[3]
 
@@ -44,6 +45,7 @@ def test_actual_external_mcp_native_modeling(tmp_path):
     imported=subprocess.run([godot,'--headless','--editor','--path',str(project),'--import'],
         capture_output=True,text=True,encoding='utf-8',errors='replace',env=env,timeout=120)
     assert imported.returncode==0,imported.stdout+imported.stderr
+    enable_probe(project)
     http=build_opener(ProxyHandler({}))
     endpoint=state/'http_endpoint.json'
     connection=project/'connection.json'
@@ -63,7 +65,7 @@ def test_actual_external_mcp_native_modeling(tmp_path):
             (root/'ready.json').write_text(json.dumps(dict(project=str(project),
                 mcp_state=str(state/'rebuild_state'),control=str(control))),encoding='utf-8')
             native=subprocess.Popen([godot,'--editor','--rendering-method','gl_compatibility',
-                '--path',str(project),'--script','probe.gd'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=env)
+                '--path',str(project)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=env)
             try:
                 output,_=native.communicate(timeout=660)
             except subprocess.TimeoutExpired:
@@ -75,12 +77,14 @@ def test_actual_external_mcp_native_modeling(tmp_path):
             text=output.decode('utf-8',errors='replace')
             assert native.returncode==0 and 'MODELING_REAL_EXTERNAL_MCP_OK' in text,text
             assert 'SCRIPT ERROR' not in text and 'Parse Error' not in text,text
+            assert 'ERROR:' not in text,text
             evidence=json.loads((root/'native-evidence.json').read_text('utf-8'))
             assert evidence['stage']=='DONE' and evidence['details']['scene_loaded']
             assert evidence['details']['one_step_undo'] and evidence['details']['manual_lid_preserved']
             assert evidence['details']['automatic_apply']
             assert evidence['details']['no_context_dialogs']
             assert evidence['details']['automatic_renewal']
+            assert evidence['details']['four_symmetric_feet']
             assert evidence['details']['images_sent'] is False
             assert marker.read_bytes()==b'UNTOUCHED\r\n'
             for name in ('chest.gamodel.json','chest.tscn'):

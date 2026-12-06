@@ -4,12 +4,46 @@ from python.formats.png import encode
 from .domain.document import integer
 from .domain.raster import composite
 from .domain.workflow import inspect_stage, mask, fail
+from .domain.comparison import compare
 
 
-def preview(workflow, query):
+def present(raw, x, y, width, height, background):
+    if background != 'checkerboard': return raw
+    shown = bytearray()
+    for yy in range(height):
+        for xx in range(width):
+            at = (yy*width+xx)*4; color = raw[at:at+4]
+            gray = 232 if ((x+xx)//4+(y+yy)//4) % 2 == 0 else 208
+            shown.extend((channel*color[3]+gray*(255-color[3])+127)//255 for channel in color[:3])
+            shown.append(255)
+    return bytes(shown)
+
+
+def board(workflow, base, revision, rect, after, background, scale):
+    report, before, visual, region = compare(workflow, base, revision)
+    x, y, width, height = rect; canvas_width = workflow['document']['width']
+    selected = [yy*canvas_width+xx for yy in range(y, y+height) for xx in range(x, x+width)]
+    panels = [b''.join(before[at*4:at*4+4] for at in selected), after]
+    for area, color in ((visual, bytes([255, 0, 255, 255])), (region, bytes([0, 255, 255, 255]))):
+        panels.append(b''.join(color if at in area else bytes(4) for at in selected))
+    panels = [present(raw, x, y, width, height, background) for raw in panels]
+    output = bytearray()
+    for left, right in ((0, 1), (2, 3)):
+        for yy in range(height):
+            for index in (left, right): output.extend(panels[index][yy*width*4:(yy+1)*width*4])
+    report.update(shown_visual_changed_pixels=len(visual & set(selected)), shown_region_changed_pixels=len(region & set(selected)),
+        panels={name: dict(x=(index % 2)*width*scale, y=(index//2)*height*scale, width=width*scale, height=height*scale)
+                for index, name in enumerate(('before', 'after', 'rgba_changes', 'ownership_changes'))},
+        rgba_change_color=[255, 0, 255, 255], ownership_change_color=[0, 255, 255, 255])
+    return bytes(output), report
+
+
+def preview(workflow, query, *, comparison_base=None):
     required = {'x', 'y', 'width', 'height'}
-    if not isinstance(query, dict) or not required <= set(query) or set(query)-required-{'view', 'scale', 'background'}:
-        fail('Preview requires x,y,width,height; optional view, integer scale and background.')
+    if not isinstance(query, dict) or not required <= set(query) or set(query)-required-{'view', 'scale', 'background', 'compare_to_revision'}:
+        fail('Preview requires x,y,width,height; optional view, integer scale, background and compare_to_revision.')
+    comparing = 'compare_to_revision' in query
+    if comparing: integer(query['compare_to_revision'], 0, 2**53-1, 'compare_to_revision')
     if query.get('view', 'tile') not in ('tile', 'canvas'): fail('Preview view is tile or canvas.')
     if query.get('background', 'transparent') not in ('transparent', 'checkerboard'):
         fail('Preview background is transparent or checkerboard.')
@@ -31,19 +65,19 @@ def preview(workflow, query):
     image_x, image_y, image_w, image_h, image_raw = x, y, w, h, bytes(rgba)
     if query.get('view') == 'canvas':
         image_x, image_y, image_w, image_h, image_raw = 0, 0, doc['width'], doc['height'], raw
-    if image_w*scale > 256 or image_h*scale > 256: fail('Scaled preview edge exceeds 256 pixels.')
-    if query.get('view') == 'canvas' or scale != 1:
+    edge = 2 if comparing else 1
+    if image_w*scale*edge > 256 or image_h*scale*edge > 256: fail('Scaled preview edge exceeds 256 pixels.')
+    if query.get('view') == 'canvas' or scale != 1 or comparing:
         reply['image_rect'] = dict(x=image_x, y=image_y, width=image_w, height=image_h)
-    if query.get('background') == 'checkerboard':
-        shown = bytearray()
-        for yy in range(image_h):
-            for xx in range(image_w):
-                at = (yy*image_w+xx)*4; color = image_raw[at:at+4]
-                gray = 232 if ((image_x+xx)//4+(image_y+yy)//4) % 2 == 0 else 208
-                shown.extend((channel*color[3]+gray*(255-color[3])+127)//255 for channel in color[:3])
-                shown.append(255)
-        image_raw = bytes(shown)
-        reply['image_background'] = 'checkerboard'
+    background = query.get('background', 'transparent')
+    if comparing:
+        image_raw, report = board(workflow, comparison_base, query['compare_to_revision'],
+            (image_x, image_y, image_w, image_h), image_raw, background, scale)
+        reply.update(comparison=report, image_layout='comparison_2x2')
+        image_w *= 2; image_h *= 2
+    else:
+        image_raw = present(image_raw, image_x, image_y, image_w, image_h, background)
+    if background == 'checkerboard': reply['image_background'] = background
     if scale != 1:
         reply['image_scale'] = scale
         enlarged = bytearray()

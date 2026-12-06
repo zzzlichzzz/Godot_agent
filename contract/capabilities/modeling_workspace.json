@@ -41,7 +41,9 @@
           "bind_chat",
           "mcp_list",
           "mcp_prepare",
-          "mcp_decision"
+          "mcp_decision",
+          "safety_report",
+          "safety_repair_prepare"
         ]
       },
       "identity": {
@@ -120,6 +122,38 @@
       "draft_id": {
         "type": "string",
         "maxLength": 64
+      },
+      "selected_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "reference_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "finding_index": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "safety_request": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "motions": {
+            "type": "array",
+            "maxItems": 64
+          },
+          "budgets": {
+            "type": "object"
+          }
+        }
       },
       "connection_id": {
         "type": "string",

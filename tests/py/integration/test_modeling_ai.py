@@ -140,6 +140,46 @@ def test_draft_batch_immediately_reports_overlapping_parts_without_repair(tmp_pa
     assert undone['ok'] and undone['result']['summary']['elements']==0
 
 
+def test_draft_read_topology_requires_explicit_approved_mesh_query_shape(tmp_path):
+    agent,ports=assembled_ai(tmp_path)
+    with ports['modeling_manual'].grant():
+        created=agent.call('modeling_workspace',dict(action='new',request_id='new',
+            chat_id='chat',name='Scoped topology'))
+        identity=created['result']['identity']
+        seeded=agent.call('modeling_workspace',dict(action='batch',identity=identity,
+            expected_revision=0,request_id='seed',operations=[
+                dict(op='upgrade_schema',version=5),
+                dict(op='add',id='mesh',type='mesh',geometry={
+                    'vertices':[dict(id=f'v{i}',position=p) for i,p in enumerate(
+                        ([0,0,0],[1,0,0],[0,0,1]))],
+                    'faces':[dict(id='face',material='default',uv_island='island',corners=[
+                        dict(id=f'c{i}',vertex=f'v{i}',uv=uv) for i,uv in enumerate(([0,0],[1,0],[0,1]))])],
+                    'uv_islands':[dict(id='island',faces=['face'])]})]))
+    assert seeded['ok'],seeded
+    authority=ports['modeling_ai_authority']
+    scope=approved_scope(agent,ports,identity,ids=['mesh'],draft_id='topology',revision=1,fields=['geometry'])
+    call(agent,authority,'modeling_ai',dict(command='draft_create',identity=identity,
+        draft_id='topology',request_id='create',expected_revision=1),scope)
+
+    read=call(agent,authority,'modeling_ai',dict(command='draft_read',identity=identity,
+        draft_id='topology',request_id='read-vertices',query=dict(view='topology',ids=['mesh'],
+        component='vertices',offset=0,limit=2)),scope)
+    assert [row['id'] for row in read['items']]==['v0','v1']
+    assert read['revision']==1 and read['next_offset']==2
+
+    invalid_queries=(
+        dict(view='topology',component='vertices'),
+        dict(view='topology',ids=['mesh'],component='vertices',fields=['id']),
+        dict(ids=['mesh'],component='vertices',fields=['geometry']),
+        dict(view='elements',ids=['mesh'],fields=['id','geometry']),
+    )
+    for index,query in enumerate(invalid_queries):
+        with authority.approve(scope),authority.grant('chat'):
+            refused=agent.call('modeling_ai',dict(command='draft_read',identity=identity,
+                draft_id='topology',request_id=f'refused-{index}',query=query))
+        assert not refused['ok']
+
+
 def test_published_hinge_recipe_executes_through_scoped_dispatcher_without_extra_diagnostics(tmp_path):
     import json
     import pytest

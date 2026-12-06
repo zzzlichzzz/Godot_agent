@@ -4,6 +4,7 @@ from .commands import execute
 from .publication import publication
 from .proposals import context, decision, bind_chat, inspect
 from .external import execute as external
+from .safety import execute as safety
 
 
 def call(tool, args, ctx):
@@ -12,6 +13,8 @@ def call(tool, args, ctx):
     ctx.port('modeling_manual').require()
     core, store = ctx.port('modeling_core'), ctx.port('modeling_store')
     with store.locked():
+        if args.get('action') in ('safety_report','safety_repair_prepare'):
+            return safety(args,core,store,ctx)
         if args.get('action') in ('mcp_list','mcp_prepare','mcp_decision'):
             return external(args,core,store,ctx)
         if args.get('action')=='bind_chat':return bind_chat(args,core,store)

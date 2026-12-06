@@ -16,6 +16,7 @@ FIELDS = dict(draft_create={'plan'}, draft_read=set(), draft_diagnostics=set(),
               draft_preview={'query'}, draft_batch={'expected_revision', 'operations'},
               draft_advance={'expected_revision'}, draft_back={'expected_revision'},
               draft_offer={'expected_revision'}, draft_reject=set())
+OPTIONAL = dict(draft_read={'query'}, draft_batch={'query'})
 
 
 class NoAuthorityAccess:
@@ -27,7 +28,7 @@ class NoAuthorityAccess:
 def test_each_command_reports_its_exact_required_missing_and_unexpected_fields(command):
     args = dict(command=command, identity={}, draft_id='example', request_id='example')
     args['query' if command not in ('draft_preview', 'draft_read') else 'expected_revision'] = 'PRIVATE_VALUE_NOT_TO_ECHO'
-    extra = set(args) - (COMMON | FIELDS[command])
+    extra = set(args) - (COMMON | FIELDS[command] | OPTIONAL.get(command, set()))
     missing = (COMMON | FIELDS[command]) - set(args)
     with pytest.raises(AppError) as caught:
         ai.execute(args, NoAuthorityAccess())
@@ -35,7 +36,7 @@ def test_each_command_reports_its_exact_required_missing_and_unexpected_fields(c
     assert error.kind == 'invalid_input' and error.hint
     assert error.details == dict(reason='graphics_command_fields', command=command,
         required_fields=sorted(COMMON | FIELDS[command]), missing_fields=sorted(missing),
-        optional_fields=['query'] if command == 'draft_read' else [],
+        optional_fields=sorted(OPTIONAL.get(command, set())),
         unexpected_fields=sorted(extra), unexpected_field_count=len(extra), draft_unchanged=True)
     assert 'PRIVATE_VALUE_NOT_TO_ECHO' not in json.dumps(error.payload())
 
@@ -65,7 +66,7 @@ def test_read_only_discovery_returns_detached_exact_command_fields_and_honest_sc
     found = skill(dict(command='discover'))
     expected = {name:dict(required_fields=sorted(COMMON | extras),
                           revision_required='expected_revision' in extras,
-                          optional_fields=['query'] if name == 'draft_read' else [])
+                          optional_fields=sorted(OPTIONAL.get(name, set())))
                 for name, extras in FIELDS.items()}
     assert found['command_fields'] == expected
     found['command_fields']['draft_preview']['required_fields'].append('invented')

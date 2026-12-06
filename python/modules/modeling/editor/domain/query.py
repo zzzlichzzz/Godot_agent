@@ -111,7 +111,7 @@ def placements(doc, ids):
     return dict(revision=doc['revision'], items=result)
 
 
-def read(doc, view='summary', ids=None, subtree=None, fields=None, offset=0, limit=100):
+def read(doc, view='summary', ids=None, subtree=None, fields=None, offset=0, limit=100, component=None):
     doc = validate(doc)
     integer(offset, 0, 1000000)
     integer(limit, 1, 100)
@@ -120,6 +120,33 @@ def read(doc, view='summary', ids=None, subtree=None, fields=None, offset=0, lim
             elements=len(doc['elements']), parts=sum(e['type'] != 'group' for e in doc['elements']),
             triangles=sum(triangle_count(e) for e in doc['elements']), materials=len(doc['materials']),
             bounds=bounds(doc))
+    if view == 'topology':
+        if (not isinstance(ids, list) or not 1 <= len(ids) <= 100
+                or component not in ('vertices', 'faces', 'corners') or subtree is not None or fields is not None):
+            fail('Topology reads require explicit mesh IDs and one bounded component view.')
+        selected = {ident(id) for id in ids}
+        rows = [row for row in doc['elements'] if row['id'] in selected]
+        if len(rows) != len(selected):
+            fail('Selected topology element not found.', 'not_found')
+        if any(row['type'] != 'mesh' for row in rows):
+            fail('Topology reads are supported only for editable mesh elements.')
+        items = []
+        for row in rows:
+            geometry = row['geometry']
+            if component == 'vertices':
+                items.extend(dict(element_id=row['id'], id=vertex['id'], position=copy.deepcopy(vertex['position']))
+                             for vertex in geometry['vertices'])
+            elif component == 'faces':
+                items.extend(dict(element_id=row['id'], id=face['id'], material=face['material'],
+                                  uv_island=face['uv_island'], corner_ids=[corner['id'] for corner in face['corners']])
+                             for face in geometry['faces'])
+            else:
+                items.extend(dict(element_id=row['id'], face_id=face['id'], id=corner['id'],
+                                  vertex_id=corner['vertex'], uv=copy.deepcopy(corner['uv']))
+                             for face in geometry['faces'] for corner in face['corners'])
+        page = items[offset:offset+limit]
+        return dict(revision=doc['revision'], component=component, items=page, total=len(items),
+                    next_offset=offset+limit if offset+limit < len(items) else None)
     if view not in ('elements', 'tree', 'materials'):
         fail('Unknown read view.')
     allowed = {'id','name','color','metallic','roughness','texture'} if view == 'materials' else ELEMENT_KEYS
@@ -141,6 +168,8 @@ def read(doc, view='summary', ids=None, subtree=None, fields=None, offset=0, lim
             fail('Materials do not have subtrees.')
         selected = descendants(doc, [subtree])
         rows = [r for r in rows if r['id'] in selected]
+    if view != 'materials' and 'geometry' in fields and any(row['type'] == 'mesh' for row in rows):
+        fail('Read editable mesh geometry through the paged topology view.')
     page = [{f:copy.deepcopy(r.get(f)) for f in fields} for r in rows[offset:offset+limit]]
     return dict(revision=doc['revision'], items=page, total=len(rows),
                 next_offset=offset+limit if offset+limit < len(rows) else None)

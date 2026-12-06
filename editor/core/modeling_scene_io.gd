@@ -86,11 +86,12 @@ func _texture(value: Variant) -> bool:
 
 func _valid(spec: Variant) -> bool:
 	var spec_fields := ["schema_version", "model_id", "name", "revision", "source_sha256", "materials", "elements"]
-	if spec is Dictionary and spec.get("schema_version") == 2: spec_fields.append("optimization")
+	if spec is Dictionary and _version(spec.get("schema_version"), [2, 4]): spec_fields.append("optimization")
 	# JSON numbers are floats; Array membership/equality is type-sensitive in Godot.
-	if not _fields(spec, spec_fields) or (spec.schema_version != 1 and spec.schema_version != 2):
+	if not _fields(spec, spec_fields) or not _version(spec.schema_version, [1, 2, 3, 4]):
 		return false
-	if spec.schema_version == 2 and not _optimization(spec.optimization): return false
+	var version := int(spec.schema_version)
+	if version in [2, 4] and not _optimization(spec.optimization): return false
 	if not spec.get("materials") is Array or not spec.get("elements") is Array:
 		return false
 	if spec.elements.size() > 1000 or spec.materials.size() > 256:
@@ -114,9 +115,10 @@ func _valid(spec: Variant) -> bool:
 	var sources := {}
 	var compiled_groups := {}
 	var ordinary_meshes := 0
+	var editable_meshes := 0
 	for row in spec.elements:
 		var row_fields := ["id", "type", "name", "parent", "position", "basis", "pivot", "material", "visible", "locked", "mesh"]
-		if row is Dictionary and row.get("type") == "mesh" and spec.schema_version == 2: row_fields.append("source_ids")
+		if row is Dictionary and row.get("type") == "mesh" and version in [2, 4]: row_fields.append("source_ids")
 		if not _fields(row, row_fields) or not _id(row.id):
 			return false
 		if ids.has(row.id) or not row.get("name") is String or not groups.has(row.get("parent")):
@@ -133,7 +135,7 @@ func _valid(spec: Variant) -> bool:
 			continue
 		var surfaces: Array
 		if row.type == "mesh":
-			if spec.schema_version != 2 or row.material != null or row.parent == null: return false
+			if version not in [2, 4] or row.material != null or row.parent == null: return false
 			if not row.visible or compiled_groups.has(row.parent): return false
 			compiled_groups[row.parent] = true
 			for n in row.position + row.pivot:
@@ -146,30 +148,39 @@ func _valid(spec: Variant) -> bool:
 				sources[source] = true
 			if not _fields(row.mesh,["surfaces"]) or not row.mesh.surfaces is Array or row.mesh.surfaces.is_empty() or row.mesh.surfaces.size() > 256: return false
 			surfaces = row.mesh.surfaces
+		elif row.type == "editable_mesh":
+			if version not in [3, 4] or row.material != null: return false
+			if not _fields(row.mesh,["front_face","surfaces"]) or row.mesh.front_face != "clockwise": return false
+			if not row.mesh.surfaces is Array or row.mesh.surfaces.is_empty() or row.mesh.surfaces.size() > 256: return false
+			editable_meshes += 1
+			surfaces = row.mesh.surfaces
 		else:
 			if row.type not in ["box","cylinder"] or not materials.has(row.material): return false
 			ordinary_meshes += 1
 			surfaces = [row.mesh]
 		var surface_materials := {}
 		for mesh in surfaces:
-			if not _mesh_valid(mesh,row.type == "mesh",materials): return false
-			if row.type == "mesh":
-				if surface_materials.has(mesh.material) or materials[mesh.material].color[3] != 1: return false
+			if not _mesh_valid(mesh,row.type in ["mesh", "editable_mesh"],materials,row.type in ["mesh", "editable_mesh"]): return false
+			if row.type in ["mesh", "editable_mesh"]:
+				if surface_materials.has(mesh.material): return false
+				if row.type == "mesh" and materials[mesh.material].color[3] != 1: return false
 				surface_materials[mesh.material] = true
 			triangles += mesh.indices.size() / 3
 			vertices += mesh.vertices.size()
 			if triangles > 100000 or vertices > 300000: return false
 	for source in sources:
 		if ids.has(source): return false
-	if spec.schema_version == 2:
+	if version in [2, 4]:
 		var stats: Dictionary = spec.optimization
 		if spec.elements.size() - compiled_groups.size() + sources.size() > 1000: return false
-		if stats.source_meshes != ordinary_meshes + sources.size() or stats.output_meshes != ordinary_meshes + compiled_groups.size(): return false
+		if stats.source_meshes != ordinary_meshes + editable_meshes + sources.size() or stats.output_meshes != ordinary_meshes + editable_meshes + compiled_groups.size(): return false
 		if stats.static_groups.size() != compiled_groups.size() or compiled_groups.is_empty(): return false
 		var selected := {}
 		for group in stats.static_groups:
 			if selected.has(group) or not compiled_groups.has(group): return false
 			selected[group] = true
+	if version == 3 and editable_meshes == 0: return false
+	if version == 4 and editable_meshes == 0: return false
 	return _id(spec.model_id) and spec.name is String and spec.source_sha256 is String and (spec.revision is float or spec.revision is int)
 
 func _optimization(value: Variant) -> bool:
@@ -181,11 +192,14 @@ func _optimization(value: Variant) -> bool:
 		if (not count is float and not count is int) or count != floor(count) or count < 0 or count > 1000: return false
 	return value.output_meshes <= value.source_meshes
 
-func _mesh_valid(mesh: Variant, compiled: bool, materials: Dictionary) -> bool:
+func _version(value: Variant, accepted: Array) -> bool:
+	return (value is float or value is int) and is_finite(float(value)) and float(value) == floor(float(value)) and int(value) in accepted
+
+func _mesh_valid(mesh: Variant, surface_material: bool, materials: Dictionary, compiled: bool = false) -> bool:
 	var fields := ["vertices","normals","indices","front_face","uvs"]
-	if compiled: fields.append("material")
+	if surface_material: fields.append("material")
 	if not _fields(mesh,fields) or mesh.front_face != "clockwise": return false
-	if compiled and not materials.has(mesh.material): return false
+	if surface_material and not materials.has(mesh.material): return false
 	if not mesh.vertices is Array or not mesh.normals is Array or not mesh.indices is Array or not mesh.uvs is Array: return false
 	var count: int = mesh.vertices.size()
 	if count < 3 or count > (300000 if compiled else 770) or count != mesh.normals.size() or count != mesh.uvs.size(): return false
@@ -253,7 +267,7 @@ func _assemble(spec: Dictionary) -> Node3D:
 		else:
 			var geometry := ArrayMesh.new()
 			geometry.resource_scene_unique_id = "mesh_" + row.id
-			var surfaces: Array = row.mesh.surfaces if row.type == "mesh" else [row.mesh]
+			var surfaces: Array = row.mesh.surfaces if row.type in ["mesh", "editable_mesh"] else [row.mesh]
 			for mesh in surfaces:
 				var arrays := []
 				arrays.resize(Mesh.ARRAY_MAX)
@@ -268,7 +282,7 @@ func _assemble(spec: Dictionary) -> Node3D:
 				arrays[Mesh.ARRAY_TEX_UV] = uvs
 				arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(mesh.indices)
 				geometry.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-				geometry.surface_set_material(geometry.get_surface_count()-1, materials[mesh.material if row.type == "mesh" else row.material])
+				geometry.surface_set_material(geometry.get_surface_count()-1, materials[mesh.material if row.type in ["mesh", "editable_mesh"] else row.material])
 			var instance := MeshInstance3D.new()
 			instance.name = "Mesh"
 			instance.mesh = geometry

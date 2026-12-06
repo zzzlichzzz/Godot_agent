@@ -90,6 +90,9 @@ def selected_folders(folders, module_id):
         return [folder for folder in folders if librarian_manifest(folder)]
     if module_id == "channels.http":
         return [folder for folder in folders if http_manifest(folder)]
+    if module_id == 'modeling.safety':
+        return [folder for folder in folders if (Path(folder)/'manifest.json').is_file() and
+                json.loads((Path(folder)/'manifest.json').read_text('utf-8')).get('module') == module_id]
     return folders
 
 
@@ -143,6 +146,11 @@ def corpus_routes(compare):
                 if only and 'compiler' not in only:
                     return 0,0,[]
                 from tools.modeling_compiler_replay import replay
+                return replay(folder,compare)
+            if isinstance(declared,dict) and declared.get('module')=='modeling.safety':
+                if only and 'safety' not in only:
+                    return 0,0,[]
+                from tools.modeling_safety_replay import replay
                 return replay(folder,compare)
             if isinstance(declared, dict) and declared.get('module') == 'modeling.editor':
                 if only and 'editor' not in only:

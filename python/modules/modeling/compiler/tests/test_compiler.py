@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from python.kernel.errors import AppError
 from ..domain import selection, _surface
+from ..api import ModelCompiler
 
 
 def test_concatenation_reindexes_without_welding_or_attribute_loss():

@@ -8,6 +8,12 @@ var _dialog: ConfirmationDialog
 var _poll_client: Node
 var _timer: Timer
 var _deadline := 0
+var _budget_label: Label
+var _last_status := "unavailable"
+var _local_state := "idle"
+var _expires_at := 0.0
+var _remaining_commands = null
+var _last_error := ""
 const Ui = preload("ui.gd")
 const T = preload("../agent_theme.gd")
 
@@ -19,19 +25,62 @@ func _ready() -> void:
 	_timer.timeout.connect(_poll)
 	add_child(_timer)
 
+func attach_budget_label() -> void:
+	_budget_label = Ui.label(workspace,"",true)
+	_budget_label.tooltip_text = "Статус согласия — из последнего native ответа, не live-статус MCP-задания. Время приблизительно по server expires_at и локальным часам. Точный доступный бюджет команд читает MCP-клиент в godot-agent://modeling/connection → remaining_commands."
+	_update_budget_label()
+
+func budget_status() -> Dictionary:
+	var remaining = null
+	var local := _local_state
+	if _last_status in ["approved","offered"] and _deadline>0 and local!="identity_changed":
+		remaining = maxf(0.0,float(_deadline-Time.get_ticks_msec())/1000.0)
+		if remaining<=0: local = "expired_locally"
+	return {"status":_last_status,"local_state":local,"expires_at":_expires_at if _expires_at>0 else null,
+		"remaining_seconds":remaining,"remaining_commands":_remaining_commands,"last_error":_last_error,
+		"command_budget_source":"godot-agent://modeling/connection → remaining_commands",
+		"operation_status":null}
+
+func _observe(answer: Dictionary) -> void:
+	var result: Dictionary = answer.get("result",{})
+	_last_status = str(result.get("status","unavailable"))
+	_expires_at = float(result.get("expires_at",0))
+	_remaining_commands = result.get("remaining_commands",null)
+	_local_state = "observed"
+	_last_error = ""
+	_deadline = 0
+	if _last_status in ["approved","offered"] and _expires_at>0:
+		# Replaying approval keeps the server expiry; it never creates another 120s.
+		_deadline = Time.get_ticks_msec()+int(maxf(0.0,_expires_at-Time.get_unix_time_from_system())*1000.0)
+	_update_budget_label()
+
+func _process(_delta: float) -> void:
+	if _deadline>0: _update_budget_label()
+
+func _update_budget_label() -> void:
+	if not is_instance_valid(_budget_label): return
+	var snapshot := budget_status()
+	var remaining: String = "недоступно" if snapshot.remaining_seconds==null else "≈%.0f с (expires_at, локальные часы)" % snapshot.remaining_seconds
+	var commands: String = "недоступен здесь; MCP resource.remaining_commands" if snapshot.remaining_commands==null else str(snapshot.remaining_commands)+" (последний ответ)"
+	_budget_label.text = "MCP · последнее согласие: %s · локально: %s · время: %s · остаток команд: %s · статус задания: недоступен%s" % [
+		snapshot.status,snapshot.local_state,remaining,commands," · "+_last_error if not _last_error.is_empty() else ""]
+
 func _poll() -> void:
 	if _poll_client.busy or workspace._working or workspace.client.busy: return
-	if workspace.client.identity != _scope.get("context",{}).get("identity",{}): _timer.stop(); return
+	if workspace.client.identity != _scope.get("context",{}).get("identity",{}):
+		_timer.stop(); _local_state = "identity_changed"; _update_budget_label(); return
 	if Time.get_ticks_msec() >= _deadline:
 		_timer.stop()
 		if workspace.consent.renew_mcp(_scope["context"]["identity"],_scope["recipient"]):
 			await prepare(_scope["connection_id"])
 		return
 	var answer: Dictionary = await _poll_client.command("state")
-	if not is_inside_tree() or not answer.get("ok",false): return
+	if not is_inside_tree(): return
+	if not answer.get("ok",false):
+		_last_error = "наблюдение не удалось: "+str(answer.get("kind","unavailable")); _update_budget_label(); return
 	if int(answer["result"]["summary"]["revision"]) != workspace.client.revision:
-		await workspace.refresh()
-		await workspace.publication.save_changes_if_allowed()
+		var refreshed: Dictionary = await workspace.refresh()
+		if refreshed.get("ok",false): await workspace.publication.save_changes_if_allowed()
 
 func open() -> void:
 	if workspace.client.identity.is_empty():
@@ -64,6 +113,7 @@ func prepare(connection_id: String) -> void:
 		"connection_id":connection_id,"ids":workspace._selection.duplicate(),"fields":fields})
 	if not workspace._answer(answer): return
 	_scope = answer["result"]["scope"]
+	_observe(answer)
 	var shown_scope := _scope.duplicate(true)
 	_port = workspace.client.local_port
 	var mode: String = workspace.consent.mode(_scope["context"]["identity"],_scope["recipient"],"mcp",stamp)
@@ -96,12 +146,20 @@ func decide(approved: bool, shown_scope: Dictionary = {}, stamp: int = -1) -> Di
 		return await decide(false,target)
 	if workspace._answer(answer):
 		_timer.stop()
-		if approved:
+		_observe(answer)
+		var usable: bool = approved and _last_status in ["approved","offered"] and _deadline>Time.get_ticks_msec()
+		if usable:
 			_poll_client.identity = target["context"]["identity"].duplicate(true)
 			_poll_client.local_port = _port
-			_deadline = Time.get_ticks_msec() + 120000
 			_timer.start()
-		workspace.status.text = "MCP: 120 секунд; готовый результат применится автоматически одним Undo. Файлы — отдельно." if approved else "MCP-согласие отозвано. Новые результаты не применяются; уже применённый можно отменить Undo."
+		if not approved:
+			workspace.status.text = "MCP-согласие отозвано. Новые результаты не применяются; уже применённый можно отменить Undo."
+		elif usable:
+			workspace.status.text = "MCP: согласие %s; срок — по expires_at, точный остаток команд — MCP resource.remaining_commands. Готовый результат применится одним Undo. Файлы — отдельно." % _last_status
+		else:
+			workspace.status.text = "MCP: последнее согласие %s сейчас не действует (локально: %s). Подготовьте новый контекст и согласие. Исторический expires_at не продлён; новые результаты не ожидаются." % [_last_status,budget_status().local_state]
+	else:
+		_last_error = "решение не подтверждено: "+str(answer.get("kind","unavailable")); _update_budget_label()
 	return answer
 
 func revoke() -> void:

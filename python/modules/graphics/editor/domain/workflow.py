@@ -5,6 +5,7 @@ from python.kernel.errors import AppError
 from .document import validate, identifier, text, integer, color, decode_pixels, packed
 from .operations import apply_batch
 from .raster import composite
+from .comparison import owners, changed
 
 PHASES = ('silhouette', 'flats', 'shading', 'details', 'ready')
 KINDS = ('silhouette', 'flats', 'shadow', 'light', 'details')
@@ -167,8 +168,30 @@ def region(state, operation):
         layer(state, tone)['pixels'] = packed(raw)
 
 
-def change(state, operations):
+def local_report(before, after, allowed):
+    """Net private-layer, ownership and rendered effect may only narrow authority."""
+    doc = after['document']; width = doc['width']
+    touched = set(differences(composite(before['document']), composite(doc)))
+    for kind in KINDS:
+        touched.update(differences(pixels(before, kind), pixels(after, kind)))
+    touched.update(changed(owners(before), owners(after)))
+    escaped = sorted(touched-allowed)
+    if escaped:
+        raise AppError('denied', 'Batch changes pixels or ownership outside its local editable_runs.',
+            hint='The whole batch was refused. Read the saved draft and narrow the operations to this local mask; retry with a fresh request_id. This guard cannot expand permanent approval.',
+            details=dict(reason='local_edit_escaped', outside_count=len(escaped), outside_bounds=bounds(escaped, width),
+                         outside_sample=[[at % width, at//width] for at in escaped[:16]],
+                         sample_truncated=len(escaped) > 16, atomic=True))
+    return dict(editable_pixels=len(allowed), protected_pixels=width*doc['height']-len(allowed),
+                protected_pixels_unchanged=True, protected_draft_pixels_unchanged=True, protected_ownership_unchanged=True)
+
+
+def change(state, operations, *, editable_runs=None):
     result = copy.deepcopy(state); cleared = 0
+    allowed = None
+    if editable_runs is not None:
+        if not isinstance(editable_runs, list) or not 1 <= len(editable_runs) <= 256: fail('Use 1–256 local editable runs.')
+        allowed = positions(state, editable_runs)
     if not isinstance(operations, list) or not 1 <= len(operations) <= 128: fail('Use 1–128 drawing operations.')
     for operation in operations:
         if not isinstance(operation, dict): fail('Drawing operation must be an object.')
@@ -191,9 +214,9 @@ def change(state, operations):
             after_clear = pixels(result, phase)
             cleared += sum(bool(before_clear[at]) and not after_clear[at] for at in range(3, len(before_clear), 4))
         if phase == 'details':
-            allowed = mask(result); raw = pixels(result, phase)
+            silhouette = mask(result); raw = pixels(result, phase)
             for at in range(len(raw)//4):
-                if at not in allowed: raw[at*4:at*4+4] = bytes(4)
+                if at not in silhouette: raw[at*4:at*4+4] = bytes(4)
             layer(result, phase)['pixels'] = packed(raw)
     result['document']['revision'] += 1
     validate(result['document'])
@@ -204,10 +227,8 @@ def change(state, operations):
         cleared_draft_pixels=cleared, source_layers_unchanged=True, source_erasure_supported=False,
         warnings=['clear_has_no_visible_effect'] if not visual and all(op['op'] == 'clear' for op in operations) else [])
     if any(op['op'] == 'region_transfer' for op in operations):
-        before_owners = {at: role for role, area in state['regions'].items() for at in area}
-        after_owners = {at: role for role, area in result['regions'].items() for at in area}
-        result['last_effect']['region_changed_pixels'] = sum(
-            before_owners.get(at) != after_owners.get(at) for at in before_owners.keys() | after_owners.keys())
+        result['last_effect']['region_changed_pixels'] = len(changed(owners(state), owners(result)))
+    if allowed is not None: result['last_effect']['local_edit'] = local_report(state, result, allowed)
     return result
 
 

@@ -2491,6 +2491,53 @@ EditorInterface и действующий `plugin.cfg` без установле
 в том же Temp/OpenCode. Это отдельное исправление offline startup, не завершение
 UV/safety, genuine panel-provider, всех M01–M17 или full/Linux/release-приёмки.
 
+### 3D: текущая UV/safety серия и общий локальный кандидат — 6 декабря 2026
+
+Локальная UV-схема v4 сохраняет настройки по адресам граней, совместимость старых
+привязок и точность дробных физических размеров плитки. Native transport использует
+полноточную отправку и bounded exact-decimal декодер ответа; inspector/client
+precision и UV-widget регрессии — **26 PASS**, без skips. Полный v4 roundtrip
+migration/save/history/export на собранном кандидате — **1 PASS**.
+
+Условный `modeling.safety` отчёт разделяет валидность источника, математическую
+квалификацию и renderer evidence. Независимый adversarial rerun чистого домена —
+**196 PASS**; safety owner suite — **102**, corpus — **4**. Исправлены bounded
+refusal malformed motion, точный учёт pending intervals и ранний отказ при нулевом
+triangle budget. Triangle counter не является жёстким лимитом памяти/времени.
+`renderer_evidence` остаётся `not_attested`, а opt-in publication fail-closed.
+Native safety controls/layout/repair roundtrip на кандидате — **3 PASS**.
+
+Общий Windows-кандидат собран во внешнем frozen snapshot с committed Graphics G005,
+tracked и разрешёнными owned inputs; **849 package inputs**, SHA256
+`072a420df690baa8fe29477f462f995f88f132eb364277da08e36fb879f46cf4`:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-3d-final-current-ca08edaf8f574f49bec535d01b8b2100/`.
+Кандидат не устанавливался в `python/dist`. Package/source equality и runtime
+smoke — **1 PASS**, UV mapping backend — **1 PASS**, async completion/budget —
+**2 PASS**. Единый нативный набор Godot 4.6.3 прошёл **8 тестов**: UV views с
+временной копией chest, workspace, реальный offline plugin lifecycle,
+manual/publication roundtrip, crash recovery и Graphics roundtrip. Chest assets
+проверены на неизменность.
+
+Scoped quick: `modeling.editor` — 242 owner / 7 corpus / 27 selected;
+`modeling.safety` — 102 owner / 4 corpus / 129 selected;
+`modeling.workspace` — 76 тестов; без skips. Contract, architecture, diff и limits
+guards прошли; нарушений лимитов нет, сохранены пять существующих предупреждений.
+Precision evidence: `modeling-current-json-uv-precision-e68d546e7b05436399a447990cc1f48e`;
+native boundaries: `modeling-current-native-boundaries-green-d1d83e802cd5496887f999e6a120e6c0`.
+
+Graphics acceptance oracle теперь клонирует recipe с сохранением integer types:
+Godot JSON stringify→parse сам превращает integer Variant в float. Runtime и строгое
+сравнение не ослаблялись; native Graphics roundtrip прошёл. Изменение теста отдельно
+опубликовано commit `104231df255fb7f8e0ff59764ed9a7b9eb978757`.
+
+**Открыто:** новый genuine MCP/model-authored прогон не выполнен; попытка на новом
+кандидате закончилась timeout до подтверждённых model calls. Managed OpenCode API
+не используется до подтверждения ротации ранее раскрытых credential-полей. Старый
+MCP trial был на другом EXE и не закрывает этот блокер. Встроенный panel/provider
+loop и M01–M17 остаются отдельной обязательной приёмкой. Математическая квалификация
+не является renderer acceptance; `native_complete=false`, full/Linux/release здесь
+не заявляются.
+
 ## Графика в разработке; сундук через MCP — 4 декабря 2026
 
 Пользователь оценил повторные два рисунка как сомнительные. Художественная
@@ -3510,3 +3557,109 @@ Release-пруфы адаптированы к актуальной development-
 кандидата в актуальную `development` (или cherry-pick её release-fix коммитов туда).
 Это не full/Linux/release-приёмка; настоящий browser/provider-loop также остаётся
 отдельным сценарием.
+
+# 3D Q002 — качество модели, редактируемая геометрия и согласованные UV
+
+**6 декабря 2026 — development; открытая работа, художественная приёмка не пройдена.**
+
+Пользователь отклонил текущий вид сундука: геометрия выглядит низкокачественно,
+а на крышке видны несогласованные стыки текстуры между деталями. Признанный
+прогресс только один — 32 px/м убирают разный масштаб/растяжение между большими
+и малыми поверхностями. Исходные PNG 32×32 остаются пиксельными, а единый
+texel density не выравнивает рисунок через геометрические швы.
+
+Сохранена отдельная сравнительная Godot-сцена в игнорируемом
+`examples/modeling/chest_texture_review`; пример `examples/modeling/chest`
+и его активы не изменены. Реальные кадры 0°/65°/98° показывают один источник
+77 мешей/1256 треугольников слева с legacy UV и справа с meter_tile. Метрики
+сравнения подтверждают одинаковые вершины, нормали, индексы и число
+треугольников; UV различаются у 62 мешей. Это диагностика масштаба текстуры,
+не новый MCP-результат и не исправление рисунка на стыках.
+
+Для открытия внутри игрового проекта созданы `src/scenes/chest_texture_review/`:
+скрипт `review.gd` и пока пустая Node3D-сцена `review.tscn`. Публичный native
+structural planner отказал создавать сцену с `.gd`-зависимостью, поэтому скрипт
+в сцену пока не подключён и F6 из неё ещё не является рабочим показом. Скрипт
+отдельно запущен read-only capture harness в контексте текущего проекта; кадр
+проверен, но это не подменяет открытие сохранённой сцены. Main scene/settings
+и исходные chest-активы не менялись. Следующий безопасный шаг — решить штатное
+подключение скрипта через EditorPlugin/native consent, не обходя planner и не
+меняя настройки игры.
+
+Пользователь попросил далее улучшать моделирующие инструменты, назначать
+отдельному субагенту только художественную задачу и учитывать его замечания;
+итог должен оставаться редактируемым, а не набором примитивов движка.
+Требование добавлено в `docs/modeling-editor-task.md` §19; предыдущий scope
+MVP не отменён задним числом и не принят как достаточный.
+
+Baseline публичного `ModelingCore.apply` отклоняет попытку добавить
+индексированную polygon-face геометрию: `Only box, cylinder and group can be
+created.` Документ не изменился. Task-only независимый моделлер отдельно
+проверил текущую MCP-привязку и безопасно остановился: подключённый сервер
+указывал на старый временный проект, editor/native consent отсутствовал;
+вызовы вернули `unavailable`. Поэтому художественного прогона и субъективной
+оценки модели пока нет. Его capability feedback требует связной editable mesh,
+топологических операций, UV seams/islands, checker и согласованного обзора.
+
+Read-only архитектурный review завершён без изменений кода. Рекомендация:
+оставить source/операции/scope/Undo у `modeling.editor`, хранить indexed vertices,
+ordered faces, stable component/corner IDs и authored per-corner UV islands,
+триангулировать детерминированно с face/corner provenance. Старые box/cylinder
+путь и schema 1–4 остаются byte/geometry/UV-compatible; schema 2 compiled-group
+`type:"mesh"` не переиспользуется для обычного editable элемента. Нужны paged
+scope-filtered topology reads и native face picking по тому же provenance.
+Исходные полигоны допустимы с открытыми boundary, но >2 face на ребро,
+несогласованный winding, неплоские/самопересекающиеся/нулевые грани отвергаются;
+валидность такого исходника не становится safety qualification.
+
+Архитектура зафиксирована до реализации в принятом ADR-0126, включая поэтапные
+регрессии, export contract и fail-closed ограничения. Ревьюер замерил базу
+`modeling.editor` 2950/3000 строк и `python/modules/editing` 8380/8400: лимиты
+не повышать; сначала измерять dirty working tree, сокращать/перемещать только
+внутри согласованного владельца либо остановиться и отдельно предложить
+cohesive ownership adjustment. Не создавать модуль на каждую операцию.
+
+**Следующее действие:** спланировать RED-first implementation с актуальным
+счётчиком размеров и без пересечения незавершённых владельцев UV/safety/Graphics;
+первый срез должен определить source contract + детерминированную геометрию до
+GDScript UI. После регрессий, стабильного quick и matching installed candidate
+повторить task-only попытку на правильно привязанном проекте с выданным native
+consent и сохранить feedback моделлера. Не менять исходный сундук, чужой 2D G007
+scope, установленный EXE или внешние процессы. История M01–M17, provider-loop,
+matching EXE и полноценная native/renderer-приёмка остаются отдельными открытыми
+критериями.
+
+## Q002 checkpoint — native topology integration
+
+**6 декабря 2026 — implementation remains in progress; no artwork or native
+candidate acceptance.**
+
+The schema-5 source, bounded topology reads/edits, multi-material viewport
+surfaces, physics-to-face provenance, component selection, paged topology
+inspector, AI/workspace query constraints, asymmetric-mesh mirror refusal, and
+editable-mesh safety refusal now have focused coverage in the dirty development
+worktree. The topology inspector regression caught a callback-capture defect:
+row buttons could submit the last loop item’s stable ID. Vertex and UV actions
+now bind their element/component IDs explicitly, and the native probe exercises
+every row.
+
+Godot 4.6.3 native viewport, workspace, layout, editable-mesh and focused UI
+probes passed. The first scoped quick run had one failure in the unrelated old
+completed-draft pruning test; that test passed alone, and the unchanged scoped
+quick rerun passed all six selected test files (64 cases), six Modeling module
+selfchecks, architecture/layer, limits, contract and security checks. The quick
+profile reports `native_complete: false`; it is not full/native/release
+acceptance. Existing five size/cohesion warnings remain. No commit, push,
+installed server build or artifact change was made because the broader worktree
+contains unrelated and overlapping WIP that cannot safely be included with this
+small regression fix.
+
+The isolated task-only artistic trial is still blocked: the public Modeling MCP
+binding is not yet verified against the intended isolated project, and native
+consent is not established. No chest scene or new artwork was produced. Keep the
+prior chest assets and game settings unchanged. Next: resolve that isolated
+binding/consent through the supported public tools; then continue topology/tool
+usability checks and only afterward invite a separate task-only modeler. Build
+and test the matching installed candidate in a separately announced owned
+window before claiming native-path acceptance. Historical M01–M17, renderer,
+provider-loop, full CI, Linux, main and release gates remain open.

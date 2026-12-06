@@ -20,7 +20,9 @@ ROOT=Path(__file__).resolve().parents[3]
     ('manual_roundtrip','MODELING_NATIVE_HTTP_ROUNDTRIP_OK'),
     ('publication_roundtrip','MODELING_NATIVE_PUBLICATION_OK')])
 def test_native_numeric_gizmo_history_recovery_through_installed_server(tmp_path,scenario,success_marker):
-    run_native_roundtrip(tmp_path,scenario,success_marker)
+    run_native_roundtrip(tmp_path,scenario,success_marker,editor_plugin=True)
+    output=(tmp_path/'godot.log').read_text('utf-8')
+    assert 'ERROR:' not in output,output
 
 
 def run_native_roundtrip(tmp_path,scenario,success_marker,*,provider_config=None,scenario_directory='modeling',editor_plugin=False,interaction=None):
@@ -31,7 +33,7 @@ def run_native_roundtrip(tmp_path,scenario,success_marker,*,provider_config=None
     assert Path(executable).is_file() and Path(godot).is_file()
     project,state=tmp_path/'project',tmp_path/'state'
     addon=project/'addons/godot_agent'
-    addon.mkdir(parents=True)
+    addon.mkdir(parents=True,exist_ok=True)  # A fixture may preseed assets, but not the copied editor.
     shutil.copytree(ROOT/'editor',addon/'editor',ignore=shutil.ignore_patterns('*.uid','__pycache__'))
     (project/'project.godot').write_text('config_version=5\n[application]\nconfig/name="Modeling roundtrip"\n',encoding='utf-8')
     marker=project/'untouched.txt'

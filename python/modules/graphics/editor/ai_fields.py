@@ -6,7 +6,7 @@ FIELDS = dict(draft_create={'plan'}, draft_read=set(), draft_diagnostics=set(),
               draft_preview={'query'}, draft_batch={'expected_revision', 'operations'},
               draft_advance={'expected_revision'}, draft_back={'expected_revision'},
               draft_offer={'expected_revision'}, draft_reject=set())
-OPTIONAL = dict(draft_read={'query'})
+OPTIONAL = dict(draft_read={'query'}, draft_batch={'query'})
 
 
 def command_fields():
@@ -46,4 +46,11 @@ def validate(args):
             raise AppError('invalid_input', 'Invalid draft_read query.',
                 hint='Omit query for the usual summary, or use query={"include_region_runs":true|false}. '
                      'Only the already approved draft recipient can request its private masks.',
-                details=dict(reason='graphics_read_query', draft_unchanged=True))
+                 details=dict(reason='graphics_read_query', draft_unchanged=True))
+    if command == 'draft_batch' and 'query' in args:
+        query = args['query']
+        if (not isinstance(query, dict) or set(query) != {'editable_runs'}
+                or not isinstance(query['editable_runs'], list) or not 1 <= len(query['editable_runs']) <= 256):
+            raise AppError('invalid_input', 'Invalid draft_batch local query.',
+                hint='Omit query for legacy behavior, or use query={"editable_runs":[[y,x0,x1],...]}, 1–256 inclusive in-bounds runs. It narrows this batch only and never expands permanent approval.',
+                details=dict(reason='graphics_local_query', draft_unchanged=True))

@@ -14,6 +14,7 @@ var _priority := "properties"
 var _connection: AcceptDialog
 var _view_box: VBoxContainer
 var _compact_panel := ""
+var _uv_legend: Label
 
 func build(screen: Control) -> void:
 	workspace = screen
@@ -40,6 +41,7 @@ func _header() -> void:
 		["Открыть исходник…", workspace.publication.choose_open, "Load"],
 		["Сохранить / экспорт…", workspace.publication.choose_save, "Save"], [],
 		["Подключение и черновики…", _show_connection, "Reload"],
+		["Проверка геометрии / ремонт…", workspace.safety.open, "MeshInstance3D"],
 		["Записи / откат…", workspace.publication.show_records, "History"], [],
 		["Закрыть модель…", workspace._close, "Close"]])
 	Ui.menu(line, "ИИ / MCP", [
@@ -86,6 +88,19 @@ func _toolbar() -> void:
 	Ui.icon_button(line, "Показать всё", ["ZoomMore", "CenterView"],
 		func(): workspace.viewport.fit(workspace._state.get("summary", {}).get("bounds")))
 	Ui.icon_button(line, "Фокус выделения", ["CenterView"], workspace._focus)
+	Ui.menu(line,"Грани",[
+		["Спереди −Z",func(): workspace.viewport.face_view("front/-Z")],
+		["Сзади +Z",func(): workspace.viewport.face_view("back/+Z")],
+		["Слева −X",func(): workspace.viewport.face_view("left/-X")],
+		["Справа +X",func(): workspace.viewport.face_view("right/+X")],
+		["Сверху +Y",func(): workspace.viewport.face_view("top/+Y")],
+		["Снизу −Y",func(): workspace.viewport.face_view("bottom/-Y")]])
+	var display := Ui.choice(line,["Материалы","Непрозрачный","UV-сетка"])
+	display.name = "ModelingDisplayMode"
+	display.tooltip_text = "Только просмотр. UV-сетка: один тайл 0…1 UV; красная стрелка U, зелёная V. Сетка не меняет PNG или модель. Грани камеры — мировые оси; диагностические метки — локальные оси детали."
+	display.item_selected.connect(func(index):
+		workspace.viewport.diagnostic_mode(["materials","opaque","uv_grid"][index])
+		_uv_legend.visible = index==2)
 	_parts_toggle = Ui.button(line, "Детали", func(): _toggle("parts"))
 	_parts_toggle.toggle_mode = true
 	_properties_toggle = Ui.button(line, "Свойства", func(): _toggle("properties"))
@@ -132,6 +147,9 @@ func _body() -> void:
 	view_box.add_child(workspace.viewport)
 	workspace.viewport.selected.connect(workspace._viewport_selection)
 	workspace.viewport.transformed.connect(workspace._gizmo_commit)
+	_uv_legend = Ui.label(view_box,"Только просмотр · тайл 0…1 UV · U — красный, V — зелёный · 8 клеток на тайл. В meter_tile без ручного масштаба тайл = 1 м; legacy — прежняя развёртка.",true)
+	_uv_legend.name = "ModelingUVLegend"
+	_uv_legend.visible = false
 	Ui.label(view_box, "Колесо — масштаб · MMB — орбита · Shift + MMB — панорама", true)
 	_properties = Ui.panel(right, "sunken")
 	_properties.size_flags_horizontal = Control.SIZE_FILL
@@ -147,7 +165,9 @@ func _body() -> void:
 	workspace.inspector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(workspace.inspector)
 	workspace.inspector.operations_requested.connect(workspace.edit)
+	workspace.inspector.topology_requested.connect(workspace._topology_requested)
 	workspace.inspector.display({}, {})
+	workspace.viewport.component_selected.connect(workspace._viewport_component_selection)
 	# Only the viewport expands by default; both dividers remain draggable.
 
 func _toggle(which: String) -> void:

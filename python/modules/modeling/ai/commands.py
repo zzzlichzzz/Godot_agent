@@ -79,14 +79,29 @@ def execute(args,ctx,store,scope):
                                               {e['id'] for e in base['elements']}))
     if command=='draft_read':
         query=args['query']
-        if not isinstance(query,dict) or set(query)-{'ids','fields','offset','limit'}:
-            fail('Draft read принимает только IDs, fields и pagination.')
-        fields=query.get('fields',scope['context']['fields'])
+        if not isinstance(query,dict) or set(query)-{'view','ids','fields','component','offset','limit'}:
+            fail('Draft read принимает только адресованные поля или компонентные topology pages.')
         selected=query.get('ids',ids)
-        if (not isinstance(fields,list) or any(f not in scope['context']['fields'] for f in fields)
-                or not isinstance(selected,list) or any(not isinstance(id,str) or id not in ids for id in selected)):
+        if not isinstance(selected,list) or any(not isinstance(id,str) or id not in ids for id in selected):
             fail('Чтение выходит за одобренные IDs/fields.','denied')
-        return core.read(draft.document,'elements',**dict(query,ids=selected,fields=fields))
+        view=query.get('view')
+        if view == 'topology':
+            if set(query)-{'view','ids','component','offset','limit'}:
+                fail('Topology чтение не принимает fields или subtree.')
+            if ('geometry' not in scope['context']['fields'] or 'ids' not in query
+                    or not 1<=len(selected)<=100 or query.get('component') not in ('vertices','faces','corners')):
+                fail('Topology чтение требует одобренный geometry scope, mesh IDs и компонент.')
+            return core.read(draft.document,'topology',ids=selected,component=query['component'],
+                             offset=query.get('offset',0),limit=query.get('limit',100))
+        if view not in (None,'elements') or 'component' in query:
+            fail('Draft read не поддерживает этот view.')
+        fields=query.get('fields',scope['context']['fields'])
+        if (not isinstance(fields,list) or any(not isinstance(f,str) or f not in scope['context']['fields'] for f in fields)
+                or len(set(fields))!=len(fields)):
+            fail('Чтение выходит за одобренные IDs/fields.','denied')
+        read_query=dict(query,ids=selected,fields=fields)
+        read_query.pop('view',None)
+        return core.read(draft.document,'elements',**read_query)
     if command=='draft_diagnostics':
         return dict(result(core,payload,draft_id),diagnostics=diagnose(
             core,draft.document,ids,scope['context']['fields']))

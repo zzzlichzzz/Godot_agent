@@ -6,12 +6,15 @@ weld positions, not vertex indices; an attribute seam is not a geometric hole.
 import math
 from collections import Counter
 import python.modules.modeling.editor.domain.affine as a
-from .document import fail, triangle_count
+from .document import UV_FACES, fail, triangle_count
 from .surface_conflicts import find as find_surface_conflicts
+from python.modules.modeling.shared.indexed_mesh import render as render_editable
 
 
 def vertices(element):
     g = element['geometry']
+    if element['type'] == 'mesh':
+        return [row['position'][:] for row in g['vertices']]
     if element['type'] == 'box':
         x, y, z = [v/2 for v in g['size']]
         return [[sx*x, sy*y, sz*z] for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
@@ -29,9 +32,12 @@ def _axis_length(basis, axis):
 
 
 def primitive(element, world=None, uv_mode='legacy'):
+    if element['type'] == 'mesh':
+        return render_editable(element['geometry'])
     vs, normals, indices, uvs = [], [], [], []
     basis = world[0] if world is not None else a.I
-    tiled = uv_mode == 'meter_tile'
+    binding = uv_mode if isinstance(uv_mode, dict) else {}
+    tiled = binding.get('uv_mode', uv_mode) == 'meter_tile'
     def quad(points, ns, clockwise=True, uv=None):
         start = len(vs)
         vs.extend(points)
@@ -97,6 +103,19 @@ def primitive(element, world=None, uv_mode='legacy'):
             for i in range(n):
                 t = [start, start+1+i, start+1+(i+1) % n]
                 indices.extend(t if sign == 1 else [t[0], t[2], t[1]])
+    adjustments = binding.get('uv_faces', {})
+    if adjustments:
+        addressed = {}
+        for i, face in enumerate(triangle_faces(element)):
+            if face in adjustments:
+                for vertex in indices[i*3:i*3+3]: addressed[vertex] = adjustments[face]
+        for vertex, rule in addressed.items():
+            u, v = uvs[vertex]
+            u, v = ((u,v), (-v,u), (-u,-v), (v,-u))[rule['rotation']//90]
+            uvs[vertex] = [u*(-1 if rule['flip_u'] else 1)/rule['tile_m'][0],
+                           v*(-1 if rule['flip_v'] else 1)/rule['tile_m'][1]]
+        if any(abs(v) > 12000000 for uv in uvs for v in uv):
+            fail('UV mapping exceeds the native finite UV budget; increase metres per tile.')
     return dict(vertices=vs, normals=normals, indices=indices, uvs=uvs, front_face='clockwise')
 
 
@@ -105,22 +124,36 @@ def transformed(element, world, uv_mode='legacy', uv_world=None):
     inv_t = a.transpose(a.inverse(world[0]))
     result['vertices'] = [a.point(world, p) for p in result['vertices']]
     result['normals'] = [a.normal(a.vector(inv_t, n)) for n in result['normals']]
+    for surface in result.get('surfaces', []):
+        surface['vertices'] = [a.point(world, p) for p in surface['vertices']]
+        surface['normals'] = [a.normal(a.vector(inv_t, n)) for n in surface['normals']]
     if a.determinant(world[0]) < 0:
         idx = result['indices']
         result['indices'] = [idx[i+j] for i in range(0, len(idx), 3) for j in (0, 2, 1)]
+        for provenance in result.get('provenance', []):
+            provenance['corner_ids'][1], provenance['corner_ids'][2] = (
+                provenance['corner_ids'][2], provenance['corner_ids'][1])
+        for surface in result.get('surfaces', []):
+            idx = surface['indices']
+            surface['indices'] = [idx[i+j] for i in range(0, len(idx), 3) for j in (0, 2, 1)]
+            # render() shares provenance records with the compatibility-level
+            # array. Reverse each source triangle exactly once above.
     return result
 
 
 def triangle_faces(element):
     """Element-local face addresses in the generator's unchanged triangle order."""
     if element['type'] == 'box':
-        return [face for face in ('left/-X','right/+X','bottom/-Y','top/+Y','front/-Z','back/+Z')
-                for _ in range(2)]
+        return [face for face in UV_FACES[:6] for _ in range(2)]
+    if element['type'] == 'mesh':
+        # Physics and render triangles follow deterministic material-surface
+        # order, not source polygon order. Keep diagnostics/picking aligned.
+        return [triangle['face_id'] for triangle in render_editable(element['geometry'])['provenance']]
     n = element['geometry']['segments']
     return [f'side/{i}' for i in range(n) for _ in range(2)]+['bottom/-Y']*n+['top/+Y']*n
 
 
-def inspect(mesh):
+def inspect(mesh, require_closed=True):
     """Bounded mesh diagnostics; caller has preflighted the document budget."""
     vs, ns, idx = mesh['vertices'], mesh['normals'], mesh['indices']
     errors = []
@@ -151,9 +184,10 @@ def inspect(mesh):
             edge = (weld[ids[left]], weld[ids[right]])
             edges[tuple(sorted(edge))] += 1
             directed[edge] += 1
-    if any(count != 2 for count in edges.values()):
+    if require_closed and any(count != 2 for count in edges.values()):
         errors.append('open_or_nonmanifold')
-    if any(directed.get((v,u), 0) != count for (u,v), count in directed.items()):
+    if any(edges[tuple(sorted((u, v)))] == 2 and directed.get((v, u), 0) != count
+           for (u, v), count in directed.items()):
         errors.append('inconsistent_topology_orientation')
     return sorted(set(errors))
 
@@ -164,7 +198,7 @@ def diagnostics(doc, worlds):
         if element['type'] == 'group':
             continue
         mesh = transformed(element, worlds[element['id']])
-        errors = inspect(mesh)
+        errors = inspect(mesh, require_closed=element['type'] != 'mesh')
         issues.extend(dict(code=code, element_id=element['id'], severity='error') for code in errors)
         parts.append(dict(id=element['id'], name=element.get('name'), mesh=mesh,
                           faces=triangle_faces(element)))

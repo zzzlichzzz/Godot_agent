@@ -90,7 +90,7 @@ def execute(args, core, store):
         return state(core, before, session)
     if action=='read':
         query = args['query']
-        if not isinstance(query, dict) or set(query)-{'view','ids','fields','offset','limit','subtree'}:
+        if not isinstance(query, dict) or set(query)-{'view','ids','fields','offset','limit','subtree','component'}:
             fail('Неизвестные поля адресного чтения.')
         if query.get('view')=='placements':
             if set(query)!={'view','ids'}:

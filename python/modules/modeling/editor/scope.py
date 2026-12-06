@@ -17,8 +17,19 @@ def context(document, ids, fields):
     selected = sorted(descendants(doc, ids))
     if len(selected)>100:
         fail('Selected subtree exceeds 100 context IDs; select a smaller scope.')
-    rows = read(doc, 'elements', ids=selected, fields=sorted(fields))['items']
-    material_ids = sorted({e['material'] for e in doc['elements'] if e['id'] in selected and e['material']})
+    selected_rows = [e for e in doc['elements'] if e['id'] in selected]
+    requested_geometry = 'geometry' in fields
+    projected_fields = sorted(set(fields)-{'geometry'}) if requested_geometry else sorted(fields)
+    rows = read(doc, 'elements', ids=selected, fields=projected_fields)['items']
+    if requested_geometry:
+        # Primitive geometry remains directly readable. Editable topology is
+        # separately available only through addressed, bounded component pages.
+        for row, source in zip(rows, selected_rows):
+            if source['type'] != 'mesh':
+                row['geometry'] = deepcopy(source['geometry'])
+    material_ids = sorted({material for e in selected_rows
+                            for material in ([e['material']] if e['type'] != 'mesh' else
+                                             [face['material'] for face in e['geometry']['faces']]) if material})
     materials = read(doc, 'materials', ids=material_ids)['items'] if 'material' in fields else []
     return dict(revision=doc['revision'], source_digest=digest(doc), ids=selected,
                 fields=sorted(fields), summary=read(doc), elements=rows, materials=materials,
@@ -32,7 +43,8 @@ def check_scope(base, candidate, ids):
     new = {e['id']:e for e in candidate['elements']}
     if not selected <= old.keys():
         fail('Unknown scope ID.', 'denied')
-    migrated_texture_schema = base['schema_version'] in (1, 2) and candidate['schema_version'] == 3
+    migrated_texture_schema = (base['schema_version'] < candidate['schema_version']
+                               and candidate['schema_version'] in (3, 4, 5))
     for key in ('model_id','units'):
         if base[key]!=candidate[key]:
             fail('Proposal changed immutable scope metadata.', 'denied')
@@ -49,6 +61,8 @@ def check_scope(base, candidate, ids):
         if parent is not None and parent not in selected and parent not in added:
             fail('New element parent lies outside the approved scope.', 'denied')
     protected = {e['material'] for e in old.values() if e['id'] not in selected and e['material']}
+    protected.update(face['material'] for e in old.values() if e['id'] not in selected and e['type'] == 'mesh'
+                     for face in e['geometry']['faces'])
     previous_materials = {m['id']:m for m in base['materials']}
     current_materials = {m['id']:m for m in candidate['materials']}
     for id in protected:
@@ -56,11 +70,15 @@ def check_scope(base, candidate, ids):
         if migrated_texture_schema and current is not None:
             current = deepcopy(current)
             binding = current.get('texture')
+            if (binding is not None and base['schema_version'] < 4
+                    and candidate['schema_version'] in (4, 5)):
+                if binding.pop('uv_faces') != {}:
+                    fail('Shared material lies outside the approved scope.', 'denied')
             if base['schema_version'] == 1:
                 if binding is not None:
                     fail('Shared material lies outside the approved scope.', 'denied')
                 current.pop('texture', None)
-            else:
+            elif base['schema_version'] == 2:
                 if binding is not None:
                     if binding.get('uv_mode') != 'legacy':
                         fail('Shared material lies outside the approved scope.', 'denied')
