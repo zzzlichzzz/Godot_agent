@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from tools import security_audit
+from tests.py.panel_tf.source_inputs import before_missing_updater
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -14,13 +15,31 @@ def test_reviewed_background_launch_passes_without_directory_exemptions():
     assert security_audit.check_gdscript() == []
 
 
-@pytest.mark.parametrize('name', NAMES)
-@pytest.mark.parametrize('mutation', ['comment', 'extra-site', 'argv', 'rename'])
-def test_background_launch_permission_cannot_be_borrowed_or_extended(tmp_path, monkeypatch, name, mutation):
-    for filename in NAMES:
+def _sources(guarded):
+    sources = {name: (ROOT/'editor/native'/name).read_bytes() for name in NAMES}
+    if not guarded:
+        sources[NAMES[0]] = before_missing_updater('editor/native/'+NAMES[0], sources[NAMES[0]])
+    return sources
+
+
+@pytest.mark.parametrize('guarded', [False, True], ids=['historical', 'missing-helper-guard'])
+def test_each_exact_background_pair_retains_its_permission(tmp_path, monkeypatch, guarded):
+    for filename, raw in _sources(guarded).items():
         target = tmp_path/'editor/native'/filename
         target.parent.mkdir(parents=True, exist_ok=True)
-        raw = (ROOT/'editor/native'/filename).read_bytes()
+        target.write_bytes(raw)
+    monkeypatch.setattr(security_audit, 'ROOT', tmp_path)
+    monkeypatch.setattr(security_audit, 'GD_ROOTS', [tmp_path/'editor'])
+    assert security_audit.check_gdscript() == []
+
+
+@pytest.mark.parametrize('guarded', [False, True], ids=['historical', 'missing-helper-guard'])
+@pytest.mark.parametrize('name', NAMES)
+@pytest.mark.parametrize('mutation', ['comment', 'extra-site', 'argv', 'rename'])
+def test_background_launch_permission_cannot_be_borrowed_or_extended(tmp_path, monkeypatch, guarded, name, mutation):
+    for filename, raw in _sources(guarded).items():
+        target = tmp_path/'editor/native'/filename
+        target.parent.mkdir(parents=True, exist_ok=True)
         if filename == name:
             if mutation == 'comment':
                 raw += b'\n# unreviewed\n'

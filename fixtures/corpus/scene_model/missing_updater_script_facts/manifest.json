@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "before_commit": "2de765dff5495707be00c2494b3037ee40af57a9",
+  "change_commit": "cfa8cc1dde25dd0a70dc456562c4870c15604fce",
+  "reference": {
+    "commit": "ba0535d4dec43c32750e601a6ca86e377abc6af3",
+    "path": "godot_agent/python/godot_tools/scene_deps.py",
+    "sha256": "dbd502afeca7fa2fe97d49a995438c551d313d1713e6591865ab2bf3b053067b",
+    "bytes": 19866
+  },
+  "capture": "tools/capture_missing_updater_inputs.py; frozen independent native extractor",
+  "script_facts": [
+    {
+      "path": "editor/native/agent_updater.gd",
+      "bytes": 8326,
+      "sha256": "7c29649f3b369f0b6722ce3c9b4b1c0b33d73e1fafaf5697dbfd6f3840e8a585",
+      "LF": 197,
+      "CRLF": 0,
+      "handlers": [
+        "_on_launch_completed"
+      ],
+      "custom_signals": [
+        "check_completed",
+        "update_available",
+        "update_completed",
+        "update_error",
+        "update_progress"
+      ],
+      "connected": {
+        "_on_launch_completed": true
+      }
+    }
+  ]
+}

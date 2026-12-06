@@ -1,0 +1,21 @@
+{
+  "editor/native/agent_updater.gd": {
+    "before": [
+      8080,
+      "7df2d2a6007e338396417259e4d3caec138a44683443edd152091cde498c365c"
+    ],
+    "after": [
+      8326,
+      "7c29649f3b369f0b6722ce3c9b4b1c0b33d73e1fafaf5697dbfd6f3840e8a585"
+    ],
+    "reverse": [
+      [
+        76,
+        80,
+        ""
+      ]
+    ],
+    "before_commit": "2de765dff5495707be00c2494b3037ee40af57a9",
+    "change_commit": "cfa8cc1dde25dd0a70dc456562c4870c15604fce"
+  }
+}

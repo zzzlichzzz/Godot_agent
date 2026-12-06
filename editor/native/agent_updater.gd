@@ -74,6 +74,10 @@ func _launch(operation: String, fresh: bool) -> void:
 	_addon = ProjectSettings.globalize_path(get_addon_root())
 	var filename := "godot_agent_server.exe" if OS.get_name() == "Windows" else "godot_agent_server"
 	if fresh:
+		var source := _addon.path_join("python/dist/" + filename)
+		if not FileAccess.file_exists(source):
+			update_error.emit("Нет bundled updater для этой платформы. Установите полный platform release.")
+			return
 		_job = ProjectSettings.globalize_path("user://agent-updates/job-%s-%s" % [Time.get_ticks_usec(), OS.get_process_id()])
 		_helper = _job.path_join(filename)
 	var args := PackedStringArray(["--agent-update", operation, "--addon", _addon, "--job", _job])

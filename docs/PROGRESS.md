@@ -2353,6 +2353,27 @@ workflow evidence, не genuine panel-provider или clean native/release gate:
 этой пробой не сертифицирован. Report:
 `C:/Users/Lich/AppData/Local/Temp/opencode/modeling-opencode-live-aa3cc848d916/trial-report.md`.
 
+### Offline startup: отсутствующий bundled updater — 6 декабря 2026
+
+Новый ordinary-EditorPlugin probe настоящей точки входа воспроизвёл engine
+`ERROR: Failed to open …godot_agent_server.exe` на чистой установке без EXE/cache.
+Сам workbench и disable→reenable работали, но строгий offline gate был FAIL.
+`agent_updater.gd` теперь отказывает существующим точным сообщением **до** выделения
+helper job, mkdir и copy. OS-вызовы/аргументы не менялись; в security audit добавлена
+лишь одна точная SHA/byte-offset запись с сохранением всех исторических разрешений
+и deny-path тестов. Ни cache, ни helper, ни server_path не подставляются тестом.
+
+RED: три entrypoint-проверки на настоящем Godot 4.6.3. GREEN: те же три и девять
+неизменённых native security cases — **12 PASS**, прежняя renamed-addon/raw-ZIP
+проверка — ещё **1 PASS**. Scoped `deployment.updates` quick — **PASS**, включая
+guards, 2 owner unit / 6 corpus / 12 selected, без skips и source drift. Evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/addon-updater-no-helper-77724f1fac3a406080506f8e95b9889f/`.
+Родитель повторил полный uncached enable→disable→reenable через публичный
+EditorInterface и действующий `plugin.cfg` без установленного сервера — **1 PASS**,
+без engine errors: `modeling-offline-updater-green-34c14e9a2f51478dadb0b64d6bc4f2d3`
+в том же Temp/OpenCode. Это отдельное исправление offline startup, не завершение
+UV/safety, genuine panel-provider, всех M01–M17 или full/Linux/release-приёмки.
+
 ## Графика в разработке; сундук через MCP — 4 декабря 2026
 
 Пользователь оценил повторные два рисунка как сомнительные. Художественная

@@ -12,7 +12,7 @@ from tests.py.panel_tf.source_inputs import before_server_launch
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE_BASE = '831e6a5eb995d2a396d15eee32b9aabf77fe843e'
-DEVELOPMENT_BASE = '12e86038d7d40cd296ce1160992ee788de6dc1b4'
+DEVELOPMENT_BASE = 'cfa8cc1dde25dd0a70dc456562c4870c15604fce'
 RESPONSIVENESS_COMMIT = '6c2ad1dfc7fb3a21e0e0fdfcfaba2ccaf5ba7e37'
 ENTRY = 'editor/native/agent_entry.gd'
 DEVELOPMENT_FILES = {

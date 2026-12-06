@@ -349,7 +349,13 @@ def check_gdscript():
         'editor/native/agent_updater.gd': (
             '8ab01069ab51818b9a2478dd63cc7a869429af12f565486e0c683c830f9ba4a9',
             {r'OS\.shell_open': (8137,), r'OS\.create_process': (3573,), r'OS\.kill': (7120,)})}
-    for name, record in (*reviewed_ui_sites.items(), *secondary_surface_sites.items()):
+    # Refuse an absent bundled updater before allocating a helper job. All OS
+    # calls and fixed argv remain unchanged; retain every historical SHA/byte proof.
+    missing_helper_refusal_sites = {
+        'editor/native/agent_updater.gd': (
+            'bdafcc7d619800e466133d973c55f4a4fd428547488fe23465c65f105a403a98',
+            {r'OS\.shell_open': (8323,), r'OS\.create_process': (3759,), r'OS\.kill': (7306,)})}
+    for name, record in (*reviewed_ui_sites.items(), *secondary_surface_sites.items(), *missing_helper_refusal_sites.items()):
         source = ROOT / name
         if source.exists() and hashlib.sha256(source.read_bytes()).hexdigest() == record[0]:
             native_sites[name] = record
@@ -362,9 +368,17 @@ def check_gdscript():
         'editor/native/agent_update_launch.gd': (
             'eb8244576d45d75a2f02a4762b1f6f937ab6b631279f4a6491484723b6280161',
             {r'OS\.create_process': (1847,), r'OS\.kill': (2429,)})}
-    if all((ROOT/name).is_file() and hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == record[0]
-           for name, record in background_launch_sites.items()):
-        native_sites.update(background_launch_sites)
+    # Compose development's missing-helper refusal with the reviewed release
+    # worker. The only insertion is a FileAccess existence guard before _job;
+    # OS calls/argv remain unchanged and BOTH exact source pins are required.
+    guarded_background_launch_sites = dict(background_launch_sites)
+    guarded_background_launch_sites['editor/native/agent_updater.gd'] = (
+        '7c29649f3b369f0b6722ce3c9b4b1c0b33d73e1fafaf5697dbfd6f3840e8a585',
+        {r'OS\.kill': (7188,), r'OS\.shell_open': (8251,)})
+    for sites in (background_launch_sites, guarded_background_launch_sites):
+        if all((ROOT/name).is_file() and hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == record[0]
+               for name, record in sites.items()):
+            native_sites.update(sites)
     # Packaged chat-server creation is confined to the root-owned worker and
     # the exact link that supplies its fixed editor binding. Both source pins
     # are required so either member loses permission if the pair drifts.
