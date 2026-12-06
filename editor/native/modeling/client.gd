@@ -2,6 +2,8 @@
 extends Node
 ## Separate bounded transport, sharing the existing server/token, never its queue.
 signal busy_changed(value: bool)
+const JsonExact = preload("json_exact.gd")
+
 var identity: Dictionary = {}
 var revision: int = 0
 var busy := false
@@ -30,14 +32,14 @@ func post(path: String,args: Dictionary,seconds: float = 30.0) -> Dictionary:
 	headers.append(("X-Graphics-Project" if path.begins_with("/graphics/") else project_header_name) + ": " + project.sha256_text())
 	_http.timeout = clampf(seconds,1.0,315.0 if project_header_name == "X-Graphics-Project" else 125.0)
 	var error := _http.request(AgentServer.local_url(path,local_port), headers,
-		HTTPClient.METHOD_POST, JSON.stringify(args))
+		HTTPClient.METHOD_POST, JSON.stringify(args,"",true,true))
 	var answer: Dictionary = {}
 	if error == OK:
 		var response: Array = await _http.request_completed
 		if response[0] == HTTPRequest.RESULT_SUCCESS:
-			var parser := JSON.new()
-			if parser.parse(response[3].get_string_from_utf8()) == OK and parser.data is Dictionary:
-				answer = parser.data
+			var parsed = JsonExact.parse(response[3].get_string_from_utf8())
+			if parsed is Dictionary:
+				answer = parsed
 	if answer.is_empty():
 		answer = {"ok": false, "kind": "unavailable", "message":
 			"Сервер недоступен или ответ слишком велик. Проверьте сервер в панели ИИ Агента; повторите явно. Черновик не заменён пустой моделью."}

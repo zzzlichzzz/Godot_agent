@@ -1,6 +1,16 @@
-extends SceneTree
+@tool
+extends EditorPlugin
 ## Scripted production-native/installed-HTTP scenario, not provider acceptance.
-func _initialize():
+var root: Window:
+	get: return get_tree().root
+var process_frame: Signal:
+	get: return get_tree().process_frame
+
+func create_timer(seconds): return get_tree().create_timer(seconds)
+func quit(code = 0): get_tree().quit(code)
+
+func _enter_tree():
+	root.show()
 	call_deferred("check_workspace")
 
 func idle(screen):
@@ -13,6 +23,8 @@ func check_workspace():
 	var window = Window.new()
 	window.title = "Modeling isolated native test"
 	window.size = Vector2i(1440,900)
+	window.transient = true
+	window.exclusive = true
 	root.add_child(window)
 	var fixture = JSON.parse_string(FileAccess.get_file_as_string("res://connection.json"))
 	AgentServer._token_cache = fixture.token
@@ -130,6 +142,8 @@ func check_workspace():
 	assert(window.get_texture().get_image().save_png(fixture.screenshot)==OK)
 	recovered.queue_free()
 	window.queue_free()
+	recovered = null
+	await process_frame
 	await process_frame
 	print("MODELING_NATIVE_HTTP_ROUNDTRIP_OK")
 	quit(0)

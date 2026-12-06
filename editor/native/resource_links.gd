@@ -1,8 +1,18 @@
 @tool
 extends RefCounted
 ## Explicit resource exchange; no file IO or implicit authority transfer between modes.
+signal texture_bound(answer: Dictionary)
 const Ui = preload("modeling/ui.gd")
 var host: Control
+var _binding := false
+
+class TextureDecision extends RefCounted:
+	signal decided(selected: int)
+	var complete := false
+	func settle(selected: int) -> void:
+		if complete: return
+		complete = true
+		decided.emit(selected)
 
 func attach(workbench: Control) -> void:
 	host = workbench
@@ -18,11 +28,23 @@ func attach(workbench: Control) -> void:
 	host.graphics.publication.files_changed.connect(func(_paths):
 		if not host.modeling.client.identity.is_empty(): host.modeling.refresh())
 
-func bind_texture(path: String, source) -> void:
+func _binding_result(answer: Dictionary) -> Dictionary:
+	if answer.get("ok",false):
+		host.graphics.status.text = "PNG назначен модели; обновление и выделение готовы. Файлы модели сохраняются отдельно."
+	else:
+		var text: String = str(answer.get("message","Назначение PNG не завершено."))
+		if answer.get("applied",false): text = "Назначение применено, но вид/выделение не готовы. Не повторяйте назначение; Модель → Подключение и черновики… → Обновить / подключиться. " + text
+		host.modeling.status.text = text; host.graphics.status.text = text
+	texture_bound.emit(answer)
+	return answer
+
+func bind_texture(path: String, source) -> Dictionary:
+	if _binding or host.modeling._working:
+		return _binding_result({"ok":false,"kind":"unavailable","phase":"assignment","applied":false,"message":"Дождитесь завершения текущей операции назначения/обновления."})
 	var inspector = host.modeling.inspector
 	if inspector._row.is_empty() or inspector._row.type == "group" or inspector._row.locked:
-		host.graphics.status.text = "Сначала выберите незаблокированную деталь в моделировании."
-		return
+		return _binding_result({"ok":false,"kind":"denied","phase":"assignment","applied":false,"message":"Сначала выберите незаблокированную деталь в моделировании."})
+	_binding = true
 	var captured: Dictionary = host.modeling.client.identity.duplicate(true)
 	var revision: int = host.modeling.client.revision
 	var element: Dictionary = inspector._row.duplicate(true)
@@ -35,17 +57,32 @@ func bind_texture(path: String, source) -> void:
 	Ui.label(body,"Повтор включён — он нужен для метровой плитки.")
 	var dialog := ConfirmationDialog.new(); dialog.title = "Назначить текстуру модели"; dialog.get_ok_button().text = "Назначить"
 	Ui.style_dialog(dialog,body); host.add_child(dialog)
-	dialog.confirmed.connect(func():
-		if host.modeling.client.identity != captured or host.modeling.client.revision != revision:
-			host.graphics.status.text = "Модель изменилась: откройте назначение заново."; dialog.queue_free(); return
-		var operations: Array = []
-		var id: String = element.material
-		if scope.selected == 0:
-			id = "mat_"+Crypto.new().generate_random_bytes(8).hex_encode()
-			material.id = id; material.name = str(element.name)+" · текстура"
-			material.erase("texture")
-			operations.append({"op":"material_add","material":material})
-			operations.append({"op":"set","id":element.id,"changes":{"material":id}})
-		operations.append({"op":"material_texture","id":id,"texture":{"path":path,"source":source,"filter":"nearest","repeat":true}})
-		dialog.queue_free(); host.current_tab = 0; host.modeling.edit(operations))
-	dialog.canceled.connect(dialog.queue_free); Ui.popup(dialog,Vector2i(620,420))
+	var decision := TextureDecision.new()
+	dialog.confirmed.connect(func(): decision.settle(scope.selected))
+	dialog.canceled.connect(func(): decision.settle(-1))
+	dialog.tree_exiting.connect(func(): decision.settle(-1))
+	Ui.popup(dialog,Vector2i(620,420))
+	var selected: int = await decision.decided
+	# Completion can immediately start another action inside the button callback.
+	# Release the exclusive window before emitting/returning, not on a later frame.
+	dialog.hide()
+	dialog.queue_free()
+	if selected < 0:
+		_binding = false
+		return _binding_result({"ok":false,"kind":"denied","phase":"cancelled","applied":false,"message":"Назначение PNG отменено. Модель не изменена."})
+	if host.modeling.client.identity != captured or host.modeling.client.revision != revision:
+		_binding = false
+		return _binding_result({"ok":false,"kind":"stale_plan","phase":"assignment","applied":false,"message":"Модель изменилась: откройте назначение PNG заново."})
+	var operations: Array = []
+	var id: String = element.material
+	if selected == 0:
+		id = "mat_"+Crypto.new().generate_random_bytes(8).hex_encode()
+		material.id = id; material.name = str(element.name)+" · текстура"
+		material.erase("texture")
+		operations.append({"op":"material_add","material":material})
+		operations.append({"op":"set","id":element.id,"changes":{"material":id}})
+	operations.append({"op":"material_texture","id":id,"texture":{"path":path,"source":source,"filter":"nearest","repeat":true}})
+	host.current_tab = 0
+	var answer: Dictionary = await host.modeling.edit(operations)
+	_binding = false
+	return _binding_result(answer)

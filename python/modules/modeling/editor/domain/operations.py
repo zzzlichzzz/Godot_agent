@@ -8,6 +8,13 @@ import python.modules.modeling.editor.domain.structure as structure
 from .query import read
 
 
+def material_users(document, material_id):
+    return [element['id'] for element in document['elements']
+            if element['material'] == material_id or
+            element['type'] == 'mesh' and any(face['material'] == material_id
+                                              for face in element['geometry']['faces'])]
+
+
 def material_add(ctx, op):
     keys(op, {'op','material'}, {'op','material'})
     if len(ctx.doc['materials']) >= MAX_MATERIALS:
@@ -25,38 +32,66 @@ def material_set(ctx, op):
     row = next((m for m in ctx.doc['materials'] if m['id']==id), None)
     if row is None:
         fail('Material ID not found.', 'not_found')
-    ctx.editable([e['id'] for e in ctx.doc['elements'] if e['material']==id])
+    ctx.editable(material_users(ctx.doc, id))
     row.update(op['changes'])
 
 
 def material_delete(ctx, op):
     keys(op, {'op','id'}, {'op','id'})
     id = ident(op['id'])
-    if any(e['material']==id for e in ctx.doc['elements']):
+    if material_users(ctx.doc, id):
         fail('Assign a different material to all referencing parts before deleting this material.', 'conflict')
     if not any(m['id']==id for m in ctx.doc['materials']):
         fail('Material ID not found.', 'not_found')
     ctx.doc['materials'] = [m for m in ctx.doc['materials'] if m['id']!=id]
 
 
+def texture_upgrade(doc, version):
+    if doc['schema_version'] < version:
+        for item in doc['materials']:
+            binding = item.setdefault('texture', None)
+            if binding is not None:
+                binding.setdefault('uv_mode', 'legacy')
+                if version >= 4: binding.setdefault('uv_faces', {})
+        doc['schema_version'] = version
+
+
+def schema_upgrade(ctx, op):
+    keys(op, {'op','version'}, {'op','version'})
+    if op['version'] != 5 or ctx.doc['schema_version'] >= 5:
+        fail('Only an explicit upgrade to editable-mesh schema 5 is supported.')
+    for row in ctx.doc['materials']:
+        binding = row.setdefault('texture', None)
+        if binding is not None:
+            binding.setdefault('uv_mode', 'legacy')
+            binding.setdefault('uv_faces', {})
+    ctx.doc['schema_version'] = 5
+
+
 def material_texture(ctx, op):
     keys(op, {'op', 'id', 'texture'}, {'op', 'id', 'texture'})
     row = next((m for m in ctx.doc['materials'] if m['id'] == ident(op['id'])), None)
     if row is None: fail('Material ID not found.', 'not_found')
-    ctx.editable([e['id'] for e in ctx.doc['elements'] if e['material'] == row['id']])
+    ctx.editable(material_users(ctx.doc, row['id']))
     value = texture(op['texture'], 2)
     if value is not None:
-        if ctx.doc['schema_version'] < 3:
-            if ctx.doc['schema_version'] == 2:
-                for item in ctx.doc['materials']:
-                    binding = item.get('texture')
-                    if binding is not None: binding['uv_mode'] = 'legacy'
-            ctx.doc['schema_version'] = 3
+        texture_upgrade(ctx.doc, max(3, ctx.doc['schema_version']))
         value['uv_mode'] = 'meter_tile'
-    if ctx.doc['schema_version'] in (2, 3):
-        for item in ctx.doc['materials']: item.setdefault('texture', None)
-    if ctx.doc['schema_version'] in (2, 3):
+        if ctx.doc['schema_version'] >= 4: value['uv_faces'] = {}
+    if ctx.doc['schema_version'] >= 2:
         row['texture'] = value
+
+
+def material_uv(ctx, op):
+    keys(op, {'op', 'id', 'uv_mode', 'faces'}, {'op', 'id', 'uv_mode', 'faces'})
+    if op['uv_mode'] != 'meter_tile': fail('Explicit metre-tile UV mode is required.')
+    row = next((m for m in ctx.doc['materials'] if m['id'] == ident(op['id'])), None)
+    if row is None: fail('Material ID not found.', 'not_found')
+    ctx.editable(material_users(ctx.doc, row['id']))
+    if row.get('texture') is None: fail('Assign a PNG before editing material UV mapping.')
+    binding = texture(dict(row['texture'], uv_mode=op['uv_mode'], uv_faces=op['faces'], repeat=True), 4)
+    texture_upgrade(ctx.doc, 4)
+    row['texture'] = binding
 
 
 def rename(ctx, op):
@@ -66,7 +101,8 @@ def rename(ctx, op):
 
 HANDLERS = dict(structure.HANDLERS, **placement.HANDLERS, **replication.HANDLERS,
                 material_add=material_add, material_set=material_set, material_delete=material_delete,
-                rename=rename, material_texture=material_texture)
+                rename=rename, material_texture=material_texture, material_uv=material_uv,
+                upgrade_schema=schema_upgrade)
 
 
 def apply_batch(document, operations, request_id):

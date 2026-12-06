@@ -3,6 +3,7 @@ from hashlib import sha256
 from python.kernel.limits import READ_TEXT_MAX_BYTES
 from python.kernel.paths import normalize_rel
 from .commands import fail, get, opaque, state
+from .safety import gate
 
 FIELDS = {
     'open':{'request_id','chat_id','path'},
@@ -20,6 +21,12 @@ def source_path(value):
             or len(value)>240 or normalize_rel(value[6:])!=value[6:]):
         fail('Выберите нормализованный res://-путь с расширением .gamodel.json (до 240 символов).')
     return value
+
+
+def gated(plan):
+    # No current gated plan can be prepared. Keep an eventual/unsupported stored
+    # request from being silently downgraded by replay, reprepare or confirmation.
+    return 'safety_request' in plan or 'safety_request' in plan['owner']
 
 
 def opened(args, core, store, ctx, files):
@@ -51,7 +58,7 @@ def opened(args, core, store, ctx, files):
 def publication(args, core, store, ctx):
     action = args.get('action')
     required = {'action'}|FIELDS.get(action,set())
-    optional = {'merge_groups'} if action=='publish_prepare' else set()
+    optional = {'merge_groups','safety_request'} if action=='publish_prepare' else set()
     if action not in FIELDS or not required<=set(args) or set(args)-required-optional:
         fail('Неверные поля файлового действия моделирования.')
     files = ctx.port('file_publication')
@@ -67,10 +74,13 @@ def publication(args, core, store, ctx):
         for id, plan in plans.items():
             row = files.info(ctx,id,plan['digest'],plan['owner'])
             row['confirmation_available'] = (row['state']=='PREPARED' and
-                plan['owner']['identity']==session.identity and plan['owner']['source_sha256']==digest)
+                not gated(plan) and plan['owner']['identity']==session.identity and
+                plan['owner']['source_sha256']==digest)
             if plan.get('optimization'): row['optimization'] = plan['optimization']
             if row['state']=='PREPARED' and not row['confirmation_available']:
                 row['reprepare'] = dict(path=plan['path'],merge_groups=plan['owner'].get('static_groups',[]))
+                if gated(plan):
+                    row['reprepare']['safety_request'] = plan.get('safety_request',plan['owner'].get('safety_request'))
             items.append(row)
         return dict(items=items)
     if action in ('publish_prepare','publish_confirm','publish_rollback'):
@@ -78,6 +88,10 @@ def publication(args, core, store, ctx):
         if type(args['expected_revision']) is not int or args['expected_revision']!=session.document['revision']:
             fail('Документ изменён после отображения; перечитайте его.', 'stale_plan')
     if action=='publish_prepare':
+        if 'safety_request' in args:
+            gate(args,core,session,store,ctx)
+        if any(p.get('request_id')==args['request_id'] and gated(p) for p in plans.values()):
+            fail('Safety-план требует повторной квалификации и renderer attestation.', 'unavailable')
         target = source_path(args['path'])
         scene_path = target[:-len('.gamodel.json')]+'.tscn'
         files.check_path(ctx,target)
@@ -120,6 +134,8 @@ def publication(args, core, store, ctx):
     if action=='publish_preview':
         return files.preview(ctx,args['plan_id'],args['digest'],owner,args['path'],args['side'],args['offset'],args['limit'])
     if action=='publish_confirm':
+        if gated(plan):
+            fail('Safety-план не имеет независимого renderer attestation; подтверждение недоступно.', 'unavailable')
         if owner['identity']!=session.identity or owner['source_sha256']!=sha256(core.serialize(session.document)).hexdigest():
             fail('После preview модель изменена или переоткрыта; постройте новый план.', 'stale_plan')
         receipt = files.confirm(ctx,args['plan_id'],args['digest'],owner,args['approved'])

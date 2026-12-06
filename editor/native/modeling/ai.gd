@@ -8,12 +8,42 @@ var _prompt: TextEdit
 var _scope: Dictionary = {}
 var _preview_node: Node
 var _proposed: Dictionary = {}
+var _budget_label: Label
+var _local_state := "idle"
+var _started_at := 0
+var _elapsed := 0.0
+const MAX_TURNS := 8
+const REQUEST_SECONDS := 120
 const Ui = preload("ui.gd")
 const T = preload("../agent_theme.gd")
 
 func _ready() -> void:
 	client = load(get_script().resource_path.get_base_dir().path_join("client.gd")).new()
 	add_child(client)
+
+func attach_budget_label() -> void:
+	_budget_label = Ui.label(workspace,"",true)
+	_budget_label.tooltip_text = "Локальный статус этого запроса. /chat не передаёт прогресс раундов или остаток серверного времени; прошедшее время не является счётчиком расхода."
+	_update_budget_label()
+
+func budget_status() -> Dictionary:
+	var elapsed := float(Time.get_ticks_msec()-_started_at)/1000.0 if _started_at>0 and not turn_id.is_empty() else _elapsed
+	return {"state":_local_state,"elapsed_local_seconds":elapsed,"requested_max_turns":MAX_TURNS,
+		"request_limit_seconds":REQUEST_SECONDS,"remaining_rounds":null,"remaining_seconds":null}
+
+func _set_state(value: String) -> void:
+	if _started_at>0: _elapsed = float(Time.get_ticks_msec()-_started_at)/1000.0
+	_local_state = value
+	_update_budget_label()
+
+func _process(_delta: float) -> void:
+	if not turn_id.is_empty(): _update_budget_label()
+
+func _update_budget_label() -> void:
+	if not is_instance_valid(_budget_label): return
+	var snapshot := budget_status()
+	_budget_label.text = "AI · локально: %s · прошло %.1f с · лимит запроса: %d раундов / %d с · остаток раундов/серверного времени: недоступен" % [
+		snapshot.state,snapshot.elapsed_local_seconds,MAX_TURNS,REQUEST_SECONDS]
 
 func _sync() -> bool:
 	if client.busy or not turn_id.is_empty():
@@ -64,13 +94,16 @@ func ask() -> void:
 
 func _prepare(text: String) -> void:
 	if not _sync(): return
+	_started_at = 0; _elapsed = 0.0
+	_set_state("preparing_context")
 	var stamp: int = workspace.consent.generation
 	var fields := ["id","name","type","parent","position","basis","geometry","pivot","material","visible","locked"]
 	var answer: Dictionary = await client.post("/modeling/context/prepare",{
 		"identity":client.identity,"expected_revision":client.revision,
 		"ids":workspace._selection.duplicate(),"fields":fields})
-	if not workspace._answer(answer): return
+	if not workspace._answer(answer): _set_state("failed"); return
 	_scope = answer["ticket"]
+	_set_state("awaiting_consent")
 	var shown_ticket: String = _scope["ticket_id"]
 	var mode: String = workspace.consent.mode(_scope["context"]["identity"],_scope["recipient"],"panel",stamp)
 	if mode != "manual":
@@ -94,21 +127,32 @@ func _prepare(text: String) -> void:
 func _decide_context(approved: bool,text: String, shown_ticket: String = "", stamp: int = -1) -> void:
 	var ticket: String = shown_ticket if not shown_ticket.is_empty() else _scope.get("ticket_id","")
 	var answer: Dictionary = await client.post("/modeling/context/decision",{"ticket_id":ticket,"approved":approved})
-	if not workspace._answer(answer) or not approved: return
+	if not workspace._answer(answer): _set_state("failed"); return
+	if not approved: _set_state("declined"); return
 	if stamp >= 0 and workspace.consent.mode(_scope["context"]["identity"],_scope["recipient"],"panel",stamp) != "automatic":
 		await client.post("/modeling/context/decision",{"ticket_id":ticket,"approved":false})
+		_set_state("cancelled")
 		return
 	turn_id = Crypto.new().generate_random_bytes(16).hex_encode()
+	_started_at = Time.get_ticks_msec(); _elapsed = 0.0
+	_set_state("running")
 	workspace.status.text = "ИИ: навык → изолированный draft → диагностика → автоприменение готового результата (до 8 раундов / 120 с). Один Undo отменит весь результат."
 	var result: Dictionary = await client.post("/chat",{"message":text,"chat_id":client.identity["chat_id"],
-		"turn_id":turn_id,"max_turns":8,"modeling":{"ticket_id":ticket}},125.0)
+		"turn_id":turn_id,"max_turns":MAX_TURNS,"modeling":{"ticket_id":ticket}},125.0)
 	turn_id = ""
-	if not workspace._answer(result): return
+	if not workspace._answer(result): _set_state("failed"); return
 	if result.get("state") == "modeling_applied":
-		await workspace.refresh()
+		_set_state("refreshing")
+		var refreshed: Dictionary = await workspace.refresh()
+		if not refreshed.get("ok",false):
+			_set_state("applied_view_incomplete")
+			workspace.status.text = "AI-результат применён, но вид/выделение не готовы. Не повторяйте задание; Модель → Подключение и черновики… → Обновить / подключиться. " + workspace.status.text
+			return
+		_set_state("applied")
 		workspace.status.text += " · AI-результат применён автоматически. Один Undo отменит его целиком; файлы не изменены."
 		await workspace.publication.save_changes_if_allowed()
 	else:
+		_set_state("finished_without_apply")
 		workspace.status.text = str(result.get("answer",result.get("response","ИИ остановлен без применения результата.")))
 
 func show_proposal(proposal: Dictionary) -> void:
@@ -153,6 +197,7 @@ func recover() -> void:
 func stop() -> void:
 	if turn_id.is_empty(): return
 	_send_stop(turn_id)
+	_set_state("stop_requested")
 	workspace.status.text = "Отмена запрошена. Поздний ответ не вправе менять draft; файлы не затрагиваются."
 
 func _send_stop(id: String) -> void:

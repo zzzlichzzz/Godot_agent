@@ -1,12 +1,20 @@
 @tool
-extends SceneTree
+extends EditorPlugin
 ## Real external MCP calls rendezvous with native context consent and auto-apply.
 ## Only private, fixed phase markers are read; model/project data is never code.
+var root: Window:
+	get: return get_tree().root
+var process_frame: Signal:
+	get: return get_tree().process_frame
 var _connection: Dictionary
 var _window: Window
 var _screen: Control
 
-func _initialize() -> void:
+func create_timer(seconds): return get_tree().create_timer(seconds)
+func quit(code = 0): get_tree().quit(code)
+
+func _enter_tree() -> void:
+	root.show()
 	call_deferred("run")
 
 func frames(count: int = 5) -> void:
@@ -40,11 +48,31 @@ func check(condition: bool, message: String) -> bool:
 	quit(52)
 	return false
 
+func check_four_feet() -> bool:
+	# Pin M06 before the external model acts: body/lid + four feet + two bands.
+	var nodes: Dictionary = _screen.viewport._nodes
+	for id in ["body","lid","leg_fl","leg_fr","leg_bl","leg_br","band_left","band_right"]:
+		if not await check(nodes.has(id),"Missing independently editable M06 part: "+id): return false
+	var first: AABB = nodes.leg_fl.get_aabb()
+	var foot_size := first.size
+	var center := first.get_center()
+	if not await check(absf(center.x)>.05 and absf(center.z)>.05,"Four feet must occupy four distinct symmetric corners"): return false
+	var signs := {"leg_fl":Vector2(-1,-1),"leg_fr":Vector2(1,-1),"leg_bl":Vector2(-1,1),"leg_br":Vector2(1,1)}
+	for id in signs:
+		# Native meshes are world-baked; measure actual ArrayMesh bounds, not labels.
+		var aabb: AABB = nodes[id].get_aabb()
+		var actual := aabb.get_center()
+		var expected := Vector3(signs[id].x*absf(center.x),center.y,signs[id].y*absf(center.z))
+		if not await check(actual.distance_to(expected)<=.001 and aabb.size.distance_to(foot_size)<=.001 and absf(aabb.position.y)<=.001,"M06 symmetric grounded foot oracle failed: "+id): return false
+	return true
+
 func run() -> void:
 	_connection = JSON.parse_string(FileAccess.get_file_as_string("res://connection.json"))
 	AgentServer._token_cache = _connection["token"]
 	_window = Window.new()
 	_window.size = Vector2i(1440,900)
+	_window.transient = true
+	_window.exclusive = true
 	root.add_child(_window)
 	_screen = load("res://addons/godot_agent/editor/native/modeling/workspace.gd").new()
 	_window.add_child(_screen)
@@ -74,6 +102,7 @@ func run() -> void:
 	if not await check(not is_instance_valid(_screen.ai._preview_node),"Automatic completion opened an acceptance dialog"): return
 	_screen.viewport.fit(state["result"]["summary"]["bounds"])
 	await frames(12)
+	RenderingServer.force_draw()
 	_screen.viewport.view.get_texture().get_image().save_png(_connection["model_image"])
 	_window.get_viewport().get_texture().get_image().save_png(_connection["preview_image"])
 	var summary: Dictionary = state["result"]["summary"]
@@ -82,6 +111,7 @@ func run() -> void:
 	var dimensions: Array = bounds["size"]
 	if not await check(absf(dimensions[0]-1.2)<=0.001 and absf(dimensions[1]-.8)<=0.001 and
 		absf(dimensions[2]-.8)<=0.001 and absf(bounds["min"][1])<=0.001,"MCP chest dimension oracle failed"): return
+	if not await check_four_feet(): return
 	var undo: Dictionary = await _screen.client.command("undo")
 	if not await check(undo.get("ok",false) and undo["result"]["summary"]["elements"]==0,"Automatic application was not one undo"): return
 	await _screen.client.command("redo")
@@ -122,6 +152,8 @@ func run() -> void:
 	var model = packed.instantiate()
 	if not await check(model is Node3D,"Published MCP scene is not instantiable"): return
 	model.free()
+	model = null
+	packed = null
 	# Wait for the real bounded grant to expire; no clock/authority double renews it.
 	var old_ticket: String = _screen.mcp._scope["ticket_id"]
 	var old_deadline: int = _screen.mcp._deadline
@@ -131,9 +163,16 @@ func run() -> void:
 		await create_timer(.1).timeout
 	if not await check(_screen.mcp._scope["ticket_id"] != old_ticket and _screen.mcp._deadline > old_deadline,"MCP did not renew unattended after real expiry"): return
 	if not await check(not is_instance_valid(_screen.mcp._dialog),"Automatic renewal asked permission"): return
-	evidence("DONE",{"parts":8,"dimensions":dimensions,"minimum_y":bounds["min"][1],
+	await _screen.mcp.revoke()
+	evidence("DONE",{"parts":8,"four_symmetric_feet":true,"dimensions":dimensions,"minimum_y":bounds["min"][1],
 		"images_sent":false,"one_step_undo":true,"manual_lid_preserved":true,"scene_loaded":true,"automatic_apply":true,"no_context_dialogs":true,"automatic_renewal":true})
+	_window.exclusive = false
+	_window.hide()
+	root.show()
+	root.grab_focus()
+	await frames(8)
 	_window.queue_free()
+	_screen = null
 	await frames(10)
 	print("MODELING_REAL_EXTERNAL_MCP_OK")
 	quit()

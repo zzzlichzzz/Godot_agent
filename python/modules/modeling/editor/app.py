@@ -53,17 +53,19 @@ class ModelingCore:
         worlds = world_matrices(document)
         inverse_frame = invert(frame(document, relative_to, worlds))
         materials = {row['id']:row for row in document['materials']}
-        return dict(revision=document['revision'], meshes=[dict(
-                    id=e['id'], material=e['material'],
-                    **transformed(e, compose(inverse_frame, worlds[e['id']]),
-                                  _uv_mode(materials.get(e['material'])), worlds[e['id']]))
-                    for e in document['elements']
-                    if e['id'] in wanted and e['type'] != 'group'])
-
-
-def _uv_mode(material):
-    binding = material.get('texture') if isinstance(material, dict) else None
-    return binding.get('uv_mode', 'legacy') if isinstance(binding, dict) else 'legacy'
+        result = []
+        for element in document['elements']:
+            if element['id'] not in wanted or element['type'] == 'group':
+                continue
+            mesh = transformed(element, compose(inverse_frame, worlds[element['id']]),
+                               materials[element['material']].get('texture') if element['material'] else None,
+                               worlds[element['id']])
+            row = dict(id=element['id'], material=element['material'], **mesh)
+            if element['type'] == 'mesh':
+                for surface in row['surfaces']:
+                    surface['material_data'] = materials[surface['material']]
+            result.append(row)
+        return dict(revision=document['revision'], meshes=result)
 
 
 def build_core(_read_files):

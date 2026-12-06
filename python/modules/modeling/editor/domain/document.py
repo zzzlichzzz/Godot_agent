@@ -5,12 +5,15 @@ from python.kernel.paths import normalize_rel
 
 from python.kernel.errors import AppError
 import python.modules.modeling.editor.domain.affine as a
+from python.modules.modeling.shared.indexed_mesh import validate_geometry as validate_mesh_geometry
 
 MAX_ELEMENTS, MAX_TRIANGLES, MAX_BYTES = 1000, 100000, 8*1024*1024
 MAX_OPS, MAX_MATERIALS, MAX_DEPTH = 256, 256, 64
 ID = re.compile(r'[A-Za-z0-9_-]{1,64}\Z', re.ASCII)
 ELEMENT_KEYS = {'id', 'type', 'name', 'parent', 'order', 'position', 'basis', 'pivot',
                 'geometry', 'material', 'visible', 'locked'}
+UV_FACES = ('left/-X', 'right/+X', 'bottom/-Y', 'top/+Y', 'front/-Z', 'back/+Z') + tuple(
+    f'side/{i}' for i in range(128))
 
 
 def fail(message, kind='invalid_input'):
@@ -62,10 +65,26 @@ def boolean(value):
     return value
 
 
+def uv_faces(value):
+    keys(value, UV_FACES)
+    result = {}
+    for face, rule in value.items():
+        fields = {'rotation', 'flip_u', 'flip_v', 'tile_m'}
+        keys(rule, fields, fields)
+        rotation = integer(rule['rotation'], 0, 270)
+        if rotation % 90: fail('UV rotation must be 0, 90, 180 or 270 degrees.')
+        tile = vec(rule['tile_m'], 2)
+        if min(tile) < .01: fail('UV tile size must be at least 0.01 metres.')
+        result[face] = dict(rotation=rotation, flip_u=boolean(rule['flip_u']),
+                            flip_v=boolean(rule['flip_v']), tile_m=tile)
+    return result
+
+
 def texture(value, version=2):
     if value is None: return None
     fields = {'path', 'source', 'filter', 'repeat'}
-    if version == 3: fields.add('uv_mode')
+    if version >= 3: fields.add('uv_mode')
+    if version in (4, 5): fields.add('uv_faces')
     keys(value, fields, fields)
     for key, suffix in [('path', '.png'), ('source', '.gagraphics.json')]:
         path = value[key]
@@ -76,27 +95,31 @@ def texture(value, version=2):
             fail('Texture must reference a normalized project PNG/source, never a script or URL.')
     if value['filter'] not in ('nearest', 'linear'): fail('Unsupported texture filter.')
     result = dict(path=value['path'], source=value['source'], filter=value['filter'], repeat=boolean(value['repeat']))
-    if version == 3:
+    if version >= 3:
         if value['uv_mode'] not in ('legacy', 'meter_tile'): fail('Unsupported texture UV mode.')
         if value['uv_mode'] == 'meter_tile' and not result['repeat']:
             fail('Metre-tile UV mapping requires texture repeat to be enabled.')
         result['uv_mode'] = value['uv_mode']
+    if version in (4, 5):
+        result['uv_faces'] = uv_faces(value['uv_faces'])
+        if result['uv_mode'] == 'legacy' and result['uv_faces']:
+            fail('Legacy UV mapping cannot contain face adjustments; upgrade explicitly.')
     return result
 
 
 def material(row, version=1):
     fields = {'id', 'name', 'color', 'metallic', 'roughness'}
-    keys(row, fields | ({'texture'} if version in (2, 3) else set()), fields)
+    keys(row, fields | ({'texture'} if version in (2, 3, 4, 5) else set()), fields)
     color = vec(row['color'], 4)
     if any(not 0 <= v <= 1 for v in color):
         fail('Material color must be RGBA in [0,1].')
     result = dict(id=ident(row['id']), name=text(row['name']), color=color,
                   metallic=number(row['metallic'], 0, 1), roughness=number(row['roughness'], 0, 1))
-    if version in (2, 3): result['texture'] = texture(row.get('texture'), version)
+    if version in (2, 3, 4, 5): result['texture'] = texture(row.get('texture'), version)
     return result
 
 
-def geometry(kind, value):
+def geometry(kind, value, version=4, materials=()):
     if kind == 'group':
         keys(value, ())
         return {}
@@ -110,17 +133,24 @@ def geometry(kind, value):
         keys(value, {'radius', 'height', 'segments'}, {'radius', 'height', 'segments'})
         return dict(radius=number(value['radius'], 1e-5), height=number(value['height'], 1e-5),
                     segments=integer(value['segments'], 3, 128))
+    if kind == 'mesh' and version == 5:
+        try:
+            return validate_mesh_geometry(value, set(materials))[0]
+        except ValueError as error:
+            fail(str(error))
     fail('Only box, cylinder and group elements are supported.')
 
 
 def triangle_count(element):
+    if element['type'] == 'mesh':
+        return sum(len(face['corners'])-2 for face in element['geometry']['faces'])
     return {'group':0, 'box':12}.get(element['type'], 4*element['geometry'].get('segments', 0))
 
 
 def validate(doc):
     fields = {'schema_version', 'model_id', 'revision', 'name', 'units', 'elements', 'materials'}
     keys(doc, fields, fields)
-    if type(doc['schema_version']) is not int or doc['schema_version'] not in (1, 2, 3):
+    if type(doc['schema_version']) is not int or doc['schema_version'] not in (1, 2, 3, 4, 5):
         fail('Unsupported model schema version; original source was not changed.')
     if doc['units'] != 'meters':
         fail('Model units must be meters.')
@@ -129,6 +159,7 @@ def validate(doc):
     if not isinstance(doc['materials'], list) or len(doc['materials']) > MAX_MATERIALS:
         fail('Model material budget exceeded (256).')
     materials = [material(row, doc['schema_version']) for row in doc['materials']]
+    bindings = {m['id']:m.get('texture') for m in materials}
     mids = {m['id'] for m in materials}
     if len(mids) != len(materials):
         fail('Duplicate material ID.')
@@ -139,9 +170,9 @@ def validate(doc):
         if abs(a.determinant(b)) < 1e-12:
             fail('Degenerate basis is unsupported; use a nonsingular transform.')
         kind = row['type']
-        geom = geometry(kind, row['geometry'])
+        geom = geometry(kind, row['geometry'], doc['schema_version'], mids)
         mat = row['material']
-        if (kind == 'group' and mat is not None) or (kind != 'group' and
+        if (kind in ('group', 'mesh') and mat is not None) or (kind not in ('group', 'mesh') and
                 (not isinstance(mat, str) or mat not in mids)):
             fail('Missing or invalid material reference.')
         elements.append(dict(id=ident(row['id']), type=kind, name=text(row['name']),
@@ -190,10 +221,16 @@ def validate(doc):
             points = ([g['radius']*math.cos(2*math.pi*i/g['segments']), y*g['height']/2,
                        g['radius']*math.sin(2*math.pi*i/g['segments'])]
                       for y in (-1,1) for i in range(g['segments']))
+        elif e['type'] == 'mesh':
+            points = (row['position'] for row in g['vertices'])
         else:
             points = ()
         if any(not math.isfinite(v) or abs(v) > 1e6 for p in points for v in a.point(w, p)):
             fail('Transformed geometry exceeds the finite coordinate budget.')
+        binding = bindings.get(e['material'])
+        if binding and binding.get('uv_faces'):
+            from .mesh import primitive
+            primitive(e, w, binding)  # Same derived UV budget for load, edits and export.
     return clean
 
 

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 
 import pytest
+from tests.py.live.editor_probe import enable_probe
 
 ROOT=Path(__file__).resolve().parents[3]
 
@@ -30,13 +31,15 @@ def test_actual_plugin_main_screen_and_reenable(tmp_path):
     imported=subprocess.run([godot,'--headless','--editor','--path',str(project),'--import'],
         capture_output=True,text=True,encoding='utf-8',errors='replace',env=env,timeout=90)
     assert imported.returncode==0,imported.stdout+imported.stderr
+    enable_probe(project)
     result=subprocess.run([godot,'--editor','--rendering-method','gl_compatibility',
-        '--path',str(project),'--script','probe.gd'],capture_output=True,text=True,
+        '--path',str(project)],capture_output=True,text=True,
         encoding='utf-8',errors='replace',env=env,timeout=60)
     output=result.stdout+result.stderr
     (tmp_path/'godot.log').write_text(output,encoding='utf-8')
     assert result.returncode==0 and 'MODELING_MAIN_SCREEN_OK' in output,output
     assert 'SCRIPT ERROR' not in output and 'Parse Error' not in output,output
+    assert 'ERROR:' not in output,output
     assert (tmp_path/'main-screen.png').stat().st_size>1000
     evidence=json.loads((tmp_path/'main-screen.json').read_text('utf-8'))
     assert evidence['single_workspace'] and evidence['reenabled']

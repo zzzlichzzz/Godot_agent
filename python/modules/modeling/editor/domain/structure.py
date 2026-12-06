@@ -8,11 +8,17 @@ def add(ctx, op):
     allowed = {'op','id','type','name','parent','position','basis','pivot','geometry','material','visible','locked'}
     keys(op, allowed, {'op','type'})
     kind = op['type']
-    defaults = {'box':{'size':[1,1,1]}, 'cylinder':{'radius':.5,'height':1,'segments':24}, 'group':{}}
+    defaults = {'box':{'size':[1,1,1]}, 'cylinder':{'radius':.5,'height':1,'segments':24}, 'group':{}, 'mesh':None}
     if not isinstance(kind, str) or kind not in defaults:
-        fail('Only box, cylinder and group can be created.')
-    geom = geometry(kind, op.get('geometry', defaults[kind]))
-    triangles = 12 if kind=='box' else 4*geom.get('segments', 0)
+        fail('Supported editable elements are box, cylinder, group, and schema-5 mesh.')
+    if kind == 'mesh' and (ctx.doc['schema_version'] != 5 or 'geometry' not in op):
+        fail('Editable mesh creation requires an explicit schema-5 upgrade and source geometry.')
+    if kind == 'mesh' and op.get('material') is not None:
+        fail('Editable meshes assign materials to source faces, not to the whole element.')
+    geom = geometry(kind, op.get('geometry', defaults[kind]), ctx.doc['schema_version'],
+                    {row['id'] for row in ctx.doc['materials']})
+    triangles = (sum(len(face['corners'])-2 for face in geom['faces']) if kind == 'mesh'
+                 else 12 if kind == 'box' else 4*geom.get('segments', 0))
     ctx.capacity(1, triangles)
     parent = op.get('parent')
     ctx.parent(parent)
@@ -23,7 +29,7 @@ def add(ctx, op):
     ctx.doc['elements'].append(dict(id=id, type=kind, name=op.get('name', kind.title()), parent=parent,
         order=order, position=op.get('position', [0,0,0]), basis=op.get('basis', a.I[:]),
         pivot=op.get('pivot', [0,0,0]), geometry=geom, visible=op.get('visible', True),
-        locked=op.get('locked', False), material=op.get('material', None if kind=='group' else 'default')))
+        locked=op.get('locked', False), material=op.get('material', None if kind in ('group','mesh') else 'default')))
 
 
 def set_fields(ctx, op):
@@ -34,6 +40,27 @@ def set_fields(ctx, op):
     ctx.editable([op['id']], subtree=bool({'position','basis'} & changes.keys()),
                  unlock=changes == {'locked':False})
     ctx.row(op['id']).update(changes)
+
+
+def mesh_vertex_set(ctx, op):
+    keys(op, {'op','id','vertex_id','position'}, {'op','id','vertex_id','position'})
+    ctx.editable([op['id']])
+    row = ctx.row(op['id'])
+    if row['type'] != 'mesh': fail('Vertex editing requires an editable mesh element.')
+    vertex = next((item for item in row['geometry']['vertices'] if item['id'] == op['vertex_id']), None)
+    if vertex is None: fail('Editable mesh vertex ID not found.', 'not_found')
+    vertex['position'] = op['position']
+
+
+def mesh_corner_uv_set(ctx, op):
+    keys(op, {'op','id','corner_id','uv'}, {'op','id','corner_id','uv'})
+    ctx.editable([op['id']])
+    row = ctx.row(op['id'])
+    if row['type'] != 'mesh': fail('UV corner editing requires an editable mesh element.')
+    corner = next((corner for face in row['geometry']['faces'] for corner in face['corners']
+                   if corner['id'] == op['corner_id']), None)
+    if corner is None: fail('Editable mesh corner ID not found.', 'not_found')
+    corner['uv'] = op['uv']
 
 
 def pivot(ctx, op):
@@ -98,5 +125,6 @@ def delete(ctx, op):
     ctx.doc['elements'] = [e for e in ctx.doc['elements'] if e['id'] not in removed]
 
 
-HANDLERS = {'add':add, 'set':set_fields, 'pivot':pivot, 'reparent':reparent,
+HANDLERS = {'add':add, 'set':set_fields, 'mesh_vertex_set':mesh_vertex_set,
+            'mesh_corner_uv_set':mesh_corner_uv_set, 'pivot':pivot, 'reparent':reparent,
             'group':group, 'ungroup':ungroup, 'delete':delete}

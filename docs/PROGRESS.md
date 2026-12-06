@@ -3262,3 +3262,38 @@ consent и сохранить feedback моделлера. Не менять и�
 scope, установленный EXE или внешние процессы. История M01–M17, provider-loop,
 matching EXE и полноценная native/renderer-приёмка остаются отдельными открытыми
 критериями.
+
+## Q002 checkpoint — native topology integration
+
+**6 декабря 2026 — implementation remains in progress; no artwork or native
+candidate acceptance.**
+
+The schema-5 source, bounded topology reads/edits, multi-material viewport
+surfaces, physics-to-face provenance, component selection, paged topology
+inspector, AI/workspace query constraints, asymmetric-mesh mirror refusal, and
+editable-mesh safety refusal now have focused coverage in the dirty development
+worktree. The topology inspector regression caught a callback-capture defect:
+row buttons could submit the last loop item’s stable ID. Vertex and UV actions
+now bind their element/component IDs explicitly, and the native probe exercises
+every row.
+
+Godot 4.6.3 native viewport, workspace, layout, editable-mesh and focused UI
+probes passed. The first scoped quick run had one failure in the unrelated old
+completed-draft pruning test; that test passed alone, and the unchanged scoped
+quick rerun passed all six selected test files (64 cases), six Modeling module
+selfchecks, architecture/layer, limits, contract and security checks. The quick
+profile reports `native_complete: false`; it is not full/native/release
+acceptance. Existing five size/cohesion warnings remain. No commit, push,
+installed server build or artifact change was made because the broader worktree
+contains unrelated and overlapping WIP that cannot safely be included with this
+small regression fix.
+
+The isolated task-only artistic trial is still blocked: the public Modeling MCP
+binding is not yet verified against the intended isolated project, and native
+consent is not established. No chest scene or new artwork was produced. Keep the
+prior chest assets and game settings unchanged. Next: resolve that isolated
+binding/consent through the supported public tools; then continue topology/tool
+usability checks and only afterward invite a separate task-only modeler. Build
+and test the matching installed candidate in a separately announced owned
+window before claiming native-path acceptance. Historical M01–M17, renderer,
+provider-loop, full CI, Linux, main and release gates remain open.

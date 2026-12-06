@@ -100,8 +100,11 @@ func set_automatic(enabled: bool) -> void:
 	if is_instance_valid(automatic_toggle): automatic_toggle.set_pressed_no_signal(enabled)
 
 func _permission() -> Dictionary:
+	var safety: Dictionary = {}
+	if source_suffix==".gamodel.json" and workspace.get("safety")!=null:
+		safety=workspace.safety.publication_context()
 	return {"identity":workspace.client.identity.duplicate(true),"revision":workspace.client.revision,
-		"port":workspace.client.local_port,"generation":permission_generation,"enabled":automatic_enabled}
+		"port":workspace.client.local_port,"generation":permission_generation,"enabled":automatic_enabled,"safety":safety}
 
 func _unchanged(snapshot: Dictionary) -> bool:
 	if snapshot.is_empty() or snapshot == _permission(): return true
@@ -163,12 +166,14 @@ func prepare(path: String, after_save: Callable = Callable(), static_groups: Arr
 	workspace.status.text = "Подготовка одной файловой транзакции. Игра пока не изменяется…"
 	var args := {"path":path}
 	if not static_groups.is_empty(): args["merge_groups"] = static_groups.duplicate()
+	var safe_required: bool = permission.safety.get("enabled",false)
+	if safe_required: args["safety_request"]=permission.safety.request.duplicate(true)
 	var answer: Dictionary = await workspace.client.command("publish_prepare",args)
 	workspace._working = false
 	if not _unchanged(permission) or not workspace._answer(answer): return false
 	# Compilation changes leaf addressability: always show its complete immutable plan,
 	# even when the user separately permits ordinary artwork autosaves.
-	await show_preview(answer["result"],after_save,permission if static_groups.is_empty() and not require_preview else {})
+	await show_preview(answer["result"],after_save,permission if static_groups.is_empty() and not require_preview and not safe_required else {})
 	return true
 
 func _read_bytes(plan: Dictionary, file: Dictionary, side: String, context: Dictionary = {}) -> Dictionary:
@@ -309,7 +314,9 @@ func show_preview(plan: Dictionary, after_save: Callable = Callable(), permissio
 			split.add_child(column)
 	Ui.style_dialog(dialog,box)
 	dialog.confirmed.connect(func():
-		if can_confirm: await _decide(plan,true,after_save)
+		if can_confirm:
+			if _unchanged(context): await _decide(plan,true,after_save)
+			else: workspace._answer({"ok":false,"kind":"stale_plan","message":"Модель, подключение или разрешение проверки изменились. Подготовьте новый план и полный preview; запись не выполнена."})
 		dialog.queue_free())
 	dialog.canceled.connect(func():
 		if can_confirm: await _decide(plan,false)

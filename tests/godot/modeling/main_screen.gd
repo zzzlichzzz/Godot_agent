@@ -1,6 +1,16 @@
-extends SceneTree
+@tool
+extends EditorPlugin
 ## Exercises the actual plugin, never reparents/reorders private editor nodes.
-func _initialize():
+var root: Window:
+	get: return get_tree().root
+var process_frame: Signal:
+	get: return get_tree().process_frame
+
+func create_timer(seconds): return get_tree().create_timer(seconds)
+func quit(code = 0): get_tree().quit(code)
+
+func _enter_tree():
+	root.show()
 	call_deferred("check_plugin")
 
 func screens():
@@ -18,6 +28,7 @@ func check_plugin():
 	EditorInterface.get_editor_settings().set_setting("interface/editor/editor_language","ru")
 	EditorInterface.set_plugin_enabled("godot_agent",true)
 	await wait_frames(12)
+	print("MODELING_MAIN_SCREEN_STAGE=enabled")
 	var active=screens()
 	assert(active.size()==1,"Actual plugin must register exactly one modeling screen")
 	EditorInterface.set_main_screen_editor("Мастерская")
@@ -39,14 +50,19 @@ func check_plugin():
 	active[0].current_tab = 0
 	await wait_frames(4)
 	assert(modeling.is_visible_in_tree() and not active[0].graphics.is_visible_in_tree())
+	print("MODELING_MAIN_SCREEN_STAGE=tabs_checked")
 	var labels=[]
 	for button in EditorInterface.get_base_control().find_children("*","Button",true,false):
 		if button.is_visible_in_tree() and button.text in ["2D","3D","Скрипт","Script","Игра","Game","AssetLib","Библиотека ассетов","Мастерская","Workbench"]:
 			labels.append({"text":button.text,"x":button.global_position.x,"y":button.global_position.y})
 	var fixture=JSON.parse_string(FileAccess.get_file_as_string("res://capture.json"))
 	assert(labels.any(func(label): return label.text=="Мастерская"),str(labels))
-	await RenderingServer.frame_post_draw
+	print("MODELING_MAIN_SCREEN_STAGE=capture")
+	# Godot's low-processor-usage editor may stop drawing while waiting for a draw.
+	# Force an actual frame rather than waiting on an event that need not occur.
+	RenderingServer.force_draw()
 	assert(root.get_texture().get_image().save_png(fixture.image)==OK)
+	print("MODELING_MAIN_SCREEN_STAGE=captured")
 	EditorInterface.set_plugin_enabled("godot_agent",false)
 	await wait_frames(8)
 	assert(screens().is_empty(),"Disable must remove its workspace")

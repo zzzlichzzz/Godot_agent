@@ -15,8 +15,12 @@ def _eligible(document):
     groups = {row['id']:[] for row in document['elements'] if row['type']=='group'}
     materials = {row['id']:row for row in document['materials']}
     for row in document['elements']:
-        if (row['type']!='group' and row['parent'] in groups and row['visible']
-                and materials[row['material']]['color'][3]==1):
+        if row['type'] == 'mesh':
+            material_ids = {face['material'] for face in row['geometry']['faces']}
+            opaque = bool(material_ids) and all(materials[id_]['color'][3] == 1 for id_ in material_ids)
+        else:
+            opaque = row['type'] != 'group' and materials[row['material']]['color'][3] == 1
+        if opaque and row['parent'] in groups and row['visible']:
             groups[row['parent']].append(row)
     return groups
 
@@ -73,7 +77,9 @@ def assemble(spec, groups, meshes):
             suffix += 1
         used.add(output_id)
         by_material = defaultdict(list)
-        for row in meshes[id_]: by_material[row['material']].append(row)
+        for row in meshes[id_]:
+            for surface in row.get('surfaces', [row]):
+                by_material[surface['material']].append(surface)
         merged[id_] = dict(id=output_id, type='mesh', name='Static '+id_, parent=id_,
             position=[0,0,0], basis=IDENTITY[:], pivot=[0,0,0], material=None,
             visible=True, locked=all(row['locked'] for row in members),
@@ -85,6 +91,7 @@ def assemble(spec, groups, meshes):
         if row['id'] in merged: elements.append(merged[row['id']])
     # Each inserted mesh replaces >=2 leaves, so element/triangle budgets cannot grow.
     count = sum(row['type']!='group' for row in spec['elements'])
-    return dict(spec, schema_version=2, elements=elements, optimization=dict(
+    version = 4 if any(row['type'] == 'editable_mesh' for row in spec['elements']) else 2
+    return dict(spec, schema_version=version, elements=elements, optimization=dict(
         static_groups=sorted(groups), source_meshes=count,
         output_meshes=sum(row['type']!='group' for row in elements)))
