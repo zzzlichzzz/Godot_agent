@@ -18,6 +18,22 @@ NTFS = (
     TRANSFER + 'test_directory_case_changes_actual_segments_and_inverse_bytes[chars-Chars]',
     TRANSFER + 'test_directory_case_changes_actual_segments_and_inverse_bytes[chars/items-Chars/Items]',
 )
+WINDOWS = (
+    'tests/py/channels_t1/test_stale_endpoint_archive.py::'
+    'test_win32_access_denied_treats_pid_as_live_fail_closed',
+    'tests/py/channels_t1/test_stale_endpoint_archive.py::'
+    'test_win32_wait_without_exit_proof_is_fail_closed',
+    'tests/py/channels_t1/test_stale_endpoint_archive.py::'
+    'test_exited_pid_with_retained_handle_does_not_block_startup',
+    'tests/py/engine_cache/test_history_reference.py::'
+    'test_history_corpus[history-023-busy-real-Windows-file]',
+    'tests/py/live/test_browser_startup_latency.py::'
+    'test_owned_browser_start_and_first_navigation[True]',
+    'tests/py/live/test_browser_startup_latency.py::'
+    'test_owned_browser_start_and_first_navigation[False]',
+    'tests/py/live/test_server_launch_responsiveness.py::'
+    'test_server_autostart_keeps_editor_responsive',
+)
 
 
 def runner():
@@ -30,8 +46,8 @@ def runner():
 def test_ntfs_scope_is_exact_and_portable_counterparts_are_never_deselected():
     from tools import native_test_scope as scope
     assert scope.NTFS_WINDOWS_CASES == NTFS
-    assert len(scope.WINDOWS_CASES) == len(set(scope.WINDOWS_CASES)) == 12
-    assert set(NTFS) <= set(scope.WINDOWS_CASES)
+    assert scope.WINDOWS_CASES == (*WINDOWS, *NTFS)
+    assert len(scope.WINDOWS_CASES) == len(set(scope.WINDOWS_CASES))
     linux, windows = scope.platform_exclusions('linux'), scope.platform_exclusions('win32')
     assert all('--deselect=' + node in linux for node in NTFS)
     assert not any(node in ' '.join(windows) for node in NTFS)
@@ -48,11 +64,15 @@ def test_ntfs_scope_is_exact_and_portable_counterparts_are_never_deselected():
 def test_native_node_declarations_match_actual_collection(monkeypatch):
     monkeypatch.setenv('PYTEST_DISABLE_PLUGIN_AUTOLOAD', '1')
     monkeypatch.delenv('PYTEST_ADDOPTS', raising=False)
+    declared = (*WINDOWS, *NTFS)
+    files = sorted({node.split('::', 1)[0] for node in declared})
     done = subprocess.run([sys.executable, '-B', '-m', 'pytest', '--collect-only', '-q',
-                           '-o', 'addopts=', SYNC.removesuffix('::'), TRANSFER.removesuffix('::')],
-                          cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=90)
+                           '-o', 'addopts=', '--import-mode=importlib', *files],
+                           cwd=ROOT, capture_output=True, text=True, encoding='utf-8', timeout=90)
     assert done.returncode == 0, done.stdout + done.stderr
-    assert set(NTFS) <= set(done.stdout.splitlines())
+    collected = done.stdout.splitlines()
+    assert all(any(line == node or line.startswith(node + '[') for line in collected)
+               for node in declared), done.stdout
 
 
 @pytest.mark.parametrize('platform', ['win32', 'linux', 'darwin'])
