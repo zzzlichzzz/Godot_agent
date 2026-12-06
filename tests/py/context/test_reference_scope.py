@@ -6,7 +6,7 @@ import sys
 import pytest
 
 from tests.py.chat_k1.isolation import isolated_chat_native_generation
-from tests.py.context.observations import references
+from tests.py.context.observations import ROOT, references
 
 
 class ReplayInterrupted(Exception):
@@ -53,3 +53,34 @@ def test_reference_scope_removes_new_cached_children_when_registration_was_absen
     assert 'minilich' not in sys.modules
     bindings = import_module('python.substrate.llm.runtime_bindings')
     bindings.register()
+
+
+@pytest.mark.parametrize('interrupted', [False, True])
+def test_cold_reference_removes_new_substrate_package_caches(tmp_path, interrupted):
+    substrate = import_module('python.substrate')
+    names = ('llm', 'context', 'project', 'editing', 'refactor')
+    before = {name: vars(substrate).get(name) for name in names}
+    assert 'python.substrate.llm' not in sys.modules
+    assert 'python.substrate.context' not in sys.modules
+
+    with pytest.raises(ReplayInterrupted) if interrupted else nullcontext():
+        with references(tmp_path / 'reference'):
+            assert substrate.llm is sys.modules['python.substrate.llm']
+            assert substrate.context is sys.modules['python.substrate.context']
+            if interrupted:
+                raise ReplayInterrupted()
+
+    assert {name: vars(substrate).get(name) for name in names} == before
+    assert 'python.substrate.llm' not in sys.modules
+    assert 'python.substrate.context' not in sys.modules
+    assert 'minilich' not in sys.modules
+    # A later ordinary registration must import one coherent generation.
+    bindings = import_module('python.substrate.llm.runtime_bindings')
+    bindings.register()
+    assert substrate.llm.runtime_bindings is bindings
+    assert substrate.context.runtime_parent is sys.modules['python.substrate.context.runtime_parent']
+
+
+def test_push_keeps_cold_context_reference_regressions():
+    quick = (ROOT / '.github/workflows/verification.yml').read_text('utf-8').split('  full-linux:', 1)[0]
+    assert '--test tests/py/context/test_reference_scope.py\n' in quick

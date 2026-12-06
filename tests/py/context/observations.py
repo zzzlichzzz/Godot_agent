@@ -87,12 +87,15 @@ def references(sandbox, native=None):
                 or name == 'python.substrate.llm.runtime_bindings')
     def attributes(module):
         return {key: value for key, value in vars(module).items()
-                if isinstance(value, ModuleType) and managed(value.__name__)}
+                if isinstance(value, ModuleType) and
+                (managed(value.__name__) or value.__name__ == 'python.substrate' or
+                 value.__name__.startswith('python.substrate.'))}
     parents = {module: attributes(module) for module in set(saved.values())
                if isinstance(module, ModuleType)}
     for parent, values in parents.items():
-        for key in values:
-            vars(parent).pop(key, None)
+        for key, value in values.items():
+            if managed(value.__name__):
+                vars(parent).pop(key, None)
     for name in list(sys.modules):
         if managed(name):
             del sys.modules[name]
