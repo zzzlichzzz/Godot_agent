@@ -6,9 +6,13 @@ func _enter_tree(): call_deferred("run")
 func frames(count = 3):
 	for i in count: await get_tree().process_frame
 func idle(screen):
-	await frames()
-	while screen._working or screen.client.busy: await frames(1)
-	await frames()
+	var quiet_frames = 0
+	while quiet_frames < 6:
+		await frames(1)
+		if screen._working or screen.client.busy or screen.mcp._client.busy:
+			quiet_frames = 0
+		else:
+			quiet_frames += 1
 func write(path, value):
 	var file = FileAccess.open(path,FileAccess.WRITE); file.store_string(JSON.stringify(value)); file.close()
 func wait_file(path):
@@ -40,6 +44,8 @@ func run():
 	write("res://native-approved.json",{"identity":screen.client.identity})
 	print("GRAPHICS_AI_NATIVE_STAGE approved")
 	await wait_file("res://mcp_done.json")
+	# Python completion does not imply that the poller's refresh has finished.
+	await idle(screen)
 	await screen.refresh(); assert(screen.client.revision == 2,screen.status.text)
 	assert(screen._document.layers.size() == 6)
 	assert(screen.canvas._texture.get_image().get_pixel(1,1) == Color8(20,60,200,255))

@@ -312,3 +312,28 @@ def test_packaged_native_comparison_guard_consent_and_one_undo(tmp_path):
             client.close()
     run_native_roundtrip(tmp_path, 'ai_roundtrip', 'GRAPHICS_AI_NATIVE_STDIO_OK',
                          scenario_directory='graphics', editor_plugin=True, interaction=interact)
+
+
+@pytest.mark.parametrize('pixel_prefix', [False, True])
+def test_svg_refusal_preserves_pixel_draft_receipts_and_restart(tmp_path, pixel_prefix):
+    from tests.py.integration.test_graphics_ai import PLAN
+    with drawing(tmp_path) as (agent, ports, identity):
+        call(agent, identity, 'draft_create', 'pixel-create', plan=PLAN)
+        saved = copy.deepcopy(ports['graphics_drafts'].load('draft_test'))
+        working = copy.deepcopy(ports['graphics_store'].load(identity['document_id']))
+        source = '<svg viewBox="0 0 4 4"><rect data-role="body" fill="#143cc8" x="1" y="1" width="2" height="2"/></svg>'
+        operations = [dict(op='svg', source=source)]
+        pixel = dict(op='paint', points=[[1, 1]], size=1, color=[20, 60, 200, 255])
+        if pixel_prefix: operations.insert(0, pixel)
+        error = call(agent, identity, 'draft_batch', 'unsupported-svg', expected_revision=0,
+                     operations=operations, ok=False)
+        assert error['kind'] == 'invalid_input' and source not in json.dumps(error)
+        assert ports['graphics_drafts'].load('draft_test') == saved
+        assert ports['graphics_store'].load(identity['document_id']) == working
+        resumed = build_agent(str(tmp_path/'project'), 'test', ports=ports)
+        read = call(resumed, identity, 'draft_read', 'after-restart')
+        assert read['revision'] == 0 and 'svg' not in read
+        recovered = call(resumed, identity, 'draft_batch', 'pixel-recovery', expected_revision=0, operations=[pixel])
+        assert recovered['revision'] == 1 and recovered['opaque_pixels'] == 1
+        assert 'unsupported-svg' not in ports['graphics_drafts'].load('draft_test')['receipts']
+        assert ports['graphics_store'].load(identity['document_id']) == working

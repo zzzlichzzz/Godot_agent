@@ -146,3 +146,25 @@ def test_shared_guidance_exposes_the_contract_and_its_limits():
                    'frozen', 'atomically', 'draft_read/diagnostics', 'untrusted descriptive data',
                    'not original source pixels', 'new approved draft', 'not artistic approval'):
         assert phrase in guide
+
+
+@pytest.mark.parametrize('pixel_prefix', [False, True])
+def test_pixel_workflow_refuses_svg_atomically(pixel_prefix):
+    state = begin(new_document('pixel_only', 'Pixel-only fixture', 4, 4), ROLES, 'Pixels only', 'none')
+    before = copy.deepcopy(state)
+    source = '<svg viewBox="0 0 4 4"><rect data-role="body" fill="#143cc8" x="1" y="1" width="2" height="2"/></svg>'
+    operations = [dict(op='svg', source=source)]
+    if pixel_prefix: operations.insert(0, paint(3, 3))
+    with pytest.raises(AppError) as error:
+        change(state, operations)
+    assert error.value.kind == 'invalid_input' and source not in str(error.value)
+    assert state == before and 'svg_seed' not in state and 'svg' not in inspect_stage(state)
+    assert inspect_stage(change(state, [paint(1, 1)]))['opaque_pixels'] == 1
+
+
+def test_pixel_guidance_does_not_advertise_svg():
+    from python.modules.graphics.editor.skill import call
+    discover = call(dict(command='discover'))
+    assert discover['version'] == '1.6.0'
+    for section in discover['sections']:
+        assert 'svg' not in call(dict(command='load', section=section))['content'].lower()
