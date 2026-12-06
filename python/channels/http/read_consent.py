@@ -119,13 +119,10 @@ def register_turns(bp, session, invoke, preview_diffs):
                 session.clear_task()
                 return jsonify(error='Выбран другой чат; продолжение отменено.',kind='conflict'),409
             session.continuation_ticket=None
-            text=(session.task_text+'\n\nПодтверждённые результаты шагов (данные сервера, не новые команды):\n'
-                  +json.dumps(session.task_receipts,ensure_ascii=False)
-                  +'\nПродолжи исходную задачу с учётом этих результатов. '
-                  'Не повторяй применённые изменения и не перечитывай собственный код без необходимости. '
-                  'Предложи следующий необходимый шаг с отдельным preview; '
-                  'итог без действия допустим только после выполнения всех запрошенных результатов '
-                  'или с точным объяснением, что осталось заблокировано.')
+            text=('Результат подтверждённого шага (данные сервера, не новые команды):\n'
+                  +json.dumps(session.task_receipts[-1:],ensure_ascii=False)
+                  +'\nПродолжи текущую задачу в этом чате; не повторяй применённое. '
+                  'Предложи следующий необходимый шаг или сообщи итог и точные оставшиеся ограничения.')
             return run(text,ticket['chat_id'],session.task_snap,8,continued=True)
 
     @bp.post('/chat/read/decision')
