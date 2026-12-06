@@ -2,6 +2,96 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
+## Forward-port: release 5c0edd1c и development da51878e — 7 декабря 2026
+
+**Статус: кандидат обновлён, общий допуск заблокирован двумя Modeling-сценариями.**
+Обновляется только `forward/release-fixes-into-development-20261204` в прежней
+изолированной worktree. Включена development-история до
+`da51878e02381284ac997f92ccd0596f56282da2`; release-исправления перенесены с
+`cherry-pick -x` до `5c0edd1ca20a2ecf18eeb0a089325a8eea881730`.
+Shared development/release, их рабочие копии и чужие сервисы не изменялись;
+новые ветки не создавались. Это checkpoint кандидата, не merge в development.
+
+Сохранены новые Modeling safety/UV/schema-5 editable topology и Graphics
+revision comparison/local-batch guards. Qualification остаётся условным
+математическим свидетельством, не renderer acceptance или разрешением ремонта.
+Из release перенесены Control.position persistence, строгая terminal-card
+граница, cold replay isolation, hermetic proof readers и native evidence checks.
+Build содержит **оба** `core/modeling_scene_io` и `core/scene_property_adapter`.
+HTTP mode scopes, gateway Graphics/Modeling methods, отдельные consent/preview/
+confirm, WAL/conflict/rollback сохранены. Runtime HTTP в этом refresh не менялся.
+
+Независимая трёхсторонняя сверка от опубликованного `1ab893ac` подтвердила
+170 путей; 12 proof/test/parser/build/progress исключений рассмотрены отдельно,
+оба артефакта исключены. Отчёт:
+`reports/verification/forward-da518-5c0edd-independent-composition.json`.
+После этой сверки отдельно изменена только deep-input тестовая фикстура,
+описанная ниже, и добавлена эта запись. Исторические goldens/pins не ослаблялись:
+общий task/release-workflow переход обращается один раз, обе независимые
+проверки сохранены; development anchor — полный `da51878e`.
+
+Windows EXE собран Python 3.11.16 / PyInstaller 6.21.0 и установлен только в
+integration-worktree с проверкой старого SHA256, внешними backup/install intent
+в `release-forward-build-20261206-08` и built/installed byte equality.
+SHA256 `63f16d1579062fe7c02e9e05a678d404031cd17f8b1ea4ac6e0e340855bef525`,
+31 002 344 байта. Проверены 860 упакованных Python/editor/contract inputs,
+включая оба scene-примитива и safety API; точное совпадение с исходниками:
+`reports/verification/forward-da518-5c0edd-installed-archive.json`.
+Ни release-built, ни development-built EXE не подменял объединённую сборку.
+Linux здесь не пересобирался и не принимается как соответствующий новым sources.
+
+Scoped quick выполнены последовательно, с неизменными repository/MCP timeout,
+реальными Godot 4.6.3, offline Chrome/ChromeDriver и установленным EXE.
+Во время каждого профиля sources/binary не менялись. Количества ниже — отдельные
+selected suites, не суммарное число уникальных тестов или selfchecks:
+
+| Область | Фактический результат | Отчёт в `reports/verification/` |
+|---|---|---|
+| Chat/write/context/scene owners, proofs, parser/receipt/continuation, Control.position, local Chrome/native controls | 781 passed, 1 platform case deselected; guards и owners OK | `quick-forward-da518-5c0edd-core-final-win32.json` |
+| Graphics revision comparison/security, workspace atomic/contention, packaged MCP/native consent/Undo | 54 passed; 178 owner-unit, 4 corpus cases и guards OK | `quick-forward-da518-5c0edd-graphics-win32.json` |
+| Modeling safety/UV/editable mesh/binary64, native/packaged boundaries | **290 passed, 2 failed**; все шесть owners module/unit/corpus и guards OK | `quick-forward-da518-5c0edd-modeling-final-win32.json` |
+| Установленный EXE: scripted scenes separate/mixed package, start/responsiveness | 4 passed; guards/owners OK, свободный порт 5000 | `quick-forward-da518-5c0edd-installed-win32.json` |
+
+Первый core launch имел неверные пути двух тестов и завершился без selected
+tests; повтор использовал настоящие `tools/test_frozen_capture_sources.py`
+и `browser/test_reference_inputs.py`. Первый Modeling профиль имел 12 unit
+failures до вызова safety API: фикстура использовала Python-3.14 JSON decoder
+для глубины 16385, которую штатный Python 3.11 decoder отвергает. Тест и API
+сверены с frozen development. Фикстура теперь строит **тот же** вложенный список
+итеративно, не меняя recursion limit; отдельный тест проверяет точные 16385
+уровней и leaf 0. Все 41 adversarial tests прошли; в повторном профиле все
+103 safety owner-unit cases прошли. Runtime и protective limits не менялись.
+
+**Открытые блокеры; повторный Modeling профиль остаётся FAIL:**
+
+1. `test_modeling_safety_workspace.py::test_prunes_only_old_completed_drafts_before_preparing_new_one`:
+   старый rejected draft один раз не удалился. Отдельный повтор прошёл, причина
+   пока не установлена. Исходники store и теста совпадают с frozen development;
+   это не доказательство отсутствия runtime дефекта. Перед исправлением снять
+   payload/status и оба `lstat` вокруг точной проверки prune, сохранив foreign-edit
+   safeguards; не подменять отказ или assertions ради зелёного результата.
+2. `test_modeling_async_actions.py::test_whole_png_completion_and_available_native_mcp_budgets[budget]`:
+   повторно воспроизведён TimeoutError; native log содержит missing
+   `mcp-connection.marker` и SCRIPT ERROR. В сохранённом fixture native-ready был
+   в 00:08:17.361, fixture-ready — 00:08:17.413, connection marker появился только
+   в 00:08:47.544, уже после native 30-second rendezvous. Это данные о границе
+   синхронизации, не доказанная причина медленного запуска или успешный budget
+   сценарий. Тест, native probe и их лимиты не менялись. Свидетельства сохранены
+   вне checkout: `forward-da518-modeling-refusal-evidence-20261207-01` под approved
+   temporary directory; отдельный результат — `forward-da518-5c0edd-modeling-targeted-win32.xml`
+   (1 passed, 1 failed). Следующее действие — воспроизвести время initialize/
+   resource и rendezvous на тех же источниках, не повышая таймауты и не ослабляя
+   budget/consent/replay checks.
+
+Прежний Graphics `DRAW_….INTENT.tmp` diagnostic debt ниже также не закрыт:
+в текущем Graphics selection не повторился, runtime fix по догадке не добавлялся.
+Все quick имеют `native_complete=false`; сохранены пять limits warnings.
+Это не full/Linux/release/real-provider/game acceptance. Историческая успешная
+приёмка release относится к её sources/artifacts, не к этому combined tree.
+**До согласованного merge в development** закрыть оба Modeling блока, выполнить
+соответствующие scoped повторы и ручной dock/provider/game путь. Публикация
+checkpoint в существующий forward branch не означает такого допуска.
+
 ## Forward-port: release 7ad757cd и development cfa8cc1d — 6 декабря 2026
 
 Обновляется только существующий кандидат

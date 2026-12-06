@@ -9,8 +9,22 @@ from .support import box, core, document, hinge
 
 
 def nested_json():
-    # Accepted by the reviewed Python 3.14 decoder without changing its limits.
-    return json.loads('['*16385+'0'+']'*16385)
+    # Preserve the full JSON-shaped input without a version-dependent decoder
+    # depth limit or any change to the process recursion limit.
+    value = 0
+    for _ in range(16385):
+        value = [value]
+    return value
+
+
+def test_nested_fixture_preserves_depth_and_recursion_limit():
+    limit = sys.getrecursionlimit()
+    value, depth = nested_json(), 0
+    while isinstance(value, list):
+        assert len(value) == 1
+        value, depth = value[0], depth + 1
+    assert type(value) is int and value == 0 and depth == 16385
+    assert sys.getrecursionlimit() == limit
 
 
 class NoMeshes:
