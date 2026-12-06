@@ -25,11 +25,12 @@ CARDS=PAGE.replace("card('B','Second answer.\\n===DONE===')",'card(\'B\','+json.
 
 
 @pytest.mark.needs_live
+@pytest.mark.parametrize('active_task',[False,True],ids=['legacy-summary','active-continuation'])
 @pytest.mark.parametrize('local_studio,confirm,expected_path',[
     ({'https://chat.qwen.ai/*':SINGLE},'/chat/confirm_action','/c/rename-test'),
     ({'https://chat.qwen.ai/*':CARDS},'/chat/confirm','/c/selected'),
 ],indirect=['local_studio'],ids=['single-json','two-cards'])
-def test_reported_rename_commits_once_and_returns_receipt(local_studio,confirm,expected_path,client,cold_tf6,monkeypatch):
+def test_reported_rename_commits_once_and_returns_receipt(local_studio,confirm,expected_path,client,cold_tf6,monkeypatch,active_task):
     http,headers,state,_,(_,_,app)=cold_tf6;driver=local_studio
     bind_local_qwen(app,driver,monkeypatch)
     before=write_sources(client[1])
@@ -42,17 +43,27 @@ def test_reported_rename_commits_once_and_returns_receipt(local_studio,confirm,e
     assert any('Включена недоказанная ссылка' in w and 'coin.gd:4' in w for w in warnings),warnings
     assert all(p.read_bytes()==data for p,data in before.items())
     assert driver.execute_script('return sends')==1
+    if not active_task:
+        # An outstanding manually prepared preview can outlive its task context.
+        # Keep the intentional legacy summary-only contract covered separately.
+        app.extensions['godot_session'].clear_task()
     receipt=post(confirm,approved=True,chat_id=cid,**identity)
     assert receipt.status_code==200 and receipt.json['state']=='COMMITTED',receipt.json
     assert sorted(receipt.json['changed_paths'])==['res://src/scripts/coin.gd','res://src/scripts/player.gd']
     assert 'переименуется сама' not in receipt.json['message'] and warnings[0] in receipt.json['message']
     assert all(p.read_bytes()==data.replace(b'add_coin',b'gain_coin') for p,data in before.items())
-    ticket=receipt.json['rename_report_request']; report='/chat/rename/report'
+    ticket=receipt.json['continuation_request' if active_task else 'rename_report_request']
+    report='/chat/continue' if active_task else '/chat/rename/report'
+    if active_task:ticket=dict(ticket,turn_id='1'*32)
     assert post(report,**dict(ticket,chat_id='foreign')).status_code==409
     assert post(report,**dict(ticket,entry_id='foreign')).status_code==409
     summary=post(report,**ticket);assert summary.status_code==200 and summary.json.get('answer')==SUMMARY,summary.json
     request=driver.execute_script('return requests.at(-1)');assert request['path']==expected_path
-    assert json.loads(request['text'].splitlines()[-1])==dict(old_name=ACTION['old_name'],new_name=ACTION['new_name'],state='COMMITTED',changed_files=2,warnings=len(warnings))
+    facts=json.loads(request['text'].splitlines()[1] if active_task else request['text'].splitlines()[-1])
+    expected=dict(old_name=ACTION['old_name'],new_name=ACTION['new_name'],state='COMMITTED',changed_files=2,warnings=len(warnings))
+    assert facts==([expected] if active_task else expected)
+    assert 'Проверь rename_symbol' not in request['text']
+    assert all(p.read_bytes()==data.replace(b'add_coin',b'gain_coin') for p,data in before.items())
     assert 'res://' not in request['text'] and 'has_method' not in request['text']
     assert post(report,**ticket).status_code==409 and driver.execute_script('return sends')==2
     assert post('/chat/rollback').json['state']=='ROLLED_BACK'

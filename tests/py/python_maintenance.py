@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from tests.py.frozen_policy_revision import before_frozen_policy
 from tests.py.overlay_interface_revision import before_overlay_interface
+from tests.py.browser.reference_inputs import before_attached_reference
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -11,6 +12,7 @@ REVISIONS = json.loads((ROOT / 'fixtures/corpus/runtime/python_maintenance_revis
 
 
 def before_maintenance(path, raw):
+    raw = before_attached_reference(path, raw)
     raw = before_overlay_interface(path, raw)
     raw = before_frozen_policy(path, raw)
     if path not in REVISIONS:

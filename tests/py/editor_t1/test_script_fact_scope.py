@@ -22,5 +22,15 @@ def test_native_script_fact_scope_and_frozen_manifest_are_exact():
     io=json.loads((ROOT/'fixtures/corpus/scene_model/d134_script_facts/manifest.json').read_bytes())['script_facts']
     assert [row['path'] for row in io]==['editor/core/project_file_io.gd']
     maintenance=json.loads((ROOT/'fixtures/corpus/scene_model/maintenance_script_facts/manifest.json').read_bytes())['script_facts']
-    later={row['path'] for row in additions+io+maintenance}
+    update=json.loads((ROOT/'fixtures/corpus/scene_model/responsiveness_script_facts/manifest.json').read_bytes())['script_facts']
+    update=[row for row in update if row['path']=='editor/native/agent_update_launch.gd']
+    assert [row['path'] for row in update]==['editor/native/agent_update_launch.gd']
+    server=json.loads((ROOT/'fixtures/corpus/scene_model/server_launch_script_facts/manifest.json').read_bytes())['script_facts']
+    assert {row['path'] for row in server}=={'editor/native/agent_server_link.gd',
+        'editor/native/agent_server_launch.gd','editor/native/agent_navigation_link.gd',
+        'editor/native/agent_panel_part3.gd'}
+    release=json.loads((ROOT/'fixtures/corpus/scene_model/release_workflow_script_facts/manifest.json').read_bytes())['script_facts']
+    assert {row['path'] for row in release}=={'editor/core/structural_overlay.gd',
+        'editor/native/agent_panel_part2.gd','editor/core/scene_property_adapter.gd'}
+    later={row['path'] for row in additions+io+maintenance+update+server+release}-set(paths)
     assert len(paths)==len(set(paths))==36 and set(paths)==expected-later and not set(paths)&known

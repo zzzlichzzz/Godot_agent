@@ -22,9 +22,14 @@ SERVER_LAUNCH = json.loads((_REVISIONS / 'server_launch_revision.json').read_byt
 TASK_CONTINUATION = json.loads((_REVISIONS / 'task_continuation_revision.json').read_bytes())
 MISSING_UPDATER = json.loads((_REVISIONS / 'missing_updater_revision.json').read_bytes())
 DEVELOPMENT_MODELING = json.loads((_REVISIONS / 'development_modeling_revision.json').read_bytes())
+RELEASE_WORKFLOW = json.loads((_REVISIONS / 'release_workflow_revision.json').read_bytes())
+# The release proof includes the exact earlier continuation transition. Keep its
+# independent tests, but reverse the shared transition only once in the chain.
+assert all(RELEASE_WORKFLOW[path][key] == spec[key] for path, spec in TASK_CONTINUATION.items()
+           for key in ('before', 'after', 'reverse', 'before_commit'))
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
-    DEVELOPMENT_MODELING, RESPONSIVENESS, SERVER_LAUNCH, TASK_CONTINUATION, MISSING_UPDATER)
+    DEVELOPMENT_MODELING, RESPONSIVENESS, SERVER_LAUNCH, MISSING_UPDATER, RELEASE_WORKFLOW)
 
 
 def _before_revision(revision, path, current):
@@ -61,8 +66,9 @@ def before_responsiveness(path, current):
 
 
 def before_server_launch(path, current):
-    """Remove continuation and packaged-launch edits before older revisions."""
-    return _before_revision(SERVER_LAUNCH, path, before_task_continuation(path, current))
+    """Remove release-workflow, updater and launch edits before older revisions."""
+    return _before_revision(SERVER_LAUNCH, path,
+        before_missing_updater(path, before_release_workflow(path, current)))
 
 
 def before_task_continuation(path, current):
@@ -75,6 +81,11 @@ def before_missing_updater(path, current):
 
 def before_development_modeling(path, current):
     return _before_revision(DEVELOPMENT_MODELING, path, current)
+
+
+def before_release_workflow(path, current):
+    """Preserve all older acceptance inputs across continuation/property fixes."""
+    return _before_revision(RELEASE_WORKFLOW, path, current)
 
 
 def before_d128(path, current):

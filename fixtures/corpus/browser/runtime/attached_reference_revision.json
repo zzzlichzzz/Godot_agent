@@ -1,0 +1,34 @@
+{
+  "python/substrate/llm/parsers/parser_base.py": {
+    "before": [
+      198211,
+      "7b2ce9f14695416e12da1fe0590858b0e9ae9f96a8301eb5661b19f7364dd4f2"
+    ],
+    "after": [
+      197962,
+      "fe2817db940aaf8e7e5515862edc9bac690fcb99bb46753dccd316b9cbd8d3d4"
+    ],
+    "reverse": [
+      [
+        327,
+        328,
+        "def answer_transfer_incomplete(action_raw, text):\r\n"
+      ],
+      [
+        333,
+        341,
+        "    missing = missing_ref_bodies(action_raw, text)\r\n"
+      ],
+      [
+        1272,
+        1279,
+        "        # v86.25: контрольная сумма строк — если модель объявила\r\n        # \"<ref>_lines\" (например content_ref_lines), сверяем с фактом.\r\n        declared = step.pop(ref_key + \"_lines\", None)\r\n        if declared is not None:\r\n            try:\r\n                declared = int(declared)\r\n            except (TypeError, ValueError):\r\n                declared = None\r\n        if declared is not None:\r\n            actual = len(body.split(\"\\n\"))\r\n            if declared != actual:\r\n                print(u\"[parser_base] ВНИМАНИЕ: у метки %s объявлено %d строк(и), \"\r\n                      u\"а получено %d — тело могло быть обрезано при передаче \"\r\n                      u\"(v86.25).\" % (label, declared, actual))\r\n                _ref_info[\"lines_mismatch\"] = True\r\n        # v86.22: помечаем терпимо восстановленные/подозрительные поля —\r\n        # при провале линтера main.py попросит прислать файл ЦЕЛИКОМ заново.\r\n        if _ref_info.get(\"lenient\") or _ref_info.get(\"lines_mismatch\"):\r\n"
+      ]
+    ],
+    "source": {
+      "before_commit": "1191f893685708db0c8d7ec7f9deab0b3403f2bd",
+      "change_commit": "5c579d2",
+      "derivation": "exact Git blobs; named reference-body transfer fix"
+    }
+  }
+}

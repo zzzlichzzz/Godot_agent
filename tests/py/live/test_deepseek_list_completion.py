@@ -46,9 +46,13 @@ def test_wrapped_markdown_list_needs_complete_text_and_layout(browser):
 @pytest.mark.parametrize('buttons', [('Копировать', 'Скачать'), ('Скопировано', 'Скачать')])
 def test_action_toolbar_is_explained_without_ignoring_missing_answer(browser, buttons, done_first):
     import json
+    from importlib import import_module
+    from types import SimpleNamespace
     with references() as modules:
         from python.substrate.llm.parsers.deepseek_completion import complete
+        from python.substrate.llm.parsers.panel_frame import classify
         native = modules['deepseek_parser']
+        parser = modules['parser_base']
         raw = json.dumps({'action': 'create_file', 'path': 'res://latency_probe.gd',
                           'content': 'extends Node\n'}, separators=(',', ':'))
         browser.execute_script('''document.body.innerHTML=`
@@ -70,6 +74,24 @@ def test_action_toolbar_is_explained_without_ignoring_missing_answer(browser, bu
         frame = browser.execute_script(native.JS_EXTRACT)
         assert frame['actionRaw'] == raw and frame['blockHeight'] > 170
         assert complete(browser, frame)
+        # Use the actual two-snapshot delivery projection, not synthetic toolbar
+        # strings: its exact accepted card must remain executable with either
+        # real DONE order, and display neither a placeholder nor the marker.
+        delivery = import_module('python.substrate.llm.parsers.deepseek_delivery')
+        accepted = delivery.DeepSeekDelivery(browser).extract_answer(browser)
+        canonical, visible, action, error, literal = classify('deepseek',
+            SimpleNamespace(accepted_frame=accepted), accepted['text'], accepted['text'],
+            json.loads(raw), parser)
+        assert action == json.loads(raw) and error is None and not literal
+        assert canonical.endswith('```\n===DONE===') and parser._has_done_marker(canonical)
+        assert visible == 'Проверка принята.'
+
+        browser.execute_script("const p=document.createElement('p');p.id='tail';p.textContent='Комментарий после карточки.';document.querySelector('.ds-markdown').append(p)")
+        trailing = browser.execute_script(native.JS_EXTRACT)
+        result = classify('deepseek', SimpleNamespace(accepted_frame=trailing),
+                          trailing['text'], trailing['text'], json.loads(raw), parser)
+        assert result[2] is None and result[3] == 'lost_proposal_boundary' and not result[4]
+        browser.execute_script("document.querySelector('#tail').remove()")
         browser.execute_script("document.querySelector('pre span').textContent=arguments[0]", raw[:-8])
         assert not complete(browser, frame), 'Missing code bytes cannot be explained by toolbar chrome'
         browser.execute_script("document.querySelector('pre span').textContent=arguments[0]", raw)

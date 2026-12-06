@@ -192,15 +192,14 @@ def classify(site, adapter, raw, text, action, parser):
         mark = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
         if mark in raw and raw.count(mark)==1:
             tail = raw.partition(mark)[2].strip()
-            tail_lines=[line.strip() for line in tail.splitlines() if line.strip()]
-            if tail_lines and tail_lines[-1] not in _DONE:
+            if tail and tail not in _DONE:
                 # A real DOM proposal followed by commentary is not a terminal
                 # action frame. Ask the model to resend it in protocol order;
                 # never demote it to a completed prose answer or execute it.
                 # Missing/invalid reference bodies may already have produced a
                 # parse error. They need correction, not silent demotion either.
                 return raw, text, None, 'lost_proposal_boundary', False
-        if mark in raw and raw.count(mark)==1 and (not tail_lines or tail_lines[-1] in _DONE):
+        if mark in raw and raw.count(mark)==1 and (not tail or tail in _DONE):
             source = frame['actionRaw']
             if missing_ref_bodies(source, source):
                 return raw, text, None, 'lost_proposal_boundary', False
@@ -223,9 +222,9 @@ def classify(site, adapter, raw, text, action, parser):
             # Explanatory prose is display-only. Keep the raw proposal in a
             # canonical fence so the judge sees an action followed directly by
             # its terminal marker.
-            terminal='\n===DONE===' if tail in _DONE or (tail_lines and tail_lines[-1] in _DONE) else ''
+            terminal='\n===DONE===' if tail in _DONE else ''
             framed = (before+'\n```agent_action\n'+body.rstrip()+'\n```'+terminal).lstrip()
-            return framed, text, action, error, False
+            return framed, before, action, error, False
         if mark in raw:
             from ..api.md_to_bbcode import escape
             blocks=iter(frame.get('actionBlocks') or [frame['actionRaw']])

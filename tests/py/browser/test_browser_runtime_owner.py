@@ -1,6 +1,8 @@
 """Native polling/messages over D24-owned facade, without real Chrome launches."""
 import importlib
 from types import SimpleNamespace
+import sys
+from unittest.mock import patch
 
 import pytest
 
@@ -12,9 +14,16 @@ def owner_runtime(b1_browser_env):
     env = b1_browser_env()
     owner = env.module.ReadOnlyBrowser('inert-chrome', 'inert-driver')
     try:
-        with runtime.references():
-            seam = importlib.import_module('python.substrate.llm.runtime_owner')
-            yield seam, owner, env
+        # Full-suite collection may already have imported this mutable singleton.
+        # Keep that owner untouched; this fixture owns only its fresh test seam
+        # and the backend whose function import must point to that same seam.
+        with runtime.package_children(), patch.dict(sys.modules):
+            for name in ('server_state', 'python.substrate.llm.runtime_owner',
+                         'python.substrate.llm.browser.backends.browser_backend'):
+                sys.modules.pop(name, None)
+            with runtime.references():
+                seam = importlib.import_module('python.substrate.llm.runtime_owner')
+                yield seam, owner, env
     finally:
         owner.close()
 
@@ -25,6 +34,31 @@ def test_ready_owner_returns_exact_driver_and_no_extra_launch(owner_runtime):
     assert seam.wait_driver() is owner._driver
     assert env.calls.count(('Popen',)) == 1
     assert not hasattr(seam, 'STATE') and not hasattr(seam, 'set_driver')
+
+
+@pytest.mark.parametrize('interrupted', [False, True])
+def test_owner_fixture_does_not_reuse_or_mutate_a_preimported_singleton(b1_browser_env, monkeypatch, interrupted):
+    env = b1_browser_env()
+    with runtime.references():
+        original = importlib.import_module('python.substrate.llm.runtime_owner')
+        sentinel = object()
+        monkeypatch.setitem(original._holder, 'owner', sentinel)
+        monkeypatch.setitem(original._boot, 'started', True)
+        before_holder, before_boot = dict(original._holder), dict(original._boot)
+        scope = owner_runtime.__wrapped__(lambda: env)
+        try:
+            fresh, _, _ = next(scope)
+            assert fresh is not original
+            assert fresh._holder == {'owner': None, 'driver_error': None}
+            assert fresh._boot == {'started': False, 'fn': None, 'thread': None}
+        finally:
+            if interrupted:
+                with pytest.raises(KeyboardInterrupt):
+                    scope.throw(KeyboardInterrupt())
+            else:
+                scope.close()
+        assert importlib.import_module('python.substrate.llm.runtime_owner') is original
+        assert original._holder == before_holder and original._boot == before_boot
 
 
 @pytest.mark.parametrize('timeout', [0, -1])

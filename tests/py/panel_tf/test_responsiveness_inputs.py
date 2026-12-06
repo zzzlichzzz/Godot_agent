@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from python.formats import gdscript
+from tests.py.frozen_capture_sources import read_source
 from .source_inputs import (DEVELOPMENT_MODELING, RESPONSIVENESS, SERVER_LAUNCH,
     before_development_modeling, before_responsiveness, before_server_launch)
 
@@ -58,6 +59,24 @@ def test_development_capture_is_reproducible_from_frozen_git_and_independent_ref
     assert revisions == RESPONSIVENESS
     assert modeling == DEVELOPMENT_MODELING
     assert manifest == MANIFEST
+
+
+def test_capture_is_reproducible_from_frozen_git_and_independent_reference():
+    from tools.capture_responsiveness_inputs import capture
+    def release_current(path):
+        raw = before_server_launch(path, (ROOT/path).read_bytes())
+        if path == 'editor/native/agent_entry.gd':
+            raw = before_development_modeling(path, before_responsiveness(path, (ROOT/path).read_bytes()))
+            old = b'send_btn.size_flags_vertical = Control.SIZE_SHRINK_END'
+            assert raw.count(old) == 1
+            raw = raw.replace(old, b'send_btn.size_flags_vertical = Control.SIZE_FILL', 1)
+        return raw
+    revisions, manifest = capture(read_source, release_current)
+    # Canonical JSON of the two original captures at frozen release 6c2ad1df.
+    # Check their entire contents, independently of our development additions.
+    raw = json.dumps([revisions, manifest], ensure_ascii=False, sort_keys=True,
+                     separators=(',', ':')).encode('utf-8')
+    assert hashlib.sha256(raw).hexdigest() == 'c24efa562482ccda38d29f8bae686955e118a53beabf579b48ac36127883e636'
 
 
 @pytest.mark.parametrize('mutation', ['append', 'same-size', 'newline', 'reverse', 'preimage'])
@@ -120,10 +139,8 @@ def test_server_launch_outer_proof_fails_closed(path, mutation, monkeypatch):
 
 
 def test_server_launch_capture_is_reproducible_from_frozen_git_and_independent_reference():
-    import subprocess
     from tools.capture_server_launch_inputs import capture
-    revisions, manifest = capture(lambda commit, path: subprocess.check_output(
-        ['git', 'show', commit+':'+path], cwd=ROOT), lambda path: (ROOT/path).read_bytes())
+    revisions, manifest = capture(read_source, lambda path: (ROOT/path).read_bytes())
     assert revisions == SERVER_LAUNCH
     assert manifest == LAUNCH_MANIFEST
 
