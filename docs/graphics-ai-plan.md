@@ -32,6 +32,92 @@ Live-браузерная, full/release-приёмка не закрыты. 6 д
 правкой не меняются. Новые изображения пользователя и его явная художественная
 приёмка по-прежнему нужны независимо от выбранного способа.
 
+## G004 — точные маски для локальной коррекции, без угадывания по цвету
+
+Продолжение фактической коррекции через общий инструмент, не новая инструкция
+конкретному артисту. Закрытый black-box R001 подтвердил: существующий `region`
+уже заменяет **всю маску одного role** в текущем flats stage. Донор сначала
+сужается, получатель затем расширяется в одном batch; back и повторная подача
+шести остальных ролей не нужны. Ровно `(5,4)` изменён, остальные 1023 RGBA
+сохранены. Обратный порядок и `runs:[]` отказаны. Родитель независимо проверил
+158 файлов/157 manifest entries и 81 920 preview pixels; форматирование JSON-копий
+не требовало байтового равенства, ошибочное требование собственного checker
+исправлено с сохранением остановленной версии. Поздний отказ после успешной
+первой операции R001 не проверял — это отдельная новая source-регрессия G004.
+
+Проблема для дальнейшей правки: summary содержал площади ролей, но не их точные
+координаты. Особенно нельзя восстановить владельцев из PNG, если соседние роли
+используют одинаковый цвет. У обычного `draft_read` реализовано необязательное
+поле `query` следующего вида:
+
+```json
+{"include_region_runs":true}
+```
+
+Остальные поля запроса — настоящий identity/draft из approval/resource и свежий
+request_id; discovery показывает их полный список. Ответ добавляет `region_runs`
+с canonical inclusive `[y,x0,x1]` по уже назначенным
+ролям и `region_runs_revision`, равную revision ответа. Геометрия берётся из
+приватных масок, не из цветов. Для валидного canvas до 64×64 суммарно не более
+4096 runs. Без query или при false **оба поля отсутствуют**. Запрос доступен
+только прежнему одобренному получателю того же draft; scope проверяется до
+возврата cached receipt. Старый request ID возвращает старую revision, новый
+нужен для текущей маски; смена query под прежним ID — conflict, не новый доступ.
+
+Это расширение readback у `graphics.editor`, а не новый write primitive,
+автоматический перенос/удаление role или стирание source. Чистый domain строит
+detached runs; MCP/browser/API используют того же владельца. Guide **1.4.0**
+доступна любой подключённой модели: connected `paint.points`, полная замена
+маски, donor-first ordering, отказ пустых runs и последствия back описаны явно.
+Состав данных и получатель ограничены opt-in текущего draft; нового provider,
+телеметрии, файлового доступа или постоянных художественных предпочтений нет.
+
+RED: 22 случая, 21 ожидаемый отказ/один успех. Source GREEN после исправления
+пропущенной прежней формулировки review-guide: 192 PASS. Независимый static review
+не нашёл подтверждённого блокера; его предложения закрыты populated-mask cached
+recipient-replacement проверкой и четырьмя request-query conflict cases.
+Итоговый расширенный source suite: **197 PASS**, без ошибок/пропусков. Это не
+заменяет packaged/native или художественную проверку.
+
+Внешний candidate01 — committed `b9a6359d` плюс ровно четыре собственных Graphics
+overrides (`ai.py`, `ai_fields.py`, `domain/workflow.py`, `skill.py`), без foreign
+dirty/untracked/ignored production. SHA256
+`16a87f6407e08e17ae8fc2b4d70e5b0a3396ff839f2c986551cd09e77fc6e0c2`.
+Полный scoped quick (`phase=all`): **118 unit / 4 corpus / 91 selected PASS**,
+guards/source-stability PASS, без ошибок/пропусков; limits — четыре warnings,
+`native_complete=false`. Отдельно **4 packaged PASS**: role-readback, command
+feedback, защищённая правка и MCP/Godot consent/Undo/Redo. Родитель открыл native
+screenshot и сверил JSON manual-preserved/native-consent/one-undo. Это временная
+synthetic fixture, не пользовательская художественная приёмка.
+
+Независимый packaged usability **U001 завершён**: один новый draft/approval,
+19/32 Graphics-команд (один намеренный overlap refusal), client envelope
+approval→reject 113,540761 с/300 с, без renew. Actual readback позволил изменить
+владельца `(9,11)` между одинаковыми cyan без изменения RGBA, затем `(11,20)`
+amber→magenta с ровно одной видимой заменой. При каждой правке шесть непереданных
+ролей и все 744 protected клетки сохранены; остальные 1023 RGBA неизменны.
+Fresh read подтвердил атомарность receiver-first отказа, donor-first прошёл.
+Родитель независимо воспроизвёл transcript/masks и шесть actual previews:
+**36 864 pixel comparisons**, 249 manifest entries плюс manifest = 250 файлов.
+Реальные NN before/after открыты. Private revision5 сохранён до reject; source
+working после штатного reject/close blank revision0, а не потерянный private draft.
+
+Субъективные оценки одного тестера, пятибалльная шкала: start **3/5**, local
+**4/5**, recovery **3/5**, effort **3/5** (для effort меньше лучше). Полные пары
+replacement masks и donor-first ordering всё ещё требуют ручного учёта; overlap
+error имеет пустой hint/без revision. Это зафиксированные следующие UX-кандидаты,
+не готовый transfer primitive и не подтверждение улучшения целого рисунка.
+Четыре собственные ошибки тестера сохранены отдельно от продуктового refusal,
+включая неверное предположение равенства context hash и PNG file hash: такой
+эквивалентности не заявляется, art/native acceptance из неё не выводится.
+A001/A002/R001 (599 файлов) сохранены; atime диагностический.
+Материалы: `Temp/opencode/sonic-lab-20261205/tool-improvement-G004/`.
+G004 не устанавливает EXE поверх более нового combined build, не меняет
+PROGRESS/future/modeling/runtime/native и не закрывает art/full/Linux/release.
+Следующая проверка качества должна быть новым рисунком через инструмент, а не
+объявлением этих mask-тестов успешным рисунком; новые user images и его явная
+художественная приёмка по-прежнему обязательны.
+
 ## G003 — качество native32 через публичный инструмент и обратная связь команд
 
 По запросу пользователя проверяется именно создание целого персонажа **32×32**,
@@ -103,9 +189,11 @@ exact-inventory gate остаётся false из-за 415 старых import si
 
 Маршрут A002 через back потерял masks, но не доказывает невозможность прямой правки:
 существующий region того же role заменяет его полную маску в текущем flats stage.
-Отдельная black-box **R001** проверяет фактический перенос границы, atomic overlap
-refusal и пустую роль без back; результат ещё не присваивается. Connected-cluster
-masks и aligned revision comparison остаются гипотезами до проверки возможностей.
+Отдельная black-box **R001 завершена**: donor-first full-role replacement
+перенесла один пиксель без back; обратный порядок и пустые runs отказаны.
+Оба отказа произошли на первой операции, поэтому поздний rollback не доказан
+этой пробой. Точные маски и новая source-регрессия описаны в G004 выше;
+connected-cluster selection и aligned revision comparison остаются гипотезами.
 
 **Конкретный A001-F01 исправлен у общего владельца.** Preview с лишним
 `expected_revision` получил generic invalid_input/пустой hint, потому что широкий

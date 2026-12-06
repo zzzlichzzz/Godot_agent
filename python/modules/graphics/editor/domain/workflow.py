@@ -171,7 +171,23 @@ def change(state, operations):
     return result
 
 
-def inspect_stage(state):
+def runs_by_role(state):
+    """Detached canonical geometry from private masks, never inferred from colors."""
+    width = state['document']['width']; result = {}
+    for role, area in state['regions'].items():
+        runs = []
+        for at in sorted(set(area)):
+            y, x = divmod(at, width)
+            if runs and runs[-1][0] == y and runs[-1][2]+1 == x:
+                runs[-1][2] = x
+            else:
+                runs.append([y, x, x])
+        result[role] = runs
+    return result
+
+
+def inspect_stage(state, *, include_region_runs=False):
+    if type(include_region_runs) is not bool: fail('Region-run readback must be boolean.')
     silhouette = mask(state)
     covered = set().union(*(set(v) for v in state['regions'].values()))
     doc = state['document']; w = doc['width']
@@ -183,6 +199,8 @@ def inspect_stage(state):
     if 'edit' in state: report['edit'] = edit_report(state)
     if state.get('last_effect', {}).get('revision') == doc['revision']:
         report['last_effect'] = copy.deepcopy(state['last_effect'])
+    if include_region_runs:
+        report.update(region_runs=runs_by_role(state), region_runs_revision=doc['revision'])
     return report
 
 
