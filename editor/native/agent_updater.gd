@@ -70,12 +70,15 @@ func start_update(_target_download_url: String = "") -> void:
 func _launch(operation: String, fresh: bool) -> void:
 	_addon = ProjectSettings.globalize_path(get_addon_root())
 	if fresh:
+		var filename := "godot_agent_server.exe" if OS.get_name() == "Windows" else "godot_agent_server"
+		var source := _addon.path_join("python/dist/" + filename)
+		if not FileAccess.file_exists(source):
+			update_error.emit("Нет bundled updater для этой платформы. Установите полный platform release.")
+			return
 		_job = ProjectSettings.globalize_path("user://agent-updates/job-%s-%s" % [Time.get_ticks_usec(), OS.get_process_id()])
 		if DirAccess.make_dir_recursive_absolute(_job) != OK:
 			update_error.emit("Не удалось создать внешнее состояние обновления")
 			return
-		var filename := "godot_agent_server.exe" if OS.get_name() == "Windows" else "godot_agent_server"
-		var source := _addon.path_join("python/dist/" + filename)
 		_helper = _job.path_join(filename)
 		if DirAccess.copy_absolute(source, _helper) != OK:
 			update_error.emit("Нет bundled updater для этой платформы. Установите полный platform release.")

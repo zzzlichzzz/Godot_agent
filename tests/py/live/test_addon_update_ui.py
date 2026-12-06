@@ -1,8 +1,11 @@
 """deployment.updates: real Godot version/root and safe legacy entrypoint."""
+import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+
+import pytest
 
 from .test_qwen_dock_turn import PROBE, dock_http
 from .test_ui_bugs_live import isolated_native_project
@@ -88,3 +91,73 @@ def test_real_menu_badge_opens_release_details_without_applying(dock_http, monke
                 if any(marker in line for marker in ('SCRIPT ERROR', 'ERROR:', 'UPDATE_DIALOG_PROBE', ' at:')))
         raise AssertionError(diagnostic or 'Godot update menu probe timed out') from None
     assert (project / 'addons/godot_agent/plugin.cfg').read_bytes() == before
+
+
+@pytest.mark.parametrize('entrypoint', ('check_for_updates()', 'check_for_updates(true)', 'start_update()'))
+def test_missing_bundled_updater_refuses_without_engine_error_or_helper_state(tmp_path, entrypoint):
+    godot = os.environ.get('GODOT_AGENT_GODOT_BIN') or os.environ.get('GODOT_BIN')
+    assert godot and Path(godot).is_file(), 'A real Godot executable is required'
+    project = tmp_path / 'project'
+    addon = project / 'addons/godot_agent'
+    native = addon / 'editor/native'
+    native.mkdir(parents=True)
+    for name in ('agent_updater.gd', 'agent_release_notes.gd', 'agent_theme.gd'):
+        shutil.copy2(ROOT / 'editor/native' / name, native / name)
+    (addon / 'plugin.cfg').write_text('[plugin]\nversion="0.10.1"\n', encoding='utf-8')
+    (project / 'project.godot').write_text(
+        '[application]\nconfig/name="Missing bundled updater regression"\n', encoding='utf-8')
+    assert not (addon / 'python/dist').exists(), 'Fixture must not install a helper'
+    userdata = tmp_path / 'userdata'
+    userdata.mkdir()
+    temporary = tmp_path / 'temporary'
+    temporary.mkdir()
+    (project / 'probe.gd').write_text('''extends SceneTree
+func _initialize():
+    var updater = load("res://addons/godot_agent/editor/native/agent_updater.gd").new()
+    var errors: Array[String] = []
+    var progress: Array = []
+    updater.update_error.connect(func(message: String): errors.append(message))
+    updater.update_progress.connect(func(phase: String, current: int, total: int): progress.append([phase, current, total]))
+    updater.ENTRYPOINT
+    var filename := "godot_agent_server.exe" if OS.get_name() == "Windows" else "godot_agent_server"
+    var report := {
+        "errors": errors, "progress": progress, "pid": updater._pid,
+        "job": updater._job, "helper": updater._helper, "phase": updater._phase,
+        "source_exists": FileAccess.file_exists(updater.get_addon_root().path_join("python/dist/" + filename)),
+        "external_state_exists": DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("user://agent-updates")),
+        "cache_exists": FileAccess.file_exists(updater.CACHE_FILE),
+        "user_dir": ProjectSettings.globalize_path("user://")
+    }
+    var result_file := FileAccess.open("res://probe_result.json", FileAccess.WRITE)
+    result_file.store_string(JSON.stringify(report))
+    result_file.close()
+    print("MISSING_UPDATER_RESULT")
+    updater.free()
+    quit(0)
+'''.replace('ENTRYPOINT', entrypoint), encoding='utf-8')
+    env = dict(os.environ, APPDATA=str(userdata), XDG_DATA_HOME=str(userdata),
+               XDG_CONFIG_HOME=str(userdata), TMP=str(temporary), TEMP=str(temporary))
+    try:
+        result = subprocess.run(
+            [godot, '--headless', '--path', str(project), '--script', 'res://probe.gd', '--quit-after', '100'],
+            env=env, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=40)
+    except subprocess.TimeoutExpired as error:
+        output = ''.join(part.decode('utf-8', 'replace') if isinstance(part, bytes) else (part or '')
+                         for part in (error.stdout, error.stderr))
+        (tmp_path / 'godot.log').write_text(output, encoding='utf-8')
+        raise AssertionError(output) from None
+    output = result.stdout + result.stderr
+    (tmp_path / 'godot.log').write_text(output, encoding='utf-8')
+    assert result.returncode == 0 and 'MISSING_UPDATER_RESULT' in output, output
+    # FileAccess preserves the exact UTF-8 user-facing refusal on Windows,
+    # independently of the console pipe's active codepage.
+    report = json.loads((project / 'probe_result.json').read_text(encoding='utf-8'))
+    (tmp_path / 'probe_result.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
+    assert 'ERROR:' not in output and 'SCRIPT ERROR' not in output, output
+    assert report['errors'] == ['Нет bundled updater для этой платформы. Установите полный platform release.'], report
+    assert report['pid'] <= 0 and report['job'] == '' and report['helper'] == '' and report['phase'] == '', report
+    assert report['progress'] == [] and not report['source_exists'], report
+    assert not report['external_state_exists'] and not report['cache_exists'], report
+    user_dir = Path(report['user_dir'])
+    assert not (user_dir / 'agent-updates').exists()
+    assert not (user_dir / 'godot_agent_update_check.json').exists()
