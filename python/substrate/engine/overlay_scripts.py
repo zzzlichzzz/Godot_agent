@@ -1,0 +1,46 @@
+"""Canonical scene references to inert interfaces; no source script reaches Godot."""
+import json
+import re
+
+from python.kernel.errors import AppError
+
+
+EXT = re.compile(rb'^\s*\[ext_resource\s+type="(?:Script|GDScript)"(?:\s+uid="uid://[a-z0-9]+")?\s+path="(res://[^"\\\r\n]+\.gd)"\s+id="([A-Za-z0-9_]+)"\s*\]\s*$')
+ASSIGN = re.compile(rb'^\s*script\s*=\s*ExtResource\("([A-Za-z0-9_]+)"\)\s*$')
+CODE = re.compile(rb'(?i)script|\\')
+
+
+def check_scene(rel, raw):
+    """Keep the old conservative deny, except explicit full-scene script slots."""
+    lines = raw.splitlines()
+    valid = rel.endswith('.tscn') and re.match(rb'^\s*\[gd_scene\b', raw) and re.search(rb'(?m)^\[node\b', raw)
+    scripts = {match[2] for line in lines if (match := EXT.fullmatch(line))} if valid else set()
+    for line in lines:
+        if valid and EXT.fullmatch(line): continue
+        assignment = ASSIGN.fullmatch(line)
+        if valid and assignment and assignment[1] in scripts: continue
+        if CODE.search(line):
+            raise AppError('denied', 'Скриптовая или экранированная ссылка не изолирована: res://'+rel)
+
+
+def inputs(captured, addon, project_interface):
+    classes = {}
+    if any(name.endswith('.gd') for name in captured):
+        if project_interface is None:
+            raise AppError('unavailable', 'Не подключён безопасный анализатор интерфейса GDScript.')
+        # Only the shipped ClassDB snapshot, never a project's global-class or
+        # editable per-project API cache, can authorize an extends identifier.
+        try:
+            cache = addon/'agent_api_cache/default_api_cache.json'
+            if cache.stat().st_size > 16*1024*1024: raise ValueError()
+            classes = json.loads(cache.read_bytes())['classes']
+            if not isinstance(classes, dict): raise ValueError()
+        except (OSError, ValueError, KeyError, TypeError):
+            raise AppError('unavailable', 'Нет доверенного native ClassDB для изоляции скриптов.') from None
+    return {name: project_interface(raw, classes) if name.endswith('.gd') else raw for name, raw in captured.items()}
+
+
+def without_surrogate_uids(raw):
+    lines = raw.splitlines(keepends=True)
+    return b''.join(re.sub(rb'\s+uid="uid://[a-z0-9]+"', b'', line, count=1)
+                    if EXT.fullmatch(line.rstrip(b'\r\n')) else line for line in lines)

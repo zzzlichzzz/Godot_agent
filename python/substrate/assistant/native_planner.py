@@ -84,6 +84,8 @@ class NativePlanner(LibrarianRead):
                           'edit_resource':'editing.resource_actions','edit_project_settings':'project.project_settings_actions'}[kind]
                     normalized,_=import_module('python.substrate.'+area).normalize_action(root,action,**kwargs)
                     files,warnings=self._engine_overlay.prepare(normalized)
+                    files += [dict(path='res://'+name,before_bytes=raw,after_bytes=raw,guard_only=True)
+                              for name,raw in self._engine_overlay.last_dependencies.items()]
                     return {'files':files,'warnings':warnings}
                 raise AppError('invalid_input','неподдерживаемое действие: '+kind)
             except AppError: raise

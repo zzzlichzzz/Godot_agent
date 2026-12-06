@@ -63,6 +63,7 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
     from python.substrate.assistant.chat_gateway import ChatGateway
     from python.substrate.assistant.native_planner import NativePlanner
     from python.substrate.engine.structural_overlay import EngineOverlay
+    from python.formats.gdscript.overlay_interface import project_interface
     from python.modules.assistant.shared.file_proposals import file_issue
     state = os.path.dirname(journal_dir(profile, state_dir))
     files = DiskFileSystem if profile == 'test' else GodotFiles
@@ -75,7 +76,7 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
             "librarian": JudgeRead(project_root, state, AGENT_DIR),
             "chat_gateway": ChatGateway(project_root, state, AGENT_DIR),
             "native_planner": NativePlanner(project_root, state, AGENT_DIR,
-                engine_overlay=EngineOverlay(project_root, state, AGENT_DIR)),
+                engine_overlay=EngineOverlay(project_root, state, AGENT_DIR, script_interface=project_interface)),
             "journal": FileJournal(journal_dir(profile, state_dir)),
              "writer": (AtomicFileWriter if profile == 'test' else GodotWriter)(project_root),
             "backups": FileBackups(os.path.join(state, "backup")),

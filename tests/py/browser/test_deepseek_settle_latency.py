@@ -9,7 +9,7 @@ from tests.py.browser.runtime_cases import Clock, references
 
 def wait(use_delivery, monkeypatch, *, first='New answer\n===DONE===', changed=None,
          change_at=0, generating_until=0, raw=None, height=0, old=False, wrapped=False, stream=None,
-         changed_raw=None):
+         changed_raw=None, count_flicker=False):
     clock = Clock()
 
     class Driver:
@@ -23,6 +23,8 @@ def wait(use_delivery, monkeypatch, *, first='New answer\n===DONE===', changed=N
             if 'range.getClientRects()' in script:
                 return wrapped
             if script == deepseek_parser.JS_COUNT_ANSWERS:
+                if count_flicker and .1 <= clock.now and (count_flicker == 'persistent' or clock.now < 10):
+                    return 2
                 return 1 if old and text == first else 2
             if script == deepseek_parser.JS_ANSWER_LEN:
                 return len(text)
@@ -41,7 +43,8 @@ def wait(use_delivery, monkeypatch, *, first='New answer\n===DONE===', changed=N
         else:
             parser = deepseek_parser.DeepSeekParser()
         result = parser.wait_for_new_answer(driver, 1, timeout=120,
-                                            baseline={'text': first if old else 'old'})
+                                            baseline={'text': first if old else 'old',
+                                                      'actionRaw': raw if old else None})
     return result, clock
 
 
@@ -115,6 +118,22 @@ def test_changing_action_is_verified_even_when_prose_is_unchanged(monkeypatch):
     final = json.dumps({'action': 'create_file', 'path': 'res://new.gd', 'content': 'new'})
     result, clock = wait(True, monkeypatch, first=text, raw=first, changed_raw=final, change_at=0.1)
     assert result['actionRaw'] == final and 2.0 in clock.sleeps
+
+
+@pytest.mark.parametrize('count_flicker', [False, True, 'persistent'])
+@pytest.mark.parametrize('toolbar', ['agent_actionКопироватьСкачать', 'agent_actionСкопированоСкачать'])
+def test_previous_action_toolbar_is_not_a_new_answer(monkeypatch, toolbar, count_flicker):
+    mark = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
+    old = 'Создам скрипт.\n'+toolbar+'\n'+mark+'\n===DONE==='
+    previous = json.dumps(dict(action='create_file', path='res://main.gd', content='extends Node\n'))
+    following = json.dumps(dict(action='create_scene', scene='res://main.tscn', root={'type': 'Node2D'}))
+    result, clock = wait(True, monkeypatch, first=old, raw=previous, old=True,
+                         changed='Теперь создам сцену.\n'+mark+'\n===DONE===',
+                         changed_raw=following, change_at=20, generating_until=.1,
+                         count_flicker=count_flicker)
+    assert result['actionRaw'] == following, 'The previous committed script is not this turn’s answer'
+    assert clock.now >= 20
+    assert clock.now < 25, 'Rejecting a stale frame must not restart count detection and add a watchdog delay'
 
 
 @pytest.mark.parametrize('raw', [

@@ -1,4 +1,4 @@
-"""One final, chat-bound summary of a committed write. No project-file reads."""
+"""Chat-bound committed facts for task progression or a legacy final summary."""
 import secrets
 import time
 from flask import jsonify, request
@@ -28,10 +28,15 @@ def offer(session, plan, result, paths):
         session.clear_task()
         return {}
     offered={}
+    names=plan.get('proposal_facts') or (plan['report_target'][1] if plan.get('report_target') else {})
+    files=[d['path'] for d in plan['diffs'] if d['path'] in paths]
+    facts=dict(names,state='COMMITTED',changed_files=len(files),warnings=len(plan.get('warnings',[])))
+    if 'paths' in facts:facts['paths']=[p for p in files if p in facts['paths']][:30]
     if session.task_text and session.task_chat in (None,owner):
         if session.task_chat is None:
             session.task_chat=owner
         session.task_steps+=1
+        session.task_receipts.append(facts)
         if session.task_steps<8:
             ticket=dict(id=secrets.token_urlsafe(24),chat_id=owner,entry_id=result['entry_id'])
             session.continuation_ticket=(ticket,time.monotonic()+600)
@@ -45,11 +50,9 @@ def offer(session, plan, result, paths):
     if session.task_text:
         session.clear_task()
     if plan.get('report_target'):
-        url, names = plan['report_target']
+        url, _ = plan['report_target']
         report_ticket=dict(chat_id=owner, entry_id=result['entry_id'])
-        files=[d['path'] for d in plan['diffs'] if d['path'] in paths]
-        facts = dict(names, state='COMMITTED', changed_files=len(files), warnings=len(plan.get('warnings', [])))
-        if 'paths' in facts:facts['paths']=[p for p in files if p in facts['paths']][:12]
+        if 'paths' in facts:facts['paths']=facts['paths'][:12]
         session.report_ticket = (report_ticket, url, facts)
         offered.update(report_request=report_ticket,
                        **({'rename_report_request':report_ticket} if 'old_name' in facts else {}))

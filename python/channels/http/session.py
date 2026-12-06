@@ -16,7 +16,7 @@ class HttpSession:
         # The original user request survives a confirmed write so the panel can
         # ask the same chat for its next dependent step without a second user
         # message.  It never bypasses the normal preview/read-consent funnel.
-        self.task_text='';self.task_chat=None;self.task_snap={};self.task_steps=0;self.continuation_ticket=None
+        self.task_text='';self.task_chat=None;self.task_snap={};self.task_steps=0;self.task_receipts=[];self.continuation_ticket=None
         self.clock=None;self.timing_writer=None
         self.turns=TurnControl()
 
@@ -71,4 +71,4 @@ class HttpSession:
         return {'battle_choice':clock.choice} if clock.choice else {}
 
     def clear_task(self):
-        self.task_text='';self.task_chat=None;self.task_snap={};self.task_steps=0;self.continuation_ticket=None
+        self.task_text='';self.task_chat=None;self.task_snap={};self.task_steps=0;self.task_receipts=[];self.continuation_ticket=None

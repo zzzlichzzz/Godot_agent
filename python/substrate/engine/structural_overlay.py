@@ -12,11 +12,11 @@ from python.kernel.errors import AppError
 from python.kernel.paths import PathPolicy, normalize_rel
 from .overlay_plugins import OverlaySettings
 from .native_refusals import explanation
+from .overlay_scripts import check_scene, inputs as isolated_inputs, without_surrogate_uids
 
 SKIP = {'.godot', '.git', 'addons', '.agent_history', 'node_modules', '__pycache__', '_t1_overlay'}
 CODES = ('.gd', '.gdc', '.cs', '.res', '.scn', '.gdextension', '.pck')
-ASSETS = {'.godot', '.tscn', '.tres', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.wav', '.ogg', '.mp3', '.ttf', '.otf', '.gdshader'}
-CODE = re.compile(rb'(?i)script|\\')
+ASSETS = {'.godot', '.tscn', '.tres', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.wav', '.ogg', '.mp3', '.ttf', '.otf', '.gdshader', '.gd'}
 TIMEOUT = 120
 MAX_BYTES = 32 * 1024 * 1024
 
@@ -41,12 +41,14 @@ def walk_values(value):
 
 class EngineOverlay:
     files = None
-    def __init__(self, project, state, addon, *, godot_bin=None, runner=None):
+    def __init__(self, project, state, addon, *, godot_bin=None, runner=None, script_interface=None):
         self.project = Path(os.path.abspath(project)); self.state = Path(os.path.abspath(state))
         self.addon = Path(os.path.abspath(addon))
         self.godot_bin = godot_bin if godot_bin is not None else os.environ.get('GODOT_AGENT_GODOT_BIN', '')
         self.runner = runner or subprocess.run
+        self.script_interface = script_interface
         self.last_report = None
+        self.last_dependencies = {}
 
     def _target(self, action):
         kind = action.get('action'); key = 'resource' if kind == 'edit_resource' else 'scene'
@@ -56,16 +58,17 @@ class EngineOverlay:
             raise AppError('denied', 'structural target вне разрешённого проекта')
         if kind not in ('create_scene', 'edit_scene', 'edit_resource', 'edit_project_settings'):
             raise AppError('invalid_input', 'неизвестное structural действие')
+        scripts = {op.get('script') for op in action.get('operations', []) if op.get('op') == 'attach_script'}
+        if kind == 'create_scene': scripts.add(action.get('root', {}).get('script'))
         for value in walk_values(action):
-            if isinstance(value, str) and value.lower().endswith(CODES):
+            if isinstance(value, str) and value.lower().endswith(CODES) and not (value.endswith('.gd') and value in scripts):
                 raise AppError('denied', 'executable/binary structural dependency не изолирована')
         return rel
 
     def _references(self, rel, raw):
         suffix = Path(rel).suffix.lower()
         if rel == 'project.godot': raw = OverlaySettings.capture(raw).project
-        if suffix in ('.tscn', '.tres') and CODE.search(raw):
-            raise AppError('denied', 'Сцена или зависимость содержит скрипт или экранированное поле: res://'+rel+'. Выберите сцену или ресурс без скрипта.')
+        if suffix in ('.tscn', '.tres'): check_scene(rel, raw)
         if rel == 'project.godot' and re.search(rb'(?im)^\s*\[autoload\]', raw):
             raise AppError('denied', 'autoload structural проект не изолирован')
         if suffix not in ('.tscn', '.tres', '.godot', '.gdshader'): return
@@ -89,6 +92,7 @@ class EngineOverlay:
         suffix = Path(rel).suffix.lower()
         if (not rel or normalize_rel(rel) != rel or ':' in rel or '\\' in rel or not PathPolicy(self.project).can_read(rel)
                 or any(p.casefold() in SKIP for p in Path(rel).parts) or suffix not in ASSETS
+                or (suffix == '.gd' and not rel.endswith('.gd'))
                 or (rel != 'project.godot' and suffix == '.godot')):
             raise AppError('denied', 'недопустимая зависимость structural операции')
 
@@ -116,6 +120,7 @@ class EngineOverlay:
         if result.returncode != 0: raise AppError('unavailable', 'Godot structural preparation не завершена')
 
     def prepare(self, action):
+        self.last_dependencies = {}
         rel = self._target(action); plain(self.state)
         if any(contains(root, other) or contains(other, root) for root, other in ((self.project, self.state), (self.addon, self.state))):
             raise AppError('denied', 'overlay state должен быть внешним')
@@ -125,7 +130,7 @@ class EngineOverlay:
         if 'project.godot' not in before: raise AppError('invalid_input', 'project.godot отсутствует')
         if action['action'] != 'create_scene' and rel not in before: raise AppError('invalid_input', 'structural target отсутствует')
         settings = OverlaySettings.capture(before['project.godot'])
-        inputs = dict(before, **{'project.godot': settings.project})
+        inputs = isolated_inputs(dict(before, **{'project.godot': settings.project}), self.addon, self.script_interface)
         target = self.project / rel; plain(target)
         exists=lambda: self.files.exists(rel) if self.files else target.exists()
         if action['action'] == 'create_scene' and exists(): raise AppError('conflict', 'create_scene target уже существует')
@@ -172,6 +177,11 @@ class EngineOverlay:
             after = output.read_bytes(); digest = hashlib.sha256(after).hexdigest()
             key = 'resource_hash' if native['action'] == 'edit_resource' else 'project_hash' if native['action'] == 'edit_project_settings' else 'scene_hash'
             if result.get(key) != digest: raise AppError('conflict', 'native target hash не подтверждён')
+            scripted = any(name.endswith('.gd') for name in before)
+            if scripted:
+                after = without_surrogate_uids(after)
+                self.last_dependencies = {name: raw for name, raw in before.items() if name != rel}
             if rel == 'project.godot': after = settings.restore(after)
             files = [] if before.get(rel) == after else [dict(path='res://' + rel, before_bytes=before.get(rel), after_bytes=after)]
-            return files, []
+            warnings = ['Структура и ссылки проверены без исполнения исходных скриптов; игровая логика не проверялась.'] if scripted else []
+            return files, warnings

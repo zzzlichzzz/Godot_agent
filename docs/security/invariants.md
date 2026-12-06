@@ -226,8 +226,15 @@ Source-launch сохраняет прежний `AGENT_DIR`; cache/planner/resou
   actions cannot choose an executable or become command strings.
 - Exclusive external state-owned scratch; no project/source state, reparse
   traversal, foreign adoption/cleanup. Policy before reads/copies.
-- No untrusted code in overlay: Script references/autoloads/binary resources
-  fail closed, not silently stubbed. Unrelated scripts are never copied/executed.
+- No untrusted code in overlay: autoloads/binary resources fail closed.
+  [ADR-0113](../adr/0113-isolated-scene-script-references.md) разрешает только
+  канонические scene `.gd` ссылки через инертную проекцию интерфейса, с явным
+  предупреждением. Исходные скрипты никогда не копируются/исполняются;
+  @tool, script inheritance, сложные exports/accessors, scripted `.tres`
+  отказывают до Godot. Неизменяемые dependency hashes входят в digest/expected,
+  их изменение до confirm — stale_plan без эффекта. У guards нет write/rollback.
+  Tests: `tests/py/security/test_scene_script_isolation.py`,
+  `tests/py/panel_tf/test_scripted_scene_workflow.py`.
   Quoted engine references canonical policy-readable res:// or UID only;
    external/escaped text resource references refused before import. Shader quoted
    references use the same policy; relative shader paths normalize against their
