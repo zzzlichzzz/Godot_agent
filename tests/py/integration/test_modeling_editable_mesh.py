@@ -23,6 +23,23 @@ def add_mesh(geometry=None):
     return dict(op='add', id='panel', type='mesh', geometry=geometry or polygon())
 
 
+def cube_geometry():
+    positions = [(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),
+                 (-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1)]
+    # Inward source winding becomes outward render winding under Godot's
+    # clockwise-front convention. Every shared source edge is opposite-directed.
+    loops = {'z_minus':[0,1,2,3], 'z_plus':[4,7,6,5], 'x_minus':[0,3,7,4],
+             'x_plus':[1,5,6,2], 'y_minus':[0,4,5,1], 'y_plus':[3,2,6,7]}
+    faces = []
+    for face_id, loop in loops.items():
+        faces.append(dict(id=face_id, material='default', uv_island=f'island_{face_id}',
+            corners=[dict(id=f'{face_id}_c{i}', vertex=f'v{vertex}', uv=uv)
+                     for i, (vertex, uv) in enumerate(zip(loop, ([0,0],[1,0],[1,1],[0,1])))]))
+    return dict(vertices=[dict(id=f'v{i}', position=list(point)) for i, point in enumerate(positions)],
+                faces=faces,
+                uv_islands=[dict(id=f'island_{face_id}', faces=[face_id]) for face_id in loops])
+
+
 def create_mesh(geometry=None):
     core = ModelingCore()
     source = core.new('mesh-contract')
@@ -63,6 +80,74 @@ def test_mesh_component_edits_are_stable_local_atomic_and_reopenable():
         core.apply(uv_changed, [dict(op='mesh_vertex_set', id='panel',
             vertex_id='missing', position=[0, 0, 0])], 'bad-vertex')
     assert uv_changed['revision'] == 3
+
+
+def test_mesh_extrude_creates_editable_prism_and_preserves_base_corner_identity():
+    core, _, document, _ = create_mesh()
+    request = [dict(op='mesh_extrude', id='panel', face_id='f0', distance=.25)]
+    extruded, receipt = core.apply(document, request, 'extrude-panel')
+    geometry = extruded['elements'][0]['geometry']
+    repeated, _ = core.apply(document, request, 'extrude-panel')
+    assert repeated == extruded
+    assert receipt['revision'] == 2 and receipt['affected_ids'] == ['panel']
+    assert len(geometry['vertices']) == 10 and len(geometry['faces']) == 7
+    assert [corner['id'] for corner in geometry['faces'][0]['corners']] == ['c0','c4','c3','c2','c1']
+    assert {corner['id'] for corner in geometry['faces'][0]['corners']} == {f'c{i}' for i in range(5)}
+    assert all(vertex['position'][1] == pytest.approx(.25)
+               for vertex in geometry['vertices'] if vertex['id'] not in {f'v{i}' for i in range(5)})
+    assert len(geometry['uv_islands']) == 4
+    assert core.diagnose(extruded)['valid']
+    assert len(core.meshes(extruded, ['panel'])['meshes'][0]['provenance']) == 16
+
+
+def test_mesh_extrude_replaces_face_of_closed_mesh_and_keeps_adjacent_topology_valid():
+    core = ModelingCore()
+    document = core.new('extrude-closed')
+    source, _ = core.apply(document, [dict(op='upgrade_schema', version=5),
+        dict(op='add', id='cube', type='mesh', geometry=cube_geometry())], 'cube')
+    result, _ = core.apply(source, [dict(op='mesh_extrude', id='cube',
+        face_id='z_plus', distance=.3)], 'extrude-face')
+    geometry = result['elements'][0]['geometry']
+    assert len(geometry['vertices']) == 12 and len(geometry['faces']) == 10
+    assert 'z_plus' not in {face['id'] for face in geometry['faces']}
+    assert core.diagnose(result)['valid']
+    assert core.read(result, view='topology', ids=['cube'], component='faces')['total'] == 10
+
+
+def test_mesh_extrude_refuses_mixed_boundary_or_shared_uv_island_atomically():
+    core = ModelingCore()
+    source = core.new('extrude-refusal')
+    points = [(0,0,0),(1,0,0),(2,0,0),(0,0,1),(1,0,1),(2,0,1)]
+    geometry = dict(vertices=[dict(id=f'v{i}', position=list(point)) for i, point in enumerate(points)],
+        faces=[dict(id='left', material='default', uv_island='li', corners=[
+                    dict(id=f'l{i}', vertex=f'v{v}', uv=uv) for i, (v,uv) in enumerate(
+                        [(0,[0,0]),(1,[1,0]),(4,[1,1]),(3,[0,1])])]),
+               dict(id='right', material='default', uv_island='ri', corners=[
+                    dict(id=f'r{i}', vertex=f'v{v}', uv=uv) for i, (v,uv) in enumerate(
+                        [(1,[1,0]),(2,[2,0]),(5,[2,1]),(4,[1,1])])])],
+        uv_islands=[dict(id='li', faces=['left']),dict(id='ri', faces=['right'])])
+    source, _ = core.apply(source, [dict(op='upgrade_schema', version=5),
+        dict(op='add', id='strip', type='mesh', geometry=geometry)], 'strip')
+    before = deepcopy(source)
+    with pytest.raises(AppError):
+        core.apply(source, [dict(op='mesh_extrude', id='strip', face_id='left', distance=.2)], 'mixed')
+    assert source == before
+
+    shared = deepcopy(cube_geometry())
+    x_plus = next(face for face in shared['faces'] if face['id'] == 'x_plus')
+    x_plus['uv_island'] = 'island_z_plus'
+    x_plus['corners'][1]['uv'] = [0,1]
+    x_plus['corners'][2]['uv'] = [1,1]
+    x_plus['corners'][0]['uv'] = [0,0]
+    x_plus['corners'][3]['uv'] = [1,0]
+    next(island for island in shared['uv_islands'] if island['id'] == 'island_z_plus')['faces'].append('x_plus')
+    shared['uv_islands'] = [island for island in shared['uv_islands'] if island['id'] != 'island_x_plus']
+    valid_shared, _ = core.apply(core.new('shared-island'), [dict(op='upgrade_schema', version=5),
+        dict(op='add', id='cube', type='mesh', geometry=shared)], 'shared')
+    unchanged = deepcopy(valid_shared)
+    with pytest.raises(AppError):
+        core.apply(valid_shared, [dict(op='mesh_extrude', id='cube', face_id='z_plus', distance=.2)], 'shared-face')
+    assert valid_shared == unchanged
 
 
 def test_topology_reads_are_addressed_and_paged():

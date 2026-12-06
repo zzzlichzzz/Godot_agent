@@ -199,10 +199,10 @@ def test_published_hinge_recipe_executes_through_scoped_dispatcher_without_extra
     call(agent,authority,'modeling_ai',dict(common,command='draft_create',
         request_id='create',expected_revision=0),scope)
     setup=recipe('Hinge setup: ')
-    assert setup[0]['id']=='lid' and setup[0]['type']=='group'
+    assert next(row for row in setup if row.get('id')=='lid')['type']=='group'
     assert {row['id'] for row in setup if row.get('parent')=='lid'}=={'lid_panel','lid_band'}
     frames=[]
-    for revision,label in enumerate(('Hinge setup: ','Hinge open: ','Hinge close: ')):
+    for revision,label in enumerate(('Hinge setup: ','Hinge open preview: ','Hinge close preview: ')):
         operations=recipe(label)
         batch=call(agent,authority,'modeling_ai',dict(common,command='draft_batch',
             request_id='recipe'+str(revision),expected_revision=revision,
@@ -228,3 +228,96 @@ def test_published_hinge_recipe_executes_through_scoped_dispatcher_without_extra
     assert len(read['items'])==1
     assert read['items'][0]['position']==pytest.approx([0,.7,.4])
     assert read['items'][0]['basis']==pytest.approx([1,0,0,0,1,0,0,0,1],abs=1e-14)
+
+
+def test_asset_intent_roundtrips_and_refuses_primitive_mesh_first_completion(tmp_path):
+    agent,ports=assembled_ai(tmp_path)
+    with ports['modeling_manual'].grant():
+        made=agent.call('modeling_workspace',dict(action='new',request_id='new',
+            chat_id='chat',name='Intent contract'))
+    assert made['ok'],made
+    identity=made['result']['identity']
+    authority=ports['modeling_ai_authority']
+    scope=approved_scope(agent,ports,identity,draft_id='intent')
+    intent={'version':1,'name':'Arcade cabinet','representation':'indexed_mesh',
+        'triangle_budget':2400,'parts':[{'id':'body','role':'fixed',
+        'representation':'indexed_mesh'}],'materials':[],'textures':[],'animations':[]}
+    created=call(agent,authority,'modeling_ai',dict(command='draft_create',identity=identity,
+        draft_id='intent',request_id='create',expected_revision=0,asset_intent=intent),scope)
+    assert created['asset_intent']==intent
+    call(agent,authority,'modeling_ai',dict(command='draft_batch',identity=identity,
+        draft_id='intent',request_id='add-primitive',expected_revision=0,
+        operations=[dict(op='add',type='box',id='body')]),scope)
+    with authority.approve(scope),authority.grant('chat'):
+        extra_offer_field=agent.call('modeling_ai',dict(command='draft_offer',identity=identity,
+            draft_id='intent',request_id='extra-offer-field',asset_intent=intent))
+        extra_reject_field=agent.call('modeling_ai',dict(command='draft_reject',identity=identity,
+            draft_id='intent',request_id='extra-reject-field',asset_intent=intent))
+    assert not extra_offer_field['ok'] and extra_offer_field['kind']=='invalid_input'
+    assert not extra_reject_field['ok'] and extra_reject_field['kind']=='invalid_input'
+    with authority.approve(scope),authority.grant('chat'):
+        refused=agent.call('modeling_ai',dict(command='draft_offer',identity=identity,
+            draft_id='intent',request_id='offer'))
+    assert not refused['ok'] and refused['kind']=='unavailable'
+    draft=call(agent,authority,'modeling_ai',dict(command='draft_diagnostics',identity=identity,
+        draft_id='intent',request_id='still-open'),scope)
+    assert draft['state']=='DRAFT' and draft['asset_intent']==intent
+    with ports['modeling_manual'].grant():
+        state=agent.call('modeling_workspace',dict(action='state',identity=identity))
+    assert state['ok'] and state['result']['summary']['elements']==0
+
+
+def test_asset_intent_does_not_claim_animation_or_exceeding_triangle_budget(tmp_path):
+    agent,ports=assembled_ai(tmp_path)
+    with ports['modeling_manual'].grant():
+        made=agent.call('modeling_workspace',dict(action='new',request_id='new',
+            chat_id='chat',name='Intent limits'))
+    assert made['ok'],made
+    identity=made['result']['identity']
+    authority=ports['modeling_ai_authority']
+    scope=approved_scope(agent,ports,identity,draft_id='animated')
+    animated={'version':1,'name':'Arcade controls','representation':'indexed_mesh',
+        'triangle_budget':20,'parts':[{'id':'button','role':'moving',
+        'representation':'indexed_mesh'}],'materials':[],'textures':[],
+        'animations':[{'id':'button_press','part_ids':['button'],'kind':'button_press',
+                       'duration_seconds':0.12}]}
+    call(agent,authority,'modeling_ai',dict(command='draft_create',identity=identity,
+        draft_id='animated',request_id='create-animation',expected_revision=0,
+        asset_intent=animated),scope)
+    with authority.approve(scope),authority.grant('chat'):
+        refused=agent.call('modeling_ai',dict(command='draft_offer',identity=identity,
+            draft_id='animated',request_id='offer-animation'))
+    assert not refused['ok'] and refused['kind']=='unavailable'
+
+    with ports['modeling_manual'].grant():
+        other=agent.call('modeling_workspace',dict(action='new',request_id='other-new',
+            chat_id='other-chat',name='Other identity'))
+    assert other['ok'],other
+    other_identity=other['result']['identity']
+    other_scope=approved_scope(agent,ports,other_identity,draft_id='animated')
+    with authority.approve(other_scope),authority.grant('other-chat'):
+        cross_owner=agent.call('modeling_ai',dict(command='draft_offer',identity=other_identity,
+            draft_id='animated',request_id='cross-owner-offer'))
+    assert not cross_owner['ok'] and cross_owner['kind']=='not_found'
+
+    mesh_scope=approved_scope(agent,ports,identity,draft_id='budget')
+    mesh_intent={'version':1,'name':'Low-poly panel','representation':'indexed_mesh',
+        'triangle_budget':1,'parts':[{'id':'panel','role':'fixed',
+        'representation':'indexed_mesh'}],'materials':[],'textures':[],'animations':[]}
+    call(agent,authority,'modeling_ai',dict(command='draft_create',identity=identity,
+        draft_id='budget',request_id='create-budget',expected_revision=0,
+        asset_intent=mesh_intent),mesh_scope)
+    geometry={'vertices':[{'id':f'v{i}','position':position} for i,position in enumerate(
+        ([0,0,0],[1,0,0],[1,0,1],[0,0,1]))],
+        'faces':[{'id':'front','material':'default','uv_island':'front_uv','corners':[
+            {'id':f'c{i}','vertex':f'v{i}','uv':uv} for i,uv in enumerate(
+                ([0,0],[1,0],[1,1],[0,1]))]}],
+        'uv_islands':[{'id':'front_uv','faces':['front']}]}
+    call(agent,authority,'modeling_ai',dict(command='draft_batch',identity=identity,
+        draft_id='budget',request_id='create-mesh',expected_revision=0,operations=[
+            {'op':'upgrade_schema','version':5},{'op':'add','id':'panel','type':'mesh',
+             'geometry':geometry}]),mesh_scope)
+    with authority.approve(mesh_scope),authority.grant('chat'):
+        refused=agent.call('modeling_ai',dict(command='draft_offer',identity=identity,
+            draft_id='budget',request_id='offer-budget'))
+    assert not refused['ok'] and refused['kind']=='unavailable'

@@ -2,6 +2,7 @@
 import python.modules.modeling.editor.domain.affine as a
 from .document import fail, keys, geometry, ident, vec
 from .query import descendants, roots, world_matrices
+from .topology_ops import HANDLERS as TOPOLOGY_HANDLERS
 
 
 def add(ctx, op):
@@ -125,6 +126,6 @@ def delete(ctx, op):
     ctx.doc['elements'] = [e for e in ctx.doc['elements'] if e['id'] not in removed]
 
 
-HANDLERS = {'add':add, 'set':set_fields, 'mesh_vertex_set':mesh_vertex_set,
+HANDLERS = dict(TOPOLOGY_HANDLERS, **{'add':add, 'set':set_fields, 'mesh_vertex_set':mesh_vertex_set,
             'mesh_corner_uv_set':mesh_corner_uv_set, 'pivot':pivot, 'reparent':reparent,
-            'group':group, 'ungroup':ungroup, 'delete':delete}
+            'group':group, 'ungroup':ungroup, 'delete':delete})

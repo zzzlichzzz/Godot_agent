@@ -57,14 +57,11 @@ def test_usability_guidance_names_spaces_hinge_and_real_capability_boundaries():
 
 
 def test_group_hinge_and_native_publication_handoff_are_explicit():
-    import json
     feedback=build_skill(None).load(['feedback'])['text']
-    setup=json.loads(next(line.removeprefix('Hinge setup: ') for line in feedback.splitlines()
-                          if line.startswith('Hinge setup: ')))
-    added={row['id']:row for row in setup if row['op']=='add'}
-    assert added['lid']['type']=='group'
-    assert added['lid_panel']['parent']==added['lid_band']['parent']=='lid'
-    assert setup[-1]==dict(op='pivot',id='lid',value=[0,-.05,.4])
+    assert 'Keep the lid as a separate mesh assembly' in feedback
+    assert 'panel and trim are children of a group with its own hinge pivot' in feedback
+    assert 'Hinge open preview:' in feedback and 'Hinge close preview:' in feedback
+    assert 'do not create or save an animation clip' in feedback
     for phrase in ('world-axis-aligned bounds','Модель → Сохранить / экспорт…',
                    '.gamodel.json','.tscn','Файлы без подтверждений',
                    'before draft_offer','enabled by default'):
@@ -86,7 +83,19 @@ def test_editable_polygon_contract_is_bounded_authored_and_keeps_unsupported_too
     text = skill.load(['rules', 'schema', 'feedback', 'limits'])['text']
     for phrase in ('upgrade_schema', 'version:5', 'uv_islands', 'mesh_vertex_set',
                    'mesh_corner_uv_set', 'component:"vertices"|"faces"|"corners"',
-                   'without holes', 'authored per corner', '<=8192 total face corners',
-                   'No bevel, extrude, unwrap'):
+                    'without holes', 'authored per corner', '<=8192 total face corners',
+                    'mesh_extrude:', 'no PNG/path/publication, animation-clip',
+                    'There is no bevel/inset/bridge/controlled-split'):
         assert phrase in text
     assert 'Only box/cylinder/group' not in text
+
+
+def test_asset_intent_is_mesh_first_bounded_and_does_not_fake_missing_deliverables():
+    skill=build_skill(None)
+    text=skill.load(['schema','feedback'])['text']
+    for phrase in ('asset_intent','triangle_budget','representation:"indexed_mesh"',
+                   'indexed_mesh mode refuses primitives','No file paths, images',
+                   'requested texture or animation clip blocks draft_offer',
+                   'There is no bevel/inset/bridge/controlled-split'):
+        assert phrase in text
+    assert skill.version=='1.2.0'

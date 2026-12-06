@@ -3297,3 +3297,68 @@ usability checks and only afterward invite a separate task-only modeler. Build
 and test the matching installed candidate in a separately announced owned
 window before claiming native-path acceptance. Historical M01–M17, renderer,
 provider-loop, full CI, Linux, main and release gates remain open.
+
+## Q003 — AI-first asset authoring and arcade reference
+
+**7 декабря 2026 — implementation in progress; no task-only artistic result.**
+
+The caller supplied a three-view arcade-cabinet reference and asked for an
+autonomous cycle: a task-only modeler reports only the result, difficulties and
+what helped; Modeling tools are improved between attempts. The first isolated
+attempt stopped safely before editing because the public MCP was bound to an old
+temporary project, no Modeling-tab/native scope was available, and its published
+skill did not expose editable mesh, UV/texture or animation authoring. Do not treat
+the older chest files in that project as this task's output.
+
+ADR-0127 now records the intended canonical `.gamodel.json` → `.tscn` pipeline,
+mesh-first finished assets, bounded asset intent, rigid animation, guarded texture
+handoff and glTF 2.0 before FBX. It is an accepted staged plan, not delivered
+functionality. Source now implements a version-1 bounded `asset_intent` on AI draft
+creation, including declared parts/representations, material goals, texture slots,
+rigid-animation goals and a triangle budget; it contains no file path or image
+payload. In `indexed_mesh` mode the offer gate rejects new engine primitives,
+undeclared new parts and an exceeded triangle budget. It refuses to offer an intent
+with texture or animation goals until those pipelines exist; this records unmet
+requirements, not implemented texturing or animation. The generated
+`contract/capabilities/modeling_ai.json` is synchronized from the ToolSpec.
+
+The public skill source is now version 1.2.0: finished assets default to schema-5
+indexed polygon meshes, and a published literal recipe builds a hinged two-part
+mesh assembly with the new guarded `mesh_extrude` operation. This source change has
+not been verified in a matching installed MCP runtime.
+Extrusion supports one selected polygon with an exclusive UV island and either a
+fully open or fully shared-manifold boundary; mixed boundaries, non-manifold
+edges and over-budget requests refuse atomically. Generated vertices/faces/corners
+use deterministic IDs, cap UVs are retained, and side UVs form a bounded authored
+strip with a seam. The shared geometry constructor remains pure; editor scope,
+operation dispatch and document validation remain authoritative.
+
+The hinge recipe's rotations are explicitly draft pose previews, not animation
+clips. AI still cannot author/saved animation tracks, texture files/UV unwrap,
+bevel, inset, bridge, controlled split, image review or publication. FBX/glTF
+export has not been implemented. Mesh safety still refuses qualification pending
+supported analysis. The indexed-mesh/viewport base from `da51878e` is not an art
+acceptance result.
+
+Focused editable-mesh, Modeling AI and skill regressions pass. The scoped quick
+profile for `modeling.editor`, `modeling.ai` and `modeling.skill` passes: 69 selected
+tests; owner units/corpus checks, layers, limits, contract and security guards are
+green. Five existing limit warnings remain and
+`native_complete=false`. No arcade model or scene was
+created, and no game files, settings, source chest assets, installed EXE or foreign
+Graphics work were changed. The public MCP binding/native consent blocker remains;
+the isolated modeler has not been restarted with construction hints. A clean
+external Windows candidate was built from `da51878e` plus 11 hash-pinned Modeling
+source/contract overlays (`9d5ed38e630fd9bd062805ec89aa028c6abf326750bad7c27ed828b48d6bbb8f`);
+the packaged update/start checks passed (3 tests). It was not installed. The old
+Q002 shared Git/index and installed-EXE reservation was explicitly released in
+`chat_model.txt`; its earlier candidate is stale and will not be reused. `HEAD` and
+`origin/development` remain `da51878e`. This Q003 source set remains uncommitted
+pending a short owned Git window; foreign Graphics/README changes remain excluded.
+
+**Next:** establish the isolated public MCP binding and genuine native scope; then
+continue the accepted pipeline in owner-sized tested increments.
+Before another task-only attempt, establish a correctly bound isolated project
+and genuine native scope using supported tools. Do not claim animations, GLB,
+texture authoring, artwork quality, native/full/release acceptance, or silently
+stage/push without a separately coordinated owned Git window.

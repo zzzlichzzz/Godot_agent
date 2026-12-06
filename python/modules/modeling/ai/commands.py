@@ -1,6 +1,7 @@
 """Checked draft transitions, scoped feedback and durable request replay."""
 from time import time
 from python.kernel.errors import AppError
+from .asset_intent import check_offer, validate as validate_asset_intent
 
 
 def fail(message, kind='invalid_input'):
@@ -9,9 +10,12 @@ def fail(message, kind='invalid_input'):
 
 def result(core,payload,draft_id):
     draft=core.restore(payload['checkpoint'])
-    return dict(draft_id=draft_id,revision=draft.document['revision'],
+    value=dict(draft_id=draft_id,revision=draft.document['revision'],
         base_revision=payload['base_revision'],base_digest=payload['base_digest'],
         summary=core.read(draft.document),state='DRAFT')
+    if 'asset_intent' in payload:
+        value['asset_intent']=payload['asset_intent']
+    return value
 
 
 def diagnose(core,document,ids,fields):
@@ -34,14 +38,32 @@ def working(args,ctx,store,scope):
 
 
 def execute(args,ctx,store,scope):
+    command=args['command']
+    if command in ('draft_offer','draft_reject') and set(args)!= {
+            'command','identity','draft_id','request_id'}:
+        fail(f'{command} не принимает дополнительные поля.')
     if args['command']=='draft_offer':
+        core,drafts,_=working(args,ctx,store,scope)
+        payload=drafts.load(args['draft_id'])
+        if payload is not None:
+            if payload.get('owner')!=args['identity'] or payload.get('status')!='open':
+                fail('Draft не найден или уже закрыт.','not_found')
+            if payload.get('scope')!=scope:
+                fail('Draft связан с другим разрешённым контекстом.','denied')
+        if payload is not None and 'asset_intent' in payload:
+            draft=core.restore(payload['checkpoint'])
+            check_offer(validate_asset_intent(payload['asset_intent']),draft.document,
+                        core.read(draft.document),
+                        payload['checkpoint']['base_document'])
         return ctx.port('modeling_completion')(args,ctx,scope)
     core,drafts,session=working(args,ctx,store,scope)
-    identity,command,draft_id=args['identity'],args['command'],args['draft_id']
+    identity,draft_id=args['identity'],args['draft_id']
     payload=drafts.load(draft_id)
     if command=='draft_create':
-        if set(args)!={'command','identity','draft_id','request_id','expected_revision'}:
+        if set(args)-{'command','identity','draft_id','request_id','expected_revision','asset_intent'} or not {
+                'command','identity','draft_id','request_id','expected_revision'}<=set(args):
             fail('draft_create требует identity, draft/request ID и expected_revision.')
+        intent=validate_asset_intent(args['asset_intent']) if 'asset_intent' in args else None
         if payload is not None:
             if payload.get('create')!=args or payload.get('scope')!=scope:
                 fail('Draft ID уже связан с другим запросом.','conflict')
@@ -57,6 +79,8 @@ def execute(args,ctx,store,scope):
         payload=dict(status='open',owner=identity,created_at=time(),scope=scope,create=args,
             base_revision=session.document['revision'],base_digest=draft.base_digest,
             checkpoint=core.checkpoint(draft))
+        if intent is not None:
+            payload['asset_intent']=intent
         ctx.port('modeling_ai_authority').require(identity['chat_id'])
         drafts.save(draft_id,None,payload)
         return result(core,payload,draft_id)

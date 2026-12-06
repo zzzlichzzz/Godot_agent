@@ -4,11 +4,11 @@ Normals and cap/box attribute seams are separate vertices. Topology diagnostics
 weld positions, not vertex indices; an attribute seam is not a geometric hole.
 """
 import math
-from collections import Counter
 import python.modules.modeling.editor.domain.affine as a
 from .document import UV_FACES, fail, triangle_count
 from .surface_conflicts import find as find_surface_conflicts
 from python.modules.modeling.shared.indexed_mesh import render as render_editable
+from python.modules.modeling.shared.render_inspect import inspect
 
 
 def vertices(element):
@@ -151,45 +151,6 @@ def triangle_faces(element):
         return [triangle['face_id'] for triangle in render_editable(element['geometry'])['provenance']]
     n = element['geometry']['segments']
     return [f'side/{i}' for i in range(n) for _ in range(2)]+['bottom/-Y']*n+['top/+Y']*n
-
-
-def inspect(mesh, require_closed=True):
-    """Bounded mesh diagnostics; caller has preflighted the document budget."""
-    vs, ns, idx = mesh['vertices'], mesh['normals'], mesh['indices']
-    errors = []
-    if len(vs) != len(ns) or len(idx) % 3:
-        return ['invalid_arrays']
-    if any(len(p) != 3 or any(not math.isfinite(v) for v in p) for p in vs+ns):
-        return ['nonfinite_vertex_or_normal']
-    if any(type(i) is not int or not 0 <= i < len(vs) for i in idx):
-        return ['invalid_index']
-    if any(abs(a.length(n)-1) > 1e-6 for n in ns):
-        errors.append('invalid_normal')
-    # Primitive coordinates are reused exactly at seams; quantize only numerical
-    # transform noise, relative to bounds, never a fixed metre-scale tolerance.
-    extent = max((max(p[k] for p in vs)-min(p[k] for p in vs) for k in range(3)), default=1)
-    quantum = max(extent*1e-12, 1e-15)
-    weld = [tuple(round(v/quantum) for v in p) for p in vs]
-    edges, directed = Counter(), Counter()
-    for i in range(0, len(idx), 3):
-        ids = idx[i:i+3]
-        p, q, r = [vs[j] for j in ids]
-        cross = a.cross(a.sub(q, p), a.sub(r, p))
-        # Relative area, no arbitrary minimum object size in topology checking.
-        if a.length(cross) <= a.length(a.sub(q,p))*a.length(a.sub(r,p))*1e-12:
-            errors.append('degenerate_triangle')
-        elif a.dot(cross, a.add(ns[ids[0]], a.add(ns[ids[1]], ns[ids[2]]))) >= 0:
-            errors.append('incorrect_winding')
-        for left, right in ((0,1), (1,2), (2,0)):
-            edge = (weld[ids[left]], weld[ids[right]])
-            edges[tuple(sorted(edge))] += 1
-            directed[edge] += 1
-    if require_closed and any(count != 2 for count in edges.values()):
-        errors.append('open_or_nonmanifold')
-    if any(edges[tuple(sorted((u, v)))] == 2 and directed.get((v, u), 0) != count
-           for (u, v), count in directed.items()):
-        errors.append('inconsistent_topology_orientation')
-    return sorted(set(errors))
 
 
 def diagnostics(doc, worlds):
