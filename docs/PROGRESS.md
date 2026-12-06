@@ -167,6 +167,26 @@ packaged Graphics/Modeling, restart/WAL/rollback на owned ephemeral ports и �
 ### Дополнение подготовки из release 8eb62db3
 
 **Ближайший шаг:** подготовить v0.10.1 к GitHub Releases: полные native Windows/Linux проверки точного кандидата, актуальные поставляемые сборки, platform ZIP/manifest/SHA256 и release-профиль. Ручной сценарий создания игры одним запросом владелец подтвердил; это не закрывает остальные обязательные ручные сценарии. Работа только в `release/0.10.1`, без переноса в `main`, тега или публикации.
+### Дополнение подготовки из release 5c0edd1c
+
+**Ближайший шаг:** зафиксировать проверенные native Windows/Linux сборки, повторить `release` для точных committed файлов и подготовить финальные platform ZIP/manifest/SHA256. Полный native `full` для `cf25703` прошёл обе платформы. Ручной сценарий создания игры одним запросом владелец подтвердил; это не закрывает остальные обязательные ручные сценарии. Работа только в `release/0.10.1`, без переноса в `main`, тега или публикации.
+
+## Полная нативная проверка и синхронизация сборок — 6 декабря 2026
+
+Verification `profile=full`, [run 47665861808](https://github.com/zzzlichzzz/Godot_agent/actions/runs/47665861808), для точного `cf25703caf9a2f47cf1f6ae1a93b6dba96301fee` завершился **success**: Windows, Linux и итоговый **Strict verification**. Автоматический push-run `47665666471` также прошёл. Исходные JSON-отчёты скачаны вместе с CI artifacts, ZIP bytes сверены с GitHub artifact digests; оба отчёта имеют `status=ok`, `profile=full`, `phase=all`, `native_complete=true`, тот же commit и одинаковый source SHA256. На Windows — **12 622 offline / 135 live**, на Linux — **12 609 offline / 134 live**, без ошибок и skips; все 76 проверок каждого отчёта прошли. Linux дополнительно прошёл точные 20 dock/browser cases, полный archive/install/rollback и закреплённый Mint gate. Прежние неуспешные runs этим не переписаны; это новый успешный native допуск исходников.
+
+У обеих CI-сборок независимо сверены все **738** встроенных production Python/GDScript/contract/API-cache файлов с текущими исходниками. Из проверенного Linux artifact извлечён только обычный `python/dist/godot_agent_server` с исходным mode **0755**, проверены также checksum tarball и исходные именованные JUnit. Проверенные файлы установлены в согласованный checkout, SHA256 совпали с native full reports:
+
+- Windows `python/dist/godot_agent_server.exe`: **30 755 494 байта**, SHA256 `005687A800243DDFA36456868FE082118218623273896C814FDB37BE4F938E8E`.
+- Linux `python/dist/godot_agent_server`: **41 101 784 байта**, SHA256 `2C369BBE75AACCE084E01CB039815CF099A2B0C0FC369C624BD934C96F317A10`.
+
+Runtime source и ограничения агента при синхронизации не менялись. Прежние файлы сохранены вне checkout в `release-preparation-cf25703-native-artifacts-20261206/backups`; два чужих сервера оставлены работающими. Все **120** чужих UID-файлов сохранили прежние SHA256. Отчёты, artifact metadata, проверка встроенных исходников и installation receipt находятся в `C:/Users/Lich/AppData/Local/Temp/opencode/release-preparation-cf25703-native-artifacts-20261206`.
+
+Отдельный чистый offline snapshot до этого дал **2 failed / 12 608 passed / 3 skipped**: split-сканирование в плоской временной копии принимало весь Windows Temp за проект. Оба исходных случая без изменения кода прошли в согласованном checkout (**2 passed**) и чистой копии с правильным `addons/godot_agent` layout (**2 passed**). Локальные symlink skips из-за WinError 1314 не засчитаны как успех; новый полный native CI не имеет skips. Чужие UID и production path/owner guards ради локального прогона не менялись.
+
+Независимый quick именно установленного Windows CI-файла **прошёл** на Godot 4.6.3: общие guards, **49 + 2 unit / 4 + 6 corpus / 5 installed/archive cases**, без skips; `native_complete=false`. Проверены настоящий onefile restart, сохранение/конфликт/откат, раздельный и смешанный scripted-scene workflow и полный архив. Отчёт — `C:/Users/Lich/AppData/Local/Temp/opencode/release-preparation-ci-native-installed-quick-20261206.json`. Это дополнительная проверка поставленного файла, не замена уже успешному полному native CI.
+
+Обе сборки должны войти в release commit, а `Verification/profile=release` — повторно проверить эти committed bytes на обеих native ОС. Финальные platform ZIP/SHA256 и оставшийся настоящий provider/manual checklist ещё не приняты; подготовка не разрешает `main`, тег или публикацию и не изменяет опубликованный v0.10.0. Результаты последующего release-прогона и финальные artifact identities сохраняются отдельно, чтобы запись итогов не меняла уже проверенные пакеты. Ниже сохранён исторический ход подготовки и прежние результаты.
 
 ## Подготовка v0.10.1 к GitHub Releases — 6 декабря 2026
 
