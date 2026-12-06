@@ -32,7 +32,9 @@ def panel_chat_reply(result,preview_diffs):
     paths=[item['path'] for item in (plan or {}).get('diffs',[])]
     pending=dict(action='transaction',paths=paths) if result.get('state')=='pending_confirmation' else None
     label=rename_label(result.get('action'))
-    if pending and label: pending['action']='rename_symbol'
+    if (plan or {}).get('batch'):
+        batch=plan['batch'];label=f"Пакет: стадия {batch['index']} из {batch['total']}. Подтверждение только этой стадии:"
+    if pending and rename_label(result.get('action')): pending['action']='rename_symbol'
     return dict(answer=result['text'],pending_action=pending,
                 pending_action_description='\n'.join([label or 'Предпросмотр изменений:',*paths,*(plan or {}).get('warnings',[])]),
                 pending_action_diffs=preview_diffs((plan or {}).get('diffs',[])))

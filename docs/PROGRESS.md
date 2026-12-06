@@ -2,6 +2,105 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
+## Forward-port: release 7ad757cd и development cfa8cc1d — 6 декабря 2026
+
+Обновляется только существующий кандидат
+`forward/release-fixes-into-development-20261204` в его изолированной worktree.
+Включена история development до
+`cfa8cc1dde25dd0a70dc456562c4870c15604fce`; release-исправления перенесены с
+`cherry-pick -x` до `7ad757cdd6169976879a968f708225ec1b66f9a7`.
+Shared `development`, `release/0.10.1`, ручная release-копия, чужие рабочие файлы
+и сервисы не изменялись; новая ветка не создавалась. Это подготовка к будущему
+согласованному merge в development, а не выполненный перенос в shared development.
+
+Сохранены Graphics/Modeling, включая диагностику поверхностей, материалы/метровые
+UV, opt-in static-group export, точные region masks и атомарный region transfer.
+Из release добавлены инертная проекция scripted-scene зависимостей, компактное
+продолжение без повторной передачи задачи и module-owned mixed-package очередь.
+Известные стадии пакета продвигаются по настоящим COMMITTED receipts без нового
+запроса модели; каждая запись всё равно требует собственного preview/confirm.
+Stop, отказ и durable rollback закрывают хвост. Исходные game scripts не исполняются
+при подготовке сцен, а изменение зависимости до confirm даёт отказ без эффектов.
+
+Конфликты объединены по владельцам, а не заменой файлов одной из веток:
+
+- HTTP сохраняет оба mode-consent scope, Graphics limits, compact continuation,
+  отдельное read-согласие и защиту действующего ticket от чужого ID/chat; `after`
+  передаётся только для committed package. ToolSpec и сгенерированный контракт
+  сохраняют maximum 32, Modeling/Graphics fields и закрытый receipt-bound `after`.
+- Updater сохраняет release background worker. Из development добавлен только
+  точный missing-helper guard до `_job` и внешних эффектов. Историческая пара
+  security pins сохранена; новая пара разрешена только для точных updater/worker
+  hashes. Отдельный обратимый source overlay и mutation tests сохраняют goldens.
+- Frozen development anchor обновлён до `cfa8cc1d`; прежние entry/server pins
+  не ослаблены. Независимая трёхсторонняя сверка прошла для 105 путей; отдельно
+  рассмотрены progress, EXE, updater/security, HTTP и объединённый ToolSpec/contract.
+  Development является предком кандидата; unresolved entries и tracked `examples/`
+  отсутствуют. При проверке gateway сохранены Graphics/Modeling методы.
+
+Windows EXE собран из объединённых исходников Python 3.11.16 / PyInstaller 6.21.0
+и установлен только в этой worktree. Built/installed SHA256 совпадает:
+`1414ab929dd93e3431012b078d16dfb8e3aa5b9aff4b86c906f6ca7e32590d11`,
+30 885 701 байт. Проверены 843 упакованных Python/editor/contract inputs — точное
+совпадение с текущими исходниками. Предыдущий EXE, install intent и build output
+сохранены вне checkout в `release-forward-build-20261206-07` под approved temporary
+directory. Ни release-built, ни development-built EXE не использован вместо сборки
+объединённых исходников.
+
+Финальные scoped `quick` выполнены последовательно ограниченными группами, без
+увеличения repository timeout 900 секунд и MCP timeout 30 секунд. Каждый профиль
+прошёл layers/limits/contract/security и выбранные owner module/unit/corpus checks;
+limits сохраняет четыре предупреждения. Все девять профилей проверили один source
+fingerprint `1fd35153b59ab5c752eee68a5efc99072ecec7d0105a342878cda95a0e239cb7`
+и указанный EXE. Во время прогонов sources/binary не менялись. Отчёты находятся в
+`reports/verification/`; результаты выбранных тестов приведены раздельно, без
+суммирования с selfchecks, промежуточными повторами или историческими прогонами:
+
+| Область | Результат | Отчёт |
+|---|---|---|
+| Chat, mixed package, task/read/receipt, scene/security | 227 passed | `quick-forward-cfa8-7ad-core-win32.json` |
+| Exact source/reversal/mutation proofs, paired updater security, verification tooling | 593 passed | `quick-forward-cfa8-7ad-proofs-win32.json` |
+| Parser regressions, controlled wait и настоящий локальный Chrome | 175 passed, 1 platform case deselected | `quick-forward-cfa8-7ad-parsers-win32.json` |
+| Graphics integration/security, packaged MCP, native consent/Undo, frozen Sonic assets | 103 passed | `quick-forward-cfa8-7ad-graphics-win32.json` |
+| Modeling/AI/consent/compiler, malformed DTO security, real rendering/export | 58 passed | `quick-forward-cfa8-7ad-modeling-win32.json` |
+| Packaged Modeling bytes/runtime, native diagnostics/static publication, frozen chest assets | 9 passed | `quick-forward-cfa8-7ad-modeling-boundaries-win32.json` |
+| Installed scripted scenes: separate proposals и mixed package, WAL/conflict/canary/rollback/tail closure | 2 passed | `quick-forward-cfa8-7ad-installed-scenes-win32.json` |
+| Installed process restart: точный rollback и отказ после чужой правки | 2 passed | `quick-forward-cfa8-7ad-installed-restart-win32.json` |
+| Real Godot panel continuation/read controls, updater отказ без эффектов, editor/Undo | 9 passed | `quick-forward-cfa8-7ad-native-win32.json` |
+
+Дополнительно именно установленный EXE прошёл **2 launch/responsiveness tests**
+на Godot 4.6.3: `forward-cfa8-7ad-launch-win32.xml`. Порт 5000 был свободен перед
+запуском; чужие процессы не останавливались. Другие installed checks использовали
+свои disposable projects/state и owned ephemeral ports. Local Chrome использовал
+изолированный HTML и offline ChromeDriver, не реальный аккаунт DeepSeek.
+
+Предыдущие ошибки не переписаны как успех. Старый большой selected-test прогон
+достиг 900-секундного лимита и оставил только свои fixture children; cleanup был
+ownership-checked. Предварительный mixed-package pytest отдельно прерван внешним
+120-секундным harness timeout. Старые prompt-assertions исправлены под принятый
+compact-continuation контракт: цель отправляется один раз, остаётся локально,
+продолжение содержит только последний COMMITTED metadata без тел файлов; binding,
+consent, replay refusal и точный rollback сохранены. Изолированные packaged MCP
+initialize timeout прошли при последовательных прогонах без повышения лимитов.
+
+**Открытый диагностический долг:** прежний Graphics aggregate
+`quick-forward-12e860-098-graphics-win32.json` зафиксировал один `not_found` на
+обычном `draft_read` с отсутствующим `DRAW_….INTENT.tmp`. Он не повторился в focused
+rerun и текущем полном Graphics selection, но причина не установлена. Проверены
+source и compiled archive: `_atomic` уже использует уникальный `mkstemp`, fsync,
+replace и cleanup только своего staging; reusable staging не найден. Таймауты и
+assertions не ослаблялись, runtime-fix без воспроизведения не добавлялся. При повторе
+нужно сохранить полный ответ, owned fixture/state и process ownership до cleanup,
+затем воспроизвести межпроцессную последовательность read/recovery в disposable state.
+
+`native_complete=false`: это scoped Windows acceptance, не full/Linux/release gate
+и не ручная live-provider/game приёмка. Старый ручной FAIL в release-копии остаётся
+открыт. **Следующее действие перед согласованным merge в development:** сверить
+новые refs, выполнить реальный dock/provider mixed-package replay с отдельными
+подтверждениями и проверить игровой запуск; Graphics diagnostic debt не считать
+исправленным только из-за зелёного rerun. Все результаты ниже относятся к своим
+историческим снимкам и рабочим копиям.
+
 ## Forward-port: release 7cd9b31a и development 9dd71fc3 — 6 декабря 2026
 
 Обновлён тот же кандидат `forward/release-fixes-into-development-20261204` в
@@ -60,6 +159,24 @@ packaged Graphics/Modeling, restart/WAL/rollback на owned ephemeral ports и �
 ### Уточнение ручного сценария из release 28d5774e
 
 **Ближайший ручной шаг:** проверенный Windows-кандидат установлен; повторить в новом чате панели этой release-копии задачу на маленькую игру: два скрипта, сцена с ними и назначение главной сцены. Подтверждать каждый preview и проверять не только наличие файлов, но и запуск игры. Записать отдельно генерацию модели и обработку после ответа. До успешной ручной проверки прежний FAIL остаётся открытым.
+### Дополнение ручного сценария из release 7ad757cd
+**Ближайший ручной шаг:** на установленном проверенном mixed-package Windows-кандидате повторить в новом чате панели этой release-копии задачу на маленькую игру: два скрипта, две сцены с ними и назначение главной сцены одним пакетом. Подтверждать каждый preview; между известными стадиями не должно быть новых запросов к модели. Проверять не только наличие файлов, но и запуск игры. Записать отдельно генерацию модели и обработку после ответа. До успешной ручной проверки прежний FAIL остаётся открытым.
+
+## Смешанные пакеты из одного ответа — 6 декабря 2026
+
+По отдельному согласию владельца восстановлен сценарий одного законченного предложения со скриптами, сценами и настройками. [ADR-0114](adr/0114-staged-mixed-action-packages.md): очередь принадлежит `assistant.write`, а не HTTP/GDScript. Весь допустимый состав и пути проверяются до первого preview. Соседние текстовые действия объединяются в transaction; структурные стадии подготавливаются после COMMITTED предшественника. Каждая стадия сохраняет собственные preview/digest, явное подтверждение, WAL и rollback. Состав, stage IDs, chat binding и guards закреплены в PREPARED/digest. `assistant_turn.after` проверяет настоящую квитанцию и готовит следующий preview без модельного запроса. Старые text-only планы остаются атомарными.
+
+Начальный RED: **5 failed** — смешанный ответ отвергался и вызывал лишний запрос модели вместо preview. Первый real-engine GREEN: **5 passed** — два скрипта, две сцены, главная сцена, отдельные подтверждения, canary nonexecution и точный обратный rollback. Security RED отдельно выявил закрытие живого хвоста повтором старой квитанции и двойной PREPARED после пропущенной no-op стадии; исправлен поиск первого реального successor с повторным использованием только ещё ожидающего preview. Расширенный GREEN — **27 passed**: forbidden tails, forged receipts, policy/chat conflicts, stop/reject, expiry, foreign edits, restart, no-op replay и девять известных стадий за пределами восьми модельных шагов. Проверка панели дополнительно воспроизвела ошибку `pending_action=rename_symbol` для batch label; label больше не меняет тип transaction.
+
+Дополнительный RED показал, что `continues` смешанного плана ещё вызывал «Продолжи план» вместо ограниченной коррекции полного предложения. Mixed multipart теперь отвергается до накопления частей; прежние text-only multipart остаются совместимыми. Отдельная security-регрессия подтверждает, что Stop запрещает confirm уже подготовленного successor, не только подготовку будущих стадий.
+
+Предварительный профильный `quick --module assistant.write` прошёл: общие guards, **49 unit**, **4 corpus**, **280 pytest**, без skips; `native_complete=false`, внешний отчёт `release-mixed-package-quick-20261206.json`. Первый mixed-capable Windows-кандидат прошёл **4 packaged cases**, включая четыре отдельно подтверждённые стадии из одного плана. В финальном review отдельно воспроизведён rollback-tail дефект: откат первой или средней стадии через `assistant_rollback` либо прямой `write_rollback` не закрывал pending successor, если вручную вернуть прежние байты. RED — **4 failed, 2 passed**; forged rollback уже не отменял живую очередь. Теперь закрытие очереди проверяет durable `ROLLING_BACK/ROLLED_BACK` каждой стадии, не только хеши и marker корневого плана. Адресный GREEN — **6 passed**. Первый кандидат не установлен.
+
+После rollback-коррекции повторён профильный `quick --module assistant.write`: общие guards, **49 unit**, **4 corpus**, **76 выбранных pytest**, без ошибок и skips; `native_complete=false`. Внешний отчёт: `C:/Users/Lich/AppData/Local/Temp/opencode/release-mixed-package-final-quick-20261206.json`. Финальный Windows-кандидат собран во внешнем `release-0.10.1-mixed-package-build-v2-20261206`; candidate tests — **4 passed**, включая восстановление байтов после прямого rollback и запрет подтверждения либо продвижения оставшегося хвоста.
+
+Проверенный EXE установлен в `python/dist/godot_agent_server.exe`; candidate/installed SHA256 совпал: `9CC8F0D525FC3429F501EE2D104F61DE70B81F8C4D433BC26E0EEBC871BD9B39`, **30 434 981 байт**. Предыдущая compact-continuation сборка сохранена в `C:/Users/Lich/AppData/Local/Temp/opencode/godot-agent-server-pre-mixed-package-20261206.exe`. Отдельный installed-file `quick` — **ok**: общие guards, **49 unit**, **4 corpus**, **4 installed cases**, без skips; отчёт `release-mixed-package-installed-quick-20261206.json`. Проверялся именно установленный onefile на временных проектах: отдельные и смешанные предложения, WAL/consent, dependency conflict, canary nonexecution, restart и точный rollback. Чужие серверы и проекты не останавливались и не менялись.
+
+Промпт теперь предлагает полный известный dependency-ordered пакет, а не отдельный модельный ответ на сцену. Обрезанный mixed multipart, вложенные планы, чтения, неизвестные операции и raw scene/resource/settings writes не допускаются. Хвост не применён без отдельного согласия; ошибка или отказ сохраняет прежние commits. Локальный итог пакета не доказывает игровой запуск или требования вне пакета. Проверки используют Godot **4.6.1**, не подменяют предписанный 4.6.3. Ручной live-model/game FAIL остаётся открытым.
 
 ## Продолжение без повторной отправки задачи — 6 декабря 2026
 
@@ -67,7 +184,7 @@ packaged Graphics/Modeling, restart/WAL/rollback на owned ephemeral ports и �
 
 RED HTTP-регрессий: **4 failed, 1 passed** — исходная задача повторялась после записи, чтения и no-op. GREEN: `verify.py quick --module assistant.write` — общие стражи, **49 unit**, **4 corpus**, **47 pytest**, без skips; `native_complete=false`. Отчёт: `C:/Users/Lich/AppData/Local/Temp/opencode/release-compact-continuation-quick-20261206.json`. Windows-кандидат собран в `C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.1-compact-continuation-build-20261206/dist/godot_agent_server.exe`; candidate tests — **3 passed**. Проверенный EXE установлен; SHA256 `2C8E59D759F90ACC54A9F3DCE168787D0F3EDB438E3317C0B59BFE3B673EB3B7`, 30 404 763 байта. Прежний EXE сохранён в `C:/Users/Lich/AppData/Local/Temp/opencode/godot-agent-server-pre-compact-continuation-20261206.exe`. Отдельный installed-file `quick` — **ok**: общие стражи, **49 unit**, **4 corpus**, **3 installed cases**, без skips; отчёт `release-compact-continuation-installed-quick-20261206.json`. Это уточнение заменяет повторную отправку цели, описанную в предыдущей записи; не означает приёмку живой модели или игры. Проверки использовали Godot 4.6.1, не заменяют требуемые 4.6.3/full/native/release gates.
 
-Отдельно по вопросу владельца проверен пакетный режим: несколько скриптов поддерживаются одним `transaction`, но смешанный ответ со скриптами и несколькими структурными сценами сейчас не поддерживается. Промпт требует отдельный structural preview, а `NativePlanner` переводит `plan` в текстовую transaction, которая сцены отвергает. Проверенная цепочка «два скрипта → сцена → главная сцена» всё ещё обращается к модели между этими стадиями; её нельзя выдавать за восстановленный смешанный пакет из одного ответа.
+На момент compact-continuation по вопросу владельца проверен пробел пакетного режима: несколько скриптов поддерживались одним `transaction`, но смешанный ответ со скриптами и несколькими структурными сценами ещё не поддерживался. Промпт требовал отдельный structural preview, а `NativePlanner` переводил `plan` в текстовую transaction, которая сцены отвергала. Та проверенная цепочка обращалась к модели между стадиями; она не доказывала смешанный пакет. Восстановление этого сценария описано в новой записи выше.
 
 ## Повтор старого ответа, продолжение задачи и ссылки на скрипты — 6 декабря 2026
 

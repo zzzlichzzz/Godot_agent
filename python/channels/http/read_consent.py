@@ -10,7 +10,7 @@ from .http_contract import invalid
 
 
 def register_turns(bp, session, invoke, preview_diffs):
-    def run(text, chat, snap, limit, step=1, approved=None, modeling=None, graphics=None, continued=False):
+    def run(text, chat, snap, limit, step=1, approved=None, modeling=None, graphics=None, continued=False, after=None):
         key=request.get_json().get('turn_id')
         token=session.turns.begin(key)
         turn=session.turn_context.set((chat,snap))
@@ -20,6 +20,7 @@ def register_turns(bp, session, invoke, preview_diffs):
             turn_args=dict(text=text,max_turns=limit)
             if modeling is not None:turn_args['modeling']=modeling
             if graphics is not None:turn_args['graphics']=graphics
+            if after:turn_args['after']=after
             from .modeling_consent import approved_turn
             from .graphics_consent import approved_turn as graphics_turn
             with approved_turn(session,modeling,chat),graphics_turn(session,graphics,chat):
@@ -134,7 +135,9 @@ def register_turns(bp, session, invoke, preview_diffs):
                   +json.dumps(session.task_receipts[-1:],ensure_ascii=False)
                   +'\nПродолжи текущую задачу в этом чате; не повторяй применённое. '
                   'Предложи следующий необходимый шаг или сообщи итог и точные оставшиеся ограничения.')
-            return run(text,ticket['chat_id'],session.task_snap,8,continued=True)
+            after=({key:session.last_receipt[key] for key in ('plan_id','entry_id')}
+                   if (session.last_receipt or {}).get('plan_id')==getattr(session,'package_plan_id',None) else None)
+            return run(text,ticket['chat_id'],session.task_snap,8,continued=True,after=after)
 
     @bp.post('/chat/read/decision')
     def read_decision():

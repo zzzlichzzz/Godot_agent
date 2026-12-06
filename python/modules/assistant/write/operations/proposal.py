@@ -1,5 +1,6 @@
 """Reject a bad model proposal before it becomes a ticket or a prepared plan."""
 from python.kernel.errors import AppError
+from ..domain.packages import mixed
 import re
 
 
@@ -33,6 +34,8 @@ def plan_error(action,parts):
         if (type(action.get('continues',False)) is not bool or not isinstance(steps,list)
                 or not steps or len(parts)+len(steps)>100 or not all(isinstance(s,dict) for s in steps)):
             return 'План должен содержать от 1 до 100 шагов-объектов; continues — логическое значение.'
+        if (parts or action.get('continues')) and mixed(dict(action,steps=parts+steps)):
+            return 'Смешанный пакет должен быть одним законченным plan.steps без continues и частей.'
 
 
 def judge_hint(checked,action):

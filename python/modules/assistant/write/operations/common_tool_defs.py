@@ -13,10 +13,16 @@ ACTION={'type':'object','properties':{'action':TEXT},'required':['action'],'addi
 DIFF={'type':'object','properties':{'path':TEXT,'before':{'type':['string','null']},'after':{'type':['string','null']}},
       'required':['path','before','after'],'additionalProperties':False}
 
+BATCH={'type':'object','properties':{'id':ID,'index':{'type':'integer','minimum':1,'maximum':30},
+       'total':{'type':'integer','minimum':1,'maximum':30}},'required':['id','index','total'],'additionalProperties':False}
+
+AFTER={'type':'object','properties':{'plan_id':ID,'entry_id':{'type':'string','minLength':1,'maxLength':150},
+       'stop':{'type':'boolean'}},'required':['plan_id','entry_id'],'additionalProperties':False}
+
 PLAN_RESULT={'type':'object','properties':{'state':{'type':'string','enum':['PREPARED','ALREADY_SATISFIED']},
     'plan_id':ID,'digest':DIGEST,'diffs':{'type':'array','items':DIFF,'maxItems':100},
     'steps_count':{'type':'integer','minimum':0,'maximum':MAX_FILES+MAX_PARENTS},'confirm_ttl':{'type':'integer'},
-    'warnings':{'type':'array','items':{'type':'string'}}},
+    'warnings':{'type':'array','items':{'type':'string'}},'batch':BATCH},
     'required':['state','plan_id','digest','diffs','steps_count','confirm_ttl','warnings'],'additionalProperties':False}
 
 APPLY_RESULT={'type':'object','properties':{'state':{'type':'string','enum':['REJECTED','COMMITTED','ROLLED_BACK']},

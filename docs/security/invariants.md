@@ -320,6 +320,29 @@ Source-launch сохраняет прежний `AGENT_DIR`; cache/planner/resou
 `tests/py/live/test_installed_restart_rollback.py` на временном проекте и
 собственном ephemeral порту. Старые квитанции с transient policy не переписываются.
 
+### SEC-T1-PACKAGE — очередь не является разрешением записи (ADR-0114)
+
+Смешанный `plan.steps` полностью проходит закрытую проверку операций, лимитов и
+путей до первого preview. Очередь, стадия, её predetermined IDs, чат и guards
+входят в immutable digest/PREPARED существующего журнала. Каждая стадия проходит
+обычную native-подготовку и отдельный confirm/WAL; исходный ответ модели и
+COMMITTED предшественника не разрешают запись следующей стадии. `after` принимает
+только plan/receipt identity, никогда состав очереди. Проверяются policy/chat,
+реальная COMMITTED-квитанция, TTL и точные hashes всего известного footprint.
+Продвижение не вызывает модель. Replay может вернуть только тот же pending
+preview; skipped no-op не создаёт повторный PREPARED, старая квитанция не закрывает
+легитимный более поздний хвост. Отказ/stop/ошибка/конфликт прекращают хвост без
+эффектов; stop блокирует и подтверждение уже подготовленного successor.
+`ROLLING_BACK/ROLLED_BACK` любой стадии также закрывает хвост, в том числе при
+прямом `write_rollback` и последующем побайтовом восстановлении post-state.
+Отказ в несуществующей rollback-квитанции не закрывает легитимную очередь.
+Смешанный multipart не запрашивает следующую часть и не создаёт preview: нужна
+одна полная bounded-коррекция, без снятия whole-package проверки. Ранее
+подтверждённые стадии доступны для точного reverse rollback.
+Рестарт не применяет ничего автоматически. Старый text-only plan атомарен.
+Проверки: `tests/py/security/test_mixed_package_security.py`, реальный HTTP/Godot
+`tests/py/panel_tf/test_mixed_action_package.py`, installed onefile отдельно.
+
 ## SEC-T1-PARENTS — подтверждённый footprint и receipt-owned каталоги
 
 - Только отсутствующие родители из validated native file deltas становятся

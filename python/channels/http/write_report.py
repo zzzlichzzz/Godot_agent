@@ -37,7 +37,8 @@ def offer(session, plan, result, paths):
             session.task_chat=owner
         session.task_steps+=1
         session.task_receipts.append(facts)
-        if session.task_steps<8:
+        session.package_plan_id=result['plan_id'] if plan.get('batch') else None
+        if plan.get('batch') or session.task_steps<8:
             ticket=dict(id=secrets.token_urlsafe(24),chat_id=owner,entry_id=result['entry_id'])
             session.continuation_ticket=(ticket,time.monotonic()+600)
             offered['continuation_request']=ticket

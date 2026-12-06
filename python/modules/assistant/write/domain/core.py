@@ -42,7 +42,7 @@ def validate_targets(value):
                 if ':' in target:raise AppError('denied','Windows ADS/drive path запрещён')
             validate_targets(item)
 
-def compile_plan(files, action, policy, plan_id, parents=()):
+def compile_plan(files, action, policy, plan_id, parents=(), package=None):
     if not isinstance(files,list) or len(files)>MAX_FILES:
         raise AppError('invalid_input','слишком много файлов в плане')
     steps=[];expected={};diffs=[];moves={};moved_dest=set();after_moves=[]
@@ -62,8 +62,8 @@ def compile_plan(files, action, policy, plan_id, parents=()):
             raise AppError('denied','некорректный или повторный путь плана')
         before,after=item['before_bytes'],item['after_bytes']
         if before==after:
-            if item.get('guard_only') and before is not None:
-                expected[path]=hashlib.sha256(before).hexdigest()
+            if item.get('guard_only'):
+                expected[path]='' if before is None else hashlib.sha256(before).hexdigest()
             continue
         old='' if before is None else hashlib.sha256(before).hexdigest()
         expected[path]=old
@@ -93,9 +93,13 @@ def compile_plan(files, action, policy, plan_id, parents=()):
         seen.add(path);expected[path]=''
         directory_steps.append(Step('mkdir',path,{},'','rmdir'))
     steps=sorted(directory_steps,key=lambda s:(s.target.count('/'),s.target))+steps
-    body={'action':action,'policy':policy,'steps':[s.as_dict() for s in steps],'expected':expected}
-    digest=hashlib.sha256(canonical_json(body).encode('utf-8')).hexdigest()
+    digest=plan_digest(action,policy,[s.as_dict() for s in steps],expected,package)
     return WritePlan(plan_id,digest,tuple(steps),expected),diffs
+
+def plan_digest(action,policy,steps,expected,package=None):
+    body=dict(action=action,policy=policy,steps=steps,expected=expected)
+    if package is not None:body['package']=package
+    return hashlib.sha256(canonical_json(body).encode('utf-8')).hexdigest()
 
 def require_owned(entries):
     prepared=next((row for row in entries if row.get('state')=='PREPARED'),None)
