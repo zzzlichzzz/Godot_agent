@@ -2191,6 +2191,53 @@ EditorInterface и действующий `plugin.cfg` без установле
 в том же Temp/OpenCode. Это отдельное исправление offline startup, не завершение
 UV/safety, genuine panel-provider, всех M01–M17 или full/Linux/release-приёмки.
 
+### 3D: текущая UV/safety серия и общий локальный кандидат — 6 декабря 2026
+
+Локальная UV-схема v4 сохраняет настройки по адресам граней, совместимость старых
+привязок и точность дробных физических размеров плитки. Native transport использует
+полноточную отправку и bounded exact-decimal декодер ответа; inspector/client
+precision и UV-widget регрессии — **26 PASS**, без skips. Полный v4 roundtrip
+migration/save/history/export на собранном кандидате — **1 PASS**.
+
+Условный `modeling.safety` отчёт разделяет валидность источника, математическую
+квалификацию и renderer evidence. Независимый adversarial rerun чистого домена —
+**196 PASS**; safety owner suite — **102**, corpus — **4**. Исправлены bounded
+refusal malformed motion, точный учёт pending intervals и ранний отказ при нулевом
+triangle budget. Triangle counter не является жёстким лимитом памяти/времени.
+`renderer_evidence` остаётся `not_attested`, а opt-in publication fail-closed.
+Native safety controls/layout/repair roundtrip на кандидате — **3 PASS**.
+
+Общий Windows-кандидат собран во внешнем frozen snapshot с committed Graphics G005,
+tracked и разрешёнными owned inputs; **849 package inputs**, SHA256
+`072a420df690baa8fe29477f462f995f88f132eb364277da08e36fb879f46cf4`:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-3d-final-current-ca08edaf8f574f49bec535d01b8b2100/`.
+Кандидат не устанавливался в `python/dist`. Package/source equality и runtime
+smoke — **1 PASS**, UV mapping backend — **1 PASS**, async completion/budget —
+**2 PASS**. Единый нативный набор Godot 4.6.3 прошёл **8 тестов**: UV views с
+временной копией chest, workspace, реальный offline plugin lifecycle,
+manual/publication roundtrip, crash recovery и Graphics roundtrip. Chest assets
+проверены на неизменность.
+
+Scoped quick: `modeling.editor` — 242 owner / 7 corpus / 27 selected;
+`modeling.safety` — 102 owner / 4 corpus / 129 selected;
+`modeling.workspace` — 76 тестов; без skips. Contract, architecture, diff и limits
+guards прошли; нарушений лимитов нет, сохранены пять существующих предупреждений.
+Precision evidence: `modeling-current-json-uv-precision-e68d546e7b05436399a447990cc1f48e`;
+native boundaries: `modeling-current-native-boundaries-green-d1d83e802cd5496887f999e6a120e6c0`.
+
+Graphics acceptance oracle теперь клонирует recipe с сохранением integer types:
+Godot JSON stringify→parse сам превращает integer Variant в float. Runtime и строгое
+сравнение не ослаблялись; native Graphics roundtrip прошёл. Изменение теста отдельно
+опубликовано commit `104231df255fb7f8e0ff59764ed9a7b9eb978757`.
+
+**Открыто:** новый genuine MCP/model-authored прогон не выполнен; попытка на новом
+кандидате закончилась timeout до подтверждённых model calls. Managed OpenCode API
+не используется до подтверждения ротации ранее раскрытых credential-полей. Старый
+MCP trial был на другом EXE и не закрывает этот блокер. Встроенный panel/provider
+loop и M01–M17 остаются отдельной обязательной приёмкой. Математическая квалификация
+не является renderer acceptance; `native_complete=false`, full/Linux/release здесь
+не заявляются.
+
 ## Графика в разработке; сундук через MCP — 4 декабря 2026
 
 Пользователь оценил повторные два рисунка как сомнительные. Художественная
