@@ -67,12 +67,45 @@ PNG SHA256 `1ad070be39bb1af0507d135fb0d6787ab18074061819af3dd7d99569fd14dee2`.
 native UI/Undo/export и художественная приёмка не подтверждаются этим replay.
 
 A001 заранее заморозил всю геометрию и продолжил после замеченных плохих ранних
-форм. Поэтому отдельно запущен **A002 adaptive trial** на том же внешнем EXE:
-один draft/approval, прежние 32 команды/300 секунд, максимум два явно описанных
-corrective batches после просмотра actual stage. Все checkpoints сохраняются;
-они не выдаются за два immutable trials. Состояние этого опыта пока не принято;
-родитель не дублирует работу артиста и не продлевает scope. Connected-cluster masks
-и revision-tagged multi-view остаются гипотезами, не доказанными недостатками API.
+форм. Отдельный **A002 adaptive trial завершён**, но превосходство целого рисунка
+над A001 не установлено. На том же внешнем EXE: один draft/approval, прежние
+32 команды/300 секунд, две реальные view → correct → inspect коррекции. Silhouette
+изменён на 8 пикселей; после просмотра flats использован back с повторной подачей
+восьми masks, видимая разница прежних/исправленных flats — 12 пикселей. Это не три
+независимых immutable рисунка. 30 AI-попыток: 29 успехов и один корректный отказ
+overlong request ID; четыре skill-вызова. Approval-send → offer-return — 257,116 с;
+лимит не продлевался. Открыты все 14 stage PNG и итоговый native PNG.
+
+Родитель отдельно открыл итог/NN8/ORIGINAL/A001: менее полосатый лоб, локально более
+открытые белки и широкий конус — смешанные частные изменения, не общий успех.
+Жёсткая макушка/стенка головы, квадратные глаза, плоская морда, слабый нос/выражение,
+вертикальный блочный хват и плоская обувь остаются. Художественная цель **не достигнута**.
+Независимый replay без artist generators/MCP восстановил шесть drawing batches,
+back/advance, слои и все 14 preview: **471 936 pixel comparisons**, 252 файла,
+251 manifest entries. Итог: 445 opaque/579 transparent, 22 цвета, binary alpha,
+нулевой exterior RGBA, bounds `[5,1,27,31]`. PNG SHA256
+`b4f1ca4b0d0d9c20e4ea0e6692d901aae1efbe6a48b18a72b1d4253ab04c8b9d`.
+
+Parent checker сначала ошибочно трактовал paint.points как независимые точки;
+это **связный stroke между соседними точками**. После исправления собственного
+line replay все пиксели совпали. Предыдущая попытка учесть details clipping не
+устранила эти три различия; оба остановленных checker сохранены, продукт не менялся.
+Это возможное уточнение общей инструкции, не доказанная причина неудачного рисунка.
+Saved replay не доказывает transient history, native UI/Undo/export или art acceptance.
+
+Полные A001/A002 preparation и выбранные parent proofs/checkers сохранены в ignored
+`examples/graphics/sonic-lab/analysis/tool-quality/G003/`: 441 preparation/460 archive
+files, постоянные IDs **G003-A001/A002** в REVIEW_INDEX.json, `.gdignore` до PNG.
+2075 исходных collected hashes и текущий published namespace сохранены; прежний
+exact-inventory gate остаётся false из-за 415 старых import sidecars. Ничего не
+удалялось/не переименовывалось ради зелёной проверки; atime только диагностический.
+Выбранного рисунка и user approval нет.
+
+Маршрут A002 через back потерял masks, но не доказывает невозможность прямой правки:
+существующий region того же role заменяет его полную маску в текущем flats stage.
+Отдельная black-box **R001** проверяет фактический перенос границы, atomic overlap
+refusal и пустую роль без back; результат ещё не присваивается. Connected-cluster
+masks и aligned revision comparison остаются гипотезами до проверки возможностей.
 
 **Конкретный A001-F01 исправлен у общего владельца.** Preview с лишним
 `expected_revision` получил generic invalid_input/пустой hint, потому что широкий
@@ -109,8 +142,9 @@ tracked graphics-plan, что само по себе нарушило равен
 сохранена в `quick-source-stability-stop.json`; guard не ослаблялся, повтор имеет
 новые journal/report names. Full/Linux/release и художественная цель не закрыты.
 
-Материалы: `Temp/opencode/sonic-lab-20261205/tool-improvement-G003/`, A001 и его
-`A001-parent-proof.json`, отдельный A002, RED/GREEN, snapshot/build/native journals.
+Материалы: `Temp/opencode/sonic-lab-20261205/tool-improvement-G003/`, A001/A002 и их
+`A001-parent-proof.json`, `A002-parent-proof.json`, RED/GREEN, snapshot/build/native
+journals и постоянный art-quality archive выше. R001 владеет отдельным Temp-каталогом.
 SVG остаётся отдельным будущим сравнительным опытом выше. Прежние блокировки
 G001/G002 описывают их момент публикации: позже 3D поставил combined build с этими
 commits. G003 использует собственную старую byte-pinned копию; новый installed EXE
