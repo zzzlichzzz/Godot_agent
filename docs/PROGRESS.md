@@ -3322,9 +3322,11 @@ with texture or animation goals until those pipelines exist; this records unmet
 requirements, not implemented texturing or animation. The generated
 `contract/capabilities/modeling_ai.json` is synchronized from the ToolSpec.
 
-The public skill source is now version 1.2.0: finished assets default to schema-5
+The public skill source is now version 1.3.0: finished assets default to schema-5
 indexed polygon meshes, and a published literal recipe builds a hinged two-part
-mesh assembly with the new guarded `mesh_extrude` operation. This source change has
+mesh assembly with the guarded `mesh_extrude` operation. It also documents the
+guarded `mesh_inset` operation; an AI integration regression runs inset through the
+scoped dispatcher and reads the resulting bounded face page. This source change has
 not been verified in a matching installed MCP runtime.
 Extrusion supports one selected polygon with an exclusive UV island and either a
 fully open or fully shared-manifold boundary; mixed boundaries, non-manifold
@@ -3333,30 +3335,39 @@ use deterministic IDs, cap UVs are retained, and side UVs form a bounded authore
 strip with a seam. The shared geometry constructor remains pure; editor scope,
 operation dispatch and document validation remain authoritative.
 
+Inset keeps the selected face ID as the inner cap and creates a deterministic
+editable ring. Its UVs interpolate from the authored face triangulation; material,
+island membership and shared-boundary UV continuity are preserved. Collapsing,
+crossing or leaving the source polygon refuses atomically. The core and AI workflow
+still do not provide bevel, bridge or controlled split.
+
 The hinge recipe's rotations are explicitly draft pose previews, not animation
-clips. AI still cannot author/saved animation tracks, texture files/UV unwrap,
-bevel, inset, bridge, controlled split, image review or publication. FBX/glTF
-export has not been implemented. Mesh safety still refuses qualification pending
+clips. AI still cannot author/save animation tracks, texture files/UV unwrap,
+bevel, bridge, controlled split, image review or publication. FBX/glTF export has
+not been implemented. Mesh safety still refuses qualification pending
 supported analysis. The indexed-mesh/viewport base from `da51878e` is not an art
 acceptance result.
 
-Focused editable-mesh, Modeling AI and skill regressions pass. The scoped quick
-profile for `modeling.editor`, `modeling.ai` and `modeling.skill` passes: 69 selected
-tests; owner units/corpus checks, layers, limits, contract and security guards are
-green. Five existing limit warnings remain and
-`native_complete=false`. No arcade model or scene was
+Focused editable-mesh, Modeling AI, security and skill regressions pass. The scoped
+quick profile for `modeling.editor`, `modeling.ai` and `modeling.skill` passes: 92
+selected tests; owner units/corpus checks, layers, limits, contract and security
+guards are green. Five existing limit warnings remain and `native_complete=false`.
+No arcade model or scene was
 created, and no game files, settings, source chest assets, installed EXE or foreign
 Graphics work were changed. The public MCP binding/native consent blocker remains;
 the isolated modeler has not been restarted with construction hints. A clean
 external Windows candidate was built from `da51878e` plus 11 hash-pinned Modeling
 source/contract overlays (`9d5ed38e630fd9bd062805ec89aa028c6abf326750bad7c27ed828b48d6bbb8f`);
-the packaged update/start checks passed (3 tests). It was not installed. The old
+the packaged update/start checks passed (3 tests). It was not installed and predates
+the inset/skill-1.3.0 changes; it is stale and must not be reused. The old
 Q002 shared Git/index and installed-EXE reservation was explicitly released in
 `chat_model.txt`; its earlier candidate is stale and will not be reused. The Q003
 source/contract/tests are committed and pushed to `origin/development` as
 `650e54bd48720e74b6d169fcfd9318e3f6f00f6c`
 ([commit](https://github.com/zzzlichzzz/Godot_agent/commit/650e54bd48720e74b6d169fcfd9318e3f6f00f6c)).
-The installed EXE remains unchanged. Foreign Graphics/README changes remain excluded.
+The verified inset/skill changes are not part of that earlier commit and await their
+own scoped source-only Git window. The installed EXE remains unchanged. Foreign
+Graphics/README changes remain excluded.
 
 **Next:** establish the isolated public MCP binding and genuine native scope; then
 continue the accepted pipeline in owner-sized tested increments.

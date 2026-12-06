@@ -230,6 +230,38 @@ def test_published_hinge_recipe_executes_through_scoped_dispatcher_without_extra
     assert read['items'][0]['basis']==pytest.approx([1,0,0,0,1,0,0,0,1],abs=1e-14)
 
 
+def test_scoped_ai_batch_can_inset_authored_mesh_and_read_its_bounded_faces(tmp_path):
+    agent,ports=assembled_ai(tmp_path)
+    with ports['modeling_manual'].grant():
+        created=agent.call('modeling_workspace',dict(action='new',request_id='new',
+            chat_id='chat',name='Inset mesh'))
+    assert created['ok'],created
+    identity=created['result']['identity']
+    authority=ports['modeling_ai_authority']
+    scope=approved_scope(agent,ports,identity)
+    common=dict(identity=identity,draft_id='proposal')
+    call(agent,authority,'modeling_ai',dict(common,command='draft_create',
+        request_id='create',expected_revision=0),scope)
+    geometry=dict(vertices=[dict(id='v0',position=[0,0,0]),dict(id='v1',position=[2,0,0]),
+        dict(id='v2',position=[2,0,2]),dict(id='v3',position=[0,0,2])],
+        faces=[dict(id='panel_face',material='default',uv_island='panel_uv',corners=[
+            dict(id='c0',vertex='v0',uv=[0,0]),dict(id='c1',vertex='v1',uv=[1,0]),
+            dict(id='c2',vertex='v2',uv=[1,1]),dict(id='c3',vertex='v3',uv=[0,1])])],
+        uv_islands=[dict(id='panel_uv',faces=['panel_face'])])
+    batch=call(agent,authority,'modeling_ai',dict(common,command='draft_batch',
+        request_id='author-and-inset',expected_revision=0,operations=[
+            dict(op='upgrade_schema',version=5),
+            dict(op='add',id='panel',type='mesh',geometry=geometry),
+            dict(op='mesh_inset',id='panel',face_id='panel_face',distance=.2)]),scope)
+    assert batch['diagnostics']['issues']==[]
+    assert batch['receipt']['affected_ids']==['panel']
+    faces=call(agent,authority,'modeling_ai',dict(common,command='draft_read',
+        request_id='read-inset-faces',query=dict(view='topology',ids=['panel'],
+        component='faces',offset=0,limit=100)),scope)
+    assert faces['total']==5
+    assert 'panel_face' in {row['id'] for row in faces['items']}
+
+
 def test_asset_intent_roundtrips_and_refuses_primitive_mesh_first_completion(tmp_path):
     agent,ports=assembled_ai(tmp_path)
     with ports['modeling_manual'].grant():

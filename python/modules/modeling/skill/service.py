@@ -5,7 +5,7 @@ from .content import SECTIONS
 
 class ModelingSkill:
     skill_id = 'godot-modeling'
-    version = '1.2.0'
+    version = '1.3.0'
 
     _sections = SECTIONS
 

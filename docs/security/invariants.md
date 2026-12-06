@@ -223,7 +223,13 @@ gate. Нет клиентского флага аттестации, довер�
 не выполняет имена/поля как команды и не предоставляет согласие на публикацию.
 Операции только над изолированной копией; недопустимые поля/ID отклоняются,
 блокировка потомка защищает и от изменения transform родителя через `set`.
-Проверка: `tests/py/security/test_modeling_core_security.py` и
+Schema-5 topology operators address stable source component IDs, honor locked
+ancestors and approved element scope, enforce source/render budgets and generated-ID
+collision checks, then pass full topology/UV document validation before a detached
+copy can be published. Any failure leaves the caller's document unchanged. These
+operators grant neither filesystem effects nor consent. Проверка:
+`tests/py/security/test_modeling_core_security.py`,
+`tests/py/integration/test_modeling_editable_mesh.py` и
 `tests/py/integration/test_modeling_core_activation.py`. Приватные Session/Draft
 ещё не являются durable workspace или разрешением на файловые эффекты.
 

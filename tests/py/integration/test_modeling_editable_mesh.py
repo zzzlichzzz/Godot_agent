@@ -114,6 +114,71 @@ def test_mesh_extrude_replaces_face_of_closed_mesh_and_keeps_adjacent_topology_v
     assert core.read(result, view='topology', ids=['cube'], component='faces')['total'] == 10
 
 
+def test_mesh_inset_preserves_selected_face_identity_and_creates_editable_ring():
+    core, _, document, _ = create_mesh()
+    request = [dict(op='mesh_inset', id='panel', face_id='f0', distance=.15)]
+    inset, receipt = core.apply(document, request, 'inset-panel')
+    repeated, _ = core.apply(document, request, 'inset-panel')
+    geometry = inset['elements'][0]['geometry']
+    assert inset == repeated
+    assert receipt['revision'] == 2 and receipt['affected_ids'] == ['panel']
+    assert len(geometry['vertices']) == 10 and len(geometry['faces']) == 6
+    assert sum(len(face['corners']) for face in geometry['faces']) == 25
+    cap = next(face for face in geometry['faces'] if face['id'] == 'f0')
+    sides = [face for face in geometry['faces'] if face['id'] != 'f0']
+    assert len(cap['corners']) == 5 and len(sides) == 5
+    assert {corner['id'] for face in sides for corner in face['corners']} >= {f'c{i}' for i in range(5)}
+    assert geometry['uv_islands'][0]['id'] == 'island0'
+    assert set(geometry['uv_islands'][0]['faces']) == {face['id'] for face in geometry['faces']}
+    assert core.diagnose(inset)['valid']
+    assert len(core.meshes(inset, ['panel'])['meshes'][0]['provenance']) == 13
+
+
+def test_mesh_inset_replaces_closed_face_without_breaking_adjacent_edges():
+    core = ModelingCore()
+    document = core.new('inset-closed')
+    source, _ = core.apply(document, [dict(op='upgrade_schema', version=5),
+        dict(op='add', id='cube', type='mesh', geometry=cube_geometry())], 'cube')
+    result, _ = core.apply(source, [dict(op='mesh_inset', id='cube',
+        face_id='z_plus', distance=.2)], 'inset-face')
+    geometry = result['elements'][0]['geometry']
+    assert len(geometry['vertices']) == 12 and len(geometry['faces']) == 10
+    assert {'z_plus','z_minus','x_minus','x_plus','y_minus','y_plus'} <= {
+        face['id'] for face in geometry['faces']}
+    assert core.diagnose(result)['valid']
+
+
+def test_mesh_inset_preserves_authored_uv_continuity_for_a_shared_island():
+    core = ModelingCore()
+    geometry = deepcopy(cube_geometry())
+    x_plus = next(face for face in geometry['faces'] if face['id'] == 'x_plus')
+    x_plus['uv_island'] = 'island_z_plus'
+    x_plus['corners'][1]['uv'] = [0,1]
+    x_plus['corners'][2]['uv'] = [1,1]
+    x_plus['corners'][0]['uv'] = [0,0]
+    x_plus['corners'][3]['uv'] = [1,0]
+    next(island for island in geometry['uv_islands'] if island['id'] == 'island_z_plus')['faces'].append('x_plus')
+    geometry['uv_islands'] = [island for island in geometry['uv_islands'] if island['id'] != 'island_x_plus']
+    source, _ = core.apply(core.new('shared-inset'), [dict(op='upgrade_schema', version=5),
+        dict(op='add', id='cube', type='mesh', geometry=geometry)], 'shared')
+    inset, _ = core.apply(source, [dict(op='mesh_inset', id='cube',
+        face_id='z_plus', distance=.2)], 'shared-face-inset')
+    result_geometry = inset['elements'][0]['geometry']
+    assert all(face['uv_island'] == 'island_z_plus' for face in result_geometry['faces']
+               if face['id'] == 'z_plus' or face['id'].startswith('e_'))
+    assert core.diagnose(inset)['valid']
+
+
+@pytest.mark.parametrize('face_id,distance', [('missing',.2), ('f0',0), ('f0',-.2), ('f0',1.2)])
+def test_mesh_inset_rejects_missing_nonpositive_and_collapsing_requests_atomically(face_id,distance):
+    core, _, document, _ = create_mesh()
+    before = deepcopy(document)
+    with pytest.raises(AppError):
+        core.apply(document, [dict(op='mesh_inset', id='panel', face_id=face_id,
+            distance=distance)], 'bad-inset')
+    assert document == before
+
+
 def test_mesh_extrude_refuses_mixed_boundary_or_shared_uv_island_atomically():
     core = ModelingCore()
     source = core.new('extrude-refusal')

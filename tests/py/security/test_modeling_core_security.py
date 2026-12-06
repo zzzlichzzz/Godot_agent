@@ -35,3 +35,31 @@ def test_ids_cannot_be_interpreted_as_paths(id):
     with pytest.raises(AppError) as error:
         core.apply(core.new('m'), [dict(op='add',type='box',id=id)], 'paths')
     assert error.value.kind == 'invalid_input'
+
+
+@pytest.mark.parametrize('operation', ['mesh_extrude','mesh_inset'])
+def test_topology_writes_honor_locked_ancestors_and_never_accept_consent_fields(operation):
+    core = ModelingCore()
+    geometry = dict(vertices=[
+        dict(id='v0',position=[0,0,0]),dict(id='v1',position=[1,0,0]),
+        dict(id='v2',position=[1,0,1]),dict(id='v3',position=[0,0,1])],
+        faces=[dict(id='face',material='default',uv_island='island',corners=[
+            dict(id='c0',vertex='v0',uv=[0,0]),dict(id='c1',vertex='v1',uv=[1,0]),
+            dict(id='c2',vertex='v2',uv=[1,1]),dict(id='c3',vertex='v3',uv=[0,1])])],
+        uv_islands=[dict(id='island',faces=['face'])])
+    document, _ = core.apply(core.new('locked-topology'), [dict(op='upgrade_schema',version=5),
+        dict(op='add',id='assembly',type='group'),
+        dict(op='add',id='panel',type='mesh',parent='assembly',geometry=geometry),
+        dict(op='set',id='assembly',changes={'locked':True})], 'locked-source')
+    before = deepcopy(document)
+    edit = dict(op=operation,id='panel',face_id='face',distance=.1)
+    with pytest.raises(AppError) as error:
+        core.apply(document,[edit],'locked-edit')
+    assert error.value.kind == 'denied'
+    assert document == before
+
+    untrusted = dict(op='mesh_inset',id='panel',face_id='face',distance=.1,confirmed=True)
+    with pytest.raises(AppError) as error:
+        core.apply(document,[untrusted],'untrusted-consent')
+    assert error.value.kind == 'invalid_input'
+    assert document == before
