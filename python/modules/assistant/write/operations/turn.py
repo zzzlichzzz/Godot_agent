@@ -96,8 +96,8 @@ def call(args,ctx):
                 return dict(state='pending_read',text='',action=prepared,plan=None,turns_used=1)
             feedback='\n'.join([*batch['feedback'],*('Ошибка чтения: '+error for error in batch.get('errors',[]))])
             gateway.clear_read_batch();batch=None
-        text=args['text']+'\n\n'+feedback
-    task_context=text;noop_seen=False
+        text=feedback
+    noop_seen=False
     for number in range(1,args.get('max_turns',8)+1):
         packet=gateway.send(text,system_text=prompt)
         if not isinstance(packet,dict) or any(not isinstance(packet.get(k,''),str) or len(packet.get(k,''))>200000 for k in ('raw','text')):
@@ -228,7 +228,7 @@ def call(args,ctx):
                                 'а следующий необходимый шаг модель не предложила. Новых изменений нет; '
                                 'ранее подтверждённые изменения сохранены.',action=None,plan=None,turns_used=number)
                 noop_seen=True
-                text=(task_context+'\n\nПредложенное изменение уже соответствует текущим байтам; '
+                text=('Предложенное изменение уже соответствует текущим байтам; '
                       'новой записи не было. Это не подтверждение завершения всей задачи. '
                       'Предложи следующий недостающий шаг, не повторяя это действие, '
                       'либо дай точный итог, если все результаты действительно выполнены.')
