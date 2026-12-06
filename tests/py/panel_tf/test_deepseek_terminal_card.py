@@ -11,7 +11,8 @@ from tests.py.transfer_t1.test_write import client, physical
 
 @pytest.mark.parametrize('done_first', [False, True])
 @pytest.mark.parametrize('summary_action', [False, True])
-def test_terminal_card_survives_confirm_and_summary(client, cold_tf6, monkeypatch, done_first, summary_action):
+@pytest.mark.parametrize('active_task',[False,True],ids=['legacy-summary','active-continuation'])
+def test_terminal_card_survives_confirm_and_summary(client, cold_tf6, monkeypatch, done_first, summary_action, active_task):
     http, headers, state, project, app = _setup_browser_chat(client, cold_tf6, monkeypatch)
     gateway = app.extensions['godot_session'].gateway
     cid = app.extensions['native_references'].state.STATE['current_chat_id']
@@ -20,11 +21,14 @@ def test_terminal_card_survives_confirm_and_summary(client, cold_tf6, monkeypatc
     mark = '[color=#888888]— агент предлагает действие (см. ниже) —[/color]'
 
     def answer(prompt):
-        if 'Результат сервера после подтверждения' in prompt:
-            assert json.loads(prompt.splitlines()[-1])['state'] == 'COMMITTED'
+        if 'Результат сервера после подтверждения' in prompt or 'Результат подтверждённого шага' in prompt:
+            facts=json.loads(prompt.splitlines()[1] if active_task else prompt.splitlines()[-1])
+            assert (facts[0] if active_task else facts)['state'] == 'COMMITTED'
             assert (project/'receipt.gd').read_bytes() == b'extends Node\n'
             return dict(text='Скрипт создан.\n===DONE===' + ('\n'+mark if summary_action else ''),
                         actionRaw=json.dumps(action) if summary_action else None)
+        if 'Предложенное изменение уже соответствует' in prompt:
+            return dict(text='Скрипт создан.\n===DONE===',actionRaw=None)
         text = 'Создам скрипт.\n' + ('===DONE===\n'+mark if done_first else mark+'\n===DONE===')
         return dict(text=text, actionRaw=json.dumps(action))
 
@@ -50,17 +54,26 @@ def test_terminal_card_survives_confirm_and_summary(client, cold_tf6, monkeypatc
     assert replies[0]['text'] == 'Создам скрипт.'
     assert replies[0]['raw'].endswith('```\n===DONE===')
     plan = proposal['preview']
+    if not active_task:app.extensions['godot_session'].clear_task()
     receipt = post('/chat/confirm', approved=True, plan_id=plan['plan_id'], digest=plan['digest'])
     assert receipt['state'] == 'COMMITTED'
-    result = post('/chat/report', **receipt['report_request'])
-    assert len(composer.submits) == 2  # Never dispatch a new proposal from a receipt summary.
+    ticket=receipt['continuation_request' if active_task else 'report_request']
+    if active_task:ticket=dict(ticket,turn_id='1'*32)
+    result = post('/chat/continue' if active_task else '/chat/report', **ticket)
+    assert not result.get('pending_confirmation') and not result.get('read_request')
+    assert len(composer.submits) == (3 if active_task and summary_action else 2)
     assert (result.get('answer') == ('Изменения применены. Ответ модели содержал запрос на дополнительное '
             'действие, поэтому этот шаг не выполнялся. Если нужно продолжить, отправьте новое сообщение — '
-            'агент обработает его через обычный предпросмотр и подтверждение.') if summary_action
+            'агент обработает его через обычный предпросмотр и подтверждение.') if summary_action and not active_task
             else result.get('answer') == 'Скрипт создан.')
     record = json.loads((state/'agent_turn_timings.json').read_text('utf-8'))[-1]
-    assert record['kind'] == 'write_report'
-    assert record['summary_result'] == ('action_rejected' if summary_action else 'ok')
+    assert (project/'receipt.gd').read_bytes()==b'extends Node\n'
+    if active_task:
+        assert record['kind']!='write_report'
+        assert all('создай скрипт' not in prompt for prompt in composer.submits[1:])
+    else:
+        assert record['kind'] == 'write_report'
+        assert record['summary_result'] == ('action_rejected' if summary_action else 'ok')
     assert post('/chat/rollback', plan_id=receipt['plan_id'], entry_id=receipt['entry_id'])['state'] == 'ROLLED_BACK'
     assert physical(project) == before
 

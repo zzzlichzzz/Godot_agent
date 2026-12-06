@@ -14,7 +14,8 @@ URLS={'aistudio':'https://aistudio.google.com/prompts/saved', 'deepseek':'https:
 
 
 @pytest.mark.parametrize('site', URLS)
-def test_approved_read_then_transaction_and_terminal_receipt(client,cold_tf6,monkeypatch,site):
+@pytest.mark.parametrize('active_task',[False,True],ids=['legacy-summary','active-continuation'])
+def test_approved_read_then_transaction_and_terminal_receipt(client,cold_tf6,monkeypatch,site,active_task):
     http,headers,state,root,app=_setup_browser_chat(client,cold_tf6,monkeypatch,site)
     from python.substrate.llm.browser.backends.browser_backend import BrowserBackend
     from python.substrate.llm.browser.sites import list_sites
@@ -33,14 +34,34 @@ def test_approved_read_then_transaction_and_terminal_receipt(client,cold_tf6,mon
     assert len(calls)==1 and physical(root)==before
     preview=post('/chat/read/decision',chat_id=cid,approved=True,request_id=read['id']).json
     assert preview['pending_confirmation'] and 'res://hero.gd' in calls[1][1] and physical(root)==before
+    if not active_task:app.extensions['godot_session'].clear_task()
     receipt=post('/chat/confirm_action',chat_id=cid,approved=True).json
     assert receipt['state']=='COMMITTED' and path in receipt['message']
-    ticket=receipt['report_request'];assert physical(root)==dict(before,**{'changed.gd':content.encode()})
-    assert post('/chat/report',**dict(ticket,chat_id='another')).status_code==409
-    report=post('/chat/report',**ticket).json
-    assert report['report_warning'] and not report.get('read_request') and not report.get('pending_confirmation')
+    ticket=receipt['continuation_request' if active_task else 'report_request']
+    route='/chat/continue' if active_task else '/chat/report'
+    if active_task:ticket=dict(ticket,turn_id='1'*32)
+    committed=dict(before,**{'changed.gd':content.encode()})
+    assert physical(root)==committed
+    assert post(route,**dict(ticket,chat_id='another')).status_code==409
+    report=post(route,**ticket).json
+    if active_task:
+        assert report['read_request']['action']==dict(action='read_file',path='res://hero.gd')
+        assert not report.get('pending_confirmation')
+    else:
+        from python.runtime.write_feedback import ACTION_REJECTED_NOTICE
+        assert report['answer']==ACTION_REJECTED_NOTICE
+        assert not report.get('read_request') and not report.get('pending_confirmation')
+    assert physical(root)==committed
     assert len(calls)==3 and all(target==url for target,_ in calls)
-    facts=json.loads(calls[-1][1].splitlines()[-1]);assert facts['operation']=='transaction' and facts['paths']==[path]
+    facts=json.loads(calls[-1][1].splitlines()[1] if active_task else calls[-1][1].splitlines()[-1])
+    if active_task:
+        assert len(facts)==1
+        facts=facts[0]
+    assert facts['operation']=='transaction' and facts['paths']==[path] and facts['state']=='COMMITTED'
     assert 'private body' not in calls[-1][1] and 'res://hero.gd' not in calls[-1][1]
-    assert post('/chat/report',**ticket).status_code==409 and len(calls)==3
+    assert post(route,**ticket).status_code==409 and len(calls)==3
+    if active_task:
+        read=report['read_request']
+        assert post('/chat/read/decision',chat_id=cid,request_id=read['id'],approved=False).status_code==200
+        assert len(calls)==3 and physical(root)==committed
     assert post('/chat/rollback').json['state']=='ROLLED_BACK' and physical(root)==before

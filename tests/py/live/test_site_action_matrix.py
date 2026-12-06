@@ -1,5 +1,6 @@
 """Drive every panel action through each site's chat. Only the model transport is replayed."""
 import json
+import uuid
 
 import pytest
 
@@ -50,7 +51,8 @@ def test_all_actions_on_site(client,cold_tf6,monkeypatch,site):
         return dict(text='',action=act)
     monkeypatch.setattr(BrowserBackend,'send',send)
     def post(path,**kw):
-        r=http.post(path,headers=headers,json=dict(panel_body(app,state,chat_id=cid,**kw),allow_addons=False,allow_self_edit=False))
+        kw.setdefault('chat_id',cid)
+        r=http.post(path,headers=headers,json=dict(panel_body(app,state,**kw),allow_addons=False,allow_self_edit=False))
         assert r.status_code==200,(name,r.json);return r.json
     for name,args in reads.items():
         responses.extend([dict(action=name,**args),'Прочитано.']);ticket=post('/chat',prompt=name)['read_request']
@@ -64,5 +66,9 @@ def test_all_actions_on_site(client,cold_tf6,monkeypatch,site):
         receipt=post('/chat/confirm_action',approved=True);changed=physical(root)
         actual={'res://'+p for p in before.keys()|changed.keys() if before.get(p)!=changed.get(p)}
         assert actual and actual==set(receipt['changed_paths']),(name,actual,receipt)
-        assert post('/chat/report',entry_id=receipt['report_request']['entry_id'])['answer']=='Готово.' and not responses
+        ticket=receipt['continuation_request']
+        assert post('/chat/continue',**ticket,turn_id=uuid.uuid4().hex)['answer']=='Готово.' and not responses
+        facts=json.loads(calls[-1].splitlines()[1])
+        assert len(facts)==1 and facts[0]['state']=='COMMITTED'
+        assert physical(root)==changed
         assert post('/chat/rollback')['state']=='ROLLED_BACK' and physical(root)==before

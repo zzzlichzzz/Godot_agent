@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "before_commit": "1191f893685708db0c8d7ec7f9deab0b3403f2bd",
+  "reference": {
+    "commit": "ba0535d4dec43c32750e601a6ca86e377abc6af3",
+    "path": "godot_agent/python/godot_tools/scene_deps.py",
+    "sha256": "dbd502afeca7fa2fe97d49a995438c551d313d1713e6591865ab2bf3b053067b",
+    "bytes": 19866
+  },
+  "capture": "tools/capture_release_workflow_inputs.py; frozen independent native extractor",
+  "script_facts": [
+    {
+      "path": "editor/core/structural_overlay.gd",
+      "bytes": 2500,
+      "sha256": "79ac9f41bc0280374d24ac3b653244362228420dfdc2b54822833d2e951a1324",
+      "LF": 51,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/agent_panel_part2.gd",
+      "bytes": 68772,
+      "sha256": "8be04b901bdd3a0f221d6907392af284e5296743758ce45a4e238feee9c0d535",
+      "LF": 1255,
+      "CRLF": 0,
+      "handlers": [
+        "_on_plan_stop_pressed",
+        "_on_reload_project_confirmed",
+        "_on_plan_rollback_confirmed",
+        "_on_message_rollback_requested",
+        "_on_rollback_pressed",
+        "_on_rollback_confirmed",
+        "_on_check_log_pressed",
+        "_on_export_api_pressed",
+        "_on_request_completed",
+        "_on_guard_timeout",
+        "_on_editor_scene_saved"
+      ],
+      "custom_signals": [],
+      "connected": {
+        "_on_plan_stop_pressed": false,
+        "_on_reload_project_confirmed": false,
+        "_on_plan_rollback_confirmed": false,
+        "_on_message_rollback_requested": false,
+        "_on_rollback_pressed": false,
+        "_on_rollback_confirmed": false,
+        "_on_check_log_pressed": false,
+        "_on_export_api_pressed": false,
+        "_on_request_completed": false,
+        "_on_guard_timeout": false,
+        "_on_editor_scene_saved": false
+      }
+    },
+    {
+      "path": "editor/core/scene_property_adapter.gd",
+      "bytes": 3803,
+      "sha256": "bc05fbb8854708645b764b1623c7828836e71e5004c8d42dab0c6aaa3c6407c5",
+      "LF": 79,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    }
+  ]
+}

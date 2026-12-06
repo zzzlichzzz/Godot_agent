@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from python.formats import gdscript
+from tests.py.frozen_capture_sources import read_source
 from .source_inputs import RESPONSIVENESS, SERVER_LAUNCH, before_responsiveness, before_server_launch
 
 
@@ -53,10 +54,8 @@ def test_outer_proof_fails_closed_on_any_unreviewed_change(path, mutation, monke
 
 
 def test_capture_is_reproducible_from_frozen_git_and_independent_reference():
-    import subprocess
     from tools.capture_responsiveness_inputs import capture
-    revisions, manifest = capture(lambda commit, path: subprocess.check_output(
-        ['git', 'show', commit+':'+path], cwd=ROOT), lambda path: before_server_launch(path,
+    revisions, manifest = capture(read_source, lambda path: before_server_launch(path,
             (ROOT/path).read_bytes()))
     assert revisions == RESPONSIVENESS
     assert manifest == MANIFEST
@@ -94,9 +93,7 @@ def test_server_launch_outer_proof_fails_closed(path, mutation, monkeypatch):
 
 
 def test_server_launch_capture_is_reproducible_from_frozen_git_and_independent_reference():
-    import subprocess
     from tools.capture_server_launch_inputs import capture
-    revisions, manifest = capture(lambda commit, path: subprocess.check_output(
-        ['git', 'show', commit+':'+path], cwd=ROOT), lambda path: (ROOT/path).read_bytes())
+    revisions, manifest = capture(read_source, lambda path: (ROOT/path).read_bytes())
     assert revisions == SERVER_LAUNCH
     assert manifest == LAUNCH_MANIFEST

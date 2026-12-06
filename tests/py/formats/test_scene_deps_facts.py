@@ -17,12 +17,25 @@ MANIFEST['script_facts'] += [fact for fact in json.loads((ROOT/
     if fact['path'] == 'editor/native/agent_update_launch.gd']
 SERVER_LAUNCH_FACTS=json.loads((ROOT/
     'fixtures/corpus/scene_model/server_launch_script_facts/manifest.json').read_bytes())['script_facts']
+RELEASE_WORKFLOW_FACTS=json.loads((ROOT/
+    'fixtures/corpus/scene_model/release_workflow_script_facts/manifest.json').read_bytes())['script_facts']
 
 
 @pytest.mark.parametrize('fact',MANIFEST['script_facts'],ids=lambda c:c['path'])
 def test_handlers_and_code_facts_differential_all_gd(fact):
     raw=historical_source(fact,(ROOT/fact['path']).read_bytes())
     assert len(raw)==fact['bytes'] and hashlib.sha256(raw).hexdigest()==fact['sha256']
+    source=raw.decode('utf-8',errors='replace').replace('\r\n','\n').replace('\r','\n')
+    assert gdscript.handlers(source)==fact['handlers']
+    assert sorted(gdscript.custom_signals(source))==fact['custom_signals']
+    assert {m:gdscript.method_connected(source,m) for m in fact['connected']}==fact['connected']
+
+
+@pytest.mark.parametrize('fact',RELEASE_WORKFLOW_FACTS,ids=lambda c:c['path'])
+def test_current_release_workflow_has_independent_extraction_acceptance(fact):
+    raw=(ROOT/fact['path']).read_bytes()
+    assert len(raw)==fact['bytes'] and hashlib.sha256(raw).hexdigest()==fact['sha256']
+    assert raw.count(b'\n')==fact['LF'] and raw.count(b'\r\n')==fact['CRLF']
     source=raw.decode('utf-8',errors='replace').replace('\r\n','\n').replace('\r','\n')
     assert gdscript.handlers(source)==fact['handlers']
     assert sorted(gdscript.custom_signals(source))==fact['custom_signals']
@@ -51,5 +64,5 @@ def test_capture_covers_every_current_required_gd():
     paths={p.relative_to(ROOT).as_posix() for base in
            (ROOT/'editor',ROOT/'fixtures/projects',ROOT/'fixtures/corpus/scene_model/connections',
             ROOT/'fixtures/corpus/scene_model/scene_deps') for p in base.rglob('*.gd') if p.is_file() and not p.relative_to(ROOT).as_posix().startswith('fixtures/projects/corpus/editing/paths_preview/')}
-    captured={f['path'] for f in MANIFEST['script_facts']} | {f['path'] for f in SERVER_LAUNCH_FACTS}
+    captured={f['path'] for f in (*MANIFEST['script_facts'],*SERVER_LAUNCH_FACTS,*RELEASE_WORKFLOW_FACTS)}
     assert paths==captured

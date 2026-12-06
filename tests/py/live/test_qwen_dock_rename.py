@@ -1,4 +1,4 @@
-"""Observe the commit card in Godot while its distinct provider request is in flight."""
+"""The commit card precedes active continuation and the legacy summary request."""
 import json
 import time
 
@@ -47,12 +47,13 @@ func run():
 
 @pytest.mark.needs_live
 @pytest.mark.parametrize('reply',['summary','provider-error','repeated-action','transaction-summary'])
-def test_commit_precedes_readonly_followup(dock_http,monkeypatch,reply):
+@pytest.mark.parametrize('active_task',[False,True],ids=['legacy-summary','active-continuation'])
+def test_commit_precedes_readonly_followup(dock_http,monkeypatch,reply,active_task):
     app,project,state,driver,run_probe=dock_http; before=write_sources(project)
     with app.extensions['native_references'].scope():
         from python.substrate.llm.browser.backends.browser_backend import BrowserBackend
     calls=[]; events=[]; ordinary=reply=='transaction-summary'
-    route='/chat/report' if ordinary else '/chat/rename/report'
+    route='/chat/continue' if active_task else ('/chat/report' if ordinary else '/chat/rename/report')
     path=project/'receipt_probe.gd';content='extends Node\n'
     proposal=dict(action='transaction',operations=[dict(action='create_file',path='res://'+path.name,content=content)]) if ordinary else ACTION
     def send(self,prompt,**kw):
@@ -63,26 +64,40 @@ def test_commit_precedes_readonly_followup(dock_http,monkeypatch,reply):
         deadline=time.monotonic()+5
         while not (state/'receipt-visible').exists() and time.monotonic()<deadline: time.sleep(.03)
         if reply=='provider-error': raise RuntimeError('Synthetic provider error')
-        if reply=='repeated-action': return dict(text='Повторяю.',action=ACTION)
+        if reply=='repeated-action' and (not active_task or len(calls)==2):
+            return dict(text='Повторяю.',action=ACTION)
         return dict(text='Dock summary',action=None)
     monkeypatch.setattr(BrowserBackend,'send',send)
     @app.after_request
     def observe(response):
         if request.path in ('/chat','/chat/confirm_action',route):
             events.append((request.path,response.json))
+        if request.path=='/chat' and not active_task:
+            # Also preserve the supported report-only path for previews that no
+            # longer have an active task; it is not the ordinary dock flow.
+            app.extensions['godot_session'].clear_task()
         return response
-    probe = PROBE.replace('=="rename_report"','=="write_report"') if ordinary else PROBE
-    if reply == 'repeated-action':
+    kind='continuation' if active_task else ('write_report' if ordinary else 'rename_report')
+    probe=PROBE.replace('=="rename_report"','=='+json.dumps(kind))
+    if reply == 'repeated-action' and not active_task:
         probe = probe.replace('"Dock summary"', json.dumps(ACTION_REJECTED_NOTICE, ensure_ascii=False))
+    if active_task and reply=='provider-error':
+        probe=probe.replace('c.text==p._t("rename_report_missing")',
+                            'c.text.contains("Уже подтверждённые изменения сохранены")')
     run_probe(probe)
     assert [p for p,_ in events]==['/chat','/chat/confirm_action',route]
-    assert len(calls)==2 and json.loads(calls[1].splitlines()[-1])['state']=='COMMITTED'
+    assert len(calls)==(3 if active_task and reply=='repeated-action' else 2)
+    facts=json.loads(calls[1].splitlines()[1] if active_task else calls[1].splitlines()[-1])
+    assert (facts[0] if active_task else facts)['state']=='COMMITTED'
+    assert 'Test rename_symbol' not in calls[1]
     assert events[1][1]['state']=='COMMITTED' and events[1][1]['history_entry_id']
     result=events[2][1]
-    if reply == 'repeated-action':
+    if active_task and reply=='provider-error':
+        assert result.get('error') and not result.get('pending_action') and not result.get('read_request')
+    elif reply == 'repeated-action' and not active_task:
         assert result.get('answer') == ACTION_REJECTED_NOTICE
         assert 'pending_action' not in result and 'read_request' not in result
     else:
-        assert (result.get('answer')=='Dock summary' if ordinary or reply=='summary' else bool(result.get('report_warning')))
+        assert (result.get('answer')=='Dock summary' if active_task or ordinary or reply=='summary' else bool(result.get('report_warning')))
     if ordinary: assert path.read_bytes()==content.encode() and all(p.read_bytes()==data for p,data in before.items())
     else: assert all(p.read_bytes()==data.replace(b'add_coin',b'gain_coin') for p,data in before.items())

@@ -19,9 +19,10 @@ API_CACHE_WIRE = json.loads((_REVISIONS / 'api_cache_wire_revision.json').read_b
 LOADING_NOTICE = json.loads((_REVISIONS / 'loading_notice_revision.json').read_bytes())
 RESPONSIVENESS = json.loads((_REVISIONS / 'responsiveness_revision.json').read_bytes())
 SERVER_LAUNCH = json.loads((_REVISIONS / 'server_launch_revision.json').read_bytes())
+RELEASE_WORKFLOW = json.loads((_REVISIONS / 'release_workflow_revision.json').read_bytes())
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
-    RESPONSIVENESS, SERVER_LAUNCH)
+    RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW)
 
 
 def _before_revision(revision, path, current):
@@ -59,7 +60,12 @@ def before_responsiveness(path, current):
 
 def before_server_launch(path, current):
     """Remove only the latest packaged-launch edits, leaving the 6c2ad1d layer."""
-    return _before_revision(SERVER_LAUNCH, path, current)
+    return _before_revision(SERVER_LAUNCH, path, before_release_workflow(path, current))
+
+
+def before_release_workflow(path, current):
+    """Preserve all older acceptance inputs across continuation/property fixes."""
+    return _before_revision(RELEASE_WORKFLOW, path, current)
 
 
 def before_d128(path, current):
