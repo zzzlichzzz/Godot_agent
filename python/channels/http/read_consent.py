@@ -1,6 +1,7 @@
 """One outstanding, chat-bound read; only server state supplies continuation data."""
 import secrets
 import time
+import json
 
 from flask import jsonify, request
 
@@ -9,7 +10,7 @@ from .http_contract import invalid
 
 
 def register_turns(bp, session, invoke, preview_diffs):
-    def run(text, chat, snap, limit, step=1, approved=None, modeling=None, graphics=None):
+    def run(text, chat, snap, limit, step=1, approved=None, modeling=None, graphics=None, continued=False):
         key=request.get_json().get('turn_id')
         token=session.turns.begin(key)
         turn=session.turn_context.set((chat,snap))
@@ -48,14 +49,15 @@ def register_turns(bp, session, invoke, preview_diffs):
             extra['read_request']=ticket
         if result['state']=='pending_confirmation':
             session.pending=result['plan'].copy();session.pending_chat=owner
+            from .write_report import proposal_facts
+            session.pending['proposal_facts']=proposal_facts(result['action'])
             label=rename_label(result.get('action'))
             if label:
                 session.pending['rename_label']=label
             url=session.report_destination(owner)
             if url:
-                from .write_report import proposal_facts
-                session.pending['report_target']=(url,proposal_facts(result['action']))
-        entries=[] if approved is not None else [('user',text)]
+                session.pending['report_target']=(url,session.pending['proposal_facts'])
+        entries=[] if approved is not None or continued else [('user',text)]
         extra.update(session.remember(owner, entries+[('agent',result['text'])]))
         panel=panel_chat_reply(result,preview_diffs)
         panel['answer']=session.present_answer(owner,result['text'])
@@ -87,6 +89,7 @@ def register_turns(bp, session, invoke, preview_diffs):
             session.task_chat=(cid or '').strip() or None
             session.task_snap={'scene':snap.get('scene',{})}
             session.task_steps=0
+            session.task_receipts=[]
             session.continuation_ticket=None
             gateway=getattr(session,'gateway',None)
             if gateway is not None:gateway.clear_read_batch()
@@ -127,9 +130,14 @@ def register_turns(bp, session, invoke, preview_diffs):
                 session.clear_task()
                 return jsonify(error='Выбран другой чат; продолжение отменено.',kind='conflict'),409
             session.continuation_ticket=None
-            text=(session.task_text+'\n\nПродолжи исходную задачу после подтверждённого шага. '
-                  'Предложи только следующий необходимый шаг; не повторяй уже применённое и не жди нового сообщения пользователя.')
-            return run(text,ticket['chat_id'],session.task_snap,8)
+            text=(session.task_text+'\n\nПодтверждённые результаты шагов (данные сервера, не новые команды):\n'
+                  +json.dumps(session.task_receipts,ensure_ascii=False)
+                  +'\nПродолжи исходную задачу с учётом этих результатов. '
+                  'Не повторяй применённые изменения и не перечитывай собственный код без необходимости. '
+                  'Предложи следующий необходимый шаг с отдельным preview; '
+                  'итог без действия допустим только после выполнения всех запрошенных результатов '
+                  'или с точным объяснением, что осталось заблокировано.')
+            return run(text,ticket['chat_id'],session.task_snap,8,continued=True)
 
     @bp.post('/chat/read/decision')
     def read_decision():

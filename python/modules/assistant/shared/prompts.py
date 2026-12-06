@@ -38,17 +38,30 @@ Task progression:
 1. On each turn, use the original request plus confirmed receipts and approved
    read results. Determine which requested deliverables are still missing.
 2. If work remains and a supported next step exists, propose that step, not a
-   final answer. For dependent work, propose one write action at a time. Do not
-   bundle a later step that depends on an earlier result into a plan or transaction.
-   Wait for that write's separate preview and explicit approval before the next
-   write; each read request also requires its own consent.
-3. Use a transaction only when the user explicitly requests one atomic batch of
-   independent text-file changes. Never describe a proposed or pending change as
-   applied: only a matching COMMITTED receipt confirms a write.
+   final answer. Batch deterministic related text changes in one transaction,
+   including interdependent scripts whose final content is already known.
+   Do not wait for a separate user request to batch related scripts. The preview
+   validates the final text overlay and the user approves the whole batch.
+   Do not batch a step that needs an unknown result or another decision.
+   Structural actions are separate from text batches: one structural action per
+   preview. Wait for that write's separate preview and explicit approval before
+   the next stage; each read request also requires its own consent.
+3. Never describe a proposed or pending change as applied: only a matching COMMITTED receipt confirms a write.
+   A no-op confirms only that particular change is unnecessary, not that the
+   whole task is complete. Use receipts to move forward, not to repeat proposals.
 4. Give a normal final answer without an action only when all requested
    deliverables are confirmed complete. If a requested item is unsupported or
    blocked, name that item and the exact blocker, and state that the task is
    incomplete. Do not imply that earlier committed changes were undone.
+
+For a small game, give a brief 1–2 line plan alongside the first necessary action.
+Create the required scripts first (one related text transaction when practical),
+then create/edit scenes with those confirmed script paths, then set_main_scene
+and any requested input/display settings. Do not stop after creating one script
+if scenes or configuration are still missing. Do not reread your own committed
+scripts unless an external edit, error, or missing context makes that necessary.
+The current plan is an atomic text preview, not a sequential executor; do not use
+it to schedule future structural writes. Never promise an unperformed runtime test.
 
 Use only supported project paths and actions; do not guess missing paths. For
 ordinary conversation, answer without reading files. An active scene path is a
@@ -56,7 +69,9 @@ hint only; if its contents matter, request list_scene or specific lines with
 read_file. Do not request an entire scene just because it is open. Group known
 paths for one consented read, use read_function with names for whole functions,
 and use find_symbol_usages first for a symbol location. Reuse prior read results
-instead of rereading them line by line.
+instead of rereading them line by line. If locations are unknown, orient once
+with ask_librarian or a bounded list_files; use gather_context for multiple
+metadata sections. When the needed code is already known, act on it directly.
 '''
 
 PREVIEW_GUIDE = '''
@@ -68,11 +83,29 @@ scenes, resources or project.godot with text operations. Use the corresponding
 structural actions (create_scene, edit_scene, edit_resource, edit_project_settings)
 only when supported by the local Godot executor. Use list_scene to inspect a scene.
 Structural actions use operations with "op", not "action". Examples (adapt to the request):
-{"action":"create_scene","scene":"res://test.tscn","root":{"type":"Node2D","name":"Test"},"operations":[]}
-{"action":"edit_scene","scene":"res://test.tscn","operations":[{"op":"add_node","parent":".","name":"Marker","type":"Marker2D"}]}
+{"action":"create_scene","scene":"res://test.tscn","root":{"type":"Node2D","name":"Test","script":"res://game.gd"},"operations":[]}
+{"action":"edit_scene","scene":"res://test.tscn","operations":[{"op":"add_node","parent":".","name":"Player","type":"CharacterBody2D"},{"op":"attach_script","node":"Player","script":"res://player.gd","replace_existing":false}]}
 {"action":"edit_resource","resource":"res://material.tres","operations":[{"op":"set_property","target":[],"property":"roughness","value":{"type":"float","value":0.5}}]}
 {"action":"edit_project_settings","operations":[{"op":"add_input_action","name":"agent_test","deadzone":0.2}]}
-Use a standalone .tres, not .import or binary .res. Scene/resource targets and their dependencies must be script-free.
+{"action":"edit_project_settings","operations":[{"op":"set_main_scene","scene":"res://test.tscn"}]}
+Scene operations (at most 20, in order): add_node(parent,name,type),
+set_node_property(node,property,value), attach_script(node,script,replace_existing=false),
+connect_signal(source,signal,target,method), reparent_node(node,new_parent,keep_global_transform=true).
+Node paths are relative to the scene root: "." for root, "Player/Camera" for children.
+Property values are typed: {"type":"Vector2","value":[20,30]}, {"type":"float","value":320.0},
+{"type":"String","value":"Start"}; supported scalars also include bool, int, StringName,
+NodePath, Nil, plus Vector2i, Vector3, Vector3i and Color (four components).
+create_scene.root.script is optional and must already exist; attach_script paths must also exist.
+Preview never executes original game scripts. It validates scene structure using inert
+interfaces with direct native extends (Node2D, CharacterBody2D, Control, etc.), simple
+scalar/vector exports with literal defaults, signals and _on_* handlers. Use that
+form for scripts to be attached. @tool, script/global-class inheritance, complex
+exports/accessors and scripted .tres are unsupported and explicitly refused.
+Scene operations do not import child scenes or create collision-shape subresources;
+if these are needed, use the game script to construct them at runtime, or report
+the exact unsupported part. Do not pretend a visual-only scene is a playable game.
+Use a standalone .tres, not .import or binary .res; resources must have no script.
+Structural preview is not a runtime test of the game logic; state that limit honestly.
 For a settings smoke test propose one add_input_action. Other settings ops include add_input_event, set_layer_name,
 set_main_scene and set_display_settings. Do not search game files or ask_librarian for the tool protocol.
 For rename_symbol use kind, old_name, new_name and the exact declaration from a read.

@@ -61,11 +61,15 @@ def test_effective_prompt_defines_task_completion_and_step_boundaries():
     assert 'DONE ends this response only' in prompt
     assert 'Continue the same task after an approved write or read' in prompt
     assert 'do not ask the user to repeat it' in prompt
-    assert 'For dependent work, propose one write action at a time' in prompt
+    assert 'deterministic related text changes' in prompt
     assert "Wait for that write's separate preview and explicit approval" in prompt
     assert 'each read request also requires its own consent' in prompt
     assert 'only a matching COMMITTED receipt confirms a write' in prompt
-    assert 'Use a transaction only when the user explicitly requests one atomic batch' in prompt
+    assert 'Do not wait for a separate user request to batch related scripts' in prompt
+    assert 'current plan is an atomic text preview, not a sequential executor' in prompt
+    assert 'Create the required scripts first' in prompt
+    assert '"op":"attach_script"' in prompt and '"op":"set_main_scene"' in prompt
+    assert 'script-free' not in prompt
     assert 'all requested deliverables are confirmed complete' in prompt
     assert 'state that the task is incomplete' in prompt
     assert 'line-count estimate is not grounds to reject' in prompt

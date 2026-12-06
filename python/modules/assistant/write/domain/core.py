@@ -61,7 +61,10 @@ def compile_plan(files, action, policy, plan_id, parents=()):
         if not rel or ':' in rel or path!='res://'+rel or path in expected:
             raise AppError('denied','некорректный или повторный путь плана')
         before,after=item['before_bytes'],item['after_bytes']
-        if before==after: continue
+        if before==after:
+            if item.get('guard_only') and before is not None:
+                expected[path]=hashlib.sha256(before).hexdigest()
+            continue
         old='' if before is None else hashlib.sha256(before).hexdigest()
         expected[path]=old
         if path in moved_dest:step=None

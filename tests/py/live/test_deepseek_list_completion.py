@@ -119,3 +119,42 @@ def test_plain_json_action_after_inline_code_prose_is_only_an_intent_candidate(b
                               '<p>Дополнительный комментарий после JSON.</p><p><span>===DONE===</span></p>')
         browser.execute_script('document.body.innerHTML=arguments[0]',trailing)
         assert candidates(browser,browser.execute_script(native.JS_EXTRACT))==[]
+
+
+@pytest.mark.needs_live
+@pytest.mark.parametrize('copy', ['Копировать', 'Скопировано'])
+def test_real_wait_does_not_reuse_the_previous_action_after_dom_count_change(browser, copy):
+    """Real JS/layout and wait; isolated HTML, no provider account or submission."""
+    import json
+    from importlib import import_module
+    with references() as modules:
+        native = modules['deepseek_parser']
+        delivery = import_module('python.substrate.llm.parsers.deepseek_delivery')
+        old = json.dumps(dict(action='create_file', path='res://main.gd', content='extends Node\n'))
+        new = json.dumps(dict(action='create_scene', scene='res://main.tscn', root={'type':'Node2D'}))
+        browser.execute_script('''document.body.innerHTML=`
+            <style>.ds-markdown {width:760px;font:16px/28px sans-serif}
+            p {margin:0 0 16px}.md-code-block {margin-bottom:16px}
+            .md-code-block-banner-wrap {height:40px;font:13px/40px sans-serif}
+            pre {font:14px/22px monospace;margin:0;padding:16px}</style>
+            <div class="ds-markdown"><p>Создам скрипт.</p><div class="md-code-block">
+            <div class="md-code-block-banner-wrap"><div class="md-code-block-banner">
+            <span>agent_action</span><span role="button"></span><span>Скачать</span></div></div>
+            <pre><code></code></pre></div><p>===DONE===</p></div>`.replace(/>\\s+</g,'><');
+            document.querySelector('pre code').textContent=arguments[0];
+            document.querySelector('[role=button]').textContent=arguments[1];
+        ''', old, copy)
+        parser = delivery.DeepSeekDelivery(browser)
+        baseline = parser.extract_answer_snapshot(browser)
+        assert baseline['actionRaw'] == old and copy in baseline['text']
+        assert parser.count_answers(browser) == 1
+        browser.execute_script('''const fresh=arguments[0]; window.changedAt=null;
+            setTimeout(()=>{const x=document.createElement('div');x.className='ds-markdown';
+                x.textContent='Ранее';document.body.insertBefore(x,document.querySelector('.ds-markdown'));},100);
+            setTimeout(()=>{document.querySelector('pre code').textContent=fresh;
+                document.querySelectorAll('.ds-markdown')[1].querySelector('p').textContent='Теперь создам сцену.';
+                window.changedAt=performance.now();},8000);
+        ''', new)
+        result = parser.wait_for_new_answer(browser, 1, timeout=35, baseline=baseline)
+        assert browser.execute_script('return window.changedAt') is not None
+        assert result['actionRaw'] == new and parser.accepted_frame == result

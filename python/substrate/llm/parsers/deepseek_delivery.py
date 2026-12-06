@@ -52,6 +52,25 @@ class DeepSeekDelivery(PanelFrame, DeepSeekParser):
         self.conversation_url = None
         self.composer_touched = False
 
+    def wait_for_new_answer(self, driver, initial_count, timeout=None, *, baseline=None, **options):
+        # A toolbar is presentation, not a new model turn. Compare the same
+        # projection before/after submit, independently of a flickering DOM
+        # count. Retrying the wait never resends the message or resets its deadline.
+        previous = baseline if baseline is not None else self.extract_answer_snapshot(driver) or {}
+        identity = lambda frame: (without_toolbar(frame), frame.get('actionRaw'))
+        baseline = dict(previous, text=without_toolbar(previous))
+        deadline = native.time.time() + (self.TIMEOUT if timeout is None else timeout)
+        while native.time.time() < deadline:
+            result = super().wait_for_new_answer(driver, initial_count,
+                timeout=deadline-native.time.time(), baseline=baseline, **options)
+            if identity(result or {}) != identity(previous):
+                return result
+            self.accepted_frame = None
+            # Keep the pre-submit count: adopting a transient count here would
+            # hide the real answer replacing the same DOM block until salvage.
+            native.time.sleep(self.POLL_INTERVAL)
+        raise TimeoutError('DeepSeek: нового ответа нет; предыдущий ответ повторно не принят.')
+
     def extract_answer(self, driver):
         # Always verify two whole frames, including separate action bytes.
         if not self.is_generating(driver):
@@ -59,7 +78,8 @@ class DeepSeekDelivery(PanelFrame, DeepSeekParser):
             # Exact action bytes and bounded references are checked by
             # complete(); they need not be delayed by the approximate height
             # heuristic. Plain prose keeps the DOM/layout proof.
-            if complete(driver,first,check_layout=not bool(first.get('actionRaw'))):
+            if complete(driver,first,check_layout=(not bool(first.get('actionRaw'))
+                                                  or without_toolbar(first) != first.get('text'))):
                 native.time.sleep(self.POLL_INTERVAL)
                 second = self.extract_answer_snapshot(driver)
                 if second == first and not self.is_generating(driver):
