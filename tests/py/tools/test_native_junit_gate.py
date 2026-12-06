@@ -22,9 +22,24 @@ def report(tmp_path, scope='dock', mutate=lambda nodes: None):
     return path
 
 
-@pytest.mark.parametrize('scope,count', [('dock', 19), ('archive', 1)])
+@pytest.mark.parametrize('scope,count', [('dock', 20), ('archive', 1)])
 def test_complete_named_cases_are_accepted(tmp_path, scope, count):
     assert gate.validate(report(tmp_path, scope), scope) == count
+
+
+def test_live_input_is_required_exactly_once_in_the_dock_evidence(tmp_path):
+    identity = ('tests.py.live.test_busy_turn_dock::'
+                'test_open_deepseek_chat_mirrors_draft_without_sending')
+    assert gate.EXPECTED['dock'].count(identity) == 1
+    path = report(tmp_path)
+    root = ET.parse(path)
+    suite = root.find('.//testsuite')
+    for node in list(suite):
+        if node.get('classname') + '::' + node.get('name') == identity:
+            suite.remove(node)
+    root.write(path, encoding='utf-8')
+    with pytest.raises(ValueError, match='identity mismatch'):
+        gate.validate(path, 'dock')
 
 
 @pytest.mark.parametrize('tag', ['skipped', 'failure', 'error'])
