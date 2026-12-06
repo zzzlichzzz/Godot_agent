@@ -7,6 +7,7 @@ import math
 from collections import Counter
 import python.modules.modeling.editor.domain.affine as a
 from .document import fail, triangle_count
+from .surface_conflicts import find as find_surface_conflicts
 
 
 def vertices(element):
@@ -110,6 +111,15 @@ def transformed(element, world, uv_mode='legacy'):
     return result
 
 
+def triangle_faces(element):
+    """Element-local face addresses in the generator's unchanged triangle order."""
+    if element['type'] == 'box':
+        return [face for face in ('left/-X','right/+X','bottom/-Y','top/+Y','front/-Z','back/+Z')
+                for _ in range(2)]
+    n = element['geometry']['segments']
+    return [f'side/{i}' for i in range(n) for _ in range(2)]+['bottom/-Y']*n+['top/+Y']*n
+
+
 def inspect(mesh):
     """Bounded mesh diagnostics; caller has preflighted the document budget."""
     vs, ns, idx = mesh['vertices'], mesh['normals'], mesh['indices']
@@ -149,12 +159,16 @@ def inspect(mesh):
 
 
 def diagnostics(doc, worlds):
-    issues = []
+    issues, parts = [], []
     for element in doc['elements']:
         if element['type'] == 'group':
             continue
-        errors = inspect(transformed(element, worlds[element['id']]))
+        mesh = transformed(element, worlds[element['id']])
+        errors = inspect(mesh)
         issues.extend(dict(code=code, element_id=element['id'], severity='error') for code in errors)
+        parts.append(dict(id=element['id'], name=element.get('name'), mesh=mesh,
+                          faces=triangle_faces(element)))
+    issues.extend(find_surface_conflicts(parts))
     return dict(triangles=sum(triangle_count(e) for e in doc['elements']),
-                parts=sum(e['type'] != 'group' for e in doc['elements']),
-                materials=len(doc['materials']), issues=issues, valid=not issues)
+                parts=len(parts), materials=len(doc['materials']), issues=issues,
+                valid=not any(issue['severity'] == 'error' for issue in issues))

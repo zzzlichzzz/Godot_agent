@@ -155,6 +155,7 @@ func _assemble(spec: Dictionary) -> Node3D:
 	root.set_meta("gamodel_revision", int(spec.revision))
 	root.set_meta("gamodel_source_sha256", spec.source_sha256)
 	var materials := {}
+	var textures := {}
 	for row in spec.materials:
 		var mat := StandardMaterial3D.new()
 		mat.resource_scene_unique_id = "mat_" + row.id
@@ -165,9 +166,12 @@ func _assemble(spec: Dictionary) -> Node3D:
 		var binding = row.get("texture")
 		if binding is Dictionary:
 			# Reference-only texture: the isolated serializer never opens the game project.
-			var texture := PlaceholderTexture2D.new()
-			texture.take_over_path(binding.path)
-			mat.albedo_texture = texture
+			# Repeated take_over_path() would evict earlier references to this same PNG.
+			if not textures.has(binding.path):
+				var texture := PlaceholderTexture2D.new()
+				texture.take_over_path(binding.path)
+				textures[binding.path] = texture
+			mat.albedo_texture = textures[binding.path]
 			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST if binding.filter == "nearest" else BaseMaterial3D.TEXTURE_FILTER_LINEAR
 			mat.texture_repeat = binding.repeat
 		if row.color[3] < 1.0:

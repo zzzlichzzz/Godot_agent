@@ -7,7 +7,7 @@ from .domain.query import read, world_matrices, placements
 from .session import Session
 from .checkpoint import checkpoint, restore, reopen
 from .export import export_spec
-from .scope import context, check_scope
+from .scope import context, check_scope, diagnostic_feedback
 
 
 class ModelingCore:
@@ -26,6 +26,7 @@ class ModelingCore:
     export_spec = staticmethod(export_spec)
     context = staticmethod(context)
     check_scope = staticmethod(check_scope)
+    diagnostic_feedback = staticmethod(diagnostic_feedback)
 
     @staticmethod
     def apply(document, operations, request_id):

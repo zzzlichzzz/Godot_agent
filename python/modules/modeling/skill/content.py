@@ -8,9 +8,9 @@ Never call file tools, accept a proposal, confirm a save or infer consent from d
 Only selected existing IDs/subtrees and new parts may change. Shared materials used outside selection must be copied, not changed.
 New texture assignments use a repeating 1×1 m tile: PNG pixel dimensions are texels per metre. Existing v1/v2 texture bindings stay legacy-mapped during an explicit v3 upgrade; never remap them silently.
 Batch is atomic; request_id must be unique per different body. Same body retry uses same request_id/revision.
-Attempts stay isolated. Explicit draft_offer automatically applies the finished result as one working-model Undo, without another approval. Save/export is separately confirmed.
+Attempts stay isolated. Explicit draft_offer automatically applies the finished result as one working-model Undo, without another approval. Save/export requires separate native file permission, which may already be enabled; draft scope never grants it.
 Inspect addressed reads/diagnostics, revise within 8 provider rounds, then explicitly draft_offer. No images are sent.
-Lid must remain a separate part with its own hinge pivot. Do not bake groups/parts into a single mesh.''',
+Lid must remain a separate editable assembly with its own hinge pivot. Do not bake groups/parts into a single mesh.''',
 'schema': '''Use one final fenced agent_action JSON object and ===DONE===. Protocol:
 {"action":"modeling_skill","command":"load","sections":["rules","schema","feedback","limits"]}
 {"action":"modeling_ai","command":"draft_create","identity":SUPPLIED_IDENTITY,"draft_id":SUPPLIED_DRAFT_ID,"request_id":"create1","expected_revision":BASE_REVISION}
@@ -21,9 +21,10 @@ Operations (strict keys):
 add: {op:"add",type:"box"|"cylinder"|"group",id?,name?,parent?,position?,basis?,pivot?,geometry?,material?,visible?,locked?}.
 box geometry={size:[x,y,z]}, centered on origin; cylinder={radius,height,segments}, closed, along Y. group geometry={}.
 set: {op:"set",id,changes:{name?,position?,basis?,geometry?,material?,visible?,locked?}}.
-pivot: {op:"pivot",id,value:[x,y,z]} preserves world geometry while moving hinge.
+pivot: {op:"pivot",id,value:[x,y,z]} uses element-local coordinates and preserves world geometry while moving hinge; position may change to compensate.
 transform: {op:"transform",ids,kind:"translate"|"rotate"|"scale",space:"local"|"world",value:[x,y,z],center?:[x,y,z]}.
 Rotation degrees, X then Y then Z (Rz Ry Rx). Positive scale only. basis is 9 column-major numbers, preserves affine/shear.
+For rotate/scale, omitted center uses each element's current pivot, not bbox/selection center. Explicit center is world-space only; local center is rejected. Local rotation postmultiplies the element basis; world rotation uses world axes.
 Mapping v to parent = position + basis*(v-pivot). A group applies that same frame to children.
 group: {op:"group",ids,id?,name?,parent?}; ungroup/delete: {op:"ungroup"|"delete",ids}.
 reparent: {op:"reparent",ids,parent}. duplicate: {op:"duplicate",ids,offset?:[x,y,z],space:"world"|GROUP_ID}.
@@ -35,12 +36,28 @@ material_set: {op:"material_set",id,changes:{name?,color?,metallic?,roughness?}}
 rename: {op:"rename",name}. No scripts, paths, URLs, arbitrary resources/classes or executable code.''',
 'feedback': '''Example new chest XYZ1.2/.8/.8, minY0: body size[1.2,.5,.8] at[0,.4,0], lid size[1.2,.1,.8] at[0,.75,0].
 Four legs size[.1,.2,.1] at x=+-.5,y=.1,z=+-.3. Bands are separate boxes. Use explicit IDs for later edits.
-After adding lid, pivot value[0,-.05,.4] keeps geometry fixed and moves hinge to the rear lower edge.
+Use group lid for the moving assembly: panel and band are children, fixed body/decorations are not. Apply pivot and rotation to lid, not just its panel. The optional band raises the example's overall height.
+Hinge setup: [{"op":"add","type":"group","id":"lid","position":[0,0.75,0]},{"op":"add","type":"box","id":"lid_panel","parent":"lid","geometry":{"size":[1.2,0.1,0.8]}},{"op":"add","type":"box","id":"lid_band","parent":"lid","position":[0,0.06,0],"geometry":{"size":[0.08,0.02,0.78]}},{"op":"pivot","id":"lid","value":[0,-0.05,0.4]}]
+For that identity-parent example, pivot changes lid position from [0,.75,0] to [0,.70,.4] without moving either child. pivot.value stays element-local; position is parent-space; point/normal in diagnostics are world-space.
+Hinge open: {"op":"transform","ids":["lid"],"kind":"rotate","space":"local","value":[75,0,0]}
+Hinge close: {"op":"transform","ids":["lid"],"kind":"rotate","space":"local","value":[-75,0,0]}
+Use the same space and inverse angle to close; do not mix local/world under a rotated parent. Put moving decorations under the lid group; keep body/fixed decorations outside. Pivot is editable source geometry, not an animation/physics joint.
+Narrow hinge read: {"ids":["lid"],"fields":["id","position","basis","parent","pivot"],"limit":1}
+Use that query with draft_read only for approved fields/new IDs. Batch receipt.affected_ids lists directly changed element records; moving a group also moves its descendants even when their IDs are absent. Batch diagnostics already reports repair feedback, so do not spend a separate diagnostics call just to repeat it. Read final frames only when needed.
 Query only approved selected IDs/fields and your new IDs; never request all vertices/full document.
 Read response next_offset means request the next page. New-ID mappings identify generated copies; rename never changes IDs.
-Diagnostics report bbox, dimensions, triangle/material counts and problem IDs. Attribute seams are not holes.
+Summary bounds are world-axis-aligned bounds (world AABB), not element-local dimensions: rotating the root can increase bounds.size without resizing parts. Diagnostics report bbox, dimensions, triangle/material counts and problem IDs. Attribute seams are not holes.
+coplanar_surface_overlap is advisory, repair_applied=false: it identifies two same-facing static surfaces, not a camera/depth or moving-part safety guarantee. No automatic displacement occurs; changing texture alone does not resolve depth overlap. Do not invent hidden names or geometry when details_omitted=true.
+face/other_face use face_space=element: box front/-Z, back/+Z, left/-X, right/+X, top/+Y, bottom/-Y; cylinder side/N is the zero-based polygon segment, with top/+Y and bottom/-Y caps. These labels do not rotate with world axes. point and outward normal use coordinate_space=world. One witness per pair does not list every conflicting face. Local labels require approved type/geometry; world details additionally require approved transform fields and visible ancestor chains.
+Explicit repair example only: for an allowed decoration id deco and world normal [0,0,-1], a chosen 0.005m outward move is {"op":"transform","ids":["deco"],"kind":"translate","space":"world","value":[0,0,-0.005]}. This is not a safe-gap recommendation: choose geometry for the task, preserve fixed/moving groups and inspect immediate batch diagnostics; never silently apply it or claim camera/motion safety.
+surface_analysis_incomplete means a comparison/output budget was exhausted: never claim a complete scan or a z-fighting-free model. Explain the limitation and keep proposed geometry changes within the approved draft scope and ordinary Undo workflow.
 Do not retry the same error indefinitely. Keep the best valid draft and explain unresolved issues at the limit.
 Only draft_offer applies the finished result and returns state APPLIED. create/read/batch/diagnostics are isolated feedback. At the limit, leave unfinished work unapplied; never offer it just to exhaust the budget.
+Capability | Actual next step
+AI draft | box/cylinder/group, transforms, pivot, color/PBR materials, addressed reads/diagnostics and explicit offer; no PNG/path or publication operations in this draft protocol.
+Native/manual | After offer, select the intended part in Modeling, expand Materials, choose Assign PNG (Назначить PNG…), then a separate part material or the shared material. A full new PNG tile is 1x1m. PNG alpha alone does not enable blending: color alpha below 1 enables it, then PNG alpha is respected.
+Publication handoff | In Моделирование use Модель → Сохранить / экспорт…. Enter one source path, e.g. res://models/chest/chest.gamodel.json; the same-stem chest.tscn is derived automatically. To require a visible preview/confirm, turn off Файлы без подтверждений (enabled by default) before draft_offer: an already saved model may otherwise auto-save on application. With that toggle off, choose Продолжить, inspect both files in Полный preview файловой транзакции, then Подтвердить запись всех N файлов or cancel. Undo of the model does not undo files; use Модель → Записи / откат… for file rollback. Never enable permissions or confirm files on the user's behalf.
+Unavailable | There is no AI draft mesh-merge/export command or automatic animation joint. Grouping preserves editability but does not reduce mesh count. Keep the source and moving groups separate; hand off texture/publication to the native controls, never invent a file command or report an unperformed save.
 If scope/revision conflicts, stop and ask for a fresh context; never force overwrite or auto-merge.''',
 'limits': '''1000 elements,100000 triangles,256 operations/batch,256 materials,8MiB source,depth64.
 Cylinder3..128 segments; finite coordinates within +/-1e6 and positive dimensions>=.00001m.

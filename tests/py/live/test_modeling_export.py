@@ -128,3 +128,62 @@ func _initialize():
     probe = subprocess.run([godot, '--headless', '--path', str(project), '--script', 'verify.gd'],
         capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=40)
     assert probe.returncode == 0 and 'LARGE_METER_UV_OK' in probe.stdout, probe.stdout+probe.stderr
+
+
+def test_multiple_materials_share_external_png_without_placeholder_or_property_loss(tmp_path):
+    godot = os.environ.get('GODOT_AGENT_GODOT_BIN', '')
+    if not godot or not Path(godot).is_file(): pytest.skip('requires actual Godot; not acceptance')
+    from python.formats.png import encode
+    core = ModelingCore()
+    operations = []
+    for index, color in enumerate(([1, .2, .3, 1], [.3, 1, .2, .4], [.2, .3, 1, 1])):
+        id_ = f'm{index}'
+        operations.extend([
+            dict(op='material_add', material=dict(id=id_, name=id_, color=color,
+                 metallic=.1*index, roughness=.5+.1*index)),
+            dict(op='material_texture', id=id_, texture=dict(path='res://shared.png',
+                 source=None, filter='linear' if index == 1 else 'nearest', repeat=True)),
+            dict(op='add', id=id_, type='box', material=id_, position=[index*2, 0, 0]),
+        ])
+    document, _ = core.apply(core.new('shared_texture'), operations, 'setup')
+    before = core.serialize(document)
+    scene = ModelingScene().serialize(core.export_spec(document))
+    assert b'PlaceholderTexture2D' not in scene, 'Every material must retain the external PNG reference'
+    assert scene.count(b'path="res://shared.png"') == 1
+    assert core.serialize(document) == before
+    project = tmp_path/'shared'; project.mkdir()
+    (project/'project.godot').write_text('config_version=5\n', 'utf-8')
+    (project/'shared.png').write_bytes(encode(2, 2, bytes([90, 140, 220, 255])*4))
+    (project/'model.tscn').write_bytes(scene)
+    (project/'verify.gd').write_text('''extends SceneTree
+func _initialize():
+    var root = load("res://model.tscn").instantiate()
+    var materials = {}
+    for mesh in root.find_children("*","MeshInstance3D",true,false):
+        materials[mesh.get_parent().get_meta("gamodel_id")] = mesh.mesh.surface_get_material(0)
+    assert(materials.size() == 3)
+    var colors = [Color(1,.2,.3,1),Color(.3,1,.2,.4),Color(.2,.3,1,1)]
+    var texture = materials.m0.albedo_texture
+    assert(texture.get_image() != null)
+    assert(texture.resource_path == "res://shared.png")
+    for index in range(3):
+        var mat = materials["m" + str(index)]
+        assert(mat.albedo_texture == texture)
+        assert(mat.albedo_color.is_equal_approx(colors[index]))
+        assert(is_equal_approx(mat.metallic,.1*index))
+        assert(is_equal_approx(mat.roughness,.5+.1*index))
+        assert(mat.texture_filter == (BaseMaterial3D.TEXTURE_FILTER_LINEAR if index == 1 else BaseMaterial3D.TEXTURE_FILTER_NEAREST))
+        assert(mat.transparency == (BaseMaterial3D.TRANSPARENCY_ALPHA if index == 1 else BaseMaterial3D.TRANSPARENCY_DISABLED))
+        assert(mat.texture_repeat)
+        if index > 0: assert(mat != materials.m0)
+    root.free()
+    print("SHARED_MODEL_TEXTURE_OK")
+    quit()
+''', 'utf-8')
+    for args in (['--headless', '--editor', '--import'], ['--headless', '--script', 'verify.gd', '--quit-after', '120']):
+        result = subprocess.run([godot, '--path', str(project)]+args, capture_output=True,
+            text=True, encoding='utf-8', errors='replace', timeout=60)
+        output = result.stdout+result.stderr
+        assert result.returncode == 0 and 'SCRIPT ERROR' not in output and 'Parse Error' not in output, output
+    assert 'SHARED_MODEL_TEXTURE_OK' in output, output
+    assert (project/'model.tscn').read_bytes() == scene

@@ -98,3 +98,37 @@ def test_invalid_scope_rejected_without_mutation(ids, fields):
     with pytest.raises(AppError):
         core.context(doc, ids, fields)
     assert doc == before
+
+
+def test_diagnostic_detail_projection_requires_fields_and_visible_parent_transforms():
+    core,doc=source()
+    report=core.diagnose(doc)
+    fields=['id','name','geometry','position','basis','parent','pivot']
+    selected=['lid','body']
+    restricted=core.diagnostic_feedback(report,selected,['id'],doc)
+    hidden_parent=core.diagnostic_feedback(report,selected,fields,doc)
+    complete=core.diagnostic_feedback(report,['group','lid','body'],fields,doc)
+
+    assert restricted['issues'][0]['details_omitted']
+    assert 'name' not in restricted['issues'][0]
+    assert 'point' not in hidden_parent['issues'][0]
+    assert hidden_parent['issues'][0]['name']=='PRIVATE BODY'
+    assert 'point' in complete['issues'][0] and 'normal' in complete['issues'][0]
+    complete['issues'][0]['point'][0]=123
+    assert report['issues'][0]['point'][0]!=123
+
+
+def test_pair_diagnostics_are_hidden_unless_both_parts_are_in_scope():
+    core=ModelingCore()
+    report=dict(issues=[
+        dict(code='primitive_error',element_id='a'),
+        dict(code='coplanar_surface_overlap',element_id='a',other_element_id='b'),
+        dict(code='coplanar_surface_overlap',element_id='a',other_element_id='private'),
+        dict(code='surface_analysis_incomplete',severity='error',checked_pairs=250000)])
+    partial=core.diagnostic_feedback(report,['a'],['id'])
+    assert [row['code'] for row in partial['issues']]==[
+        'primitive_error','surface_analysis_incomplete']
+    assert partial['omitted_issues']==2
+    complete=core.diagnostic_feedback(report,['a','b'],['id'])
+    assert len(complete['issues'])==3
+    assert complete['issues'][1]['other_element_id']=='b'

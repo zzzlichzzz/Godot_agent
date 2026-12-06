@@ -1961,6 +1961,278 @@ SHA256 `1907c20e657f2a0f536fc2b467b9ec189355fb40a1644af7244003a4d4a62bd0`.
 и объединение статических деталей с сохранением редактируемого исходника
 остаются будущей работой. Полная, Linux- и release-приёмка не выполнялись.
 
+## Повторная проверка сундука и постановка z-fighting — 5 декабря 2026
+
+Текущий chest-example прошёл `tests/py/live/test_chest_example.py` на временной
+копии. Затем штатный ModelingCore перевёл только копию документа schema v2 → v3:
+деревянный материал получил `meter_tile`, железо осталось `legacy`; все 79 частей
+сериализованы штатным `ModelingScene`. Godot 4.6.3 GL Compatibility отрисовал
+8 углов крышки × 5 ракурсов × 3 диагностических режима (исходные текстуры,
+непрозрачный материал, UV-grid) — 120 кадров. Пропавших поверхностей не замечено,
+направленные доски на передней/боковых сторонах согласованы лучше. Временный импорт
+сообщил об отсутствии UID и использовал текстовый путь; сцена успешно загрузилась.
+
+Исходные ассеты `chest.gamodel.json`, `chest.tscn` и пользовательская
+`chest_animated.tscn` не изменялись. Наблюдения относятся только к текущему
+экспортированному примеру: прежний симптом и его причина неизвестны, native
+Modeling preview с экспортом не сравнивался. Временные кадры/сценарии —
+`C:/Users/Lich/AppData/Local/Temp/opencode/chest-repro-e81607d5d6b34070ad48452075e74753/`.
+
+Пользователь предложил обнаруживать конфликтующие поверхности программно и
+передавать модели адреса/имена для выбора решения. Сдвиг на 1 нм не считается
+решением: в float/depth он может не пережить округление; простое назначение другой
+текстуры также не устраняет конфликт геометрии. Следующий этап — согласовать
+поддерживаемые пределы точности/масштаба, затем добавить адресную диагностику и
+отдельное preview/Undo исправление. Инвариант z-fighting пока не реализован и не
+доказан; автоматическое смещение произвольным epsilon не добавлялось.
+
+### Первый диагностический срез: копланарные пары — 6 декабря 2026
+
+Добавлен чистый междетальный анализ мировых треугольников. Он сравнивает только
+одинаково направленные копланарные поверхности с пересечением положительной
+площади, учитывает composed transforms родителей/shear/отражение и возвращает
+один адресный свидетель на пару: детали, треугольники, площадь, мировые точку и
+нормаль. Это advisory warning: геометрия, материал, render priority и текстуры не
+меняются; сообщение явно говорит, что автоматическое исправление не применялось.
+`draft_batch` сразу передаёт предупреждение модели, а `draft_offer` повторяет
+диагностику после обычного пути применения. В AI scoped-передаче обе стороны пары
+видны только если обе входят в одобренный контекст. Общий публичный порт
+`modeling.core.diagnostic_feedback` дополнительно ограничивает имена разрешённым
+полем `name`, а мировые геометрические детали — полями geometry/position/basis/
+parent/pivot и выбранными цепочками родителей обеих деталей. Скрытые подробности
+отмечаются `details_omitted`; при ID-only согласии имена и координаты не передаются.
+
+Рабочая копия текущего сундука диагностирована без записи: 77 частей,
+70 coplanar warnings и без исчерпания бюджета анализа. Небольшие пересечения
+обрешётки/декора подтверждают, что warning должен оставаться решением человека или
+модели, а не автоматической ошибкой либо молчаливым ремонтом; это не доказывает,
+что любой из них создаёт видимый z-fighting. Сундук и его сцены не изменялись.
+
+Бюджеты ограничены 250 000 сравнений пар треугольников и 256 предупреждениями.
+При превышении отчёт указывает `surface_analysis_incomplete`/error с причиной
+`comparison_limit` либо `issue_limit` и `valid=false`; общий статус не раскрывает
+ID пар. Экспорт и принятие этой серией ещё не блокируются. Численный допуск классифицирует почти совпадающие
+плоскости, но не является camera/depth precision гарантией. Motion range, близкие
+непараллельные поверхности, целевые renderer, безопасное preview/Undo исправление
+и gate до acceptance/export остаются незакрытыми — см. [ADR-0121](adr/0121-coplanar-surface-diagnostics.md).
+
+Независимый read-only review воспроизвёл три ошибки до исправления: утечку имён
+через restricted-field feedback, превышение лимита хранения отчёта и экстраполяцию
+clipping-свидетеля за границы поверхностей. Добавлены RED→GREEN регрессии;
+исправлены общая consent-проекция, отдельный предел находок и согласованная нулевая
+граница clipping. Также проверяются малые треугольники при больших мировых
+координатах, наружная нормаль при clockwise winding, shear/reflection и касания
+без площади. Повторный независимый pure-Python аудит не воспроизвёл прежние
+дефекты; это выборочная проверка, а не математическое доказательство всех входов.
+
+Реальный кандидат EXE прошёл MCP → native HTTP → Godot 4.6.3 GL Compatibility:
+`tests/py/live/test_modeling_surface_diagnostics.py` проверил немедленный feedback,
+trusted native `draft_state`, отсутствие автосдвига, применение, один Undo и Redo,
+сохранность постороннего файла и отсутствие публикации. Визуально просмотрен
+`model-only.png` в отдельной временной fixture; это две совпадающие коробки,
+а не сундук, provider-loop либо render-тест безопасного зазора. Evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-surface-native-4a548f7097674a24baacd8f64268c4f7/`.
+Отдельная persistent MCP-регрессия проверяет ограниченный отчёт для 24 деталей
+с длинными Unicode-именами, replay до/после применения и один Undo. Modeling
+skill объясняет advisory warning, `repair_applied=false`, `details_omitted` и
+запрет объявлять полный анализ при `surface_analysis_incomplete`.
+
+Финальный стабильный quick для `modeling.editor`, `modeling.ai`,
+`modeling.workspace` и `modeling.skill` — **PASS: 268 owner unit / 16 corpus /
+61 selected**, guards PASS, четыре прежних limits warnings,
+`native_complete=false`. Windows-кандидат собран из отдельного снимка 972
+проверенных production-входов; кандидат, затем **установленный**
+`python/dist/godot_agent_server.exe` прошли оба настоящих native/MCP и packaged
+live-теста на отдельных временных проектах. SHA256 установленного файла:
+`11adf05a4b83f4b2100148c6e4126c347151dcc7bef5ff162052e21bd0f92d96`.
+Финальные installed evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-surface-installed-native-97c95777d29e40eb80385f3a235707e9/`.
+Прежний EXE сохранён во внешней резервной копии; пользовательские процессы не
+останавливались. Локальная среда Python 3.14, Linux-сборка и full/release-профили
+не проверены этой серией; это не полный native gate или релизная приёмка.
+
+### Native/export материалы и общий PNG — 6 декабря 2026
+
+Продолжение оставшихся 3D-задач после диагностического этапа. Независимая
+практическая проба U001 проверяет draft-инструменты, шарнир и восстановление
+после ошибки в отдельном Temp-проекте; её запуск сам по себе не является
+результатом или приёмкой. Параллельно для материал-паритета получены настоящие
+RED → GREEN в Godot 4.6.3, без изменения рабочего сундука.
+
+1. Новый тест нескольких материалов с одним PNG обнаружил, что повторный
+   `PlaceholderTexture2D.take_over_path` лишал прежние объекты внешнего пути.
+   Экспорт содержал пустые встроенные заглушки вместо части PNG-ссылок; чистый
+   Godot подтверждал `get_image() == null`. Исправление в изолированном
+   `modeling_scene_io.gd` переиспользует один **reference-only** объект на точный
+   PNG-путь. Сам сериализатор по-прежнему не открывает ресурсы игрового проекта.
+   Три материала сохраняют собственные цвет, metallic/roughness, filter и alpha,
+   но ссылаются на одну загружаемую текстуру; исходный документ не меняется.
+2. Реальный GL-тест сравнивает native `viewport.gd` с той же штатно
+   экспортированной сценой: непрозрачный/прозрачный цвет, непрозрачный PNG и PNG
+   с alpha, оба PNG также с прозрачным цветом — **шесть случаев**. До исправления
+   обнаружены три неверных transparency mode и разность канала до 167.
+   Native viewport теперь, как экспорт, включает blending по alpha цвета
+   материала, а не по наличию PNG. Это сохраняет существующую политику экспорта:
+   alpha PNG используется для blending только при alpha цвета < 1.
+   Ограниченный decode PNG и запрет ResourceLoader для проектных ресурсов в
+   preview сохранены; culling/depth/render priority не изменены.
+3. После исправления свойства материалов совпали, оба кадра 960×540 совпали
+   **пиксель-в-пиксель**, `max_channel_difference=0`, `mismatches=[]`.
+   `native.png` просмотрен визуально: видны шесть тестовых пластин с синими
+   подложками, включая прозрачность без PNG и клетчатую alpha. Это не chest,
+   provider-loop, художественная приёмка или доказательство безопасного зазора.
+
+Регрессии: `tests/py/live/test_modeling_export.py::test_multiple_materials_share_external_png_without_placeholder_or_property_loss`,
+`tests/py/live/test_modeling_material_parity.py` и
+`tests/godot/modeling/material_parity.gd`. GREEN evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-shared-texture-green-1e3c18717ff845da93d22d8002e3c77e/`
+и `C:/Users/Lich/AppData/Local/Temp/opencode/modeling-material-parity-green-86404e57319046abaae50aea88625a95/`.
+Стабильный scoped quick для `modeling.editor` — **PASS: 225 unit / 7 corpus /
+6 selected**, guards PASS, четыре прежних limits warnings,
+`native_complete=false`; все выбранные live-тесты запущены с настоящим Godot,
+без skip. Отдельный native workspace smoke также прошёл. Внешний Windows-кандидат
+собран из снимка 838 проверенных production-входов. Кандидат, затем установленный
+`python/dist/godot_agent_server.exe` прошли packaged-source/runtime smoke и оба
+нативных roundtrip — редактирование/history/recovery и публикация с rollback,
+**по 3 live-теста**. Эти roundtrip используют непрозрачную геометрию и не заменяют
+отдельную shared-PNG/alpha регрессию. Снимок публикационного viewport просмотрен:
+геометрия корпуса, крышки и ножек видна, художественная оценка не заявляется.
+
+Установленный SHA256:
+`cd354afbb671446f260b309d9b0b19abd327c3495972ffa639158ab7ce9c08e0`,
+46 774 994 байта. Прежний файл сохранён во внешней резервной копии
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-material-installed-previous-e46cb3d3611e4d819b514b1f633b831b.exe`;
+перед заменой проверено отсутствие процесса на точном installed-пути,
+пользовательские процессы не останавливались. Installed evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-material-installed-native-773309a595d84cf59ea17f8bc467400e/`.
+Основная серия опубликована в `development` коммитом `d594d308`.
+Независимый review подтвердил shared-PNG исправление, но обнаружил дополнительный
+граничный случай: `alpha=0.999999999` округляется до 1 в Godot `Color`, хотя в
+исходных данных она меньше 1. Native выбирал opaque по округлённому цвету,
+а экспорт — blending по исходному числу. Новый RED воспроизвёл три расхождения
+transparency и разность каналов до 167. Native теперь проверяет исходный
+`color[3]`, как сериализатор. В регрессии две матрицы по шесть случаев, включая
+alpha непосредственно ниже 1 и 0; обе GREEN с `max_channel_difference=0`.
+Evidence: `C:/Users/Lich/AppData/Local/Temp/opencode/modeling-material-alpha-boundary-green-a07f06faebb24dd1b814aa9aa30e507e/`.
+Это только native-коррекция: сервер и встроенный в EXE сериализатор не менялись,
+SHA256 установленной сборки остаётся указанным выше.
+
+Python 3.14 scoped-проверки не являются full/Linux/release-приёмкой. Полный
+anti-z-fighting, motion/repair/gates и объединение статических деталей остаются
+открытыми; следующая отдельная серия отвечает на usability-замечания U001.
+
+### 3D usability U001: адрес грани, пространства и короткий hinge-рецепт — 6 декабря
+
+Независимая практическая проба U001 завершилась через настоящий текущий Python
+dispatcher и доверенный test-consent harness, **не native/provider acceptance**.
+Построен редактируемый сундук 1.2×0.8×0.8 м: 14 деталей / 17 элементов, полый
+корпус, ножки, независимая крышка и разделённые подвижные/неподвижные накладки.
+Две намеренные coplanar-пары исправлены явной draft-трансляцией только накладок;
+выбранные 5 мм не являются рекомендацией безопасного зазора. За 101 цикл шарнира
+возвратная ошибка около 5.61e-15 м, корпус не сдвинут, offer снимается одним Undo.
+Два сценария с повторами дали 60 вызовов / 0 API-ошибок; это **не provider rounds**.
+Evidence: `C:/Users/Lich/AppData/Local/Temp/opencode/modeling-usability-u001-c0dd13f8-b389-404f-adc5-72720671ed88/REPORT.md`.
+
+Обратная связь выявила не выдуманные новые команды, а четыре неудобства:
+треугольный адрес без названия грани/пространства, недостаточно явные pivot и
+local/world, непонятный ручной PNG/export handoff и лишние чтения итоговых frames.
+В ответ сделаны ограниченные изменения:
+
+- `face` / `other_face` и `face_space="element"` берутся из неизменённого порядка
+  исходных box/cylinder-треугольников, не угадываются по повёрнутой мировой нормали.
+  `coordinate_space="world"` явно относится к `point` и наружной `normal`.
+  Для box есть `front/-Z` и остальные осевые грани, для cylinder — `side/N` и торцы.
+- Локальные метки требуют одобренных `type` и `geometry`; world-данные по-прежнему
+  требуют полей transform и видимых родительских цепочек. Отсутствие согласия
+  не превращается в раскрытие скрытых имён/позиций. Лимиты анализа/ответа сохранены.
+- Skill получил исполняемые JSON setup/open/close и narrow-read, объяснение
+  element-local pivot, компенсирующего parent-space position и world-only center.
+  Подвижные детали отделяются от корпуса; смешивать local/world для обратного
+  вращения нельзя. Immediate batch feedback не требует повторного diagnostics.
+- Таблица AI draft / native manual / unavailable честно передаёт PNG и публикацию
+  нативным контролам и не обещает draft merge/export. Объяснено, что alpha PNG
+  не включает blending сама: его включает исходная alpha цвета материала <1.
+
+Регрессия сначала дала 16 `KeyError: face`; после изменения прошли осевые грани,
+caps/side, reflected/sheared parent frames, restricted-field disclosure и
+неизменность модели. Отдельный skill RED → GREEN проверяет новую инструкцию;
+её JSON-рецепт исполняется реальным scoped dispatcher без лишнего diagnostic call.
+Финальный стабильный scoped quick для editor/AI/workspace/skill, включая U002
+регрессию и mesh/scope, прошёл: **288 unit / 16 corpus / 81 selected**,
+guards PASS, четыре прежних limits warnings, `native_complete=false`.
+Независимая практическая проба U002 завершилась на текущем исходнике: 8 AI-команд,
+7 643 байта ответов, 0 ошибок основного draft-прохода; полный replay также прошёл.
+Сундук под Y30 получил точные `front/-Z` / element / world адреса; обычная операция
+изменила только накладку. Крышка с дочерним декором вернулась после 7 циклов без
+накопления, finished offer отменён ровно одним Undo. Отдельная manual recovery-настройка
+содержала 4 ошибки; все 39 вызовов и неудачные попытки сохранены и не выдаются за
+безошибочный общий прогон или provider rounds. Это dispatcher/test-consent проба,
+не native/provider/PNG/publication/render acceptance. Evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-usability-u002-20261206-022456-a1e2ff43/REPORT.md`.
+
+По новому отзыву исправлено противоречие hinge-примера: `lid` теперь сразу группа,
+`lid_panel` и `lid_band` — её дети; pivot/open/close применяются к группе. Новый
+регрессионный случай сначала упал на `box != group`, затем исполнил опубликованный
+JSON через настоящий scoped dispatcher и проверил движение/возврат обеих частей.
+Пояснено, что summary bounds — мировой AABB, а не local dimensions. Ручная публикация
+названа точно: «Модель → Сохранить / экспорт…», source `.gamodel.json`, выводимая
+сцена `.tscn`. Для обязательного видимого preview/confirm нужно **до offer** отключить
+включённый по умолчанию «Файлы без подтверждений»: отдельное файловое разрешение
+может уже позволять автозапись сохранённой модели. Draft-consent сам по себе его
+не выдаёт. Focused независимая перепроверка исполнила буквальные setup/open/close
+и narrow-read из заново загруженной публичной skill без изменения JSON: panel и
+band перемещаются вместе, оба сохранили parent и вернулись точно, hinge неподвижен.
+Прежняя group-vs-box путаница признана устранённой. Публикация/toggle сверены read-only,
+не выполнены в UI. Оригинал и replay дали 18 вызовов / 32 138 байт ответов, 0 API/
+harness errors и 0 provider requests; это не provider rounds. Evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-usability-u002-followup-20261205T234412Z-d87c14fc/REPORT.md`.
+Ещё одно небольшое замечание исправлено: `receipt.affected_ids` перечисляет напрямую
+изменённые записи, а не всех перемещённых потомков группы. Regression сначала
+выявил отсутствие точной формулировки, затем сопоставил receipt `['lid']` с реальным
+движением и возвратом обеих детей; формат receipt и API не изменены.
+Архитектурное уточнение —
+[ADR-0121](adr/0121-coplanar-surface-diagnostics.md).
+
+Отдельная родительская проверка восстановленного U001-исходника прошла штатный
+экспорт и реальный Godot 4.6.3 Compatibility: 14 mesh-деталей, закрытая и открытая
+на 75° крышка, три ракурса, шесть просмотренных кадров. Полый корпус и независимая
+крышка видимы; исходный recovery-документ и экспортированные bytes сохранены.
+Это не исходная native-публикация, не provider/artistic acceptance и не доказательство
+безопасного depth-зазора. Evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-u001-visual-13a89221e87c4856878fc7e63dbbb782/`.
+
+Восстановленная pre-Undo модель U002 под Y30 отдельно экспортирована и просмотрена
+в том же реальном renderer: 13 mesh-деталей, закрыто/75°, три ракурса. Шесть кадров
+показывают полый корпус, независимую крышку и движущиеся с ней полосы; recovery-source
+и обе сцены побайтово сохранены. Это родительский render восстановленного draft,
+не native publication, provider, художественная или depth-safety приёмка. Evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-u002-source-visual-ff72b672a63047b38c1023308aff6edb/`.
+
+Финальный Windows-кандидат включает также последний focused-feedback и уже
+закоммиченный Graphics G003: внешний tracked-only снимок `1a702daf` плюс ровно
+четыре объявленных modeling production-изменения, 838 входов с SHA256. Игнорируемые
+локальные файлы не перечислялись и не читались. Embedded allowlist подтвердил все
+781 ожидаемый Python-исходник и его байты, без посторонних. Все четыре progressive
+секции skill вместе занимают 10 670 UTF-8 байт, ниже лимита 16 000.
+Точный кандидат прошёл оба теста: настоящий native/MCP semantic feedback/Undo/Redo
+и packaged-source/runtime smoke. После повторных проверок source/hash и отсутствия
+процесса по целевому пути он установлен в `python/dist/godot_agent_server.exe`.
+SHA256: `435332c7c4a7c5e6c197ed2a000607b2f978c6b7cffabd6292d3897b5238c357`.
+Предыдущая сборка `3ce19841…` сохранена во внешней копии
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-usability-verified-previous-535de9f26017493b8c23e4426c0c70c1.exe`;
+чужие процессы не останавливались. Уже установленный файл отдельно прошёл те же
+два native/MCP и packaged теста, SHA256 после прогона перепроверен. Installed evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-usability-verified-installed-native-de7d6566882a490ca18b98f21c70ebdb/`.
+Candidate evidence:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-usability-verified-candidate-native-af27805034dd429085dd67938121ffcd/`.
+Manifest, embedded allowlist и installed record:
+`C:/Users/Lich/AppData/Local/Temp/opencode/modeling-usability-verified-snapshot-8c3febf44fc34e459e0f5be1e5998c5c/`.
+Это локальная scoped-проверка Python 3.14 / Godot 4.6.3, не full/Linux/release-приёмка.
+
+Гарантия против z-fighting, motion/depth analysis, отдельный preview/Undo repair,
+acceptance/export gates и static merging остаются открытыми. Рабочие chest-ассеты,
+Graphics-код, native production UI и чужие документы этой серией не меняются.
+
 ## Графика в разработке; сундук через MCP — 4 декабря 2026
 
 Пользователь оценил повторные два рисунка как сомнительные. Художественная

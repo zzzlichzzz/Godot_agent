@@ -14,10 +14,8 @@ def result(core,payload,draft_id):
         summary=core.read(draft.document),state='DRAFT')
 
 
-def diagnose(core,document,ids):
-    report=core.diagnose(document)
-    issues=[row for row in report['issues'] if row['element_id'] in ids]
-    return dict(report,issues=issues,omitted_issues=len(report['issues'])-len(issues))
+def diagnose(core,document,ids,fields):
+    return core.diagnostic_feedback(core.diagnose(document),ids,fields,document)
 
 
 def working(args,ctx,store,scope):
@@ -90,7 +88,8 @@ def execute(args,ctx,store,scope):
             fail('Чтение выходит за одобренные IDs/fields.','denied')
         return core.read(draft.document,'elements',**dict(query,ids=selected,fields=fields))
     if command=='draft_diagnostics':
-        return dict(result(core,payload,draft_id),diagnostics=diagnose(core,draft.document,ids))
+        return dict(result(core,payload,draft_id),diagnostics=diagnose(
+            core,draft.document,ids,scope['context']['fields']))
     if command=='draft_reject':
         drafts.save(draft_id,store.digest(payload),dict(payload,status='rejected',updated_at=time()))
         return dict(draft_id=draft_id,state='REJECTED')
@@ -102,4 +101,5 @@ def execute(args,ctx,store,scope):
     updated=dict(payload,checkpoint=core.checkpoint(draft),updated_at=time())
     ctx.port('modeling_ai_authority').require(identity['chat_id'])
     drafts.save(draft_id,store.digest(payload),updated)
-    return dict(result(core,updated,draft_id),receipt=receipt,diagnostics=diagnose(core,draft.document,ids))
+    return dict(result(core,updated,draft_id),receipt=receipt,diagnostics=diagnose(
+        core,draft.document,ids,scope['context']['fields']))
