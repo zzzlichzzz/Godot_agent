@@ -17,6 +17,7 @@ class HttpSession:
         # ask the same chat for its next dependent step without a second user
         # message.  It never bypasses the normal preview/read-consent funnel.
         self.task_text='';self.task_chat=None;self.task_snap={};self.task_steps=0;self.task_receipts=[];self.continuation_ticket=None
+        self.package_plan_id=None
         self.clock=None;self.timing_writer=None
         self.turns=TurnControl()
 
@@ -72,3 +73,4 @@ class HttpSession:
 
     def clear_task(self):
         self.task_text='';self.task_chat=None;self.task_snap={};self.task_steps=0;self.task_receipts=[];self.continuation_ticket=None
+        self.package_plan_id=None

@@ -66,7 +66,10 @@ def test_effective_prompt_defines_task_completion_and_step_boundaries():
     assert 'each read request also requires its own consent' in prompt
     assert 'only a matching COMMITTED receipt confirms a write' in prompt
     assert 'Do not wait for a separate user request to batch related scripts' in prompt
-    assert 'current plan is an atomic text preview, not a sequential executor' in prompt
+    assert 'A text-only plan remains one atomic text preview' in prompt
+    assert 'one mixed plan' in prompt and 'without new model calls' in prompt
+    assert 'Rejection, Stop or failure discards its tail' in prompt
+    assert 'no nested plans, reads or renames' in prompt
     assert 'Create the required scripts first' in prompt
     assert '"op":"attach_script"' in prompt and '"op":"set_main_scene"' in prompt
     assert 'script-free' not in prompt

@@ -54,7 +54,14 @@ def register_chat_routes(app,agent,session,preview_diffs):
     def plan_stop():
         with session.lock:
             plan=session.pending
-            if plan is None:return jsonify(ok=True,message='No pending plan')
+            if plan is None:
+                receipt=session.last_receipt
+                if receipt and receipt.get('plan_id')==getattr(session,'package_plan_id',None):
+                    result=invoke('assistant_turn',dict(text='Остановить пакет',after=dict(
+                        plan_id=receipt['plan_id'],entry_id=receipt['entry_id'],stop=True)))
+                    if isinstance(result,tuple):return result
+                session.clear_task()
+                return jsonify(ok=True,message='No pending plan')
             result=invoke('assistant_confirm',dict(plan_id=plan['plan_id'],digest=plan['digest'],approved=False))
             if isinstance(result,tuple):return result
             session.pending=None;session.clear_task()

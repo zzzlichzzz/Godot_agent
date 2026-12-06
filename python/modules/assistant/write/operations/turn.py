@@ -10,6 +10,8 @@ from ...shared.read_spellings import canonical_read_name
 from ...shared.read_outcomes import read_outcomes
 from .prepare import call as prepare_call
 from .proposal import Correction, judge_hint, model_error, plan_error, unknown_hint, validation_reason
+from ..domain.packages import split as split_package
+from .package import advance as advance_package, finished as package_finished
 
 WRITE={'create_file','patch_file','move_file','transaction','plan','project_command','rename_file','rename_symbol','rename_node',
        'reparent_node','delete_node','edit_scene','create_scene','edit_resource','edit_project_settings'}
@@ -63,6 +65,7 @@ def unfinished(number):
                 action=None,plan=None,turns_used=number)
 
 def call(args,ctx):
+    if 'after' in args:return advance_package(args['after'],ctx)
     try:gateway=ctx.port('interactive_gateway')
     except AppError as error:
         if error.kind!='unavailable':raise
@@ -197,8 +200,15 @@ def call(args,ctx):
         if kind in WRITE:
             if refused and action==refused[0]:
                 return dict(state='final',text=refused[1],action=None,plan=None,turns_used=number)
+            try:stages=split_package(action,ctx.path_policy)
+            except AppError as error:
+                if error.kind!='invalid_input':raise
+                text=repair.request(number,'Смешанный пакет: проверь формат шагов и документированные операции.');continue
             checked=ctx.call_tool('judge',{'full_text':raw})
-            if not checked['acceptable'] or checked.get('action')!=action:
+            # The legacy judge does not model staged dependencies. It still proves
+            # exact frame/action identity; the module validates the whole envelope
+            # and judges/prepares every actual stage separately, before its preview.
+            if (not checked['acceptable'] and stages is None) or checked.get('action')!=action:
                 text=repair.request(number,judge_hint(checked,action));continue
             try:preview=prepare_call({'action':action},ctx)
             except AppError as error:
@@ -215,6 +225,7 @@ def call(args,ctx):
                     continue
                 return dict(state='final',text=error.message,action=None,plan=None,turns_used=number)
             if preview['state']=='ALREADY_SATISFIED':
+                if preview.get('batch'):return package_finished()
                 if noop_seen or number>=args.get('max_turns',8):
                     return dict(state='final',text='Задача не завершена: предложение не меняет текущие файлы, '
                                 'а следующий необходимый шаг модель не предложила. Новых изменений нет; '

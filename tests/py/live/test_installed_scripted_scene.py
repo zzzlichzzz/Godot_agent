@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.mark.needs_live
-def test_installed_scripts_scene_main_scene_and_exact_rollback(tmp_path):
+@pytest.mark.parametrize('mixed',[False,True],ids=['separate-proposals','one-mixed-package'])
+def test_installed_scripts_scene_main_scene_and_exact_rollback(tmp_path,mixed):
     supplied = os.environ.get('GODOT_AGENT_TEST_SERVER_EXE')
     if not supplied or not os.environ.get('GODOT_AGENT_GODOT_BIN'):
         pytest.skip('requires the supplied native executable and real Godot')
@@ -81,41 +82,78 @@ def test_installed_scripts_scene_main_scene_and_exact_rollback(tmp_path):
             batch = dict(action='transaction', operations=[
                 dict(action='create_file', path='res://game.gd', content=GAME),
                 dict(action='create_file', path='res://player.gd', content=PLAYER)])
-            for number, action in enumerate((batch, scene(), main_scene())):
+            actions = [batch, scene()]
+            if mixed:
+                actions.append(dict(action='create_scene',scene='res://player.tscn',
+                    root=dict(name='Player',type='CharacterBody2D',script='res://player.gd'),operations=[]))
+            actions.append(main_scene())
+            queued = call('assistant_plan', {'action': dict(action='plan',steps=actions)}) if mixed else None
+            for number, action in enumerate(actions):
                 before = snapshots[-1]
-                plan = call('assistant_plan', {'action': action})
+                plan = queued if mixed else call('assistant_plan', {'action': action})
                 assert plan['state'] == 'PREPARED' and physical(project) == before and not canary.exists()
+                if mixed:
+                    assert plan['batch']['index'] == number+1 and plan['batch']['total'] == len(actions)
                 journal = next(state.rglob(plan['plan_id']+'.jsonl'))
                 assert journal.stat().st_size > 0
                 if number == 1:
                     assert 'без исполнения' in ' '.join(plan['warnings'])
                     expected = json.loads(journal.read_text('utf-8').splitlines()[0])['plan']['expected']
                     assert expected['res://player.gd'] == hashlib.sha256(PLAYER.encode()).hexdigest()
-                    (project/'player.gd').write_bytes(PLAYER.encode()+b'\n# independent later edit\n')
-                    edited = physical(project)
-                    call('assistant_confirm', dict(plan_id=plan['plan_id'], digest=plan['digest'], approved=True),
-                         denied='stale_plan')
-                    assert physical(project) == edited and not canary.exists()
-                    (project/'player.gd').write_bytes(PLAYER.encode())
-                    plan = call('assistant_plan', {'action': action})
-                    assert plan['state'] == 'PREPARED' and physical(project) == before
+                    if not mixed:
+                        (project/'player.gd').write_bytes(PLAYER.encode()+b'\n# independent later edit\n')
+                        edited = physical(project)
+                        call('assistant_confirm', dict(plan_id=plan['plan_id'], digest=plan['digest'], approved=True),
+                             denied='stale_plan')
+                        assert physical(project) == edited and not canary.exists()
+                        (project/'player.gd').write_bytes(PLAYER.encode())
+                        plan = call('assistant_plan', {'action': action})
+                        assert plan['state'] == 'PREPARED' and physical(project) == before
                 call('write_apply', dict(plan_id=plan['plan_id'], digest=plan['digest']), denied='denied')
                 assert physical(project) == before
                 receipt = call('assistant_confirm', dict(plan_id=plan['plan_id'], digest=plan['digest'], approved=True))
                 assert receipt['state'] == 'COMMITTED' and not canary.exists()
                 receipts.append(receipt)
                 snapshots.append(physical(project))
+                if mixed:
+                    following = call('assistant_turn', dict(text='Never send this to a provider',after={
+                        key:receipt[key] for key in ('plan_id','entry_id')}))
+                    assert physical(project) == snapshots[-1] and not canary.exists()
+                    if number < len(actions)-1:
+                        assert following['state'] == 'pending_confirmation', following
+                        queued = following['plan']
+                    else:
+                        assert following['state'] == 'final' and 'Запуск игры' in following['text'], following
             saved = (project/'game.tscn').read_text('utf-8')
             assert 'res://game.gd' in saved and 'res://player.gd' in saved and 'speed = 450.0' in saved
             assert '[connection signal="finished"' in saved and 'method="_on_player_finished"' in saved
             assert all('uid=' not in line for line in saved.splitlines() if 'type="Script"' in line)
             assert 'run/main_scene="res://game.tscn"' in (project/'project.godot').read_text('utf-8')
             assert (project/'game.gd').read_bytes() == GAME.encode() and (project/'player.gd').read_bytes() == PLAYER.encode()
+            if mixed:
+                assert 'res://player.gd' in (project/'player.tscn').read_text('utf-8')
             for index in range(len(receipts)-1, -1, -1):
                 receipt = receipts[index]
                 rolled = call('assistant_rollback', dict(plan_id=receipt['plan_id'], entry_id=receipt['entry_id']))
                 assert rolled['state'] == 'ROLLED_BACK' and physical(project) == snapshots[index]
             assert not canary.exists()
+            if mixed:
+                # A direct WAL rollback must close even an already-prepared tail.
+                note = project/'rollback-note.txt'
+                queued = call('assistant_plan', {'action': dict(action='plan', steps=[
+                    dict(action='create_file', path='res://rollback-note.txt', content='approved bytes'),
+                    dict(action='edit_project_settings', operations=[dict(op='add_input_action', name='rollback_tail')])])})
+                receipt = call('assistant_confirm', dict(plan_id=queued['plan_id'], digest=queued['digest'], approved=True))
+                after = {key:receipt[key] for key in ('plan_id','entry_id')}
+                successor = call('assistant_turn', dict(text='Local queue only', after=after))['plan']
+                before = physical(project)
+                call('write_rollback', dict(entry_id=receipt['entry_id']))
+                assert not note.exists()
+                note.write_bytes(b'approved bytes')
+                assert physical(project) == before
+                call('assistant_confirm', dict(plan_id=successor['plan_id'], digest=successor['digest'], approved=True), denied='conflict')
+                call('assistant_turn', dict(text='Local queue only', after=after), denied='conflict')
+                assert physical(project) == before and not canary.exists()
         finally:
             try:
                 if owner is not None and endpoint.exists() and json.loads(endpoint.read_text('utf-8')) == owner:
