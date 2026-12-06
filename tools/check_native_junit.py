@@ -20,6 +20,7 @@ DOCK = (
     case('test_busy_turn_dock', 'test_startup_cache_check_does_not_race_chat_creation'),
     case('test_busy_turn_dock', 'test_manual_login_is_quiet_until_send'),
     case('test_busy_turn_dock', 'test_timed_out_titles_do_not_interrupt_a_long_answer'),
+    case('test_busy_turn_dock', 'test_open_deepseek_chat_mirrors_draft_without_sending'),
     case('test_enter_to_send', 'test_enter_sends_the_multiline_draft_once'),
     *(case('test_addon_folder_name', 'test_all_shipped_scripts_compile_with_actual_addon_folder[' + p + ']')
       for p in ('godot_agent', 'Godot_agent-main',
