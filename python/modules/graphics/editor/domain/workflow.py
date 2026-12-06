@@ -103,7 +103,42 @@ def edit_report(state):
                  changed_sample=[dict(at=[at % w, at//w], before=list(baseline[4*at:4*at+4]),
                                       after=list(current[4*at:4*at+4])) for at in changed[:16]],
                  changed_sample_truncated=len(changed) > 16,
-                 protected_pixels_unchanged=True)
+                  protected_pixels_unchanged=True)
+
+
+def region_failure(state, selected, reason, prefix, message, hint):
+    width = state['document']['width']; ordered = sorted(selected)
+    raise AppError('invalid_input', message, hint=hint,
+        details=dict(reason=reason, **{prefix+'_count': len(ordered),
+                     prefix+'_bounds': bounds(ordered, width),
+                     prefix+'_sample': [[at % width, at//width] for at in ordered[:16]]},
+                     sample_truncated=len(ordered) > 16, atomic=True))
+
+
+def render_regions(state):
+    raw = bytearray(len(pixels(state, 'flats')))
+    for name, area in state['regions'].items():
+        for at in area: raw[4*at:4*at+4] = bytes(state['roles'][name][1])
+    layer(state, 'flats')['pixels'] = packed(raw)
+
+
+def region_transfer(state, operation):
+    if set(operation) != {'op', 'from_role', 'to_role', 'runs'}:
+        fail('Use only op,from_role,to_role,runs for region_transfer.')
+    if state['phase'] != 'flats': fail('Transfer region ownership during flats only.')
+    source, target = operation['from_role'], operation['to_role']
+    if any(not isinstance(role, str) or role not in state['roles'] or role not in state['regions']
+           for role in (source, target)) or source == target:
+        fail('Transfer between two distinct declared, already assigned roles.')
+    selected = positions(state, operation['runs'])
+    unmatched = selected-set(state['regions'][source])
+    if unmatched:
+        region_failure(state, unmatched, 'region_transfer_source_mismatch', 'unmatched',
+            'Every transferred pixel must belong to from_role.',
+            'The batch was not applied. Read current masks with draft_read query.include_region_runs=true and a fresh request_id; narrow runs to from_role, then retry at that revision with a new request_id. Do not expand approval.')
+    state['regions'][source] = sorted(set(state['regions'][source])-selected)
+    state['regions'][target] = sorted(set(state['regions'][target])|selected)
+    render_regions(state)
 
 
 def region(state, operation):
@@ -117,12 +152,11 @@ def region(state, operation):
     if operation['op'] == 'region':
         if state['phase'] != 'flats' or set(operation) != {'op', 'role', 'runs'}: fail('Define regions during flats only.')
         others = set().union(*(set(v) for k, v in state['regions'].items() if k != role))
-        if selected & others: fail('Named regions must not overlap.')
+        if selected & others:
+            region_failure(state, selected & others, 'region_overlap', 'overlap', 'Named regions must not overlap.',
+                'The batch was not applied. Read current masks with draft_read query.include_region_runs=true and a fresh request_id. For selected owned pixels use region_transfer between assigned roles, or replace complete masks donor first; retry at the read revision with a new request_id.')
         state['regions'][role] = sorted(selected)
-        raw = bytearray(len(pixels(state, 'flats')))
-        for name, area in state['regions'].items():
-            for at in area: raw[4*at:4*at+4] = bytes(state['roles'][name][1])
-        layer(state, 'flats')['pixels'] = packed(raw)
+        render_regions(state)
     else:
         if state['phase'] != 'shading' or set(operation) != {'op', 'role', 'tone', 'runs'}: fail('Shade during shading only.')
         tone = operation['tone']
@@ -139,6 +173,7 @@ def change(state, operations):
     for operation in operations:
         if not isinstance(operation, dict): fail('Drawing operation must be an object.')
         kind = operation.get('op')
+        if kind == 'region_transfer': region_transfer(result, operation); continue
         if kind in ('region', 'shade'): region(result, operation); continue
         phase = result['phase']
         if phase not in ('silhouette', 'details') or kind not in ('paint', 'rectangle', 'ellipse', 'fill', 'clear'):
@@ -168,6 +203,11 @@ def change(state, operations):
         draft_changed_pixels=sum(len(differences(pixels(state, kind), pixels(result, kind))) for kind in KINDS),
         cleared_draft_pixels=cleared, source_layers_unchanged=True, source_erasure_supported=False,
         warnings=['clear_has_no_visible_effect'] if not visual and all(op['op'] == 'clear' for op in operations) else [])
+    if any(op['op'] == 'region_transfer' for op in operations):
+        before_owners = {at: role for role, area in state['regions'].items() for at in area}
+        after_owners = {at: role for role, area in result['regions'].items() for at in area}
+        result['last_effect']['region_changed_pixels'] = sum(
+            before_owners.get(at) != after_owners.get(at) for at in before_owners.keys() | after_owners.keys())
     return result
 
 
