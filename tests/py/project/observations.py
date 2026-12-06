@@ -9,7 +9,7 @@ from pathlib import Path
 import shutil
 import socket
 import sys
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 from tests.path_links import is_junction, create_directory_link
 
@@ -63,6 +63,25 @@ def snapshot(folder):
 
 
 @contextmanager
+def package_children():
+    """patch.dict(sys.modules) does not restore import caches on parent packages."""
+    def attributes(module):
+        return {key: value for key, value in vars(module).items()
+                if isinstance(value, ModuleType) and
+                (value.__name__.startswith(('python.substrate.', 'minilich.')) or
+                 value.__name__ == 'minilich')}
+    parents = {module: attributes(module) for module in list(sys.modules.values())
+               if isinstance(module, ModuleType)}
+    try:
+        yield
+    finally:
+        for parent, saved in parents.items():
+            for key in attributes(parent):
+                vars(parent).pop(key, None)
+            vars(parent).update(saved)
+
+
+@contextmanager
 def references(sandbox, native=None):
     sandbox = Path(sandbox).resolve()
     assert ROOT != sandbox and ROOT not in sandbox.parents
@@ -71,7 +90,7 @@ def references(sandbox, native=None):
     def denied(*args, **kwargs):
         raise PermissionError('project reference network denied')
 
-    with ExitStack() as stack:
+    with package_children(), ExitStack() as stack:
         stack.enter_context(patch.dict(os.environ, {'GODOT_AGENT_CONFIG_DIR': str(sandbox / 'config')}, clear=True))
         stack.enter_context(patch.dict(sys.modules))
         for owner, attribute in ((socket, 'getaddrinfo'), (socket.socket, 'connect'),
