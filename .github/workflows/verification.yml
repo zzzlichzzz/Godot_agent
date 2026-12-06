@@ -54,6 +54,7 @@ jobs:
           --test tests/py/integration/test_file_refactor.py
           --test tests/py/integration/test_file_refactor_sync_decisions.py
           --test tests/py/integration/test_file_refactor_transfer_primitives.py
+          --test tests/py/context/test_reference_scope.py
           --test tests/py/context/test_log_capture.py
           --test tests/py/context/test_index_capture.py
           --test tests/py/context/test_search_trace_capture.py
@@ -62,9 +63,11 @@ jobs:
           --test tests/py/context/test_librarian_corpus.py
           --test tests/py/browser/test_fixture_platform.py
           --test tests/py/browser/test_browser_runtime_owner.py
+          --test tests/py/browser/test_runtime_reference_scope.py
           --test tests/py/unit/test_browser_b1_facade.py
           --test tests/py/security/test_browser_b1_guards.py
           --test tests/py/panel_tf/test_chrome_autodetect.py
+          --test tests/py/editor_t1/test_native_gd_security.py
           --test tests/py/security/test_project_separator_identity.py
           --test tests/py/security/test_scan_root_aliases.py
           --test tests/py/security/test_scan_root_alias_isolation.py

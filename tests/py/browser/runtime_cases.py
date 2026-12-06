@@ -5,21 +5,40 @@ import importlib.util
 import json
 from pathlib import Path
 import sys
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 from tests.py.browser import b3_reference
 
 ROOT = Path(__file__).resolve().parents[3]
 NAMES = ('cdp_ws', 'net_monitor', 'sites', 'browser_manager', 'ai_studio_net',
-         'qwen_net', 'text_sanitize', 'parser_base', 'kimi_parser', 'ai_parser',
-         'qwen_parser', 'deepseek_parser')
+          'qwen_net', 'text_sanitize', 'parser_base', 'kimi_parser', 'ai_parser',
+          'qwen_parser', 'deepseek_parser')
+
+
+@contextmanager
+def package_children():
+    """Restore cached package imports as well as patch.dict's module registry."""
+    def attributes(module):
+        return {key: value for key, value in vars(module).items()
+                if isinstance(value, ModuleType) and
+                (value.__name__ in ('python.substrate', 'minilich') or
+                 value.__name__.startswith(('python.substrate.', 'minilich.')))}
+    parents = {module: attributes(module) for module in set(sys.modules.values())
+               if isinstance(module, ModuleType)}
+    try:
+        yield
+    finally:
+        for parent, saved in parents.items():
+            for key in attributes(parent):
+                vars(parent).pop(key, None)
+            vars(parent).update(saved)
 
 
 @contextmanager
 def references(native=None):
     # Scoping is test-only; production's explicit binding is the runtime under test.
-    with patch.dict(sys.modules):
+    with package_children(), patch.dict(sys.modules):
         if native is None:
             binding = importlib.import_module('python.substrate.llm.runtime_bindings')
             binding.register()
