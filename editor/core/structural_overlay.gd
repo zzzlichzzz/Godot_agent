@@ -7,7 +7,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var action: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
 	var kind := str(action.get("action", ""))
-	var filename := "agent_scene_executor.gd"
+	var filename := "core/scene_properties.gd"
 	if kind == "edit_resource": filename = "core/resource_observer.gd"
 	elif kind == "edit_project_settings": filename = "agent_project_settings_executor.gd"
 	var executor = load("res://_t1_overlay/" + filename).new()

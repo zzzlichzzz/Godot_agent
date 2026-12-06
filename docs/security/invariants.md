@@ -437,6 +437,14 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
    scalar/parent-node false refusals are an explicit safety gap, not native parity.
 - Actual native prepare/raw/semantic/dependency proof before execute. Only target
   delta; before bytes reproved; original project unchanged.
+- [ADR-0115](../adr/0115-control-position-persistence.md): только native
+  `Control.position: Vector2` допускается через проверенные float STORAGE offsets
+  без READ_ONLY и roundtrip PackedScene в доверенном subclass-адаптере.
+  Нулевые anchors, свободная LTR-раскладка вне Container проверяются до setter
+  и после всех операций: detached layout не заменяет runtime. Конечные координаты,
+  локальность/ownership, прежние ограничения остальных свойств и frozen parent
+  обязательны. Проверки: `tests/py/panel_tf/test_control_scene_position.py`,
+  `tests/py/security/test_control_position_persistence.py`.
 - Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
   One B executor/WAL/explicit confirmation only.
 - SEC05 permission exact path/full raw SHA/byte positions, inactive references.

@@ -12,6 +12,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 import pytest
 
 from tests.py.live.test_installed_restart_rollback import NoRedirect, physical
+from tests.py.panel_tf.test_control_scene_position import set_property
 from tests.py.panel_tf.test_scripted_scene_workflow import GAME, PLAYER, main_scene, scene
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -82,7 +83,13 @@ def test_installed_scripts_scene_main_scene_and_exact_rollback(tmp_path,mixed):
             batch = dict(action='transaction', operations=[
                 dict(action='create_file', path='res://game.gd', content=GAME),
                 dict(action='create_file', path='res://player.gd', content=PLAYER)])
-            actions = [batch, scene()]
+            game_scene = scene()
+            game_scene['operations'].extend([
+                dict(op='add_node', parent='.', name='UI', type='CanvasLayer'),
+                dict(op='add_node', parent='UI', name='ScoreLabel', type='Label'),
+                set_property('UI/ScoreLabel', 'position', 'Vector2', [24,18]),
+                set_property('UI/ScoreLabel', 'text', 'String', 'Монеты: 0 из 0')])
+            actions = [batch, game_scene]
             if mixed:
                 actions.append(dict(action='create_scene',scene='res://player.tscn',
                     root=dict(name='Player',type='CharacterBody2D',script='res://player.gd'),operations=[]))
@@ -127,6 +134,8 @@ def test_installed_scripts_scene_main_scene_and_exact_rollback(tmp_path,mixed):
             saved = (project/'game.tscn').read_text('utf-8')
             assert 'res://game.gd' in saved and 'res://player.gd' in saved and 'speed = 450.0' in saved
             assert '[connection signal="finished"' in saved and 'method="_on_player_finished"' in saved
+            assert 'offset_left = 24.0' in saved and 'offset_top = 18.0' in saved
+            assert 'Монеты: 0 из 0' in saved
             assert all('uid=' not in line for line in saved.splitlines() if 'type="Script"' in line)
             assert 'run/main_scene="res://game.tscn"' in (project/'project.godot').read_text('utf-8')
             assert (project/'game.gd').read_bytes() == GAME.encode() and (project/'player.gd').read_bytes() == PLAYER.encode()
