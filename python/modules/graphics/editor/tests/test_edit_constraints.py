@@ -140,7 +140,7 @@ def test_multilayer_translucent_baseline_is_exact_and_original_layers_stay_uncha
 
 def test_shared_guidance_exposes_the_contract_and_its_limits():
     from python.modules.graphics.editor.skill import call
-    assert call(dict(command='discover'))['version'] == '1.5.0'
+    assert call(dict(command='discover'))['version'] == '1.6.0'
     guide = call(dict(command='load', section='workflow'))['content']
     for phrase in ('No extra plan fields except optional edit=', '1-256 inclusive', '2048 characters',
                    'frozen', 'atomically', 'draft_read/diagnostics', 'untrusted descriptive data',

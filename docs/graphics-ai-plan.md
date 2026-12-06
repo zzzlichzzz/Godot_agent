@@ -32,6 +32,179 @@ Live-браузерная, full/release-приёмка не закрыты. 6 д
 правкой не меняются. Новые изображения пользователя и его явная художественная
 приёмка по-прежнему нужны независимо от выбранного способа.
 
+## G006 — сравнение последнего batch и ограниченная локальная правка
+
+Продолжение у общего владельца `graphics.editor`, по согласию пользователя:
+видеть aligned «до / после / изменённые RGBA / изменённые владельцы» и ограничивать
+один correction batch выбранными клетками. Это не новая инструкция отдельной
+модели и не автоматическая художественная оценка. Холст остаётся прозрачным
+**32×32**; увеличение и четыре панели — только inspection, не новый artwork size.
+
+После успешного `draft_batch` хранится ровно один detached baseline: предыдущие
+rendered RGBA, owners, размеры, phase и пара revisions. Следующий успешный batch
+его заменяет; failure/read/replay сохраняют, advance/back/reject очищают. В stage
+checkpoints нет цепочки baseline. Обычный summary сообщает `comparison_pair`,
+а opt-in `draft_preview.query.compare_to_revision` принимает только точную
+предыдущую revision текущей пары, не произвольную историю. Нет пары —
+`unavailable`, чужая baseline revision — `stale_plan`, без тихого fallback.
+
+Единый `comparison_2x2` PNG: сверху before/after, снизу magenta RGBA-change и
+cyan owner-change. Все панели source-aligned; canonical runs/counts относятся ко
+всему холсту, shown counts — к показанной области. Metadata явно отличают source
+rectangle от presentation rectangles. Checkerboard source-anchored, увеличение
+точное nearest-neighbor, общая сторона ≤256: native32 позволяет inspection4×.
+`view:canvas` не засчитывает просмотр неадресованных tiles. Обычный preview без
+новой опции сохраняется; same-color transfer виден в owner mask, не в RGBA mask.
+
+Необязательный `draft_batch.query={"editable_runs":[[y,x0,x1],...]}` принимает
+1–256 inclusive in-bounds runs. Проверяется **net** итог всего batch: вне
+объединения должны сохраниться rendered RGBA, каждый из пяти приватных drawing
+layers и material owners, даже при невидимой правке. Это дополнительное
+ограничение одного batch, не новая persistent authority и не замена immutable
+`plan.edit`, source protection, recipient scope, consent budget/expiry,
+preview/offer или одного Undo. Без query прежнее поведение сохранено.
+`local_edit_escaped` возвращает bounded count/exclusive bounds/sample≤16,
+truncation/atomic flags и сохранённую revision; отказ не записывает draft,
+receipts, inspection, comparison или working artwork. Recovery — исправленный
+запрос с новым ID, без renewal/автоматического расширения выделения. Guide
+**1.6.0** описывает lifecycle, поля и различие visible/owner changes;
+[отдельный инвариант](security/graphics-revision-comparison.md) не меняет занятый
+3D security-документ. Общая tool schema/transport/native/runtime не расширяются.
+
+RED сохранён: **33 случая, 21 ожидаемый failure**, 0 errors/skips. Первый
+расширенный прогон: 268 случаев/3 failures. Независимый static review подтвердил
+реальный P1: details clipping подменял local mask всей silhouette и нарушал
+omission compatibility. Переменные разделены, исходная hidden-layer регрессия
+не ослаблена; добавлены durable failure/legacy omission, pixel-exact checkerboard,
+lifecycle и partial-tile checks. Два старых exact discovery assertions обновлены
+после журналированного расширения scope с 14 до 15 paths. Повторный static review
+не нашёл подтверждённых блокеров; это inspection, не независимый запуск тестов.
+Итоговый расширенный source suite: **274 PASS, 0 failures/errors/skips**, исходники
+стабильны. Source-only набор не подменяет отдельную packaged/native приёмку.
+
+Внешний candidate01: committed `104231df255fb7f8e0ff59764ed9a7b9eb978757` плюс
+ровно шесть production overrides (`ai.py`, `ai_fields.py`, `ai_preview.py`,
+`domain/comparison.py`, `domain/workflow.py`, `skill.py`), без foreign dirty/
+untracked/ignored production и локальных секретов. SHA256
+`a50843aab8e0136f4c5ca8022d7d7d70af557b63cd96e5eac6760f9c73c96631`.
+Кандидат **не установлен**. Первый complete scoped quick в приватной immutable
+detached-копии: **175 unit / 4 corpus / 172 selected PASS**, `phase=all`, все
+guards/source-stability сохранены, четыре limits warnings, `native_complete=false`.
+Отдельно **8 exact packaged/native PASS**, EXE, tests, editor/helper inputs и
+проверенная копия неизменны. Проверены public MCP comparison/local refusal/recovery,
+transported panel pixels, consent/protected source/один Undo/Redo в настоящем Godot.
+Однако внешний wrapper сохранил **FAIL shared-owned matching**: родитель дописал
+только эту новую report-секцию в shared plan во время прогона. Это не сбой продукта
+или source-stability внутри проверенной копии, но exact shared-byte guard не
+обойдён: первый run/copy сохраняются. Свежий повтор `verification-source02` с
+frozen 15 paths завершён **PASS**: complete quick **175 unit / 4 corpus /
+172 selected**, восемь packaged/native cases, 0 failures/errors/skips; private
+inputs и shared-owned bytes неизменны. Исходные guards не ослаблялись; четыре
+limits warnings сохранены, `native_complete=false`. Родитель открыл все три
+native screenshots повторного прогона; это не художественные изображения.
+Новых веток, shared index/install или остановки чужих workers нет. Technical
+scope — committed candidate base плюс owned overlays, не приёмка dirty 3D
+checkout; native editor/helpers берутся из точной приватной копии, не current
+dirty UI и не installed path.
+
+Новая diagnostic reference-проба **G006-A001** завершена и запечатана отдельно:
+один draft и synthetic approval, обычные 300с/32 команды. Использованы точные
+исторические ORIGINAL/STYLE, не новая картинка пользователя и не прежний рецепт
+рисунка. Независимый артист получил только публичный инструмент/guide и
+изображения, подготовил собственную геометрию до approval, проверял
+silhouette/proportions/pose до деталей и выполнил одну локальную коррекцию.
+По закрытому отчёту: **22 успешные graphics-команды**, 0 API refusals/transport
+failures; четыре batches содержат 59 drawing operations. Из 22 команд 12 —
+previews, остальные: create 1, batch 4, advance 4, reject 1. Approval→rejection
+занял **221.1754732 с** по консервативному client envelope, не независимо
+засвидетельствованному server clock; осталось 10 команд. Ни expiry, ни command
+budget завершение не блокировали. Draft отклонён, bridge закрыт; рабочий источник
+остался прозрачным, revision 0/один слой. Apply/export/offer/renewal не было.
+
+Baseline r6 → correction r7 → ready r8. Шесть выбранных клеток совпали с шестью
+RGBA changes; остальные **1018** rendered pixels сохранились, silhouette/alpha
+не изменились: 481 opaque/543 transparent. Board сообщает 0 owner changes.
+Native32 PNG и NN4 — точные копии публичных response bytes; board 64×64/256×256
+не выдаётся за размер artwork. Tester сохранил 78 успешных offline checks,
+описание предтранспортной ошибки quoting **C01** и точный post-close traceback
+отсутствующего Pillow **C02**. Отдельного raw failed-invocation log для C01 нет;
+её shell execution/timing независимо не засвидетельствованы. Последующий
+stdlib-checker не стирает неудачный запуск. Это client/checker ошибки, не отказы
+рисующего API. Проба не измеряла product error recovery.
+
+Постоянная обратная связь, **G006-A001-F01–F06**:
+
+| ID | Наблюдение |
+|---|---|
+| **F01** | Публичное discovery работало, но потребовало нескольких guide-секций и разбора resource/schema до approval. |
+| **F02** | Шестиклеточный guard точно ограничил правку; выбор художественно полезных клеток остался задачей артиста. |
+| **F03** | Aligned board упростил оценку локального компромисса. Latest-pair нужно получить до advance; маска изменений не измеряет likeness. |
+| **F04** | Сохранились блочные голова/иглы, тяжёлые контуры, неясные руки/рожок, упрощённые глаза/мимика и прямоугольные обувь/манжеты. |
+| **F05** | Основная нагрузка — ручная геометрия, перекрытия и material coverage; точные низкоуровневые операции не исправили композицию. |
+| **F06** | C01/C02 сохранены отдельно; повторного approval или drawing retry для них не понадобилось. |
+
+Все subjective ratings этой пробы — **effort**, 1 легче/5 труднее: discovery
+2/5, local controls 2/5, client-only recovery 3/5, общий mental effort 4/5.
+Это не прежняя шкала «больше = лучше» и не сравнительное измерение. Родитель
+открыл ORIGINAL, final native32, оба NN4 sprite и comparison board. Его визуальная
+оценка согласуется с ограниченным выводом артиста: рожок чуть заметнее, стык
+перчатки хуже; убедительного улучшения всего персонажа именно **от этой
+шестиклеточной коррекции** нет. Это оценка before/after, не отрицание ценности
+самого исходного результата. Исходная независимая проба сама по себе не
+объявляла artistic/user acceptance, equal-budget causal superiority или
+статистический выигрыш.
+
+**G006-A001-U01 — последующая положительная оценка пользователя.** На показанную
+пару before/after пользователь ответил: «если это результат который умеет делать
+нейросеть через наш агент , то выглядит уже очень достойно !». Подтверждено, что
+показан результат отдельной модели через публичные drawing tools агента: модель
+составила геометрию/команды по референсам, не загрузила готовый спрайт. Это
+положительная общая оценка именно показанного G006-A001; не следует заменять её
+более строгим мнением тестера или распространять на прежние непринятые работы,
+любой новый референс либо точное сходство с оригиналом. Исторические false
+artistic-acceptance flags описывают состояние закрытой synthetic-пробы до этого
+отзыва и не переписываются задним числом. Следующие правки должны сохранять
+одобренный характер результата и проверяться по before/after, а не начинать
+бесконтрольную перерисовку.
+
+Независимый offline saved-evidence audit завершён: **857 checks PASS, 0 failed**
+(844 основных + 13 supplement), без повторного trial/API/approval и без запуска
+tester/product кода. Он сопоставил все 32 requests, 22 graphics successes,
+12 точных MCP image payloads, восстановил RGBA/owners из публичных операций,
+проверил шесть изменений/1018 неизменных пикселей, board/NN4/crops и blank r0
+после rejection/close. Сохранены все **292** файла A001 с manifest и directory
+inventory, отдельно ошибки аудитора IA01/IA02. Исправления **G006-A001-AUDIT01**:
+baseline содержит **20** RGBA colors, final **22**; неизменны alpha/silhouette,
+а не число цветов. C01 подтверждена заметкой, не отдельным raw shell log.
+Точного private r6 snapshot нет: saved r5/r7/r8 corroborate locality, но не
+доказывают enforcement на непроверенных failure paths; для этого отдельные
+regression/package/native tests. Offline evidence не аутентифицирует binary/
+source/transcript linkage, исходное время просмотра, shell execution или
+server clock. Opaque approval source hash не приравнивается к PNG/raw-RGBA.
+Audit seal `OUTPUT-MANIFEST.json` фиксирует 13 остальных outputs, SHA256
+`53e105d698d78ca201dd820bd33dd093075cb6d7591fad5849b966995f147c2b`;
+родитель прочитал verifier и успешно запустил только read-only `verify-seal`.
+
+Материалы: `Temp/opencode/sonic-lab-20261205/tool-improvement-G006/` — setup intent,
+RED/неуспешный GREEN/исправленный source, static review, candidate и текущие
+проверки, закрытая проба A001 с manifest на **291** файл (сам manifest исключён),
+точные PNG и сохранённые client/checker errors. Родительский read-only provenance
+preflight подтвердил все 291 records, candidate/transport/reference pins и
+сохранность **1045** прежних evidence files: SHA256, size, mtime, mode и Windows
+attributes. Access times не восстанавливались. Reviewed audit seal и parent
+saved-evidence gate — **PASS**: сопоставлены также все 313 audit-input inventory
+entries (295 files/18 directories), 14 audit files и неизменный proof.
+`A001-parent-intent.json` записан до `A001-parent-proof.json`; read-only
+`validate_saved()` сверяет frozen verifier и повторную проверку. Это технический
+provenance/preservation proof, отдельно от художественного отзыва U01.
+Постоянные прежние IDs/feedback и пользовательские положительные оценки деталей не
+переписываются. PROGRESS/future/modeling/compiler/runtime/native/contracts,
+чужие документы/fixtures и installed EXE не меняются. Положительный U01 относится
+к показанному artwork, но общее качество на новых изображениях,
+native-complete/full/Linux/release не закрыты; SVG выше остаётся не
+реализованным сравнительным опытом. Новые референсы требуют собственной
+пользовательской художественной оценки, не отменяя уже полученную U01.
+
 ## G005 — выбранный перенос материала и атомарное восстановление
 
 Продолжение G004 у общего владельца `graphics.editor`, доступное любой
