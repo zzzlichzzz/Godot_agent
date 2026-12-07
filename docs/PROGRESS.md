@@ -3331,6 +3331,64 @@ provider-loop, full CI, Linux, main and release gates remain open.
 
 **7 декабря 2026 — implementation in progress; no task-only artistic result.**
 
+**Current checkpoint (supersedes the historical runtime/blocker notes below):**
+Native animation scope is fixed in `659598a4`; indexed-mesh PNG handoff is fixed
+in `b3fc2926`, with real-Godot coverage for two face materials, selection/refresh,
+cancel/stale consent, unchanged authored UV, undo/redo and the rendered PNG. Neither
+fix opens manual workspace authority to MCP. The public connection is left alone;
+new task-only trials use their own location-scoped MCP and isolated native project.
+
+Independent arcade trials confirmed actual image visibility and preserved original
+feedback, but produced no applied arcade asset. Their long generated batches
+outlived the 120-second grant; renewal correctly made their cached draft IDs stale.
+Stopping the lab polling timer did not solve expiry. Do not rerun this unchanged
+experiment or relax exact identity, draft, lease, command-budget or native approval
+checks. The latest completed feedback is in external run14
+`modeler-review-safe.json`; raw older traces may contain lab credentials and are not
+sanitized reports.
+
+Skill `1.7.1` now exposes a progressive `mcp` section and discovery `mcp_load` for
+`rules/schema/mcp/limits`: distinguish direct AI tools from panel/manual protocols,
+prepare data before reading scope, then use short awaited client-script calls.
+Discovery and tool metadata require loading MCP guidance alone and inspecting its
+result before other calls: a later script exception can hide a successful load.
+Reading a token/connection file or HTTP route is not a way to obtain authority.
+The connection resource reports informative `expires_at`/`remaining_seconds` only
+for its exact current approved context; reading it never extends or rebinds scope.
+Regression tests cover expiry at the boundary, absence of metadata without current
+consent, immutable refusal of the old draft after a new native decision, and a
+fresh late-scope create/batch/offer. This is a workflow improvement, not a claim
+that a modeler has successfully completed the artistic task.
+
+Scoped quick for `modeling.skill` and `modeling.workspace` passed: 30 selected
+tests without skips, 11 skill and 34 workspace unit cases, corpus 4+3, common
+guards green, five limits warnings, `native_complete=false`. The selected tests
+include real Godot 4.6.3 native scope and the packaged Windows runtime. The verified
+Windows candidate is installed in `python/dist/godot_agent_server.exe`, SHA256
+`B85E392C702D9C76296B0A329E08565E16E77232A20BDF1B8CCC5901A932591C`;
+111 packaged Graphics/Modeling/editor-adapter source files matched the current tree
+before installation, and the installed EXE passed its isolated packaged regression.
+The previous installed bytes were retained externally; no other service was stopped.
+Linux/full/release acceptance is not claimed.
+
+Run14 is isolated at
+`C:\Users\Lich\AppData\Local\Temp\opencode\arcade-native-run-20261207-14`:
+native boot credentials live outside the project, normal polling/renewal remains
+enabled, and its Code Mode MCP has a separate project/state/profile/port. Native
+approval preceded the single task-and-reference submission to independent session
+`ses_daf0d147affe6UiTiI0PQ6UWNo`; the probe constructs no geometry. The modeler
+confirmed seeing the image but never called `modeling_ai`: a script loaded the
+MCP guidance and then called manual-only workspace before returning. That call's
+exception discarded the successful load. The grant remained approved with zero
+calls, so the modeler's original claim of missing native context is not the actual
+cause. Its unchanged feedback is preserved in `modeler-review-safe.json`. The
+standalone-load guidance regression has an expected RED and a scoped GREEN;
+the final candidate passed quick and its installed-path packaged regression.
+The next independent run15 is isolated with the same task and reference, no
+construction hints, and normal native consent/renewal. Its outcome still requires
+verification. No arcade source/scene/GLB or artistic/native acceptance is claimed
+at this checkpoint.
+
 The caller supplied a three-view arcade-cabinet reference and asked for an
 autonomous cycle: a task-only modeler reports only the result, difficulties and
 what helped; Modeling tools are improved between attempts. The first isolated

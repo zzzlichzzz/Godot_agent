@@ -101,4 +101,28 @@ def test_asset_intent_is_mesh_first_bounded_and_does_not_fake_missing_deliverabl
                    'Textures still block draft_offer', 'animation goals require matching authored clips',
                     'mesh_bevel:', 'mesh_bridge:', 'mesh_split:', 'There is no automatic unwrap'):
         assert phrase in text
-    assert skill.version=='1.7.0'
+    assert skill.version=='1.7.1'
+
+
+def test_mcp_discovery_routes_to_ai_resource_not_manual_authority():
+    skill=build_skill(None)
+    discovery=skill.discover()
+    assert discovery['mcp_load']==dict(tool='modeling_skill',command='load',
+                                      sections=['rules','schema','mcp','limits'])
+    text=skill.load(discovery['mcp_load']['sections'])['text']
+    assert len(text.encode('utf-8'))<=16000
+    for phrase in ('godot-agent://modeling/connection', 'modeling_workspace is manual-only',
+                   'resources/read', 'Do not emit agent_action', 'Never read connection.json',
+                   'Prepare operations before reading scope', 'same tool-execution call',
+                   'remaining_seconds', 'expires_at', 'new draft_id is a new attempt',
+                   'Do not offer an unfinished draft'):
+        assert phrase in text
+
+
+def test_mcp_discovery_and_tool_metadata_require_reading_guidance_first():
+    from python.modules.modeling.skill.tools import TOOLS
+    discovery=build_skill(None).discover()
+    assert 'mcp_load alone' in discovery['mcp_note']
+    assert 'inspect its result before other calls' in discovery['mcp_note']
+    assert 'do not probe it' in discovery['mcp_note']
+    assert 'load section mcp alone before editing' in TOOLS[0].description
