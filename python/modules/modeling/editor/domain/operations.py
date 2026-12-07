@@ -5,6 +5,7 @@ from .mutation import Mutation
 import python.modules.modeling.editor.domain.placement as placement
 import python.modules.modeling.editor.domain.replication as replication
 import python.modules.modeling.editor.domain.structure as structure
+import python.modules.modeling.editor.domain.animation_ops as animation_ops
 from .query import read
 
 
@@ -58,14 +59,16 @@ def texture_upgrade(doc, version):
 
 def schema_upgrade(ctx, op):
     keys(op, {'op','version'}, {'op','version'})
-    if op['version'] != 5 or ctx.doc['schema_version'] >= 5:
-        fail('Only an explicit upgrade to editable-mesh schema 5 is supported.')
+    target = op['version']
+    if type(target) is not int or target not in (5, 6) or ctx.doc['schema_version'] >= target:
+        fail('Only explicit upgrades to editable-mesh schema 5 or rigid-animation schema 6 are supported.')
     for row in ctx.doc['materials']:
         binding = row.setdefault('texture', None)
         if binding is not None:
             binding.setdefault('uv_mode', 'legacy')
             binding.setdefault('uv_faces', {})
-    ctx.doc['schema_version'] = 5
+    if target >= 6: ctx.doc['animations'] = []
+    ctx.doc['schema_version'] = target
 
 
 def material_texture(ctx, op):
@@ -100,6 +103,7 @@ def rename(ctx, op):
 
 
 HANDLERS = dict(structure.HANDLERS, **placement.HANDLERS, **replication.HANDLERS,
+                **animation_ops.HANDLERS,
                 material_add=material_add, material_set=material_set, material_delete=material_delete,
                 rename=rename, material_texture=material_texture, material_uv=material_uv,
                 upgrade_schema=schema_upgrade)

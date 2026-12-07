@@ -180,6 +180,80 @@ func whole_action() -> void:
 	original.identity = fault.identity.duplicate(true); original.revision = fault.revision
 	screen.client = original; fault.queue_free()
 
+func indexed_texture_action() -> void:
+	var geometry := {"vertices":[
+		{"id":"v0","position":[0,0,0]}, {"id":"v1","position":[1,0,0]}, {"id":"v2","position":[1,0,1]},
+		{"id":"v3","position":[0,0,1]}, {"id":"v4","position":[2,0,0]}, {"id":"v5","position":[2,0,1]}],
+		"faces":[
+			{"id":"left","material":"default","uv_island":"island","corners":[
+				{"id":"c0","vertex":"v0","uv":[0.125,0.25]}, {"id":"c1","vertex":"v1","uv":[0.5,0.25]},
+				{"id":"c2","vertex":"v2","uv":[0.5,0.75]}, {"id":"c3","vertex":"v3","uv":[0.125,0.75]}]},
+			{"id":"right","material":"brass","uv_island":"island","corners":[
+				{"id":"c4","vertex":"v1","uv":[0.5,0.25]}, {"id":"c5","vertex":"v4","uv":[0.875,0.25]},
+				{"id":"c6","vertex":"v5","uv":[0.875,0.75]}, {"id":"c7","vertex":"v2","uv":[0.5,0.75]}]}],
+		"uv_islands":[{"id":"island","faces":["left","right"]}]}
+	var created: Dictionary = await screen.edit([
+		{"op":"upgrade_schema","version":5},
+		{"op":"material_add","material":{"id":"brass","name":"Brass","color":[0.8,0.5,0.2,1],"metallic":0.7,"roughness":0.3}},
+		{"op":"add","id":"body","type":"mesh","geometry":geometry}])
+	assert(created.ok,str(created))
+	await screen._viewport_selection("body")
+	var authored_uv: Dictionary = await screen.client.command("read",{"query":{"view":"topology",
+		"ids":["body"],"component":"corners","offset":0,"limit":100}})
+	assert(authored_uv.ok and authored_uv.result.items.size()==8,str(authored_uv))
+	var face_choice: OptionButton = screen.inspector.find_child("MeshMaterial",true,false)
+	assert(face_choice is OptionButton and face_choice.item_count==2)
+	var default_color: ColorPickerButton = screen.inspector.find_child("MaterialColor",true,false)
+	assert(default_color is ColorPickerButton)
+	var default_red := default_color.color.r
+	face_choice.select(1)
+	face_choice.item_selected.emit(1)
+	assert(screen.inspector.texture_material_id()=="brass")
+	var brass_color: ColorPickerButton = screen.inspector.find_child("MaterialColor",true,false)
+	assert(brass_color is ColorPickerButton and is_equal_approx(brass_color.color.r,0.8))
+	face_choice.select(0)
+	face_choice.item_selected.emit(0)
+	assert(screen.inspector.texture_material_id()=="default")
+	default_color = screen.inspector.find_child("MaterialColor",true,false)
+	assert(default_color is ColorPickerButton and is_equal_approx(default_color.color.r,default_red))
+	face_choice.select(1)
+	face_choice.item_selected.emit(1)
+	assert(screen.inspector.texture_material_id()=="brass")
+	var before: int = screen.client.revision
+	assign()
+	var cancelled: Dictionary = await finish_assignment(false)
+	assert(not cancelled.ok and cancelled.phase=="cancelled" and screen.client.revision==before,str(cancelled))
+	assign()
+	await screen.edit([{"op":"set","id":"body","changes":{"name":"Changed while approval open"}}])
+	before = screen.client.revision
+	var stale: Dictionary = await finish_assignment(true)
+	assert(not stale.ok and stale.kind=="stale_plan" and screen.client.revision==before,str(stale))
+	assign()
+	var answer: Variant = await finish_assignment(true)
+	assert(answer is Dictionary and answer.get("ok",false) and answer.get("phase")=="ready",str(answer))
+	assert(screen._elements.body.get("material",null)==null,"Indexed mesh must keep face materials, not a whole-element material")
+	var material_id: String = screen.inspector.texture_material_id()
+	assert(material_id=="brass",material_id)
+	assert(screen._materials.brass.texture.path=="res://fixture.png" and screen._materials.default.get("texture")==null,str(screen._materials))
+	var resulting_uv: Dictionary = await screen.client.command("read",{"query":{"view":"topology",
+		"ids":["body"],"component":"corners","offset":0,"limit":100}})
+	assert(resulting_uv.ok and resulting_uv.result.items==authored_uv.result.items,
+		"Texture assignment must retain authored topology and per-corner UV")
+	var rendered: StandardMaterial3D = screen.viewport._nodes.body.mesh.surface_get_material(1)
+	assert(rendered.albedo_texture is ImageTexture and rendered.albedo_texture.get_image().get_pixel(0,0).r>.98)
+	assert(screen.viewport._nodes.body.mesh.surface_get_material(0).albedo_texture==null)
+	var undone: Dictionary = await screen.client.command("undo")
+	assert(undone.get("ok",false),str(undone))
+	assert(await screen.refresh(),"Indexed texture undo refresh failed")
+	assert(screen.inspector.texture_material_id()=="brass")
+	assert(screen._materials.brass.get("texture") == null,str(screen._materials.brass))
+	var redone: Dictionary = await screen.client.command("redo")
+	assert(redone.get("ok",false),str(redone))
+	assert(await screen.refresh(),"Indexed texture redo refresh failed")
+	assert(screen.inspector.texture_material_id()=="brass")
+	assert(screen._materials.brass.texture.path=="res://fixture.png",str(screen._materials.brass))
+	observations["indexed_texture"] = {"cancelled":cancelled,"stale":stale,"assigned":answer}
+
 func budgets() -> void:
 	# No provider exists/executes: this local idle snapshot must not invent usage.
 	var ai: Dictionary = screen.ai.budget_status()
@@ -246,12 +320,14 @@ func run() -> void:
 	screen.port_selector.value = fixture.port
 	await screen._new()
 	assert(not screen.client.identity.is_empty(),screen.status.text)
-	await screen.edit([{"op":"add","id":"body","type":"box","position":[0,.5,0]}])
-	await screen._viewport_selection("body")
+	observations["case"] = OS.get_environment("GODOT_AGENT_ASYNC_CASE")
+	if observations.case != "indexed_texture":
+		await screen.edit([{"op":"add","id":"body","type":"box","position":[0,.5,0]}])
+		await screen._viewport_selection("body")
 	mark("native-ready.marker")
 	await wait_for("fixture-ready.marker")
-	observations["case"] = OS.get_environment("GODOT_AGENT_ASYNC_CASE")
 	if observations.case == "budget": await budgets()
+	elif observations.case == "indexed_texture": await indexed_texture_action()
 	else: await whole_action()
 	screen.viewport.fit(screen._state.summary.bounds)
 	await process_frame

@@ -6,6 +6,7 @@ from python.kernel.paths import normalize_rel
 from python.kernel.errors import AppError
 import python.modules.modeling.editor.domain.affine as a
 from python.modules.modeling.shared.indexed_mesh import validate_geometry as validate_mesh_geometry
+from python.modules.modeling.shared.animations import validate as validate_animations
 
 MAX_ELEMENTS, MAX_TRIANGLES, MAX_BYTES = 1000, 100000, 8*1024*1024
 MAX_OPS, MAX_MATERIALS, MAX_DEPTH = 256, 256, 64
@@ -84,7 +85,7 @@ def texture(value, version=2):
     if value is None: return None
     fields = {'path', 'source', 'filter', 'repeat'}
     if version >= 3: fields.add('uv_mode')
-    if version in (4, 5): fields.add('uv_faces')
+    if version >= 4: fields.add('uv_faces')
     keys(value, fields, fields)
     for key, suffix in [('path', '.png'), ('source', '.gagraphics.json')]:
         path = value[key]
@@ -100,7 +101,7 @@ def texture(value, version=2):
         if value['uv_mode'] == 'meter_tile' and not result['repeat']:
             fail('Metre-tile UV mapping requires texture repeat to be enabled.')
         result['uv_mode'] = value['uv_mode']
-    if version in (4, 5):
+    if version >= 4:
         result['uv_faces'] = uv_faces(value['uv_faces'])
         if result['uv_mode'] == 'legacy' and result['uv_faces']:
             fail('Legacy UV mapping cannot contain face adjustments; upgrade explicitly.')
@@ -109,13 +110,13 @@ def texture(value, version=2):
 
 def material(row, version=1):
     fields = {'id', 'name', 'color', 'metallic', 'roughness'}
-    keys(row, fields | ({'texture'} if version in (2, 3, 4, 5) else set()), fields)
+    keys(row, fields | ({'texture'} if version >= 2 else set()), fields)
     color = vec(row['color'], 4)
     if any(not 0 <= v <= 1 for v in color):
         fail('Material color must be RGBA in [0,1].')
     result = dict(id=ident(row['id']), name=text(row['name']), color=color,
                   metallic=number(row['metallic'], 0, 1), roughness=number(row['roughness'], 0, 1))
-    if version in (2, 3, 4, 5): result['texture'] = texture(row.get('texture'), version)
+    if version >= 2: result['texture'] = texture(row.get('texture'), version)
     return result
 
 
@@ -133,7 +134,7 @@ def geometry(kind, value, version=4, materials=()):
         keys(value, {'radius', 'height', 'segments'}, {'radius', 'height', 'segments'})
         return dict(radius=number(value['radius'], 1e-5), height=number(value['height'], 1e-5),
                     segments=integer(value['segments'], 3, 128))
-    if kind == 'mesh' and version == 5:
+    if kind == 'mesh' and version >= 5:
         try:
             return validate_mesh_geometry(value, set(materials))[0]
         except ValueError as error:
@@ -149,8 +150,9 @@ def triangle_count(element):
 
 def validate(doc):
     fields = {'schema_version', 'model_id', 'revision', 'name', 'units', 'elements', 'materials'}
+    if isinstance(doc, dict) and doc.get('schema_version') == 6: fields.add('animations')
     keys(doc, fields, fields)
-    if type(doc['schema_version']) is not int or doc['schema_version'] not in (1, 2, 3, 4, 5):
+    if type(doc['schema_version']) is not int or doc['schema_version'] not in (1, 2, 3, 4, 5, 6):
         fail('Unsupported model schema version; original source was not changed.')
     if doc['units'] != 'meters':
         fail('Model units must be meters.')
@@ -195,10 +197,17 @@ def validate(doc):
             if parent is not None and (parent not in by_id or by_id[parent]['type'] != 'group'):
                 fail('Parent must reference an existing group.')
             current = by_id.get(parent)
+    animations = []
+    if doc['schema_version'] == 6:
+        try:
+            animations = validate_animations(doc['animations'], elements)
+        except (ValueError, TypeError, KeyError) as error:
+            fail(str(error))
     clean = dict(schema_version=doc['schema_version'], model_id=ident(doc['model_id']), revision=integer(doc['revision']),
                  name=text(doc['name']), units='meters',
                  elements=sorted(elements, key=lambda e:(e['parent'] or '', e['order'], e['id'])),
                  materials=sorted(materials, key=lambda m:m['id']))
+    if doc['schema_version'] == 6: clean['animations'] = animations
     # Bounds on *composed* transforms prevent nested finite bases overflowing downstream.
     worlds = {}
     def world(e):

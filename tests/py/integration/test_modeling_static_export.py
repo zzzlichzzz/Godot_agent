@@ -187,3 +187,22 @@ def test_static_recovery_is_view_only_and_reprepare_uses_new_immutable_plan(tmp_
     invoke(agent,ports,action='publish_confirm',identity=current,expected_revision=1,request_id='apply',
         plan_id=fresh['plan_id'],digest=fresh['digest'],approved=True)
     assert (tmp_path/'project/models/static.gamodel.json').is_file()
+
+
+def test_static_compiler_preserves_rigid_animation_targets_as_editable_parts():
+    core = ModelingCore()
+    clip = {'id':'press','name':'Press','kind':'button_press','duration_seconds':.1,'loop':False,
+        'tracks':[{'element_id':'button','keys':[
+            {'time':0,'translation_delta':[0,0,0],'rotation_delta':[0,0,0,1]},
+            {'time':.1,'translation_delta':[0,-.01,0],'rotation_delta':[0,0,0,1]}]}]}
+    document, _ = core.apply(core.new('animated_compile'), [
+        {'op':'upgrade_schema','version':6}, {'op':'add','id':'cabinet','type':'group'},
+        {'op':'add','id':'left','type':'box','parent':'cabinet'},
+        {'op':'add','id':'right','type':'box','parent':'cabinet','position':[1,0,0]},
+        {'op':'add','id':'button','type':'box','parent':'cabinet','position':[0,1,0]},
+        {'op':'animation_clip_set','clip':clip}], 'animated-compile')
+    result = compiler().compile(core, document, ['cabinet'])
+    assert result['schema_version'] == 5 and result['animations'] == [clip]
+    button = next(row for row in result['elements'] if row['id']=='button')
+    assert button['type'] == 'box'
+    assert all('button' not in row.get('source_ids', []) for row in result['elements'])

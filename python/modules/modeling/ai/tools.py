@@ -1,4 +1,5 @@
 from python.kernel.tool_spec import ToolSpec
+from .asset_intent import ASSET_INTENT_SCHEMA
 
 ARGS = {'type':'object', 'additionalProperties':False, 'required':[
     'command','identity','draft_id','request_id'], 'properties': {
@@ -11,6 +12,7 @@ ARGS = {'type':'object', 'additionalProperties':False, 'required':[
     'draft_id': {'type':'string','minLength':1,'maxLength':64},
     'request_id': {'type':'string','minLength':1,'maxLength':64},
     'expected_revision': {'type':'integer','minimum':0},
+    'asset_intent': ASSET_INTENT_SCHEMA,
     'operations': {'type':'array','minItems':1,'maxItems':256,'items':{'type':'object'}},
     'query': {'type':'object'},
 }}

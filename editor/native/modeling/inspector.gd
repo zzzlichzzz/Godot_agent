@@ -8,6 +8,7 @@ const Ui = preload("ui.gd")
 const T = preload("../agent_theme.gd")
 var _row: Dictionary = {}
 var _materials: Dictionary = {}
+var _material_id := ""
 var _expanded: Dictionary = {"Трансформация":true, "Геометрия":true}
 var _uv_face := "front/-Z"
 var _topology_component := "vertices"
@@ -23,8 +24,15 @@ func display(row: Dictionary, materials: Dictionary) -> void:
 		remove_child(node)
 		node.queue_free()
 	add_theme_constant_override("separation", T.px(8))
+	var same_element: bool = _row.get("id", "") == row.get("id", "")
 	_row = row.duplicate(true)
 	_materials = materials
+	if row.get("type", "") == "mesh":
+		var indexed_materials: Array = row.get("material_ids", [])
+		if not same_element or not indexed_materials.has(_material_id):
+			_material_id = indexed_materials[0] if not indexed_materials.is_empty() else ""
+	else:
+		_material_id = row.get("material", "") if row.get("material") is String else ""
 	if row.is_empty():
 		var empty := Ui.column(Ui.panel(self))
 		Ui.label(empty, "Ничего не выбрано")
@@ -205,47 +213,72 @@ func _section(title: String) -> VBoxContainer:
 
 func _material(parent: Control) -> void:
 	var ids: Array = _materials.keys()
+	if _row.type == "mesh": ids = _row.get("material_ids", [])
 	if ids.is_empty():
-		Ui.label(parent, "Материалы недоступны.", true)
+		Ui.label(parent, "Материалы недоступны. Обновите модель и повторите.", true)
 		return
 	var names: Array = []
 	for id in ids: names.append(_materials[id]["name"])
 	var choice := Ui.choice(parent, names)
-	choice.select(ids.find(_row["material"]))
-	choice.tooltip_text = str(_materials.get(_row["material"],{}).get("name","Материал детали"))
-	Ui.button(parent, "Назначить материал", func():
-		if choice.selected >= 0: _change({"material":ids[choice.selected]}))
-	var current: Dictionary = _materials.get(_row["material"],{})
+	choice.select(ids.find(_material_id))
+	choice.tooltip_text = str(_materials.get(_material_id,{}).get("name","Материал грани"))
+	var details := Ui.column(parent)
+	if _row.type == "mesh":
+		choice.name = "MeshMaterial"
+		Ui.label(parent, "Выберите материал граней. Изменения общего материала затронут все использующие его грани и детали.", true)
+		choice.item_selected.connect(func(index):
+			_material_id = ids[index]
+			choice.tooltip_text = str(_materials[_material_id]["name"])
+			for node in details.get_children():
+				details.remove_child(node)
+				node.queue_free()
+			_material_controls(details, _material_id))
+	else:
+		Ui.button(parent, "Назначить материал", func():
+			if choice.selected >= 0: _change({"material":ids[choice.selected]}))
+	_material_controls(details, _material_id)
+
+func _material_controls(parent: Control, material_id: String) -> void:
+	var current: Dictionary = _materials.get(material_id,{})
 	var rgba: Array = current.get("color",[0.6,0.6,0.6,1])
 	Ui.label(parent, "Цвет", true)
 	var color := ColorPickerButton.new()
+	color.name = "MaterialColor"
 	color.color = Color(rgba[0],rgba[1],rgba[2],rgba[3])
 	color.custom_minimum_size.y = T.px(28)
 	parent.add_child(color)
 	var metallic := _scalar(parent,"Металличность",current.get("metallic",0),0,1,0.01)
 	var roughness := _scalar(parent,"Шероховатость",current.get("roughness",0.7),0,1,0.01)
 	var shared := Ui.button(parent,"Изменить общий материал",func():
-		operations_requested.emit([{"op":"material_set","id":_row["material"],"changes":{
+		operations_requested.emit([{"op":"material_set","id":material_id,"changes":{
 			"color":[color.color.r,color.color.g,color.color.b,color.color.a],
 			"metallic":metallic.value,"roughness":roughness.value}}]), "accent")
 	shared.tooltip_text = "Изменится материал всех деталей, которые его используют."
-	Ui.button(parent,"Новый для этой детали",func():
-		var id := "mat_" + Crypto.new().generate_random_bytes(8).hex_encode()
-		var copied := {"id":id,"name":"Материал",
-			"color":[color.color.r,color.color.g,color.color.b,color.color.a],"metallic":metallic.value,
-			"roughness":roughness.value}
-		if current.has("texture"): copied["texture"] = current.texture.duplicate(true) if current.texture is Dictionary else null
-		operations_requested.emit([{"op":"material_add","material":copied},
-			{"op":"set","id":_row["id"],"changes":{"material":id}}]))
+	if _row.type != "mesh":
+		Ui.button(parent,"Новый для этой детали",func():
+			var id := "mat_" + Crypto.new().generate_random_bytes(8).hex_encode()
+			var copied := {"id":id,"name":"Материал",
+				"color":[color.color.r,color.color.g,color.color.b,color.color.a],"metallic":metallic.value,
+				"roughness":roughness.value}
+			if current.has("texture"): copied["texture"] = current.texture.duplicate(true) if current.texture is Dictionary else null
+			operations_requested.emit([{"op":"material_add","material":copied},
+				{"op":"set","id":_row["id"],"changes":{"material":id}}]))
 	Ui.label(parent,"Пиксельная текстура · UV граней",true)
 	Ui.button(parent,"Назначить PNG…",func(): texture_assign_requested.emit())
 	var binding = current.get("texture")
 	if binding is Dictionary:
 		Ui.label(parent,str(binding.path),true)
-		Ui.label(parent,"UV: физическая плитка · по умолчанию 1×1 м" if binding.get("uv_mode","legacy") == "meter_tile" else "UV: совместимая прежняя развёртка",true)
 		Ui.button(parent,"Открыть в графике",func(): texture_open_requested.emit(str(binding.get("source") if binding.get("source") != null else binding.path)))
-		Ui.button(parent,"Убрать у общего материала",func(): operations_requested.emit([{"op":"material_texture","id":_row.material,"texture":null}]))
-		_uv_controls(parent,binding)
+		Ui.button(parent,"Убрать у общего материала",func(): operations_requested.emit([{"op":"material_texture","id":material_id,"texture":null}]))
+		if _row.type == "mesh":
+			Ui.label(parent,"UV заданы у углов mesh; текстура использует их без автоматической развёртки и пересчёта в метры.",true)
+		else:
+			Ui.label(parent,"UV: физическая плитка · по умолчанию 1×1 м" if binding.get("uv_mode","legacy") == "meter_tile" else "UV: совместимая прежняя развёртка",true)
+			_uv_controls(parent,binding)
+
+func texture_material_id() -> String:
+	if _row.get("type", "") == "mesh" and not _row.get("material_ids", []).has(_material_id): return ""
+	return _material_id if _materials.has(_material_id) else ""
 
 func _uv_controls(parent: Control, binding: Dictionary) -> void:
 	Ui.label(parent,"UV сохраняются в общем материале: изменятся одноимённые локальные грани всех его деталей. Для отдельной детали сначала «Новый для этой детали» — PNG и UV скопируются.",true)

@@ -51,7 +51,8 @@ class ModelingMCP:
             if grant:
                 result['consent']=grant['status']
                 if grant['status'] in ('approved','offered'):
-                    if grant['approved_at']<=time()<grant['expires_at'] and row['status']=='connected':
+                    now=time()
+                    if grant['approved_at']<=now<grant['expires_at'] and row['status']=='connected':
                         scope=grant['scope']
                         cp=self.store.load(scope['context']['identity']['model_id'])
                         session=self.core.restore(cp['session']) if cp else None
@@ -64,7 +65,9 @@ class ModelingMCP:
                             current=dict(self.core.context(session.document,scope['context']['ids'],
                                          scope['context']['fields']),identity=session.identity)
                             if current==scope['context']:
-                                result.update(scope=deepcopy(scope),remaining_commands=8-len(grant['calls']))
+                                result.update(scope=deepcopy(scope),remaining_commands=8-len(grant['calls']),
+                                    expires_at=grant['expires_at'],
+                                    remaining_seconds=max(0,min(120,grant['expires_at']-now)))
                             else:result['consent']='stale'
                         else:result['consent']='stale'
                     else:result['consent']='expired'

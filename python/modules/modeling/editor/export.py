@@ -12,7 +12,8 @@ def export_spec(document):
     children = {}
     worlds = world_matrices(document)
     materials = {row['id']:row for row in document['materials']}
-    version = 3 if any(row['type'] == 'mesh' for row in document['elements']) else 1
+    version = (5 if document['schema_version'] == 6 else
+               3 if any(row['type'] == 'mesh' for row in document['elements']) else 1)
     exported_materials = []
     for material in document['materials']:
         exported = dict(material)
@@ -40,6 +41,8 @@ def export_spec(document):
             visit(row['id'])
 
     visit(None)
-    return dict(schema_version=version, model_id=document['model_id'], name=document['name'],
-                revision=document['revision'], source_sha256=sha256(source).hexdigest(),
-                materials=exported_materials, elements=elements)
+    result = dict(schema_version=version, model_id=document['model_id'], name=document['name'],
+                  revision=document['revision'], source_sha256=sha256(source).hexdigest(),
+                  materials=exported_materials, elements=elements)
+    if version == 5: result['animations'] = document['animations']
+    return result

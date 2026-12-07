@@ -57,17 +57,17 @@ def test_usability_guidance_names_spaces_hinge_and_real_capability_boundaries():
 
 
 def test_group_hinge_and_native_publication_handoff_are_explicit():
-    import json
     feedback=build_skill(None).load(['feedback'])['text']
-    setup=json.loads(next(line.removeprefix('Hinge setup: ') for line in feedback.splitlines()
-                          if line.startswith('Hinge setup: ')))
-    added={row['id']:row for row in setup if row['op']=='add'}
-    assert added['lid']['type']=='group'
-    assert added['lid_panel']['parent']==added['lid_band']['parent']=='lid'
-    assert setup[-1]==dict(op='pivot',id='lid',value=[0,-.05,.4])
-    for phrase in ('world-axis-aligned bounds','Модель → Сохранить / экспорт…',
+    assert 'Keep the lid as a separate mesh assembly' in feedback
+    assert 'panel and trim are children of a group with its own hinge pivot' in feedback
+    assert 'Hinge open preview:' in feedback and 'Hinge close preview:' in feedback
+    assert 'do not create or save an animation clip' in feedback
+    assert 'Use animation_clip_set after explicit schema-6 upgrade' in feedback
+    assert 'Hinge clip:' in feedback and 'rotation_delta' in feedback
+    for phrase in ('world-axis-aligned bounds','Модель → Сохранить / экспорт…','Экспорт GLB…',
                    '.gamodel.json','.tscn','Файлы без подтверждений',
-                   'before draft_offer','enabled by default'):
+                   'before draft_offer','enabled by default','bounded GLB summary',
+                   'valid PNGs referenced by materials are embedded'):
         assert phrase in feedback
 
 
@@ -84,9 +84,53 @@ def test_per_face_uv_controls_are_manual_not_invented_ai_or_path_authority():
 def test_editable_polygon_contract_is_bounded_authored_and_keeps_unsupported_tools_explicit():
     skill = build_skill(None)
     text = skill.load(['rules', 'schema', 'feedback', 'limits'])['text']
-    for phrase in ('upgrade_schema', 'version:5', 'uv_islands', 'mesh_vertex_set',
+    for phrase in ('upgrade_schema', 'version:5', 'schema 6', 'uv_islands', 'mesh_vertex_set',
                    'mesh_corner_uv_set', 'component:"vertices"|"faces"|"corners"',
-                   'without holes', 'authored per corner', '<=8192 total face corners',
-                   'No bevel, extrude, unwrap'):
+                    'without holes', 'authored per corner', '<=8192 total face corners',
+                      'mesh_extrude:', 'mesh_inset:', 'mesh_bevel:', 'mesh_bridge:', 'mesh_split:',
+                    'animation_clip_set:', 'No PNG/path/publication'):
         assert phrase in text
     assert 'Only box/cylinder/group' not in text
+
+
+def test_asset_intent_is_mesh_first_bounded_and_does_not_fake_missing_deliverables():
+    skill=build_skill(None)
+    text=skill.load(['schema','feedback'])['text']
+    for phrase in ('asset_intent','triangle_budget','representation:"indexed_mesh"',
+                   'indexed_mesh mode refuses primitives','No file paths, images',
+                   'Textures still block draft_offer', 'animation goals require matching authored clips',
+                    'mesh_bevel:', 'mesh_bridge:', 'mesh_split:', 'There is no automatic unwrap'):
+        assert phrase in text
+    assert skill.version=='1.8.0'
+
+
+def test_mcp_discovery_routes_to_ai_resource_not_manual_authority():
+    skill=build_skill(None)
+    discovery=skill.discover()
+    assert discovery['mcp_load']==dict(tool='modeling_skill',command='load',
+                                      sections=['rules','schema','mcp','limits'])
+    text=skill.load(discovery['mcp_load']['sections'])['text']
+    assert len(text.encode('utf-8'))<=16000
+    for phrase in ('godot-agent://modeling/connection', 'modeling_workspace is manual-only',
+                   'resources/read', 'Do not emit agent_action', 'Never read connection.json',
+                   'Prepare operations before reading scope', 'same tool-execution call',
+                   'remaining_seconds', 'expires_at', 'new draft_id is a new attempt',
+                   'Do not offer an unfinished draft'):
+        assert phrase in text
+
+
+def test_mcp_discovery_and_tool_metadata_require_reading_guidance_first():
+    from python.modules.modeling.skill.tools import TOOLS
+    discovery=build_skill(None).discover()
+    assert 'mcp_load alone' in discovery['mcp_note']
+    assert 'inspect its result before other calls' in discovery['mcp_note']
+    assert 'do not probe it' in discovery['mcp_note']
+    assert 'load section mcp alone before editing' in TOOLS[0].description
+
+
+def test_mcp_continuation_requires_native_pins_and_existing_revision():
+    text=build_skill(None).load(['mcp'])['text']
+    for phrase in ('Only scope.continuation', 'separate native decision',
+                   'scope.continuation.revision', 'not draft_create',
+                   'Do not assume variables persist'):
+        assert phrase in text

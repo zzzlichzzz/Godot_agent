@@ -223,7 +223,16 @@ gate. Нет клиентского флага аттестации, довер�
 не выполняет имена/поля как команды и не предоставляет согласие на публикацию.
 Операции только над изолированной копией; недопустимые поля/ID отклоняются,
 блокировка потомка защищает и от изменения transform родителя через `set`.
-Проверка: `tests/py/security/test_modeling_core_security.py` и
+Schema-5 topology operators address stable source component IDs; schema-6 rigid
+clips address stable element IDs and require explicit animation-field scope. Both
+honor locked ancestors, enforce bounded source/render/key budgets and generated-ID
+collision checks, then pass full document validation before a detached copy can be
+published. Clips additionally require rigid composed bases, exact fields, bounded
+times/quaternions and complete target scope; the native serializer validates them
+again as data and never executes project scripts. Any failure leaves the caller's
+document unchanged. These operations grant neither filesystem effects nor consent. Проверка:
+`tests/py/security/test_modeling_core_security.py`,
+`tests/py/integration/test_modeling_editable_mesh.py` и
 `tests/py/integration/test_modeling_core_activation.py`. Приватные Session/Draft
 ещё не являются durable workspace или разрешением на файловые эффекты.
 
@@ -636,6 +645,20 @@ UI may prepare/decide a new bounded MCP cycle after expiry. This is a new ticket
 not extension by reads/retries. Revocation, chat/model/port/recipient changes and
 closing the UI stop renewal. No recipient change silently inherits the choice;
 no images, general file authority or publication consent is added.
+
+ADR-0128 permits an explicit native `continue_previous` prepare only for the last
+open draft of that same connection and unchanged identity/context/base. Preview
+pins its exact payload/content digests and revision; prepare alone does not change
+it or disclose scope. Approval journals a fixed new ticket/deadline as prepared,
+CAS-rebinds only draft scope, then activates the grant. Intermediate prepared
+records grant no MCP authority. Recovery verifies the original pins or the exact
+already-bound content and never extends the first decision's deadline, changes
+geometry/intent/history or overwrites later edits. In-flight completion is refused.
+Default prepare remains a fresh draft. Continuation uses one existing draft-slot,
+not unbounded abandoned drafts; new grants retain 120 seconds/eight commands and
+all old-ticket, expiry, revoke, source/field/recipient and publication guards.
+Coverage: `test_modeling_mcp_continuation.py` and
+`test_modeling_mcp_continuation_security.py`.
 
 Negative coverage: `tests/py/security/test_modeling_mcp_security.py`;
 integration/replay/budget coverage: `tests/py/integration/test_modeling_mcp.py`.

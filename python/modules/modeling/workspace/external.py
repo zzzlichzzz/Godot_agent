@@ -3,6 +3,7 @@ from copy import deepcopy
 from time import time
 from uuid import uuid4
 from .commands import get,fail,opaque
+from . import continuation
 
 FIELDS={
     'mcp_list':set(),
@@ -17,7 +18,11 @@ def reply(grant):
 
 def execute(args,core,store,ctx):
     action=args['action']
-    if set(args)!={'action'}|FIELDS[action]:fail('Неверные поля native MCP consent.')
+    required={'action'}|FIELDS[action]
+    optional={'continue_previous'} if action=='mcp_prepare' else set()
+    if not required<=set(args)<=required|optional:fail('Неверные поля native MCP consent.')
+    if 'continue_previous' in args and type(args['continue_previous']) is not bool:
+        fail('continue_previous требует явный boolean native-выбора.')
     links=ctx.port('modeling_links')
     if action=='mcp_list':
         items=[]
@@ -44,10 +49,13 @@ def execute(args,core,store,ctx):
         if args['expected_revision']!=session.document['revision']:
             fail('Показанная ревизия изменилась.','stale_plan')
         context=dict(core.context(session.document,args['ids'],args['fields']),identity=session.identity)
-        scope=dict(ticket_id=uuid4().hex,draft_id='mcp_'+uuid4().hex,context=context,
+        resume=(continuation.prepare(previous,context,core,store,ctx.port('modeling_drafts'),id)
+                if args.get('continue_previous') else None)
+        scope=dict(ticket_id=uuid4().hex,draft_id=resume['draft_id'] if resume else 'mcp_'+uuid4().hex,context=context,
             transport='mcp',connection_id=id,prepare_request_id=args['request_id'],prepare_fingerprint=fingerprint,
             recipient=dict(kind='local_mcp',client=row['client'],connection_id=id,images=False,
                 onward='MCP client controls its provider and onward transmission; endpoint is not attested.'))
+        if resume:scope['continuation']=resume
         row['grant']=dict(status='prepared',scope=scope,created_at=now,approved_at=0,
                           expires_at=now+600,calls={})
     else:
@@ -63,7 +71,19 @@ def execute(args,core,store,ctx):
                 return reply(grant)
             if grant['status']!='prepared' or not grant['created_at']<=now<grant['expires_at']:
                 fail('Согласие отозвано или истекло; подготовьте новое.','conflict')
-            grant.update(status='approved',approved_at=now,expires_at=now+120)
+            if 'continuation' in grant['scope']:
+                drafts=ctx.port('modeling_drafts')
+                continuation.validate(grant,store,drafts)
+                if not grant['approved_at']:
+                    # Persist the fixed decision/deadline before touching a private draft.
+                    # Prepared remains undisclosed until both durable records are ready.
+                    grant.update(approved_at=now,expires_at=now+120)
+                    row['updated_at']=now
+                    links.save(id,before,row)
+                    before=store.digest(row)
+                continuation.activate(grant,store,drafts)
+                grant['status']='approved'
+            else:grant.update(status='approved',approved_at=now,expires_at=now+120)
         else:grant['status']='revoked'
     row['updated_at']=now
     links.save(id,before,row)

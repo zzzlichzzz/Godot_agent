@@ -10,16 +10,19 @@ def context(document, ids, fields):
     if not isinstance(ids, list) or len(ids)>100:
         fail('Select at most 100 context IDs.')
     ids = [ident(value) for value in ids]
-    if (not isinstance(fields, list) or not 1<=len(fields)<=len(ELEMENT_KEYS)
-            or any(not isinstance(f,str) or f not in ELEMENT_KEYS for f in fields) or len(set(fields))!=len(fields)):
+    allowed = ELEMENT_KEYS | {'animations'}
+    if (not isinstance(fields, list) or not 1<=len(fields)<=len(allowed)
+            or any(not isinstance(f,str) or f not in allowed for f in fields) or len(set(fields))!=len(fields)):
         fail('Select explicit supported context fields.')
+    if 'animations' in fields and not {'id','type'} <= set(fields):
+        fail('Animation context requires stable element IDs and element types.')
     read(doc, 'elements', ids=ids, fields=['id'])
     selected = sorted(descendants(doc, ids))
     if len(selected)>100:
         fail('Selected subtree exceeds 100 context IDs; select a smaller scope.')
     selected_rows = [e for e in doc['elements'] if e['id'] in selected]
-    requested_geometry = 'geometry' in fields
-    projected_fields = sorted(set(fields)-{'geometry'}) if requested_geometry else sorted(fields)
+    requested_geometry, requested_animations = 'geometry' in fields, 'animations' in fields
+    projected_fields = sorted(set(fields)-{'geometry', 'animations'})
     rows = read(doc, 'elements', ids=selected, fields=projected_fields)['items']
     if requested_geometry:
         # Primitive geometry remains directly readable. Editable topology is
@@ -31,12 +34,16 @@ def context(document, ids, fields):
                             for material in ([e['material']] if e['type'] != 'mesh' else
                                              [face['material'] for face in e['geometry']['faces']]) if material})
     materials = read(doc, 'materials', ids=material_ids)['items'] if 'material' in fields else []
-    return dict(revision=doc['revision'], source_digest=digest(doc), ids=selected,
-                fields=sorted(fields), summary=read(doc), elements=rows, materials=materials,
-                additions=True, images=False)
+    result = dict(revision=doc['revision'], source_digest=digest(doc), ids=selected,
+                  fields=sorted(fields), summary=read(doc), elements=rows, materials=materials,
+                  additions=True, images=False)
+    if requested_animations:
+        result['animations'] = (read(doc, 'animations', ids=selected)['items']
+                                if doc['schema_version'] == 6 and selected else [])
+    return result
 
 
-def check_scope(base, candidate, ids):
+def check_scope(base, candidate, ids, fields=None):
     base, candidate = validate(base), validate(candidate)
     selected = {ident(value) for value in ids}
     old = {e['id']:e for e in base['elements']}
@@ -44,7 +51,7 @@ def check_scope(base, candidate, ids):
     if not selected <= old.keys():
         fail('Unknown scope ID.', 'denied')
     migrated_texture_schema = (base['schema_version'] < candidate['schema_version']
-                               and candidate['schema_version'] in (3, 4, 5))
+                               and candidate['schema_version'] in (3, 4, 5, 6))
     for key in ('model_id','units'):
         if base[key]!=candidate[key]:
             fail('Proposal changed immutable scope metadata.', 'denied')
@@ -60,6 +67,19 @@ def check_scope(base, candidate, ids):
         parent = new[id]['parent']
         if parent is not None and parent not in selected and parent not in added:
             fail('New element parent lies outside the approved scope.', 'denied')
+    old_clips = {clip['id']:clip for clip in base.get('animations', [])}
+    new_clips = {clip['id']:clip for clip in candidate.get('animations', [])}
+    changed_clips = {id for id in old_clips.keys() | new_clips.keys()
+                     if old_clips.get(id) != new_clips.get(id)}
+    if changed_clips:
+        if 'animations' not in set(fields or []):
+            fail('Animation clips lie outside the approved field scope.', 'denied')
+        allowed_targets = selected | set(added)
+        for id in changed_clips:
+            targets = {track['element_id'] for clip in (old_clips.get(id), new_clips.get(id)) if clip
+                       for track in clip['tracks']}
+            if not targets <= allowed_targets:
+                fail('Animation targets lie outside the approved element scope.', 'denied')
     protected = {e['material'] for e in old.values() if e['id'] not in selected and e['material']}
     protected.update(face['material'] for e in old.values() if e['id'] not in selected and e['type'] == 'mesh'
                      for face in e['geometry']['faces'])

@@ -11,6 +11,12 @@ from tests.py.live.editor_probe import enable_probe
 ROOT=Path(__file__).resolve().parents[3]
 PROBE='''@tool
 extends EditorPlugin
+class McpRequestCapture extends Node:
+    var request: Dictionary = {}
+    func command(action: String, extra: Dictionary = {}) -> Dictionary:
+        request = extra.duplicate(true)
+        request["action"] = action
+        return {"ok":false,"kind":"denied","message":"Request captured by isolated UI regression."}
 var root: Window:
     get: return get_tree().root
 var process_frame: Signal:
@@ -31,6 +37,28 @@ func check_workspace():
     assert(screen.viewport.camera.current)
     assert(screen.viewport.gizmo != null)
     assert(is_instance_valid(screen.ai.client))
+    var native_client: Node = screen.client
+    var capture := McpRequestCapture.new()
+    screen.add_child(capture)
+    screen.client = capture
+    await screen.mcp.prepare("isolated_request_capture")
+    screen.client = native_client
+    var request_file := FileAccess.open("res://mcp_request.json",FileAccess.WRITE)
+    request_file.store_string(JSON.stringify(capture.request))
+    request_file.close()
+    assert(capture.request.continue_previous==false)
+    if "animations" not in capture.request.fields:
+        print("MODELING_NATIVE_MCP_ANIMATIONS_MISSING")
+        quit(12)
+        return
+    screen.client = capture
+    await screen.mcp.prepare("isolated_request_capture",true)
+    screen.client = native_client
+    assert(capture.request.continue_previous==true)
+    var continued_file := FileAccess.open("res://mcp_continuation_request.json",FileAccess.WRITE)
+    continued_file.store_string(JSON.stringify(capture.request))
+    continued_file.close()
+    capture.queue_free()
     await load("res://context_consent.gd").check(screen)
     assert(load("res://addons/godot_agent/editor/native/modeling/proposal.gd").can_instantiate())
     var data=JSON.parse_string(FileAccess.get_file_as_string("res://mesh.json"))
@@ -117,3 +145,12 @@ def test_native_workspace_scripts_and_isolated_scene(tmp_path):
     assert probe.returncode==0 and 'MODELING_NATIVE_UI_OK' in output,output
     assert 'SCRIPT ERROR' not in output and 'Parse Error' not in output,output
     assert 'ERROR:' not in output,output
+    request=json.loads((project/'mcp_request.json').read_text('utf-8'))
+    assert request['action']=='mcp_prepare' and request['ids']==[]
+    assert 'animations' in request['fields']
+    assert request['continue_previous'] is False
+    continued=json.loads((project/'mcp_continuation_request.json').read_text('utf-8'))
+    assert continued==dict(request,continue_previous=True)
+    for source in (doc,mesh_core.apply(mesh_doc,[dict(op='upgrade_schema',version=6)],'clips')[0]):
+        context=core.context(source,request['ids'],request['fields'])
+        assert context['animations']==[] and 'animations' in context['fields']

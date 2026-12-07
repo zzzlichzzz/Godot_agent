@@ -1,6 +1,7 @@
 """Real native serialization and clean-engine instantiation, no project scripts."""
 import math
 import os
+import base64
 from pathlib import Path
 import shutil
 import subprocess
@@ -40,6 +41,181 @@ def test_export_deterministic_scene_load_pivot_materials_and_local_meshes(tmp_pa
     (tmp_path/'godot-export.log').write_text(result.stdout+'\n'+result.stderr,'utf-8')
     assert result.returncode == 0 and 'MODELING_EXPORT_OK' in result.stdout, result.stdout+result.stderr
     assert (project/'model.tscn').read_bytes() == scene
+
+
+def test_rigid_animation_clips_serialize_and_play_on_nested_parts(tmp_path):
+    godot = os.environ.get('GODOT_AGENT_GODOT_BIN', '')
+    if not godot or not Path(godot).is_file(): pytest.skip('requires actual Godot; skip is not acceptance')
+    core = ModelingCore()
+    doc, _ = core.apply(core.new('animated_controls'), [
+        {'op':'upgrade_schema','version':6},
+        {'op':'add','id':'controls','type':'group','position':[.2,0,0]},
+        {'op':'add','id':'button','type':'cylinder','parent':'controls','position':[-.1,.1,0],
+         'geometry':{'radius':.04,'height':.03,'segments':12}},
+        {'op':'add','id':'stick','type':'cylinder','parent':'controls','position':[.1,.1,0],
+         'geometry':{'radius':.025,'height':.12,'segments':10}},
+        {'op':'animation_clip_set','clip':{
+            'id':'button_press','name':'Button press','kind':'button_press','duration_seconds':.2,'loop':False,
+            'tracks':[{'element_id':'button','keys':[
+                {'time':0,'translation_delta':[0,0,0],'rotation_delta':[0,0,0,1]},
+                {'time':.08,'translation_delta':[0,-.06,0],'rotation_delta':[0,0,0,1]},
+                {'time':.2,'translation_delta':[0,0,0],'rotation_delta':[0,0,0,1]}]}]}},
+        {'op':'animation_clip_set','clip':{
+            'id':'joystick_tilt','name':'Joystick tilt','kind':'joystick_tilt','duration_seconds':.2,'loop':False,
+            'tracks':[{'element_id':'stick','keys':[
+                {'time':0,'translation_delta':[0,0,0],'rotation_delta':[0,0,0,1]},
+                {'time':.1,'translation_delta':[0,0,0],
+                 'rotation_delta':[0,0,math.sin(.1),math.cos(.1)]},
+                {'time':.2,'translation_delta':[0,0,0],'rotation_delta':[0,0,0,1]}]}]}}
+    ], 'controls')
+    spec = core.export_spec(doc)
+    scene = ModelingScene().serialize(spec)
+    assert spec['schema_version'] == 5 and scene == ModelingScene().serialize(spec)
+    project = tmp_path/'animated'; project.mkdir()
+    (project/'project.godot').write_text('config_version=5\n','utf-8')
+    (project/'model.tscn').write_bytes(scene)
+    (project/'verify.gd').write_text('''extends SceneTree
+func _initialize():
+    var root = load("res://model.tscn").instantiate()
+    get_root().add_child(root)
+    var player = root.get_node("AnimationPlayer")
+    assert(player.has_animation_library(""))
+    assert(player.has_animation("button_press"))
+    assert(player.has_animation("joystick_tilt"))
+    var button = root.get_node("Group__controls/_frame/Cylinder__button")
+    var button_home = button.position
+    player.play("button_press")
+    player.advance(.08)
+    assert(button.position.distance_to(button_home + Vector3(0,-.06,0)) < .001)
+    player.stop()
+    var stick = root.get_node("Group__controls/_frame/Cylinder__stick")
+    player.play("joystick_tilt")
+    player.advance(.1)
+    assert(abs(stick.rotation.z-.2) < .01)
+    player.stop()
+    root.free()
+    print("MODELING_RIGID_ANIMATION_OK")
+    quit()
+''','utf-8')
+    result = subprocess.run([godot,'--headless','--path',str(project),'--script','verify.gd','--quit-after','120'],
+        capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=40)
+    (tmp_path/'godot-animation.log').write_text(result.stdout+'\n'+result.stderr,'utf-8')
+    assert result.returncode == 0 and 'MODELING_RIGID_ANIMATION_OK' in result.stdout and 'SCRIPT ERROR' not in result.stderr, result.stdout+result.stderr
+
+
+def test_native_serializer_refuses_animation_under_scaled_ancestor():
+    from python.kernel.errors import AppError
+    core = ModelingCore()
+    document, _ = core.apply(core.new('scaled_animation_target'), [
+        {'op':'upgrade_schema','version':6},
+        {'op':'add','id':'arm','type':'group','basis':[2,0,0,0,1,0,0,0,1]},
+        {'op':'add','id':'button','type':'box','parent':'arm'}], 'scaled-parent')
+    spec = core.export_spec(document)
+    spec['animations'] = [{'id':'press','name':'Press','kind':'button_press','duration_seconds':.1,'loop':False,
+        'tracks':[{'element_id':'button','keys':[
+            {'time':0,'translation_delta':[0,0,0],'rotation_delta':[0,0,0,1]},
+            {'time':.1,'translation_delta':[0,-.01,0],'rotation_delta':[0,0,0,1]}]}]}]
+    with pytest.raises(AppError):
+        ModelingScene().serialize(spec)
+
+
+def test_glb_imports_in_godot_and_plays_rigid_button_clip_with_embedded_png(tmp_path):
+    godot = os.environ.get('GODOT_AGENT_GODOT_BIN', '')
+    if not godot or not Path(godot).is_file():
+        pytest.skip('requires actual Godot; skip is not acceptance')
+    from python.formats.glb import encode
+    from python.formats.png import encode as encode_png
+
+    core = ModelingCore()
+    document, _ = core.apply(core.new('arcade_glb'), [
+        {'op':'upgrade_schema','version':6},
+        {'op':'add','id':'controls','type':'group','position':[.2,0,0]},
+        {'op':'add','id':'body','type':'box','parent':'controls','position':[0,.8,0],
+         'geometry':{'size':[1,.8,.5]}},
+        {'op':'add','id':'button','type':'cylinder','parent':'controls','position':[.1,1.2,0],
+         'geometry':{'radius':.05,'height':.04,'segments':12}},
+        {'op':'material_texture','id':'default','texture':{
+            'path':'res://art/panel.png','source':None,'filter':'nearest','repeat':True}},
+        {'op':'animation_clip_set','clip':{
+            'id':'button_press','name':'Button press','kind':'button_press','duration_seconds':.2,
+            'loop':False,'tracks':[{'element_id':'button','keys':[
+                {'time':0,'translation_delta':[0,0,0],'rotation_delta':[0,0,0,1]},
+                {'time':.1,'translation_delta':[0,-.02,0],'rotation_delta':[0,0,0,1]},
+                {'time':.2,'translation_delta':[0,0,0],'rotation_delta':[0,0,0,1]}]}]}},
+    ], 'glb-live')
+    png = encode_png(2,2,bytes([240,40,20,255,20,40,240,255]*2))
+    spec = core.export_spec(document)
+    (button_name,) = [row['name'] for row in spec['elements'] if row['id']=='button']
+    glb = encode(spec,{'res://art/panel.png':png})
+    project = tmp_path/'clean-glb-project'
+    project.mkdir()
+    (project/'project.godot').write_text('config_version=5\n','utf-8')
+    (project/'model.glb').write_bytes(glb)
+    (project/'verify.gd').write_text('''extends SceneTree
+func _initialize():
+    var document = GLTFDocument.new()
+    var state = GLTFState.new()
+    assert(document.append_from_file("res://model.glb", state) == OK)
+    var root = document.generate_scene(state)
+    assert(root != null)
+    get_root().add_child(root)
+    var player = root.find_child("AnimationPlayer", true, false)
+    assert(player != null and player.has_animation("Button press"))
+    var button = root.find_child("'''+button_name+'''", true, false)
+    assert(button != null)
+    var home = button.position
+    player.play("Button press")
+    player.advance(.1)
+    assert(button.position.distance_to(home + Vector3(0,-.02,0)) < .002)
+    var textured = false
+    for node in root.find_children("*", "MeshInstance3D", true, false):
+        for surface in range(node.mesh.get_surface_count()):
+            var material = node.mesh.surface_get_material(surface) as StandardMaterial3D
+            if material != null and material.albedo_texture != null:
+                textured = material.albedo_texture.get_width() == 2
+    assert(textured)
+    root.free()
+    print("MODELING_GLB_IMPORT_PLAYBACK_OK")
+    quit()
+''','utf-8')
+    result = subprocess.run([godot,'--headless','--path',str(project),'--script','verify.gd','--quit-after','120'],
+        capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=40)
+    (tmp_path/'godot-glb.log').write_text(result.stdout+'\n'+result.stderr,'utf-8')
+    assert result.returncode == 0 and 'MODELING_GLB_IMPORT_PLAYBACK_OK' in result.stdout and 'SCRIPT ERROR' not in result.stderr, result.stdout+result.stderr
+
+
+def test_native_glb_preview_summary_is_bounded_and_rejects_bad_structure(tmp_path):
+    godot = os.environ.get('GODOT_AGENT_GODOT_BIN', '')
+    if not godot or not Path(godot).is_file():
+        pytest.skip('requires actual Godot; skip is not acceptance')
+    from python.formats.glb import encode
+    core = ModelingCore()
+    document, _ = core.apply(core.new('preview_probe'), [
+        {'op':'add','id':'body','type':'box','geometry':{'size':[1,1,1]}}], 'preview')
+    raw = encode(core.export_spec(document), {})
+    project = tmp_path/'preview-probe'
+    project.mkdir()
+    (project/'project.godot').write_text('config_version=5\n', 'utf-8')
+    shutil.copyfile(ROOT/'editor/native/modeling/publication_bytes.gd', project/'publication_bytes.gd')
+    (project/'verify.gd').write_text('''extends SceneTree
+const Bytes = preload("res://publication_bytes.gd")
+func _initialize():
+    var raw = Marshalls.base64_to_raw("'''+base64.b64encode(raw).decode('ascii')+'''")
+    var summary: String = Bytes.glb_summary(raw)
+    assert(summary.begins_with("GLB 2.0 bounded summary"))
+    assert(summary.contains("Elements: 1") and summary.contains("Materials: 1"))
+    var invalid: String = Bytes.glb_summary(PackedByteArray([103,108,84,70,2]))
+    assert(not invalid.begins_with("GLB 2.0"))
+    var bounded: String = Bytes.binary(raw)
+    assert(bounded.contains("Первые 64 bytes в HEX"))
+    assert(bounded.length() < 256)
+    print("MODELING_GLB_PREVIEW_SUMMARY_OK")
+    quit()
+''', 'utf-8')
+    result = subprocess.run([godot,'--headless','--path',str(project),'--script','verify.gd','--quit-after','120'],
+        capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=40)
+    (tmp_path/'godot-glb-preview.log').write_text(result.stdout+'\n'+result.stderr,'utf-8')
+    assert result.returncode == 0 and 'MODELING_GLB_PREVIEW_SUMMARY_OK' in result.stdout and 'SCRIPT ERROR' not in result.stderr, result.stdout+result.stderr
 
 
 @pytest.mark.parametrize('kind,geometry,uv_count,expected_u,expected_v', [

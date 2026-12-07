@@ -3,7 +3,7 @@
   "module_id": "modeling.skill",
   "capability_id": "modeling.skill",
   "tool_name": "modeling_skill",
-  "description": "Discover or progressively load the bundled Godot modeling skill; no project context or extra rights.",
+  "description": "Discover or progressively load the bundled Godot modeling skill; no project context or extra rights. MCP: load section mcp alone before editing and inspect the result; modeling_workspace is manual-only, not a context reader.",
   "input_schema": {
     "type": "object",
     "additionalProperties": false,

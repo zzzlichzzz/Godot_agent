@@ -9,6 +9,14 @@ from python.kernel.errors import AppError
 NAME = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 
 
+def _file_identity(info):
+    """Reads can update atime; identity, write metadata and permissions cannot."""
+    fields = ('st_dev', 'st_ino', 'st_mode', 'st_nlink', 'st_uid', 'st_gid',
+              'st_size', 'st_mtime_ns', 'st_ctime_ns', 'st_birthtime_ns',
+              'st_file_attributes', 'st_reparse_tag', 'st_flags', 'st_gen')
+    return tuple(getattr(info, field, 0) for field in fields)
+
+
 class ModelingDraftStore:
     """Stores proposal checkpoints beside, but outside, working sessions."""
     def __init__(self, modeling_store):
@@ -47,4 +55,4 @@ class ModelingDraftStore:
             ended=payload.get('updated_at')
             if type(ended) not in (int,float) or ended>=cutoff:continue
             # Recheck exact envelope and file identity before owned completed-state cleanup.
-            if self.load(id)==payload and os.lstat(path)==info:os.remove(path)
+            if self.load(id)==payload and _file_identity(os.lstat(path))==_file_identity(info):os.remove(path)

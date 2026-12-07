@@ -42,6 +42,7 @@ def test_packaged_core_sources_match_and_runtime_uses_own_project(tmp_path):
         'python/channels/http/modeling_consent.py',
         'python/channels/http/read_consent.py','python/channels/http/routes_chat.py',
         'python/channels/http/session.py','python/substrate/editor/modeling_ai.py',
+        'python/substrate/editor/modeling_mcp.py',
         'python/substrate/store/modeling_drafts.py',
         'python/substrate/assistant/modeling_recipient.py','python/substrate/llm/recipient.py',
         'python/substrate/assistant/interactive_gateway.py','python/substrate/assistant/chat_gateway.py',
@@ -99,6 +100,8 @@ def test_packaged_core_sources_match_and_runtime_uses_own_project(tmp_path):
             from python.modules.modeling.skill.service import build_skill
             assert loaded['result']==build_skill(None).load(['rules'])
             assert 'Do not ask for repeated permission' in loaded['result']['text']
+            mcp=call('/tools/call',dict(name='modeling_skill',args=dict(command='load',sections=['mcp'])))
+            assert mcp['ok'] and mcp['result']==build_skill(None).load(['mcp'])
             assert call('/tools/call',dict(name='modeling_workspace',args=dict(action='list')))['kind']=='unavailable'
             result = call('/tools/call', {'name':'read','args':{'path':'res://marker.txt'}})
             assert result['ok'] and 'MODELING-PACKAGED-SMOKE' in str(result['result'])

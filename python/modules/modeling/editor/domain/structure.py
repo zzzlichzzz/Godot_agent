@@ -2,6 +2,7 @@
 import python.modules.modeling.editor.domain.affine as a
 from .document import fail, keys, geometry, ident, vec
 from .query import descendants, roots, world_matrices
+from .topology_ops import HANDLERS as TOPOLOGY_HANDLERS
 
 
 def add(ctx, op):
@@ -11,8 +12,8 @@ def add(ctx, op):
     defaults = {'box':{'size':[1,1,1]}, 'cylinder':{'radius':.5,'height':1,'segments':24}, 'group':{}, 'mesh':None}
     if not isinstance(kind, str) or kind not in defaults:
         fail('Supported editable elements are box, cylinder, group, and schema-5 mesh.')
-    if kind == 'mesh' and (ctx.doc['schema_version'] != 5 or 'geometry' not in op):
-        fail('Editable mesh creation requires an explicit schema-5 upgrade and source geometry.')
+    if kind == 'mesh' and (ctx.doc['schema_version'] < 5 or 'geometry' not in op):
+        fail('Editable mesh creation requires an explicit schema-5-or-later upgrade and source geometry.')
     if kind == 'mesh' and op.get('material') is not None:
         fail('Editable meshes assign materials to source faces, not to the whole element.')
     geom = geometry(kind, op.get('geometry', defaults[kind]), ctx.doc['schema_version'],
@@ -125,6 +126,6 @@ def delete(ctx, op):
     ctx.doc['elements'] = [e for e in ctx.doc['elements'] if e['id'] not in removed]
 
 
-HANDLERS = {'add':add, 'set':set_fields, 'mesh_vertex_set':mesh_vertex_set,
+HANDLERS = dict(TOPOLOGY_HANDLERS, **{'add':add, 'set':set_fields, 'mesh_vertex_set':mesh_vertex_set,
             'mesh_corner_uv_set':mesh_corner_uv_set, 'pivot':pivot, 'reparent':reparent,
-            'group':group, 'ungroup':ungroup, 'delete':delete}
+            'group':group, 'ungroup':ungroup, 'delete':delete})

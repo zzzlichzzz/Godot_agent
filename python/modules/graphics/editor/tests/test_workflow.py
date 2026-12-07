@@ -58,3 +58,19 @@ def test_wrong_stage_arbitrary_colors_and_foreign_layer_are_rejected():
         with pytest.raises(AppError): change(state, [operation])
     with pytest.raises(AppError): advance(state)
     with pytest.raises(AppError): begin(new_document('large', 'Large', 128, 128), ROLES, 'x', 'top_left')
+
+
+@pytest.mark.parametrize('width,height', [(1, 64), (64, 64), (65, 1), (65, 64), (128, 1), (128, 64)])
+def test_bounded_horizontal_canvas_preserves_exact_dimensions_and_source(width, height):
+    source = new_document('rectangle', 'Synthetic rectangle', width, height); before = copy.deepcopy(source)
+    state = begin(source, ROLES, 'Exact native dimensions', 'none')
+    assert (state['document']['width'], state['document']['height']) == (width, height)
+    assert state['document']['layers'][0] == before['layers'][0] and source == before
+    assert len(state['document']['layers']) == 6 and composite(state['document']) == bytes(width*height*4)
+
+
+@pytest.mark.parametrize('width,height', [(129, 1), (129, 64), (1, 65), (64, 65), (65, 65), (64, 128)])
+def test_bounded_horizontal_canvas_refuses_width_height_and_portrait_extensions(width, height):
+    source = new_document('outside', 'Outside bounded drawing', width, height); before = copy.deepcopy(source)
+    with pytest.raises(AppError) as error: begin(source, ROLES, 'Refuse without resizing', 'none')
+    assert error.value.kind == 'invalid_input' and source == before
