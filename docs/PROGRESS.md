@@ -3399,19 +3399,19 @@ skill 1.4.0 are published in `672b6785`. The schema-6 rigid-animation implementa
 and skill 1.6.0 are committed and pushed in `f6e6497553e6b2e535cecdb8c8e4608ff47284fb`
 ([commit](https://github.com/zzzlichzzz/Godot_agent/commit/f6e6497553e6b2e535cecdb8c8e4608ff47284fb)).
 The GLB writer, optional transactional publication path, native preview and source
-skill 1.7.0 are current uncommitted work; no matching candidate is installed.
-A fresh external Windows candidate was built from `672b6785` plus 17 hash-verified
-production overlays at
-`C:\Users\Lich\AppData\Local\Temp\opencode\modeling-animation-20261207-1b3002c9139b\build\dist\godot_agent_server.exe`
-(SHA256 `29B4881480BD24A9473829CB5599C63C70DF5B44BE40000F6FB1D91F70F86DC6`,
-46,983,776 bytes); packaged update/start checks passed (3 tests). It remains
+skill 1.7.0 are committed and pushed in `a279432f7f0f4c14882b4f7722bc00c7254c88fa`
+([commit](https://github.com/zzzlichzzz/Godot_agent/commit/a279432f7f0f4c14882b4f7722bc00c7254c88fa)).
+A fresh external Windows candidate was built from the committed base plus 12
+hash-verified production overlays at
+`C:\Users\Lich\AppData\Local\Temp\opencode\modeling-glb-commit-20261207\build\dist\godot_agent_server.exe`
+(SHA256 `F9BB0DDE500ABA34E2CAA83547887DF5FC8D9C77F956DAB6115D0C6917410506`,
+size 46,983,776 bytes); packaged update/start checks passed (3 tests). It remains
 external and is not installed. Installed EXE, game files and settings remain
 unchanged. Foreign Graphics/README/UID work remains excluded.
 
-**Next:** complete scoped verification and a coordinated source-only commit/push for
-the GLB increment; then continue the isolated task-only modeling cycle once its MCP
-binding and native scope are correct. Further texture authoring/handoff remains a
-separate capability from embedding already assigned PNG assets in GLB.
+**Next:** continue the isolated task-only modeling cycle once its MCP binding and
+native scope are correct. Further texture authoring/handoff remains a separate
+capability from embedding already assigned PNG assets in GLB.
 Before another task-only attempt, establish a correctly bound isolated project
 and genuine native scope using supported tools. Rigid clips are implemented in
 source but not yet installed in the public runtime. Do not claim a completed arcade
