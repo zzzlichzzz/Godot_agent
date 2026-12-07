@@ -104,7 +104,7 @@ def test_asset_intent_is_mesh_first_bounded_and_does_not_fake_missing_deliverabl
                    'Textures still block draft_offer', 'animation goals require matching authored clips',
                     'mesh_bevel:', 'mesh_bridge:', 'mesh_split:', 'There is no automatic unwrap'):
         assert phrase in text
-    assert skill.version=='1.8.2'
+    assert skill.version=='1.8.3'
 
 
 def test_mcp_discovery_routes_to_ai_resource_not_manual_authority():
@@ -136,6 +136,28 @@ def test_mcp_continuation_requires_native_pins_and_existing_revision():
     for phrase in ('Only scope.continuation', 'separate native decision',
                    'scope.continuation.revision', 'not draft_create',
                    'Do not assume variables persist'):
+        assert phrase in text
+
+
+def test_mcp_transport_budget_is_explicit_and_does_not_confuse_source_with_wire_size():
+    skill=build_skill(None)
+    text=skill.load(skill.discover()['mcp_load']['sections'])['text']
+    assert len(text.encode('utf-8'))<=16000
+    budget=json.loads(next(line.removeprefix('Batch limits JSON: ')
+        for line in text.splitlines() if line.startswith('Batch limits JSON: ')))
+    assert budget==dict(max_line_bytes=1000000,target_arguments_bytes=900000,max_operations=256)
+    for phrase in ('TextEncoder', 'JSON.stringify(arguments)', 'not string.length',
+                   'not the 8MiB source limit', 'complete operations in dependency order',
+                   'single operation', 'never truncate', 'Do not raise transport or consent limits'):
+        assert phrase in text
+
+
+def test_mcp_batches_require_receipts_and_unknown_timeout_outcomes_are_read_before_retry():
+    text=build_skill(None).load(['mcp'])['text']
+    for phrase in ('Measure before dispatch', 'returned draft revision',
+                   'inspect every receipt before sending the next chunk',
+                   'read the saved revision before retrying', 'Timeout does not prove failure or success',
+                   'fresh approved continuation of the same draft', 'never offer an incomplete asset'):
         assert phrase in text
 
 

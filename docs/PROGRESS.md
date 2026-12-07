@@ -3931,8 +3931,8 @@ provider-loop, full CI, Linux, main and release gates remain open.
 
 ## Q003 — AI-first asset authoring and arcade reference
 
-**8 декабря 2026 — automatic saved-model preview and face-layer diagnostics;
-run16 remains draft-only.**
+**8 декабря 2026 — bounded MCP transfer, automatic saved-model preview and
+face-layer diagnostics; previous asset trials remain unaccepted.**
 
 **Current checkpoint (supersedes the historical runtime/blocker notes below):**
 Native animation scope is fixed in `659598a4`; indexed-mesh PNG handoff is fixed
@@ -4164,8 +4164,8 @@ and nested-animation viewers headless and with Windows/OpenGL, checking camera
 controls, rendered geometry, clip switching/stop and restored poses. Native
 publication/static probes cover default-on/opt-out, permission drift, full
 three-file preview and receipt-owned removal; the shared Graphics roundtrip is
-also checked. The independent character trial keeps its frozen `1.8.1` tools and
-is not altered by this series.
+also checked. The completed independent character trial used its frozen `1.8.1`
+tools and was not altered by this series.
 
 The collision-safe Windows candidate and the actual installed EXE passed separate
 packaged checks; all 825 production Python sources matched before guarded atomic
@@ -4179,13 +4179,67 @@ concurrent own test/document edits; that report is not acceptance. This remains
 scoped Windows development verification, not full/Linux/release or artistic
 acceptance. Original game files and the user's existing viewers are preserved.
 
-**Current next:** retain fail-closed incomplete analysis; improve bounded MCP batch
-guidance and actionable face-addressed planarity errors in a separately tested
-series before considering another task-only attempt. Surface-analysis scalability
-remains unresolved; raising its budget or bypassing offer validation is not a fix.
+**Character-transfer follow-up (skill `1.8.3`):** independent
+`xingchiapi-sol/gpt-6.1-sol` session `ses_daddb6924ffeB754e6VsfXS8FJ` stopped
+normally after one task/reference and no parent corrections, but its saved draft
+and working document both remain revision zero with no elements. The original
+feedback's 66-part/~23k-triangle candidate was not a saved/applied model. No authored
+output exists to render. Original feedback is retained unchanged, SHA256
+`306bd33e1d5a8b50a6e17ca8c1719b9a4549fe0ea5c6aeebd9701e6666237bd0`.
+Its owned native/MCP environment is closed; original game/reference/foreign bytes
+and the attempt's private frozen runtime are unchanged. A changed shared EXE in
+that audit records the separately authorized `1.8.2` install, not contamination of
+the frozen attempt.
+
+Read-only diagnosis of the closed attempt found two `draft_batch` arguments of
+7,926,009 and 1,057,834 compact UTF-8 bytes. Inert normalized JSON-RPC frames were
+7,926,133 and 1,057,958 bytes against the unchanged 1,000,000-byte stdio limit.
+Both parse as finite JSON but are refused before dispatch with `id:null`, code
+`-32700`, `Request exceeds limit`; the following ping survives. The reduced packet
+was still too large. Increasing execution time cannot admit it. Captured modeler
+code was not executed and no geometry was replayed into live Modeling. This proves
+the oversized-frame failure, not the cause of every earlier script error. The
+external report is `character61-native-run-20261207-01/
+transfer-diagnosis-1796679435317817500.json`.
+
+The progressive MCP guidance now publishes a 900,000-byte target for the complete
+arguments and at most 256 complete operations per chunk, leaving framing headroom.
+It requires UTF-8 measurement of `JSON.stringify(arguments)`, dependency ordering,
+returned draft revisions and checking every receipt before the next chunk. An
+oversized single operation needs smaller valid editable parts, never truncated
+geometry or partial-operation transport. After an unknown timeout, read the saved
+revision before retrying under current approval. Native continuation, the
+120-second/eight-command grant, source limits, publication authority and transport
+cap remain unchanged; an incomplete asset is not a completed result.
+
+RED-first guidance/chunk regressions had six failures and two passing refusal
+controls. The full skill/security GREEN selection passes 23 cases, including
+multi-byte text, the operation-count bound, complete ordered no-loss chunking,
+single-oversize refusal and the two inert failure-sized frames. Both default
+loads remain below 16,000 UTF-8 bytes: panel 15,990 and MCP 13,622. Candidate and
+actual-installed packaged checks each pass without skips; all 825 production
+Python sources matched before guarded installation. Installed Windows SHA256 is
+`66d5629e50d04b741376bbf976a91751f58295f2e44ab3a7ce5e09402aa8f723`.
+The exact-tree scoped verification is external
+`modeling-mcp-batches-183-20261208/final-quick.json`. Its expanded preliminary sweep
+found an outdated stdio test double without the current Agent `disabled()` method;
+the fixture now implements that API with all stdout/stderr assertions unchanged.
+The old failed report is retained as `prepublication-quick01.json`. That sweep also
+skipped a symlink case for Windows error 1314; it is not counted as Windows success
+or Linux acceptance. The final targeted Windows run selects supported boundary
+cases explicitly and must have no mandatory skips. This is a guidance/boundary fix,
+not an automatic batcher or proof that a future modeler follows it. The user asks
+for a fresh attempt with the same model/reference and only this technical failure
+explanation; freeze the verified tools and audit actual application/save/visuals.
+Do not repair, accept or extract a draft on the modeler's behalf.
+
+**Current next:** independently verify the character retry's completed asset;
+retain fail-closed incomplete analysis. Actionable face-addressed planarity errors
+and surface-analysis scalability remain unresolved; raising budgets or bypassing
+offer validation is not a fix.
 Any repair of the current user's coplanar artwork needs a separate exact model
 preview and explicit confirmation; the diagnostic does not authorize it. No new
-modeler run is started by this checkpoint. The earlier run16
+modeler run is started by the documentation alone. The earlier run16
 documentation-only checkpoint passed seven startup/safety documentation cases
 without rebuilding the then-unchanged EXE or expanding its 47-test runtime gate;
 the orientation and preview follow-ups above have their own

@@ -21,6 +21,9 @@ class NoisyAgent:
     def __init__(self, error=None):
         self.error = error
 
+    def disabled(self):
+        return {}
+
     def call(self, name, arguments):
         assert (name, arguments) == ('test', {})
         print(NOTICE, flush=True)
