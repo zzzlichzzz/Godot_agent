@@ -3367,11 +3367,14 @@ native «Экспорт GLB…» action always requires preview and explicit con
 the preview verifies complete bytes and SHA256 and shows a bounded structural
 summary rather than an unbounded hex dump. No texture sidecars are written. This is
 safe PNG handoff/embedding, not AI image generation or automatic unwrap; texture
-goals still block AI draft offers. Godot 4.6.3 imported the GLB, found the embedded
-PNG and played its button-press clip. GLB loop intent is retained as metadata; native
-`.tscn` remains the authoritative Godot animation path. Mesh safety still refuses
-qualification pending supported analysis. These technical checks are not artistic
-acceptance.
+goals still block AI draft offers. The native resource-link handoff also passed its
+two real-Godot async cases: a saved PNG is assigned only after the native dialog,
+with cancellation, stale revision and busy-action refusal preserved. This remains
+manual PNG handoff, not AI image generation. Godot 4.6.3 imported the GLB, found
+the embedded PNG and played its button-press clip. GLB loop intent is retained as
+metadata; native `.tscn` remains the authoritative Godot animation path. Mesh
+safety still refuses qualification pending supported analysis. These technical
+checks are not artistic acceptance.
 
 The schema-6 animation, AI/scope, topology, GLB/publication, security,
 compiler/static-export, skill and native export regressions pass, including a
