@@ -14,13 +14,15 @@ def fail(message):
 def _eligible(document):
     groups = {row['id']:[] for row in document['elements'] if row['type']=='group'}
     materials = {row['id']:row for row in document['materials']}
+    animated = {track['element_id'] for clip in document.get('animations', [])
+                for track in clip['tracks']}
     for row in document['elements']:
         if row['type'] == 'mesh':
             material_ids = {face['material'] for face in row['geometry']['faces']}
             opaque = bool(material_ids) and all(materials[id_]['color'][3] == 1 for id_ in material_ids)
         else:
             opaque = row['type'] != 'group' and materials[row['material']]['color'][3] == 1
-        if opaque and row['parent'] in groups and row['visible']:
+        if opaque and row['parent'] in groups and row['visible'] and row['id'] not in animated:
             groups[row['parent']].append(row)
     return groups
 
@@ -91,7 +93,8 @@ def assemble(spec, groups, meshes):
         if row['id'] in merged: elements.append(merged[row['id']])
     # Each inserted mesh replaces >=2 leaves, so element/triangle budgets cannot grow.
     count = sum(row['type']!='group' for row in spec['elements'])
-    version = 4 if any(row['type'] == 'editable_mesh' for row in spec['elements']) else 2
+    version = (5 if spec['schema_version'] == 5 else
+               4 if any(row['type'] == 'editable_mesh' for row in spec['elements']) else 2)
     return dict(spec, schema_version=version, elements=elements, optimization=dict(
         static_groups=sorted(groups), source_meshes=count,
         output_meshes=sum(row['type']!='group' for row in elements)))

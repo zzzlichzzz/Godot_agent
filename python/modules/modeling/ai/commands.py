@@ -104,7 +104,7 @@ def execute(args,ctx,store,scope):
     if command=='draft_read':
         query=args['query']
         if not isinstance(query,dict) or set(query)-{'view','ids','fields','component','offset','limit'}:
-            fail('Draft read принимает только адресованные поля или компонентные topology pages.')
+            fail('Draft read принимает только адресованные элементы, анимации или topology pages.')
         selected=query.get('ids',ids)
         if not isinstance(selected,list) or any(not isinstance(id,str) or id not in ids for id in selected):
             fail('Чтение выходит за одобренные IDs/fields.','denied')
@@ -117,11 +117,17 @@ def execute(args,ctx,store,scope):
                 fail('Topology чтение требует одобренный geometry scope, mesh IDs и компонент.')
             return core.read(draft.document,'topology',ids=selected,component=query['component'],
                              offset=query.get('offset',0),limit=query.get('limit',100))
+        if view == 'animations':
+            if (set(query)-{'view','ids','offset','limit'} or 'ids' not in query or
+                    'animations' not in scope['context']['fields'] or not 1<=len(selected)<=100):
+                fail('Animation read требует одобренное animations field и явный bounded ID scope.')
+            return core.read(draft.document,'animations',ids=selected,offset=query.get('offset',0),
+                             limit=query.get('limit',100))
         if view not in (None,'elements') or 'component' in query:
             fail('Draft read не поддерживает этот view.')
-        fields=query.get('fields',scope['context']['fields'])
+        fields=query.get('fields',[field for field in scope['context']['fields'] if field!='animations'])
         if (not isinstance(fields,list) or any(not isinstance(f,str) or f not in scope['context']['fields'] for f in fields)
-                or len(set(fields))!=len(fields)):
+                or 'animations' in fields or len(set(fields))!=len(fields)):
             fail('Чтение выходит за одобренные IDs/fields.','denied')
         read_query=dict(query,ids=selected,fields=fields)
         read_query.pop('view',None)
@@ -135,7 +141,7 @@ def execute(args,ctx,store,scope):
     if command!='draft_batch':
         fail('Неизвестная draft-команда.')
     receipt=draft.transact(draft.identity,args['expected_revision'],args['request_id'],args['operations'])
-    core.check_scope(base,draft.document,scope['context']['ids'])
+    core.check_scope(base,draft.document,scope['context']['ids'],scope['context']['fields'])
     ids=sorted(set(ids)|({e['id'] for e in draft.document['elements']}-{e['id'] for e in base['elements']}))
     updated=dict(payload,checkpoint=core.checkpoint(draft),updated_at=time())
     ctx.port('modeling_ai_authority').require(identity['chat_id'])

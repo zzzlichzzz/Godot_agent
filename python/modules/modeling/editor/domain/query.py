@@ -147,6 +147,18 @@ def read(doc, view='summary', ids=None, subtree=None, fields=None, offset=0, lim
         page = items[offset:offset+limit]
         return dict(revision=doc['revision'], component=component, items=page, total=len(items),
                     next_offset=offset+limit if offset+limit < len(items) else None)
+    if view == 'animations':
+        if (not isinstance(ids, list) or not 1 <= len(ids) <= 100 or subtree is not None
+                or fields is not None or component is not None or doc['schema_version'] != 6):
+            fail('Animation reads require schema 6, explicit element IDs and a bounded page.')
+        selected = {ident(id) for id in ids}
+        if not selected <= {row['id'] for row in doc['elements']}:
+            fail('Selected animation target not found.', 'not_found')
+        rows = [clip for clip in doc['animations']
+                if {track['element_id'] for track in clip['tracks']} <= selected]
+        page = copy.deepcopy(rows[offset:offset+limit])
+        return dict(revision=doc['revision'], items=page, total=len(rows),
+                    next_offset=offset+limit if offset+limit < len(rows) else None)
     if view not in ('elements', 'tree', 'materials'):
         fail('Unknown read view.')
     allowed = {'id','name','color','metallic','roughness','texture'} if view == 'materials' else ELEMENT_KEYS

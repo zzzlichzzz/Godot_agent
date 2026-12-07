@@ -116,12 +116,9 @@ def validate(intent):
 
 
 def check_offer(intent,document,summary,base_document):
-    """Fail closed instead of treating planned texture/animation goals as delivered features."""
+    """Require declared deliverables to exist; planned files remain unavailable."""
     if intent['textures']:
         _fail('Texture asset handoff is not implemented; this draft cannot be offered as complete.',
-              'unavailable')
-    if intent['animations']:
-        _fail('Rigid animation clips are not implemented; this draft cannot be offered as complete.',
               'unavailable')
     elements={row['id']:row for row in document['elements']}
     expected={row['id']:row for row in intent['parts']}
@@ -144,3 +141,15 @@ def check_offer(intent,document,summary,base_document):
         _fail('Объявленный материал отсутствует в authored model.','unavailable')
     if summary['triangles']>intent['triangle_budget']:
         _fail('Draft превышает заявленный triangle budget.','unavailable')
+    base_clips={clip['id']:clip for clip in base_document.get('animations',[])}
+    clips={clip['id']:clip for clip in document.get('animations',[])}
+    expected_clips={clip['id']:clip for clip in intent['animations']}
+    changed={id for id in base_clips.keys()|clips.keys() if base_clips.get(id)!=clips.get(id)}
+    if changed-set(expected_clips):
+        _fail('Каждый новый или изменённый rigid clip должен быть объявлен в asset_intent.','unavailable')
+    for target in intent['animations']:
+        clip=clips.get(target['id'])
+        if (clip is None or clip['kind']!=target['kind'] or
+                abs(clip['duration_seconds']-target['duration_seconds'])>1e-6 or
+                {track['element_id'] for track in clip['tracks']}!=set(target['part_ids'])):
+            _fail(f"Заявленная анимация '{target['id']}' отсутствует или не соответствует intent.",'unavailable')

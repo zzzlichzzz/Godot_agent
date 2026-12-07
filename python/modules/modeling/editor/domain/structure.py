@@ -12,8 +12,8 @@ def add(ctx, op):
     defaults = {'box':{'size':[1,1,1]}, 'cylinder':{'radius':.5,'height':1,'segments':24}, 'group':{}, 'mesh':None}
     if not isinstance(kind, str) or kind not in defaults:
         fail('Supported editable elements are box, cylinder, group, and schema-5 mesh.')
-    if kind == 'mesh' and (ctx.doc['schema_version'] != 5 or 'geometry' not in op):
-        fail('Editable mesh creation requires an explicit schema-5 upgrade and source geometry.')
+    if kind == 'mesh' and (ctx.doc['schema_version'] < 5 or 'geometry' not in op):
+        fail('Editable mesh creation requires an explicit schema-5-or-later upgrade and source geometry.')
     if kind == 'mesh' and op.get('material') is not None:
         fail('Editable meshes assign materials to source faces, not to the whole element.')
     geom = geometry(kind, op.get('geometry', defaults[kind]), ctx.doc['schema_version'],

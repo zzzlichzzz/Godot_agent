@@ -34,7 +34,7 @@ def complete(args, ctx, scope):
     if draft.identity!=dict(identity,draft_id=draft_id):
         raise AppError('conflict','Повреждена identity draft.')
     base=payload['checkpoint']['base_document']
-    core.check_scope(base,draft.document,scope['context']['ids'])
+    core.check_scope(base,draft.document,scope['context']['ids'],scope['context']['fields'])
     if reserved is None:
         updated=dict(payload,completion_request=deepcopy(args))
         authority.require(identity['chat_id'])

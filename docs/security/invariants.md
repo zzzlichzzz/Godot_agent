@@ -223,11 +223,14 @@ gate. Нет клиентского флага аттестации, довер�
 не выполняет имена/поля как команды и не предоставляет согласие на публикацию.
 Операции только над изолированной копией; недопустимые поля/ID отклоняются,
 блокировка потомка защищает и от изменения transform родителя через `set`.
-Schema-5 topology operators address stable source component IDs, honor locked
-ancestors and approved element scope, enforce source/render budgets and generated-ID
-collision checks, then pass full topology/UV document validation before a detached
-copy can be published. Any failure leaves the caller's document unchanged. These
-operators grant neither filesystem effects nor consent. Проверка:
+Schema-5 topology operators address stable source component IDs; schema-6 rigid
+clips address stable element IDs and require explicit animation-field scope. Both
+honor locked ancestors, enforce bounded source/render/key budgets and generated-ID
+collision checks, then pass full document validation before a detached copy can be
+published. Clips additionally require rigid composed bases, exact fields, bounded
+times/quaternions and complete target scope; the native serializer validates them
+again as data and never executes project scripts. Any failure leaves the caller's
+document unchanged. These operations grant neither filesystem effects nor consent. Проверка:
 `tests/py/security/test_modeling_core_security.py`,
 `tests/py/integration/test_modeling_editable_mesh.py` и
 `tests/py/integration/test_modeling_core_activation.py`. Приватные Session/Draft

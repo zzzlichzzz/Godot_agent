@@ -3317,18 +3317,17 @@ functionality. Source now implements a version-1 bounded `asset_intent` on AI dr
 creation, including declared parts/representations, material goals, texture slots,
 rigid-animation goals and a triangle budget; it contains no file path or image
 payload. In `indexed_mesh` mode the offer gate rejects new engine primitives,
-undeclared new parts and an exceeded triangle budget. It refuses to offer an intent
-with texture or animation goals until those pipelines exist; this records unmet
-requirements, not implemented texturing or animation. The generated
+undeclared new parts and an exceeded triangle budget. Animation goals now require
+matching authored clips and every new/changed clip to be declared; texture goals
+still refuse completion because file/image handoff is not implemented. The generated
 `contract/capabilities/modeling_ai.json` is synchronized from the ToolSpec.
 
-The public skill source is now version 1.4.0: finished assets default to schema-5
-indexed polygon meshes, and a published literal recipe builds a hinged two-part
-mesh assembly with the guarded `mesh_extrude` operation. It also documents the
-guarded `mesh_inset`, `mesh_bevel`, `mesh_bridge` and `mesh_split` operations.
-This source change has not been verified in a matching installed MCP runtime; the
-public MCP still discovers skill version 1.0.1 and points at the old unattended
-temporary project, with no Godot engine/editor scope.
+The public skill source is now version 1.6.0: finished assets default to schema-5
+indexed polygon meshes, with schema 6 for saved rigid clips. It documents bounded
+stable-ID animation tracks, animation reads, and a hinge clip example as well as
+the guarded topology operations. The installed/public runtime is still stale: MCP
+discovery reports skill 1.0.1 and remains bound to the old unattended temporary
+project, `engine:null`, without architecture/editor/runtime modules or native scope.
 Extrusion supports one selected polygon with an exclusive UV island and either a
 fully open or fully shared-manifold boundary; mixed boundaries, non-manifold
 edges and over-budget requests refuse atomically. Generated vertices/faces/corners
@@ -3347,17 +3346,30 @@ valid corner-to-corner diagonal. All five operations use editor-owned locked-sco
 budget and stable-ID collision checks, then whole-document topology/UV validation
 inside the atomic dispatcher. Invalid requests leave source bytes unchanged.
 
-The hinge recipe's rotations are explicitly draft pose previews, not animation
-clips. AI still cannot author/save animation tracks, write texture files/unwrap UV,
-review images, publish or export GLB/glTF. Mesh safety still refuses qualification
-pending supported analysis. The indexed-mesh/viewport base from `da51878e` is not
-an art acceptance result.
+Schema 6 is explicit: legacy schemas 1–5 do not migrate when loaded. Authored clips
+target stable element IDs and contain bounded local position/quaternion keys; clip
+IDs, fields, key order, loop endpoints, scope, locks and rigid composed ancestor
+bases are validated. Revision-checked reads expose only clips whose full target set
+is approved. AI offers check declared animation goals against delivered clips.
+Export DTO 5 carries clips; static compilation excludes animated parts from
+batching. The Godot data-only serializer validates DTO 5 and creates an
+`AnimationPlayer`/`AnimationLibrary` without loading game scripts or arbitrary
+resources. This is rigid-part motion only, not skeletal animation.
 
-Focused editable-mesh, Modeling AI, security and skill regressions pass. The scoped
-quick profile for `modeling.editor`, `modeling.ai` and `modeling.skill` passes: 104
-selected tests; owner units/corpus checks, layers, limits, contract and security
-guards are green. Architecture lint passes 946 checks; limits have no violations
-and five existing warnings remain. `native_complete=false`.
+The hinge transforms remain draft pose previews; an explicit `animation_clip_set`
+now creates saved clips. Automatic unwrap, PNG file handoff, GLB/glTF export and
+image/wireframe review remain unavailable. Mesh safety still refuses qualification
+pending supported analysis. Neither schema/serializer tests nor motion probes are
+artistic acceptance.
+
+The schema-6 animation, AI/scope, topology, security, compiler/static-export, skill
+and native export regressions pass. Scoped quick for `modeling.ai`, `modeling.compiler`,
+`modeling.editor`, `modeling.skill` and `modeling.workspace` passed 112 selected
+tests; all five owner self-checks, layers, limits, contract and security guards are
+green. The complete native export test file passed on Godot 4.6.3, including loading
+and playing a button press and joystick tilt, plus refusal of a scaled ancestor.
+Architecture lint passed 949 checks; limits report no violations and five existing
+warnings remain. `native_complete=false`.
 No arcade model or scene was
 created, and no game files, settings, source chest assets, installed EXE or foreign
 Graphics work were changed. The public MCP binding/native consent blocker remains;
@@ -3371,15 +3383,22 @@ Q002 shared Git/index and installed-EXE reservation was explicitly released in
 source/contract/tests are committed and pushed to `origin/development` as
 `650e54bd48720e74b6d169fcfd9318e3f6f00f6c`
 ([commit](https://github.com/zzzlichzzz/Godot_agent/commit/650e54bd48720e74b6d169fcfd9318e3f6f00f6c)).
-The guarded inset/skill series is published in `a5a11601`; this topology/skill
-series is the next separate source-only increment. The installed EXE remains
-unchanged. Foreign Graphics/README changes remain excluded.
+The guarded inset series is published in `a5a11601`; bounded topology operators and
+skill 1.4.0 are published in `672b6785`. The schema-6 rigid-animation implementation
+and skill 1.6.0 are the current uncommitted Modeling increment. A fresh external
+Windows candidate was built from `672b6785` plus 17 hash-verified production
+overlays at
+`C:\Users\Lich\AppData\Local\Temp\opencode\modeling-animation-20261207-1b3002c9139b\build\dist\godot_agent_server.exe`
+(SHA256 `29B4881480BD24A9473829CB5599C63C70DF5B44BE40000F6FB1D91F70F86DC6`,
+46,983,776 bytes); packaged update/start checks passed (3 tests). It remains
+external and is not installed. Installed EXE, game files and settings remain
+unchanged. Foreign Graphics/README/UID work remains excluded.
 
-**Next:** continue with schema-versioned rigid clips and native/GLB export through
-the existing publication funnel; implement bounded texture asset handoff; then
-repeat the isolated public task-only cycle when its binding and native scope are
-correct.
+**Next:** implement GLB export and bounded texture asset handoff through the existing
+preview/consent/WAL/conflict/rollback funnel; then continue the isolated task-only
+modeling cycle once its MCP binding and native scope are correct.
 Before another task-only attempt, establish a correctly bound isolated project
-and genuine native scope using supported tools. Do not claim animations, GLB,
-texture authoring, artwork quality, native/full/release acceptance, or silently
-stage/push without a separately coordinated owned Git window.
+and genuine native scope using supported tools. Rigid clips are implemented in
+source but not yet installed in the public runtime. Do not claim a completed arcade
+asset, GLB, texture authoring, artwork quality, native/full/release acceptance, or
+silently stage/push without a separately coordinated owned Git window.

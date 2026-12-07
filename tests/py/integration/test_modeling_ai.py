@@ -353,3 +353,39 @@ def test_asset_intent_does_not_claim_animation_or_exceeding_triangle_budget(tmp_
         refused=agent.call('modeling_ai',dict(command='draft_offer',identity=identity,
             draft_id='budget',request_id='offer-budget'))
     assert not refused['ok'] and refused['kind']=='unavailable'
+
+
+def test_scoped_rigid_clip_read_and_intent_offer_require_authored_animation(tmp_path):
+    agent,ports=assembled_ai(tmp_path)
+    with ports['modeling_manual'].grant():
+        made=agent.call('modeling_workspace',dict(action='new',request_id='new',
+            chat_id='animation-chat',name='Animated control'))
+    assert made['ok'],made
+    identity=made['result']['identity']
+    authority=ports['modeling_ai_authority']
+    scope=approved_scope(agent,ports,identity,draft_id='animated-control',fields=[
+        'id','name','type','position','basis','geometry','parent','pivot','material','animations'])
+    intent={'version':1,'name':'Animated control','representation':'explicit_primitives',
+        'triangle_budget':2000,'parts':[{'id':'button','role':'moving',
+        'representation':'primitive'}],'materials':[],'textures':[],
+        'animations':[{'id':'button_press','part_ids':['button'],'kind':'button_press',
+                       'duration_seconds':.2}]}
+    call(agent,authority,'modeling_ai',dict(command='draft_create',identity=identity,
+        draft_id='animated-control',request_id='create',expected_revision=0,asset_intent=intent),scope)
+    clip={'id':'button_press','name':'Button press','kind':'button_press',
+        'duration_seconds':.2,'loop':False,'tracks':[{'element_id':'button','keys':[
+            {'time':0,'translation_delta':[0,0,0],'rotation_delta':[0,0,0,1]},
+            {'time':.08,'translation_delta':[0,-.06,0],'rotation_delta':[0,0,0,1]},
+            {'time':.2,'translation_delta':[0,0,0],'rotation_delta':[0,0,0,1]}]}]}
+    call(agent,authority,'modeling_ai',dict(command='draft_batch',identity=identity,
+        draft_id='animated-control',request_id='author-control',expected_revision=0,operations=[
+            {'op':'upgrade_schema','version':6},
+            {'op':'add','id':'button','type':'cylinder','geometry':{'radius':.04,'height':.03,'segments':12}},
+            {'op':'animation_clip_set','clip':clip}]),scope)
+    page=call(agent,authority,'modeling_ai',dict(command='draft_read',identity=identity,
+        draft_id='animated-control',request_id='read-animation',query={
+            'view':'animations','ids':['button'],'offset':0,'limit':10}),scope)
+    assert page['revision']==1 and page['items']==[clip]
+    offered=call(agent,authority,'modeling_ai',dict(command='draft_offer',identity=identity,
+        draft_id='animated-control',request_id='offer'),scope)
+    assert offered['state']=='APPLIED'

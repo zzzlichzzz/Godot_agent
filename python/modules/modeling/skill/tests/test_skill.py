@@ -62,6 +62,8 @@ def test_group_hinge_and_native_publication_handoff_are_explicit():
     assert 'panel and trim are children of a group with its own hinge pivot' in feedback
     assert 'Hinge open preview:' in feedback and 'Hinge close preview:' in feedback
     assert 'do not create or save an animation clip' in feedback
+    assert 'Use animation_clip_set after explicit schema-6 upgrade' in feedback
+    assert 'Hinge clip:' in feedback and 'rotation_delta' in feedback
     for phrase in ('world-axis-aligned bounds','Модель → Сохранить / экспорт…',
                    '.gamodel.json','.tscn','Файлы без подтверждений',
                    'before draft_offer','enabled by default'):
@@ -81,11 +83,11 @@ def test_per_face_uv_controls_are_manual_not_invented_ai_or_path_authority():
 def test_editable_polygon_contract_is_bounded_authored_and_keeps_unsupported_tools_explicit():
     skill = build_skill(None)
     text = skill.load(['rules', 'schema', 'feedback', 'limits'])['text']
-    for phrase in ('upgrade_schema', 'version:5', 'uv_islands', 'mesh_vertex_set',
+    for phrase in ('upgrade_schema', 'version:5', 'schema 6', 'uv_islands', 'mesh_vertex_set',
                    'mesh_corner_uv_set', 'component:"vertices"|"faces"|"corners"',
                     'without holes', 'authored per corner', '<=8192 total face corners',
-                     'mesh_extrude:', 'mesh_inset:', 'mesh_bevel:', 'mesh_bridge:', 'mesh_split:',
-                     'no PNG/path/publication, animation-clip'):
+                      'mesh_extrude:', 'mesh_inset:', 'mesh_bevel:', 'mesh_bridge:', 'mesh_split:',
+                    'animation_clip_set:', 'No PNG/path/publication'):
         assert phrase in text
     assert 'Only box/cylinder/group' not in text
 
@@ -95,7 +97,7 @@ def test_asset_intent_is_mesh_first_bounded_and_does_not_fake_missing_deliverabl
     text=skill.load(['schema','feedback'])['text']
     for phrase in ('asset_intent','triangle_budget','representation:"indexed_mesh"',
                    'indexed_mesh mode refuses primitives','No file paths, images',
-                   'requested texture or animation clip blocks draft_offer',
+                   'Textures still block draft_offer', 'animation goals require matching authored clips',
                     'mesh_bevel:', 'mesh_bridge:', 'mesh_split:', 'There is no automatic unwrap'):
         assert phrase in text
-    assert skill.version=='1.4.0'
+    assert skill.version=='1.6.0'

@@ -71,3 +71,27 @@ def test_topology_writes_honor_locked_ancestors_and_never_accept_consent_fields(
         core.apply(document,[untrusted],'untrusted-consent')
     assert error.value.kind == 'invalid_input'
     assert document == before
+
+
+@pytest.mark.parametrize('operation', ['animation_clip_set', 'animation_clip_remove'])
+def test_animation_writes_honor_locked_ancestors_and_never_accept_consent(operation):
+    core = ModelingCore()
+    clip = {'id':'press','name':'Press','kind':'button_press','duration_seconds':.1,'loop':False,
+        'tracks':[{'element_id':'button','keys':[
+            {'time':0,'translation_delta':[0,0,0],'rotation_delta':[0,0,0,1]},
+            {'time':.1,'translation_delta':[0,-.01,0],'rotation_delta':[0,0,0,1]}]}]}
+    ops = [{'op':'upgrade_schema','version':6}, {'op':'add','id':'controls','type':'group'},
+           {'op':'add','id':'button','type':'box','parent':'controls'}]
+    if operation == 'animation_clip_remove':
+        ops.append({'op':'animation_clip_set','clip':clip})
+    ops.append({'op':'set','id':'controls','changes':{'locked':True}})
+    document, _ = core.apply(core.new('locked-animation'), ops, 'locked-source')
+    before = deepcopy(document)
+    edit = ({'op':operation,'clip':clip} if operation == 'animation_clip_set'
+            else {'op':operation,'id':'press'})
+    with pytest.raises(AppError) as error:
+        core.apply(document,[edit],'locked-animation-edit')
+    assert error.value.kind == 'denied' and document == before
+    with pytest.raises(AppError) as error:
+        core.apply(document,[dict(edit,confirmed=True)],'animation-consent-injection')
+    assert error.value.kind == 'invalid_input' and document == before
