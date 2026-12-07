@@ -81,7 +81,7 @@ def exchange(project, state):
 
 
 @pytest.mark.needs_live
-@pytest.mark.parametrize('case', ['whole_action', 'budget'])
+@pytest.mark.parametrize('case', ['whole_action', 'indexed_texture', 'budget'])
 def test_whole_png_completion_and_available_native_mcp_budgets(tmp_path, monkeypatch, case):
     monkeypatch.setenv('GODOT_AGENT_ASYNC_CASE', case)
     run_native_roundtrip(tmp_path, 'async_actions', 'MODELING_ASYNC_ACTIONS_OK', interaction=exchange,

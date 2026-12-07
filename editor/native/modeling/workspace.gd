@@ -163,8 +163,19 @@ func _refresh_locked() -> Dictionary:
 		if int(meshes.get("result",{}).get("revision",-1)) != target_revision:
 			return _failure("stale_plan","Ревизия геометрии изменилась. Нажмите Обновить.","refresh")
 		all_meshes.append_array(meshes["result"]["meshes"])
+	var mesh_materials: Dictionary = {}
+	for mesh in all_meshes:
+		if not mesh.has("surfaces"): continue
+		var material_ids: Array = []
+		for surface in mesh["surfaces"]:
+			var material_id = surface.get("material")
+			if material_id is String and not material_id.is_empty() and not material_ids.has(material_id):
+				material_ids.append(material_id)
+		mesh_materials[mesh["id"]] = material_ids
 	_elements.clear(); _materials.clear()
-	for row in rows["items"]: _elements[row["id"]] = row
+	for row in rows["items"]:
+		if mesh_materials.has(row["id"]): row["material_ids"] = mesh_materials[row["id"]]
+		_elements[row["id"]] = row
 	for row in mats["items"]: _materials[row["id"]] = row
 	_state = state
 	client.revision = target_revision
