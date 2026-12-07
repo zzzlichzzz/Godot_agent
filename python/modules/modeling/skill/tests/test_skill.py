@@ -84,8 +84,8 @@ def test_editable_polygon_contract_is_bounded_authored_and_keeps_unsupported_too
     for phrase in ('upgrade_schema', 'version:5', 'uv_islands', 'mesh_vertex_set',
                    'mesh_corner_uv_set', 'component:"vertices"|"faces"|"corners"',
                     'without holes', 'authored per corner', '<=8192 total face corners',
-                    'mesh_extrude:', 'mesh_inset:', 'no PNG/path/publication, animation-clip',
-                    'There is no bevel, bridge, controlled-split'):
+                     'mesh_extrude:', 'mesh_inset:', 'mesh_bevel:', 'mesh_bridge:', 'mesh_split:',
+                     'no PNG/path/publication, animation-clip'):
         assert phrase in text
     assert 'Only box/cylinder/group' not in text
 
@@ -96,6 +96,6 @@ def test_asset_intent_is_mesh_first_bounded_and_does_not_fake_missing_deliverabl
     for phrase in ('asset_intent','triangle_budget','representation:"indexed_mesh"',
                    'indexed_mesh mode refuses primitives','No file paths, images',
                    'requested texture or animation clip blocks draft_offer',
-                   'There is no bevel, bridge, controlled-split'):
+                    'mesh_bevel:', 'mesh_bridge:', 'mesh_split:', 'There is no automatic unwrap'):
         assert phrase in text
-    assert skill.version=='1.3.0'
+    assert skill.version=='1.4.0'

@@ -179,6 +179,77 @@ def test_mesh_inset_rejects_missing_nonpositive_and_collapsing_requests_atomical
     assert document == before
 
 
+def test_mesh_bevel_builds_a_bounded_planar_ring_with_repeatable_component_ids():
+    core, _, document, _ = create_mesh()
+    request = [dict(op='mesh_bevel', id='panel', face_id='f0', distance=.15, depth=.05)]
+    beveled, _ = core.apply(document, request, 'bevel-panel')
+    repeated, _ = core.apply(document, request, 'bevel-panel')
+    geometry = beveled['elements'][0]['geometry']
+    assert beveled == repeated
+    assert len(geometry['faces']) == 6 and len(geometry['vertices']) == 10
+    assert core.diagnose(beveled)['valid']
+    with pytest.raises(AppError):
+        core.apply(document, [dict(op='mesh_bevel', id='panel', face_id='f0',
+                                   distance=.15, depth=float('nan'))], 'bad-bevel')
+
+
+def test_mesh_split_uses_only_a_valid_authored_diagonal_and_preserves_face_scope_atomically():
+    core, _, document, _ = create_mesh()
+    result, _ = core.apply(document, [dict(op='mesh_split', id='panel', face_id='f0',
+        corner_a='c1', corner_b='c3')], 'split-panel')
+    geometry = result['elements'][0]['geometry']
+    assert len(geometry['faces']) == 2
+    assert 'f0' in {face['id'] for face in geometry['faces']}
+    assert core.diagnose(result)['valid']
+    before = deepcopy(document)
+    with pytest.raises(AppError):
+        core.apply(document, [dict(op='mesh_split', id='panel', face_id='f0',
+            corner_a='c0', corner_b='c2')], 'split-through-concave-corner')
+    assert document == before
+
+
+def test_mesh_bridge_connects_two_open_equal_boundaries_with_stable_geometry():
+    points = [(-1,0,-1),(1,0,-1),(1,0,1),(-1,0,1),
+              (-1,2,-1),(1,2,-1),(1,2,1),(-1,2,1)]
+    loops = {'lower':[0,3,2,1], 'upper':[4,5,6,7]}
+    geometry = dict(vertices=[dict(id=f'v{i}', position=list(point)) for i, point in enumerate(points)],
+        faces=[dict(id=name, material='default', uv_island=f'i_{name}', corners=[
+            dict(id=f'{name}_c{i}', vertex=f'v{index}', uv=uv) for i, (index,uv) in enumerate(
+                zip(loop, ([0,0],[1,0],[1,1],[0,1])))]) for name,loop in loops.items()],
+        uv_islands=[dict(id=f'i_{name}', faces=[name]) for name in loops])
+    core = ModelingCore()
+    source, _ = core.apply(core.new('bridge'), [dict(op='upgrade_schema', version=5),
+        dict(op='add', id='tube', type='mesh', geometry=geometry)], 'bridge-source')
+    request = [dict(op='mesh_bridge', id='tube', face_a='lower', face_b='upper')]
+    bridged, _ = core.apply(source, request, 'bridge-boundaries')
+    repeated, _ = core.apply(source, request, 'bridge-boundaries')
+    result = bridged['elements'][0]['geometry']
+    assert bridged == repeated and len(result['faces']) == 4
+    assert core.diagnose(bridged)['valid']
+
+
+def test_mesh_bridge_refuses_different_boundary_materials_without_changing_source():
+    points = [(-1,0,-1),(1,0,-1),(1,0,1),(-1,0,1),
+              (-1,2,-1),(1,2,-1),(1,2,1),(-1,2,1)]
+    loops = {'lower':[0,3,2,1], 'upper':[4,5,6,7]}
+    geometry = dict(vertices=[dict(id=f'v{i}', position=list(point)) for i, point in enumerate(points)],
+        faces=[dict(id=name, material='other' if name == 'upper' else 'default',
+                    uv_island=f'i_{name}', corners=[
+            dict(id=f'{name}_c{i}', vertex=f'v{index}', uv=uv) for i, (index,uv) in enumerate(
+                zip(loop, ([0,0],[1,0],[1,1],[0,1])))]) for name,loop in loops.items()],
+        uv_islands=[dict(id=f'i_{name}', faces=[name]) for name in loops])
+    core = ModelingCore()
+    source, _ = core.apply(core.new('bridge-material-refusal'), [
+        dict(op='material_add', material=dict(id='other', name='Other', color=[1,1,1,1],
+            metallic=0, roughness=1)), dict(op='upgrade_schema', version=5),
+        dict(op='add', id='tube', type='mesh', geometry=geometry)], 'bridge-material-source')
+    before = deepcopy(source)
+    with pytest.raises(AppError):
+        core.apply(source, [dict(op='mesh_bridge', id='tube', face_a='lower', face_b='upper')],
+                   'bridge-material-mismatch')
+    assert source == before
+
+
 def test_mesh_extrude_refuses_mixed_boundary_or_shared_uv_island_atomically():
     core = ModelingCore()
     source = core.new('extrude-refusal')

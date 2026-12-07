@@ -1,40 +1,40 @@
-"""Authorized adapters for pure shared topology operators."""
-from itertools import count
-
-from python.modules.modeling.shared.extrude import ExtrusionError, apply as extrude_apply, prepare as extrude_plan
-from python.modules.modeling.shared.inset import InsetError, apply as inset_apply, prepare as inset_plan
+"""Authorized dispatcher adapters for pure shared topology operators."""
+from python.modules.modeling.shared.topology import OPERATORS
 from .document import fail, keys, number
 
 
-def _mesh_operation(label, error_type, prepare, apply):
-    def handle(ctx, op):
-        keys(op, {'op','id','face_id','distance'}, {'op','id','face_id','distance'})
-        distance = number(op['distance'], 1e-9, 1e6)
-        ctx.editable([op['id']])
-        row = ctx.row(op['id'])
+def _handler(name, fields, prepare, apply, bounds):
+    def handle(ctx, request):
+        keys(request, {'op', 'id', *fields}, {'op', 'id', *fields})
+        args = [request[field] for field in fields]
+        for index, low, high in bounds:
+            args[index] = number(args[index], low, high)
+            if args[index] != args[index]:
+                fail('Topology dimensions must be finite.')
+        ctx.editable([request['id']])
+        row = ctx.row(request['id'])
         if row['type'] != 'mesh':
-            fail(f'{label} requires an editable indexed mesh element.')
+            fail(f'{name} requires an editable indexed mesh element.')
         try:
-            plan = prepare(row['geometry'], op['face_id'], distance)
-        except error_type as error:
-            fail(str(error), 'not_found' if str(error).endswith('not found.') else 'invalid_input')
+            plan = prepare(row['geometry'], *args)
+        except ValueError as error:
+            message = str(error)
+            fail(message, 'not_found' if message.endswith('not found.') else 'invalid_input')
         ctx.capacity(triangles=plan['triangle_delta'])
-        used = ({item['id'] for key in ('vertices','faces','uv_islands')
-                 for item in row['geometry'][key]} |
-                {corner['id'] for face in row['geometry']['faces'] for corner in face['corners']})
-        next_id = count()
-
+        geometry = row['geometry']
+        used = ({part['id'] for key in ('vertices', 'faces', 'uv_islands') for part in geometry[key]} |
+                {corner['id'] for face in geometry['faces'] for corner in face['corners']})
+        ordinal = 0
         def fresh():
-            value = ctx.fresh('mesh-component', next(next_id))
+            nonlocal ordinal
+            value = ctx.fresh('mesh-component', ordinal)
+            ordinal += 1
             if value in used:
                 fail('Generated component ID collision; use a fresh request ID.', 'conflict')
             used.add(value)
             return value
-
-        apply(row['geometry'], plan, fresh)
+        apply(geometry, plan, fresh)
     return handle
 
-HANDLERS = {
-    'mesh_extrude': _mesh_operation('Face extrusion', ExtrusionError, extrude_plan, extrude_apply),
-    'mesh_inset': _mesh_operation('Face inset', InsetError, inset_plan, inset_apply),
-}
+
+HANDLERS = {name: _handler(name, *spec) for name, spec in OPERATORS.items()}

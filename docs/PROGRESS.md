@@ -3322,12 +3322,13 @@ with texture or animation goals until those pipelines exist; this records unmet
 requirements, not implemented texturing or animation. The generated
 `contract/capabilities/modeling_ai.json` is synchronized from the ToolSpec.
 
-The public skill source is now version 1.3.0: finished assets default to schema-5
+The public skill source is now version 1.4.0: finished assets default to schema-5
 indexed polygon meshes, and a published literal recipe builds a hinged two-part
 mesh assembly with the guarded `mesh_extrude` operation. It also documents the
-guarded `mesh_inset` operation; an AI integration regression runs inset through the
-scoped dispatcher and reads the resulting bounded face page. This source change has
-not been verified in a matching installed MCP runtime.
+guarded `mesh_inset`, `mesh_bevel`, `mesh_bridge` and `mesh_split` operations.
+This source change has not been verified in a matching installed MCP runtime; the
+public MCP still discovers skill version 1.0.1 and points at the old unattended
+temporary project, with no Godot engine/editor scope.
 Extrusion supports one selected polygon with an exclusive UV island and either a
 fully open or fully shared-manifold boundary; mixed boundaries, non-manifold
 edges and over-budget requests refuse atomically. Generated vertices/faces/corners
@@ -3336,22 +3337,27 @@ strip with a seam. The shared geometry constructor remains pure; editor scope,
 operation dispatch and document validation remain authoritative.
 
 Inset keeps the selected face ID as the inner cap and creates a deterministic
-editable ring. Its UVs interpolate from the authored face triangulation; material,
+editable ring. Its UVs interpolate from authored face triangulation; material,
 island membership and shared-boundary UV continuity are preserved. Collapsing,
-crossing or leaving the source polygon refuses atomically. The core and AI workflow
-still do not provide bevel, bridge or controlled split.
+crossing or leaving the source polygon refuses atomically. Bevel is deliberately a
+bounded face bevel built on inset, not a general edge bevel. Bridge joins only two
+fully open equal-size boundaries with matching materials and no shared vertices;
+each new quad receives its own UV island. Controlled split accepts only an existing
+valid corner-to-corner diagonal. All five operations use editor-owned locked-scope,
+budget and stable-ID collision checks, then whole-document topology/UV validation
+inside the atomic dispatcher. Invalid requests leave source bytes unchanged.
 
 The hinge recipe's rotations are explicitly draft pose previews, not animation
-clips. AI still cannot author/save animation tracks, texture files/UV unwrap,
-bevel, bridge, controlled split, image review or publication. FBX/glTF export has
-not been implemented. Mesh safety still refuses qualification pending
-supported analysis. The indexed-mesh/viewport base from `da51878e` is not an art
-acceptance result.
+clips. AI still cannot author/save animation tracks, write texture files/unwrap UV,
+review images, publish or export GLB/glTF. Mesh safety still refuses qualification
+pending supported analysis. The indexed-mesh/viewport base from `da51878e` is not
+an art acceptance result.
 
 Focused editable-mesh, Modeling AI, security and skill regressions pass. The scoped
-quick profile for `modeling.editor`, `modeling.ai` and `modeling.skill` passes: 92
+quick profile for `modeling.editor`, `modeling.ai` and `modeling.skill` passes: 104
 selected tests; owner units/corpus checks, layers, limits, contract and security
-guards are green. Five existing limit warnings remain and `native_complete=false`.
+guards are green. Architecture lint passes 946 checks; limits have no violations
+and five existing warnings remain. `native_complete=false`.
 No arcade model or scene was
 created, and no game files, settings, source chest assets, installed EXE or foreign
 Graphics work were changed. The public MCP binding/native consent blocker remains;
@@ -3365,12 +3371,14 @@ Q002 shared Git/index and installed-EXE reservation was explicitly released in
 source/contract/tests are committed and pushed to `origin/development` as
 `650e54bd48720e74b6d169fcfd9318e3f6f00f6c`
 ([commit](https://github.com/zzzlichzzz/Godot_agent/commit/650e54bd48720e74b6d169fcfd9318e3f6f00f6c)).
-The verified inset/skill changes are not part of that earlier commit and await their
-own scoped source-only Git window. The installed EXE remains unchanged. Foreign
-Graphics/README changes remain excluded.
+The guarded inset/skill series is published in `a5a11601`; this topology/skill
+series is the next separate source-only increment. The installed EXE remains
+unchanged. Foreign Graphics/README changes remain excluded.
 
-**Next:** establish the isolated public MCP binding and genuine native scope; then
-continue the accepted pipeline in owner-sized tested increments.
+**Next:** continue with schema-versioned rigid clips and native/GLB export through
+the existing publication funnel; implement bounded texture asset handoff; then
+repeat the isolated public task-only cycle when its binding and native scope are
+correct.
 Before another task-only attempt, establish a correctly bound isolated project
 and genuine native scope using supported tools. Do not claim animations, GLB,
 texture authoring, artwork quality, native/full/release acceptance, or silently

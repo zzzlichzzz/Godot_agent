@@ -37,7 +37,7 @@ def test_ids_cannot_be_interpreted_as_paths(id):
     assert error.value.kind == 'invalid_input'
 
 
-@pytest.mark.parametrize('operation', ['mesh_extrude','mesh_inset'])
+@pytest.mark.parametrize('operation', ['mesh_extrude','mesh_inset','mesh_bevel','mesh_bridge','mesh_split'])
 def test_topology_writes_honor_locked_ancestors_and_never_accept_consent_fields(operation):
     core = ModelingCore()
     geometry = dict(vertices=[
@@ -52,13 +52,21 @@ def test_topology_writes_honor_locked_ancestors_and_never_accept_consent_fields(
         dict(op='add',id='panel',type='mesh',parent='assembly',geometry=geometry),
         dict(op='set',id='assembly',changes={'locked':True})], 'locked-source')
     before = deepcopy(document)
-    edit = dict(op=operation,id='panel',face_id='face',distance=.1)
+    edit = dict(op=operation,id='panel')
+    if operation in ('mesh_extrude', 'mesh_inset'):
+        edit.update(face_id='face', distance=.1)
+    elif operation == 'mesh_bevel':
+        edit.update(face_id='face', distance=.1, depth=.02)
+    elif operation == 'mesh_bridge':
+        edit.update(face_a='face', face_b='other')
+    else:
+        edit.update(face_id='face', corner_a='c0', corner_b='c2')
     with pytest.raises(AppError) as error:
         core.apply(document,[edit],'locked-edit')
     assert error.value.kind == 'denied'
     assert document == before
 
-    untrusted = dict(op='mesh_inset',id='panel',face_id='face',distance=.1,confirmed=True)
+    untrusted = dict(edit, confirmed=True)
     with pytest.raises(AppError) as error:
         core.apply(document,[untrusted],'untrusted-consent')
     assert error.value.kind == 'invalid_input'
