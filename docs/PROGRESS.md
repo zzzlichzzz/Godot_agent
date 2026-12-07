@@ -3385,9 +3385,10 @@ source/contract/tests are committed and pushed to `origin/development` as
 ([commit](https://github.com/zzzlichzzz/Godot_agent/commit/650e54bd48720e74b6d169fcfd9318e3f6f00f6c)).
 The guarded inset series is published in `a5a11601`; bounded topology operators and
 skill 1.4.0 are published in `672b6785`. The schema-6 rigid-animation implementation
-and skill 1.6.0 are the current uncommitted Modeling increment. A fresh external
-Windows candidate was built from `672b6785` plus 17 hash-verified production
-overlays at
+and skill 1.6.0 are committed and pushed in `f6e6497553e6b2e535cecdb8c8e4608ff47284fb`
+([commit](https://github.com/zzzlichzzz/Godot_agent/commit/f6e6497553e6b2e535cecdb8c8e4608ff47284fb)).
+A fresh external Windows candidate was built from `672b6785` plus 17 hash-verified
+production overlays at
 `C:\Users\Lich\AppData\Local\Temp\opencode\modeling-animation-20261207-1b3002c9139b\build\dist\godot_agent_server.exe`
 (SHA256 `29B4881480BD24A9473829CB5599C63C70DF5B44BE40000F6FB1D91F70F86DC6`,
 46,983,776 bytes); packaged update/start checks passed (3 tests). It remains
