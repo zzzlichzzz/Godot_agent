@@ -3931,7 +3931,7 @@ provider-loop, full CI, Linux, main and release gates remain open.
 
 ## Q003 — AI-first asset authoring and arcade reference
 
-**7 декабря 2026 — run16 finished draft-only; not applied or artistically accepted.**
+**7 декабря 2026 — readable-face guidance verified; run16 remains draft-only.**
 
 **Current checkpoint (supersedes the historical runtime/blocker notes below):**
 Native animation scope is fixed in `659598a4`; indexed-mesh PNG handoff is fixed
@@ -3975,11 +3975,12 @@ Regression coverage includes repeated cycles without new draft slots, one Undo,
 foreign/manual/old-ticket denial, source drift, WAL faults and recovery stops after
 expiry, revoke, close or later edits. Independent artistic acceptance is still open.
 
-Scoped quick for `modeling.skill` and `modeling.workspace` passed: 47 selected
+For the earlier continuation series, scoped quick for `modeling.skill` and
+`modeling.workspace` passed: 47 selected
 tests without skips, 12 skill and 34 workspace unit cases, corpus 4+3, common
 guards green, five limits warnings, `native_complete=false`. The selected tests
 include real Godot 4.6.3 native scope and the packaged Windows runtime. The verified
-Windows candidate is installed in `python/dist/godot_agent_server.exe`, SHA256
+Windows candidate was installed in `python/dist/godot_agent_server.exe`, SHA256
 `85FDB5339C4BD979280E07C9A557E7EFAB8728FDF0C050CCAC2B0B0E4ED8E678`;
 112 packaged Graphics/Modeling/editor-adapter source files matched the current tree
 before installation, and the installed EXE passed its isolated packaged regression.
@@ -4057,16 +4058,63 @@ External BVH/dual-tree surface-analysis experiments still exhausted the existing
 250,000-work budget and did not solve the blocker. Neither prototype was adopted;
 no production algorithm, safety budget, consent limit or request limit was changed.
 
+**Readable-face orientation follow-up (skill `1.8.1`):** the user's mirrored
+CHIPPY and lower DANGER inscriptions were traced back to authored mesh geometry,
+not UV unwrapping. All original materials have no textures. The four traced
+decoration meshes match their original batch input; export and real Godot preserve
+their positions, indices and UV associations, without a reflecting transform. The
+outside front camera at `-Z`, looking toward `+Z`, has screen-right `-X`, while
+the modeler's front text advanced along `+X`. Both character order and asymmetric
+glyph shapes were therefore already mirrored before serialization. The immutable
+source and the user's later edited model/viewer bytes were not changed. External
+evidence is `chippy-mirror-reproduction-1796666940/result.json`,
+`native-parity.json`, source projection SVG and both native inscription captures.
+
+The fix belongs to authoring guidance, not a global geometry/UV/export flip.
+Default rules now distinguish `+X object-right` from outside-readable right and
+route text/asymmetric markings to the progressive `orientation` section. It
+defines a readable tangent frame from the outward normal and up hint, explicit
+front/back/left/right frames, a clockwise asymmetric F, glyph outline/advance
+placement, PNG V direction, winding/corner-UV preservation and composed-parent
+transforms. The front `-Z` rule uses readable right `-X`. There is no automatic
+unwrap, new texture authority, model repair or visual-acceptance promise. Existing
+consent/publication limits remain intact. The unchanged 16,000-byte skill limit
+holds: panel defaults are 15,989 UTF-8 bytes, MCP defaults 11,995 and orientation
+alone 2,277. Corpus discovery explicitly includes the new section and a new
+orientation-only no-effect case while retaining every earlier case and denial.
+
+Expected RED had four failures before the guidance existed. The final native
+regression reads the published examples, independently checks their axes and
+asymmetric outline, then serializes them through the existing data-only pipeline.
+Real Godot 4.6.3 checks front/back/left/right, a tilted front and a rotated parent:
+24 geometry/PNG images and 1,680 pixel probes, plus source/export/native array
+parity. Deliberately mirrored geometry and UV controls must remain mirrored;
+there is no exporter-side correction. Scoped quick for `modeling.skill` passed
+32 selected cases without skips, 15 skill unit cases and five corpus cases;
+layers/limits/contract/security passed, with five existing limits warnings and
+`native_complete=false`. Selected cases include both the native orientation
+regression and the actual installed packaged runtime.
+
+A fresh external Windows candidate passed its packaged regression, all 824
+packaged production Python sources matched the tree, and the candidate was
+atomically installed with the previous EXE retained externally. The installed
+`python/dist/godot_agent_server.exe` passed a separate packaged-boundary run;
+SHA256 is `f06dc565330b77f016f2fedeb8fd568db6691cb1eae6b75bba3daa168f5226f2`.
+Reports and backup are external in `modeling-readable-orientation-181-20261207`.
+No new independent-modeler trial was run, and the existing cabinet lettering
+was not repaired. These tests demonstrate the orientation contract and native
+pipeline, not that a future modeler will always follow it. Original run16 still
+has no applied/exported asset; artistic, full, Linux and release acceptance remain
+open.
+
 **Current next:** retain fail-closed incomplete analysis; improve bounded MCP batch
 guidance and actionable face-addressed planarity errors in a separately tested
 series before considering another task-only attempt. Surface-analysis scalability
 remains unresolved; raising its budget or bypassing offer validation is not a fix.
-No new modeler run is started by this checkpoint. This documentation-only update
-does not rebuild the unchanged EXE or rerun/expand the earlier 47-test runtime gate.
-Documentation-only quick passed seven startup/safety documentation cases without
-skips; layers, limits, contract and security guards passed, with five existing
-limits warnings and `native_complete=false`. Artistic, full, Linux and release
-acceptance remain open.
+No new modeler run is started by this checkpoint. The earlier run16
+documentation-only checkpoint passed seven startup/safety documentation cases
+without rebuilding the then-unchanged EXE or expanding its 47-test runtime gate;
+the orientation follow-up above has its own source/native/packaged verification.
 
 **Historical implementation/trial notes below are retained for provenance.** Their
 old runtime versions, installed-state claims and final `Next` are superseded by the

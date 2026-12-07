@@ -1,1 +1,1 @@
-{"module":"modeling.skill","schema_version":1,"reference":"Independent availability/progressive-section assertions, ADR-0113; no live provider claim.","cases":4,"real_provider_calls":false}
+{"module":"modeling.skill","schema_version":1,"reference":"Independent availability/progressive-section assertions, ADR-0113; 1.8.1 adds the specified readable-orientation section, retaining all prior sections and refusal/no-effect cases; no live provider claim.","cases":5,"real_provider_calls":false}

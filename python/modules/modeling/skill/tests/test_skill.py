@@ -1,6 +1,7 @@
 from python.modules.modeling.skill.app import call
 from python.modules.modeling.skill.service import build_skill
 from python.kernel.errors import AppError
+import json
 import pytest
 
 
@@ -101,7 +102,7 @@ def test_asset_intent_is_mesh_first_bounded_and_does_not_fake_missing_deliverabl
                    'Textures still block draft_offer', 'animation goals require matching authored clips',
                     'mesh_bevel:', 'mesh_bridge:', 'mesh_split:', 'There is no automatic unwrap'):
         assert phrase in text
-    assert skill.version=='1.8.0'
+    assert skill.version=='1.8.1'
 
 
 def test_mcp_discovery_routes_to_ai_resource_not_manual_authority():
@@ -133,4 +134,42 @@ def test_mcp_continuation_requires_native_pins_and_existing_revision():
     for phrase in ('Only scope.continuation', 'separate native decision',
                    'scope.continuation.revision', 'not draft_create',
                    'Do not assume variables persist'):
+        assert phrase in text
+
+
+@pytest.mark.parametrize('sections', [
+    ['rules','schema','feedback','limits'], ['rules','schema','mcp','limits']])
+def test_default_guidance_distinguishes_object_axes_from_readable_outside_axes(sections):
+    text = build_skill(None).load(sections)['text']
+    assert len(text.encode('utf-8')) <= 16000
+    for phrase in ('+X object-right', 'load orientation',
+                   'readable-right=up.cross(outward-normal)', 'front/-Z reads toward -X'):
+        assert phrase in text
+
+
+def test_orientation_section_defines_outside_frames_and_asymmetric_clockwise_example():
+    skill = build_skill(None)
+    assert 'orientation' in skill.discover()['sections']
+    text = skill.load(['orientation'])['text']
+    frames = json.loads(next(line.removeprefix('Readable frames JSON: ')
+        for line in text.splitlines() if line.startswith('Readable frames JSON: ')))
+    assert frames == {
+        'front':{'normal':[0,0,-1],'right':[-1,0,0],'up':[0,1,0]},
+        'back':{'normal':[0,0,1],'right':[1,0,0],'up':[0,1,0]},
+        'left':{'normal':[-1,0,0],'right':[0,0,1],'up':[0,1,0]},
+        'right':{'normal':[1,0,0],'right':[0,0,-1],'up':[0,1,0]}}
+    marker = json.loads(next(line.removeprefix('Asymmetric marker JSON: ')
+        for line in text.splitlines() if line.startswith('Asymmetric marker JSON: ')))
+    points = marker['outline']
+    assert marker['width'] == .7 and marker['height'] == 1
+    # Independent signed area: clockwise as seen outside, not a mirrored F.
+    assert sum(p[0]*q[1]-q[0]*p[1] for p,q in zip(points,points[1:]+points[:1])) < 0
+    assert points == [[0,0],[0,1],[.7,1],[.7,.8],[.2,.8],
+                      [.2,.6],[.6,.6],[.6,.4],[.2,.4],[.2,0]]
+    for phrase in ('unit outward normal n', 'r=normalize(up_hint.cross(n))',
+                   'u=n.cross(r)', 'origin+r*s+u*t', 'both glyph outlines and glyph advances',
+                   'PNG UV=[s/width,1-t/height]', 'reverse corner order',
+                   'keeping each UV attached', 'composed parent transform',
+                   'Never globally flip', 'not an automatic unwrap',
+                   'does not grant texture assignment', 'does not prove visual correspondence'):
         assert phrase in text

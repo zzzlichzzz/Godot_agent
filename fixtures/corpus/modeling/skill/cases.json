@@ -1,6 +1,7 @@
 [
- {"id":"discovery","command":"discover","expect":{"availability":"editor","skill_id":"godot-modeling","sections":["feedback","limits","mcp","rules","schema"],"project_unchanged":true}},
+ {"id":"discovery","command":"discover","expect":{"availability":"editor","skill_id":"godot-modeling","sections":["feedback","limits","mcp","orientation","rules","schema"],"project_unchanged":true}},
  {"id":"only-rules","command":"load","sections":["rules"],"expect":{"sections":["rules"],"has_rules":true,"has_schema":false,"project_unchanged":true}},
  {"id":"mcp-workflow","command":"load","sections":["rules","schema","mcp","limits"],"expect":{"sections":["rules","schema","mcp","limits"],"has_rules":true,"has_schema":true,"project_unchanged":true}},
+ {"id":"only-orientation","command":"load","sections":["orientation"],"expect":{"sections":["orientation"],"has_rules":false,"has_schema":false,"project_unchanged":true}},
  {"id":"unknown-section","command":"load","sections":["untrusted-project-skill"],"expect":{"kind":"not_found","project_unchanged":true}}
 ]
