@@ -3339,15 +3339,17 @@ fix opens manual workspace authority to MCP. The public connection is left alone
 new task-only trials use their own location-scoped MCP and isolated native project.
 
 Independent arcade trials confirmed actual image visibility and preserved original
-feedback, but produced no applied arcade asset. Their long generated batches
-outlived the 120-second grant; renewal correctly made their cached draft IDs stale.
-Stopping the lab polling timer did not solve expiry. Do not rerun this unchanged
-experiment or relax exact identity, draft, lease, command-budget or native approval
-checks. The latest completed feedback is in external run14
-`modeler-review-safe.json`; raw older traces may contain lab credentials and are not
-sanitized reports.
+feedback, but produced no applied arcade asset. Run15 prepared 65 mesh parts,
+13 new PBR materials and nine rigid clips, according to its unchanged feedback.
+Diagnostics found winding and coincident-surface problems; while preparing repairs,
+its 120-second grant expired. Fresh draft IDs then exhausted the two-open-draft
+quota. The working revision stayed zero. The original feedback and bounded tool
+diagnostics are preserved in external run15 `modeler-review-safe.json` and
+`modeler-tool-diagnostics.json`; raw older traces may contain lab credentials and
+are not sanitized reports. Run15's owned editor/server exited successfully.
 
-Skill `1.7.1` now exposes a progressive `mcp` section and discovery `mcp_load` for
+The published workflow series `42a3f117` introduced the progressive `mcp` section
+and discovery `mcp_load` for
 `rules/schema/mcp/limits`: distinguish direct AI tools from panel/manual protocols,
 prepare data before reading scope, then use short awaited client-script calls.
 Discovery and tool metadata require loading MCP guidance alone and inspecting its
@@ -3355,18 +3357,27 @@ result before other calls: a later script exception can hide a successful load.
 Reading a token/connection file or HTTP route is not a way to obtain authority.
 The connection resource reports informative `expires_at`/`remaining_seconds` only
 for its exact current approved context; reading it never extends or rebinds scope.
-Regression tests cover expiry at the boundary, absence of metadata without current
-consent, immutable refusal of the old draft after a new native decision, and a
-fresh late-scope create/batch/offer. This is a workflow improvement, not a claim
-that a modeler has successfully completed the artistic task.
 
-Scoped quick for `modeling.skill` and `modeling.workspace` passed: 30 selected
-tests without skips, 11 skill and 34 workspace unit cases, corpus 4+3, common
+ADR-0128 and SEC-MODEL5 now define explicit native `mcp_prepare.continue_previous`:
+only this same connection's own open draft with unchanged identity/context/base
+may continue. Preview pins its revision and payload/content digests; approval
+journals the fixed decision/deadline before CAS-rebinding the draft scope, then
+activates access. A partially prepared grant discloses no scope. Checkpoint,
+intent, history and base are retained; a distinct ticket keeps the existing
+120-second/eight-command limits. Default prepare remains a new attempt. MCP gains
+no prepare/decision/manual/publication authority. Skill `1.8.0` teaches the explicit
+`scope.continuation.revision` path, not a new create or a substituted old ticket.
+Regression coverage includes repeated cycles without new draft slots, one Undo,
+foreign/manual/old-ticket denial, source drift, WAL faults and recovery stops after
+expiry, revoke, close or later edits. Independent artistic acceptance is still open.
+
+Scoped quick for `modeling.skill` and `modeling.workspace` passed: 47 selected
+tests without skips, 12 skill and 34 workspace unit cases, corpus 4+3, common
 guards green, five limits warnings, `native_complete=false`. The selected tests
 include real Godot 4.6.3 native scope and the packaged Windows runtime. The verified
 Windows candidate is installed in `python/dist/godot_agent_server.exe`, SHA256
-`B85E392C702D9C76296B0A329E08565E16E77232A20BDF1B8CCC5901A932591C`;
-111 packaged Graphics/Modeling/editor-adapter source files matched the current tree
+`85FDB5339C4BD979280E07C9A557E7EFAB8728FDF0C050CCAC2B0B0E4ED8E678`;
+112 packaged Graphics/Modeling/editor-adapter source files matched the current tree
 before installation, and the installed EXE passed its isolated packaged regression.
 The previous installed bytes were retained externally; no other service was stopped.
 Linux/full/release acceptance is not claimed.
@@ -3384,10 +3395,14 @@ calls, so the modeler's original claim of missing native context is not the actu
 cause. Its unchanged feedback is preserved in `modeler-review-safe.json`. The
 standalone-load guidance regression has an expected RED and a scoped GREEN;
 the final candidate passed quick and its installed-path packaged regression.
-The next independent run15 is isolated with the same task and reference, no
-construction hints, and normal native consent/renewal. Its outcome still requires
-verification. No arcade source/scene/GLB or artistic/native acceptance is claimed
-at this checkpoint.
+The next independent run16 is isolated at
+`C:\Users\Lich\AppData\Local\Temp\opencode\arcade-native-run-20261207-16`, with
+the same task/reference, no construction hints and normal native consent/renewal.
+Native approval preceded its single task-only submission to session
+`ses_daee54ec1ffeOm97e5Lw02EC3G`. The modeler confirmed actual image visibility;
+its completed feedback and a real same-draft continuation still require review.
+The probe logs approved ticket/draft/continuation changes but constructs no geometry.
+No arcade source/scene/GLB or artistic/native acceptance is claimed at this checkpoint.
 
 The caller supplied a three-view arcade-cabinet reference and asked for an
 autonomous cycle: a task-only modeler reports only the result, difficulties and

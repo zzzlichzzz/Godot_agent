@@ -586,6 +586,20 @@ not extension by reads/retries. Revocation, chat/model/port/recipient changes an
 closing the UI stop renewal. No recipient change silently inherits the choice;
 no images, general file authority or publication consent is added.
 
+ADR-0128 permits an explicit native `continue_previous` prepare only for the last
+open draft of that same connection and unchanged identity/context/base. Preview
+pins its exact payload/content digests and revision; prepare alone does not change
+it or disclose scope. Approval journals a fixed new ticket/deadline as prepared,
+CAS-rebinds only draft scope, then activates the grant. Intermediate prepared
+records grant no MCP authority. Recovery verifies the original pins or the exact
+already-bound content and never extends the first decision's deadline, changes
+geometry/intent/history or overwrites later edits. In-flight completion is refused.
+Default prepare remains a fresh draft. Continuation uses one existing draft-slot,
+not unbounded abandoned drafts; new grants retain 120 seconds/eight commands and
+all old-ticket, expiry, revoke, source/field/recipient and publication guards.
+Coverage: `test_modeling_mcp_continuation.py` and
+`test_modeling_mcp_continuation_security.py`.
+
 Negative coverage: `tests/py/security/test_modeling_mcp_security.py`;
 integration/replay/budget coverage: `tests/py/integration/test_modeling_mcp.py`.
 Native choice/generation/recipient/chat/identity/port coverage:

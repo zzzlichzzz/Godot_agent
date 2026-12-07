@@ -122,6 +122,9 @@
       "include_glb": {
         "type": "boolean"
       },
+      "continue_previous": {
+        "type": "boolean"
+      },
       "draft_id": {
         "type": "string",
         "maxLength": 64

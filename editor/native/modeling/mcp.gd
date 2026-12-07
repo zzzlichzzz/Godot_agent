@@ -72,7 +72,7 @@ func _poll() -> void:
 	if Time.get_ticks_msec() >= _deadline:
 		_timer.stop()
 		if workspace.consent.renew_mcp(_scope["context"]["identity"],_scope["recipient"]):
-			await prepare(_scope["connection_id"])
+			await prepare(_scope["connection_id"],true)
 		return
 	var answer: Dictionary = await _poll_client.command("state")
 	if not is_inside_tree(): return
@@ -106,11 +106,12 @@ func open() -> void:
 	Ui.popup(dialog,Vector2i(700,160))
 	if rows.is_empty(): workspace.status.text = "Нет MCP-соединений этого проекта и recovery-профиля. Подключите stdio MCP с тем же внешним --state."
 
-func prepare(connection_id: String) -> void:
+func prepare(connection_id: String, continue_previous: bool = false) -> void:
 	var stamp: int = workspace.consent.generation
 	var fields := ["id","name","type","parent","position","basis","geometry","pivot","material","visible","locked","animations"]
 	var answer: Dictionary = await workspace.client.command("mcp_prepare",{
-		"connection_id":connection_id,"ids":workspace._selection.duplicate(),"fields":fields})
+		"connection_id":connection_id,"ids":workspace._selection.duplicate(),"fields":fields,
+		"continue_previous":continue_previous})
 	if not workspace._answer(answer): return
 	_scope = answer["result"]["scope"]
 	_observe(answer)
@@ -129,6 +130,8 @@ func prepare(connection_id: String) -> void:
 	text.custom_minimum_size = Vector2(0,T.px(280))
 	T.style_input(text)
 	text.text = "Точный контекст и получатель:\n" + JSON.stringify(_scope,"  ") + "\n\nДальнейшего провайдера выбирает MCP-клиент, сервер не удостоверяет его endpoint. Изображения не передаются. До решения ресурс НЕ отдаёт контекст клиенту.\n\n120 секунд, до 8 команд. Попытки изолированы; готовый draft_offer автоматически применит результат к рабочей модели одним Undo, без дополнительного диалога. Сохранение/экспорт файлов не разрешены. Отказ, «Отозвать MCP» или закрытие отключают это разрешение."
+	if _scope.has("continuation"):
+		text.text += "\n\nПродолжение только указанного существующего черновика: его ревизия и digest зафиксированы выше. Новый ticket даёт отдельные 120 секунд и 8 команд; содержимое, исходная рабочая модель и её Undo не меняются."
 	Ui.style_dialog(_dialog,text)
 	add_child(_dialog)
 	var shown_dialog := _dialog

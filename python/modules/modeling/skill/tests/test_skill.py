@@ -101,7 +101,7 @@ def test_asset_intent_is_mesh_first_bounded_and_does_not_fake_missing_deliverabl
                    'Textures still block draft_offer', 'animation goals require matching authored clips',
                     'mesh_bevel:', 'mesh_bridge:', 'mesh_split:', 'There is no automatic unwrap'):
         assert phrase in text
-    assert skill.version=='1.7.1'
+    assert skill.version=='1.8.0'
 
 
 def test_mcp_discovery_routes_to_ai_resource_not_manual_authority():
@@ -126,3 +126,11 @@ def test_mcp_discovery_and_tool_metadata_require_reading_guidance_first():
     assert 'inspect its result before other calls' in discovery['mcp_note']
     assert 'do not probe it' in discovery['mcp_note']
     assert 'load section mcp alone before editing' in TOOLS[0].description
+
+
+def test_mcp_continuation_requires_native_pins_and_existing_revision():
+    text=build_skill(None).load(['mcp'])['text']
+    for phrase in ('Only scope.continuation', 'separate native decision',
+                   'scope.continuation.revision', 'not draft_create',
+                   'Do not assume variables persist'):
+        assert phrase in text

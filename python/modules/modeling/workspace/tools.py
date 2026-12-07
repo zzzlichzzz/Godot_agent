@@ -15,6 +15,7 @@ ARGS = dict(type='object', additionalProperties=False, required=['action'], prop
     'plan_id':dict(type='string',maxLength=64), 'digest':dict(type='string',maxLength=64),
     'approved':dict(type='boolean'), 'side':dict(type='string',enum=['before','after']),
     'include_glb':dict(type='boolean'),
+    'continue_previous':dict(type='boolean'),
     'draft_id':dict(type='string',maxLength=64),
     'selected_id':dict(type='string',minLength=1,maxLength=64),
     'reference_id':dict(type='string',minLength=1,maxLength=64),

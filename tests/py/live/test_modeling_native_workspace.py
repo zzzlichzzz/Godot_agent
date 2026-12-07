@@ -46,11 +46,19 @@ func check_workspace():
     var request_file := FileAccess.open("res://mcp_request.json",FileAccess.WRITE)
     request_file.store_string(JSON.stringify(capture.request))
     request_file.close()
-    capture.queue_free()
+    assert(capture.request.continue_previous==false)
     if "animations" not in capture.request.fields:
         print("MODELING_NATIVE_MCP_ANIMATIONS_MISSING")
         quit(12)
         return
+    screen.client = capture
+    await screen.mcp.prepare("isolated_request_capture",true)
+    screen.client = native_client
+    assert(capture.request.continue_previous==true)
+    var continued_file := FileAccess.open("res://mcp_continuation_request.json",FileAccess.WRITE)
+    continued_file.store_string(JSON.stringify(capture.request))
+    continued_file.close()
+    capture.queue_free()
     await load("res://context_consent.gd").check(screen)
     assert(load("res://addons/godot_agent/editor/native/modeling/proposal.gd").can_instantiate())
     var data=JSON.parse_string(FileAccess.get_file_as_string("res://mesh.json"))
@@ -140,6 +148,9 @@ def test_native_workspace_scripts_and_isolated_scene(tmp_path):
     request=json.loads((project/'mcp_request.json').read_text('utf-8'))
     assert request['action']=='mcp_prepare' and request['ids']==[]
     assert 'animations' in request['fields']
+    assert request['continue_previous'] is False
+    continued=json.loads((project/'mcp_continuation_request.json').read_text('utf-8'))
+    assert continued==dict(request,continue_previous=True)
     for source in (doc,mesh_core.apply(mesh_doc,[dict(op='upgrade_schema',version=6)],'clips')[0]):
         context=core.context(source,request['ids'],request['fields'])
         assert context['animations']==[] and 'animations' in context['fields']
