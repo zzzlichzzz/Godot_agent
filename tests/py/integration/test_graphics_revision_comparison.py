@@ -141,7 +141,7 @@ def test_local_query_invalidity_is_atomic_and_does_not_leak_unknown_values(tmp_p
 def test_discovery_exposes_optional_local_guard_and_exact_comparison_presentation():
     from python.modules.graphics.editor.skill import call as skill
     discover = skill(dict(command='discover'))
-    assert discover['version'] == '1.6.0'
+    assert discover['version'] == '1.10.0'
     assert discover['command_fields']['draft_batch']['optional_fields'] == ['query']
     tools = skill(dict(command='load', section='tools'))['content']
     review = skill(dict(command='load', section='review'))['content']

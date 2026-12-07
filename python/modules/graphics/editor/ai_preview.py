@@ -50,7 +50,8 @@ def preview(workflow, query, *, comparison_base=None):
     scale = query.get('scale', 1); integer(scale, 1, 8, 'scale')
     doc = workflow['document']; x, y, w, h = (query[k] for k in ('x', 'y', 'width', 'height'))
     integer(x, 0, doc['width']-1, 'x'); integer(y, 0, doc['height']-1, 'y')
-    integer(w, 1, min(32, doc['width']-x), 'width'); integer(h, 1, min(32, doc['height']-y), 'height')
+    limit = 64 if doc['width'] > 64 else 32
+    integer(w, 1, min(limit, doc['width']-x), 'width'); integer(h, 1, min(limit, doc['height']-y), 'height')
     raw = composite(doc); rgba = bytearray(); palette = []; rows = []; masks = []; silhouette = mask(workflow)
     positions = []
     for yy in range(y, y+h):

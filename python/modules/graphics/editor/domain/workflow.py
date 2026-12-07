@@ -16,7 +16,7 @@ def fail(message): raise AppError('invalid_input', message)
 
 def begin(document, roles, brief, light, edit=None):
     doc = validate(document)
-    if max(doc['width'], doc['height']) > 64: fail('AI drawing v1 supports canvases up to 64×64.')
+    if doc['width'] > 128 or doc['height'] > 64: fail('AI drawing supports width 1..128 and height 1..64; no portrait extension.')
     if len(doc['layers']) > 11: fail('Reserve five layers for the staged drawing.')
     text(brief, 160)
     if len(brief) > 160 or light not in ('top_left', 'top_right', 'front', 'none'): fail('Invalid brief/light direction.')
@@ -123,6 +123,58 @@ def render_regions(state):
     layer(state, 'flats')['pixels'] = packed(raw)
 
 
+def move_silhouette(state, operation):
+    """Move a selection simultaneously; never sample, clip or target source layers."""
+    if set(operation) != {'op', 'runs', 'dx', 'dy'}:
+        fail('Use only op,runs,dx,dy for silhouette_move.')
+    if state['phase'] != 'silhouette': fail('Move private silhouette pixels during silhouette only.')
+    runs = operation['runs']
+    if not isinstance(runs, list) or not 1 <= len(runs) <= 256: fail('Use 1–256 selected runs.')
+    selected = positions(state, runs); doc = state['document']; width, height = doc['width'], doc['height']
+    dx = integer(operation['dx'], 1-width, width-1, 'dx')
+    dy = integer(operation['dy'], 1-height, height-1, 'dy')
+    opaque = mask(state); missing = selected-opaque
+    if missing:
+        region_failure(state, missing, 'silhouette_move_source_empty', 'affected',
+            'Select only opaque pixels in the private silhouette.',
+            'Read and preview the saved silhouette. Source layers and empty cells cannot be moved; correct runs and retry with a fresh request_id.')
+    outside = {at for at in selected if not (0 <= at % width+dx < width and 0 <= at//width+dy < height)}
+    if outside:
+        region_failure(state, outside, 'silhouette_move_out_of_bounds', 'affected',
+            'The selected move escapes the canvas; pixels are never clipped or wrapped.',
+            'Affected samples name source cells whose destinations escape. Choose an in-bounds offset and retry with a fresh request_id.')
+    targets = {at: (at//width+dy)*width+at % width+dx for at in selected}
+    occupied = (set(targets.values())-selected) & opaque
+    if occupied:
+        region_failure(state, occupied, 'silhouette_move_destination_occupied', 'affected',
+            'The move would overwrite unselected private silhouette pixels.',
+            'The batch was not applied. Narrow or reposition the selection; deliberately clear or include a conflicting draft pixel only within existing authority.')
+    raw = pixels(state, 'silhouette'); before = bytes(raw)
+    for at in selected: raw[4*at:4*at+4] = bytes(4)
+    for source, target in targets.items(): raw[4*target:4*target+4] = before[4*source:4*source+4]
+    layer(state, 'silhouette')['pixels'] = packed(raw)
+
+
+def expand_silhouette(state, operation):
+    """Add empty private silhouette cells and ownership without resetting flats."""
+    if set(operation) != {'op', 'role', 'runs'}: fail('Use only op,role,runs for silhouette_expand.')
+    if state['phase'] != 'flats': fail('Expand the private silhouette during flats only.')
+    role = operation['role']
+    if not isinstance(role, str) or role not in state['roles']: fail('Unknown palette role.')
+    runs = operation['runs']
+    if not isinstance(runs, list) or not 1 <= len(runs) <= 256: fail('Use 1–256 selected runs.')
+    selected = positions(state, runs); occupied = selected & mask(state)
+    if occupied:
+        region_failure(state, occupied, 'silhouette_expand_occupied', 'affected',
+            'Expansion requires empty cells in the private silhouette; existing coverage cannot be overwritten.',
+            'Read the unchanged silhouette and masks at the saved revision. Select only empty cells and retry with a fresh request_id; use region_transfer for existing ownership, not expansion. Do not expand approval.')
+    raw = pixels(state, 'silhouette'); rgba = bytes(state['roles'][role][1])
+    for at in selected: raw[4*at:4*at+4] = rgba
+    layer(state, 'silhouette')['pixels'] = packed(raw)
+    state['regions'][role] = sorted(set(state['regions'].get(role, [])) | selected)
+    render_regions(state)
+
+
 def region_transfer(state, operation):
     if set(operation) != {'op', 'from_role', 'to_role', 'runs'}:
         fail('Use only op,from_role,to_role,runs for region_transfer.')
@@ -196,6 +248,8 @@ def change(state, operations, *, editable_runs=None):
     for operation in operations:
         if not isinstance(operation, dict): fail('Drawing operation must be an object.')
         kind = operation.get('op')
+        if kind == 'silhouette_expand': expand_silhouette(result, operation); continue
+        if kind == 'silhouette_move': move_silhouette(result, operation); continue
         if kind == 'region_transfer': region_transfer(result, operation); continue
         if kind in ('region', 'shade'): region(result, operation); continue
         phase = result['phase']
@@ -226,7 +280,7 @@ def change(state, operations, *, editable_runs=None):
         draft_changed_pixels=sum(len(differences(pixels(state, kind), pixels(result, kind))) for kind in KINDS),
         cleared_draft_pixels=cleared, source_layers_unchanged=True, source_erasure_supported=False,
         warnings=['clear_has_no_visible_effect'] if not visual and all(op['op'] == 'clear' for op in operations) else [])
-    if any(op['op'] == 'region_transfer' for op in operations):
+    if any(op['op'] in ('region_transfer', 'silhouette_expand') for op in operations):
         result['last_effect']['region_changed_pixels'] = len(changed(owners(state), owners(result)))
     if allowed is not None: result['last_effect']['local_edit'] = local_report(state, result, allowed)
     return result

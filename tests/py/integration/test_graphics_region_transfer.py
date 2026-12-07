@@ -96,7 +96,7 @@ def test_persisted_empty_role_can_receive_again_and_replay_is_not_a_new_transfer
 
 def test_guidance_discovers_selected_transfer_without_claiming_a_source_eraser():
     from python.modules.graphics.editor.skill import call as skill
-    assert skill(dict(command='discover'))['version'] == '1.6.0'
+    assert skill(dict(command='discover'))['version'] == '1.10.0'
     tools = skill(dict(command='load', section='tools'))['content']
     for phrase in ('region_transfer', 'from_role', 'to_role', 'region_changed_pixels', 'empty assigned mask',
                    'full-role replacement', 'source_erasure_supported:false'):

@@ -65,7 +65,9 @@ def locked(args,ctx,scope,store):
         try: reply=transition(args,after,ctx,scope,before,session,store)
         except AppError as error:
             if isinstance(error.details,dict) and error.details.get('reason') in (
-                    'protected_pixels_changed','region_overlap','region_transfer_source_mismatch','local_edit_escaped'):
+                    'protected_pixels_changed','region_overlap','region_transfer_source_mismatch','local_edit_escaped',
+                    'silhouette_move_source_empty','silhouette_move_out_of_bounds','silhouette_move_destination_occupied',
+                    'silhouette_expand_occupied'):
                 error.details.update(current_revision=draft['workflow']['document']['revision'],draft_unchanged=True)
             raise
     ctx.port('graphics_ai_authority').require(session.identity['chat_id'])
