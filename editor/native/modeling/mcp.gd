@@ -108,7 +108,7 @@ func open() -> void:
 
 func prepare(connection_id: String) -> void:
 	var stamp: int = workspace.consent.generation
-	var fields := ["id","name","type","parent","position","basis","geometry","pivot","material","visible","locked"]
+	var fields := ["id","name","type","parent","position","basis","geometry","pivot","material","visible","locked","animations"]
 	var answer: Dictionary = await workspace.client.command("mcp_prepare",{
 		"connection_id":connection_id,"ids":workspace._selection.duplicate(),"fields":fields})
 	if not workspace._answer(answer): return
