@@ -119,8 +119,41 @@ def _overlap(left, right):
     return dict(point=point, normal=normal, overlap_area=area)
 
 
+def _self_pairs(part):
+    """Sweep the longest axis; same source face is one triangulated surface."""
+    axis = max(range(3), key=lambda k: part['bounds'][k][1]-part['bounds'][k][0])
+    # Conservative wrt the exact classifier, including diagonal triangle edges.
+    scale = max(t['scale'] for t in part['triangles'])
+    tolerance = _tolerance([list(p) for p in zip(*part['bounds'])], scale)
+    active = []
+    for right in sorted(part['triangles'], key=lambda t: (t['bounds'][axis][0], t['index'])):
+        if right['face'] is None:
+            continue
+        low = right['bounds'][axis][0]-tolerance
+        active = [left for left in active if left['bounds'][axis][1] >= low]
+        for left in active:
+            if left['face'] != right['face']:
+                yield left, right
+        active.append(right)
+
+
+def _issue(left, right, ltri, rtri, witness):
+    labels = {key:tri['face'] for key,tri in (('face',ltri),('other_face',rtri))
+              if tri['face'] is not None}
+    if labels:
+        labels['face_space'] = 'element'
+    hint = ('Overlapping coplanar surfaces detected; no repair was applied. '
+            'Changing texture alone does not resolve depth overlap.')
+    if left['id'] == right['id']:
+        hint += ' Different face layers in the same mesh: separate authored layers or remove hidden overlaps; moving the entire mesh cannot fix its own faces.'
+    return dict(code='coplanar_surface_overlap', severity='warning',
+        element_id=left['id'], name=left['name'], triangle=ltri['index'],
+        other_element_id=right['id'], other_name=right['name'], other_triangle=rtri['index'],
+        repair_applied=False, coordinate_space='world', hint=hint, **labels, **witness)
+
+
 def find(parts, pair_limit=MAX_TRIANGLE_PAIR_CHECKS, issue_limit=MAX_SURFACE_ISSUES):
-    """Return one addressed witness per conflicting part pair, with a hard work cap."""
+    """One witness per source-face pair within a mesh, then per distinct part pair."""
     prepared = []
     for part in sorted(parts, key=lambda row: row['id']):
         triangles = _triangle_rows(part)
@@ -131,6 +164,25 @@ def find(parts, pair_limit=MAX_TRIANGLE_PAIR_CHECKS, issue_limit=MAX_SURFACE_ISS
                                  bounds=bounds, triangles=triangles))
 
     issues, checks = [], 0
+    for part in prepared:
+        found = set()
+        for left, right in _self_pairs(part):
+            pair = tuple(sorted((left['face'],right['face'])))
+            if pair in found:
+                continue
+            checks += 1
+            if checks > pair_limit:
+                issues.append(dict(code='surface_analysis_incomplete', severity='error',
+                                   reason='comparison_limit', checked_pairs=pair_limit))
+                return issues
+            witness = _overlap(left,right)
+            if witness is not None:
+                if len(issues) >= issue_limit:
+                    issues.append(dict(code='surface_analysis_incomplete', severity='error',
+                                      reason='issue_limit', issue_limit=issue_limit, checked_pairs=checks))
+                    return issues
+                issues.append(_issue(part,part,left,right,witness))
+                found.add(pair)
     for i, left in enumerate(prepared):
         for right in prepared[i+1:]:
             pair_scale = max(_scale(left['bounds']), _scale(right['bounds']))
@@ -157,16 +209,7 @@ def find(parts, pair_limit=MAX_TRIANGLE_PAIR_CHECKS, issue_limit=MAX_SURFACE_ISS
                                 reason='issue_limit', issue_limit=issue_limit,
                                 checked_pairs=checks))
                             return issues
-                        labels = {key:tri['face'] for key,tri in (('face',ltri),('other_face',rtri))
-                                  if tri['face'] is not None}
-                        if labels:
-                            labels['face_space'] = 'element'
-                        issues.append(dict(code='coplanar_surface_overlap', severity='warning',
-                            element_id=left['id'], name=left['name'], triangle=ltri['index'],
-                            other_element_id=right['id'], other_name=right['name'],
-                             other_triangle=rtri['index'], repair_applied=False, coordinate_space='world',
-                            hint='Overlapping coplanar surfaces detected; no repair was applied. '
-                                  'Changing texture alone does not resolve depth overlap.', **labels, **witness))
+                        issues.append(_issue(left,right,ltri,rtri,witness))
                         break
                 if witness is not None:
                     break

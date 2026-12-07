@@ -42,6 +42,7 @@ func check_publication():
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	await process_frame
 	assert(screen.publication.automatic_enabled,"Artwork permission must default on")
+	assert(screen.publication.preview_enabled and screen.publication.preview_toggle.button_pressed)
 	screen.publication.automatic_toggle.button_pressed = false
 	screen.port_selector.value = int(fixture.port)
 	await screen._new()
@@ -57,10 +58,29 @@ func check_publication():
 	await screen.edit(operations)
 	assert(screen._elements.size()==6,screen.status.text)
 	var original_identity = screen.client.identity.duplicate(true)
+	var viewer_path: String = "res://model_previews/"+original_identity.model_id+"/preview.tscn"
+	# Opt-out prepares only the legacy pair and never deletes earlier previews.
+	screen.publication.preview_toggle.button_pressed = false
+	await screen.publication.prepare(TARGET)
+	var opted_out = preview_dialog(screen)
+	assert(opted_out != null and opted_out.find_children("*","TextEdit",true,false).size()==4)
+	opted_out.get_cancel_button().pressed.emit()
+	await idle(screen)
+	assert(not FileAccess.file_exists(viewer_path) and not FileAccess.file_exists(TARGET))
+	screen.publication.preview_toggle.button_pressed = true
+	# Changing the setting even back to its old value invalidates an open decision.
+	await screen.publication.prepare(TARGET)
+	var drifted = preview_dialog(screen)
+	assert(drifted != null)
+	screen.publication.preview_toggle.button_pressed = false
+	screen.publication.preview_toggle.button_pressed = true
+	drifted.get_ok_button().pressed.emit()
+	await idle(screen)
+	assert(not FileAccess.file_exists(TARGET) and not FileAccess.file_exists(viewer_path))
 	await screen.publication.prepare(TARGET)
 	var preview = preview_dialog(screen)
 	assert(preview!=null,screen.status.text)
-	assert(preview.find_children("*","TextEdit",true,false).size()==4)
+	assert(preview.find_children("*","TextEdit",true,false).size()==6)
 	assert(not FileAccess.file_exists(TARGET) and not FileAccess.file_exists(SCENE))
 	assert(not DirAccess.dir_exists_absolute("res://models"))
 	preview.get_cancel_button().pressed.emit()
@@ -84,6 +104,8 @@ func check_publication():
 	preview.get_ok_button().pressed.emit()
 	await idle(screen)
 	assert(FileAccess.file_exists(TARGET) and FileAccess.file_exists(SCENE),screen.status.text)
+	assert(FileAccess.file_exists(viewer_path))
+	assert(load(viewer_path) is PackedScene)
 	assert(not screen._state.dirty,screen.status.text)
 	var raw_source = FileAccess.get_file_as_bytes(TARGET)
 	var raw_scene = FileAccess.get_file_as_bytes(SCENE)
@@ -153,6 +175,8 @@ func check_publication():
 	rollback.get_ok_button().pressed.emit()
 	await idle(screen)
 	assert(not FileAccess.file_exists(TARGET) and not FileAccess.file_exists(SCENE),screen.status.text)
+	assert(not FileAccess.file_exists(viewer_path))
+	assert(not DirAccess.dir_exists_absolute("res://model_previews"))
 	assert(not DirAccess.dir_exists_absolute("res://models"))
 	window.queue_free()
 	screen = null

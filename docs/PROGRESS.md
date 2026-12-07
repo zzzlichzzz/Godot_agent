@@ -3931,7 +3931,8 @@ provider-loop, full CI, Linux, main and release gates remain open.
 
 ## Q003 — AI-first asset authoring and arcade reference
 
-**7 декабря 2026 — readable-face guidance verified; run16 remains draft-only.**
+**8 декабря 2026 — automatic saved-model preview and face-layer diagnostics;
+run16 remains draft-only.**
 
 **Current checkpoint (supersedes the historical runtime/blocker notes below):**
 Native animation scope is fixed in `659598a4`; indexed-mesh PNG handoff is fixed
@@ -4058,7 +4059,7 @@ External BVH/dual-tree surface-analysis experiments still exhausted the existing
 250,000-work budget and did not solve the blocker. Neither prototype was adopted;
 no production algorithm, safety budget, consent limit or request limit was changed.
 
-**Readable-face orientation follow-up (skill `1.8.1`):** the user's mirrored
+**Historical readable-face orientation follow-up (skill `1.8.1`):** the user's mirrored
 CHIPPY and lower DANGER inscriptions were traced back to authored mesh geometry,
 not UV unwrapping. All original materials have no textures. The four traced
 decoration meshes match their original batch input; export and real Godot preserve
@@ -4107,14 +4108,88 @@ pipeline, not that a future modeler will always follow it. Original run16 still
 has no applied/exported asset; artistic, full, Linux and release acceptance remain
 open.
 
+**Saved-model preview and face-layer follow-up (skill `1.8.2`, ADR-0129):**
+the user's small-detail flicker was reproduced from the sealed GPT-6.1 CHIPPY
+draft, without changing its bytes. Different authored faces in the same artwork
+mesh share a same-facing coplanar depth layer; this was outside ADR-0121's old
+cross-part-only scan. The current read-only diagnosis finds 148 addressed
+`coplanar_surface_overlap` witnesses: illustration left/right 43/45, wear
+left/right 22/37 and control-deck print 1. It still returns
+`surface_analysis_incomplete`, `valid:false`, not a complete clean scan. The
+external report is `existing-chippy-diagnostics-1796676457060094900.json` in
+`modeling-preview-layers-182-20261207`; original draft SHA256 remains
+`f57acecbc06994ddd3bd731cb4470b446e6d0b9b54c4dd6706fbd5db70002ec6`.
+
+The pure shared detector now examines different known source faces within each
+mesh before cross-part analysis. A longest-axis sweep discards provably disjoint
+candidates, with conservative scale/ULP tolerance. One witness per source-face
+pair retains face/triangle/world addresses; both element IDs are equal. Same-face
+triangulation and missing provenance are not treated as separate layers. The
+existing classifier, scoped detail projection, shared 250,000-comparison and
+256-finding limits and fail-closed incomplete result remain. Skill feedback
+explains that moving the entire mesh cannot separate its own faces: author
+separate layers or remove hidden overlaps within the approved draft instead.
+No existing user model, UV, material, winding or render priority was repaired.
+This is detection and authoring guidance, not a z-fighting-free asset claim.
+
+`modeling.workspace.publish_prepare` now accepts an explicit boolean
+`include_preview`. Omission remains false for API compatibility; native Modeling
+explicitly defaults its new «Сцена просмотра модели» toggle on, with opt-out.
+Graphics receives no option. Saving the working model adds
+`res://model_previews/<model_id>/preview.tscn` to the same source/scene/(GLB)
+transaction, without spending model generation on scene construction. The bounded
+escaped wrapper references that same-plan model scene and the fixed shipped
+ordinary runtime `editor/runtime/model_preview.gd`, not generated or `@tool` code.
+It provides camera/light, bounds-based framing, orbit/zoom/pan, fixed views,
+auto-rotation and playback of existing clips. Switching/stopping restores captured
+local transforms. Static models have a disabled no-clips picker. Tight near/far
+clipping does not repair coincident geometry. Open the saved preview and press F6;
+the addon is required. Settings, Input Map and main scene are unchanged.
+
+The option joins owner/replay/digest/reprepare and native permission-generation
+pins. Complete before/after bytes still pass SHA, TTL, native consent, WAL,
+conflict and receipt-owned rollback; opt-out does not delete an older preview.
+The destination collision regression first reproduced both exact and Windows
+case-variant paths that could replace the same-plan model scene. Both are now
+refused before serialization or PREPARED. Hostile names/IDs/options cannot inject
+scene sections, paths or code. Preview does not accept/extract an AI draft or
+create native/MCP authority, renderer attestation or visual acceptance. See
+SEC-MODEL8 and [ADR-0129](adr/0129-model-preview-and-surface-layers.md).
+
+Regression coverage includes self-layer RED → GREEN, affine/reflected provenance,
+same-face/edge/opposite/separated negatives, shared caps and unchanged source;
+prepare/refuse/replay/reprepare, GLB-off/on group commit, injected partial failure,
+foreign edits, stale source, TTL and rollback. Real Godot 4.6.3 runs both static
+and nested-animation viewers headless and with Windows/OpenGL, checking camera
+controls, rendered geometry, clip switching/stop and restored poses. Native
+publication/static probes cover default-on/opt-out, permission drift, full
+three-file preview and receipt-owned removal; the shared Graphics roundtrip is
+also checked. The independent character trial keeps its frozen `1.8.1` tools and
+is not altered by this series.
+
+The collision-safe Windows candidate and the actual installed EXE passed separate
+packaged checks; all 825 production Python sources matched before guarded atomic
+installation. The prior EXE is retained externally. Installed SHA256 is
+`b6ba0e5d8d2b63f60890b0f345eb3b91ac0fa2e109c7dbbe665dff5e2d254b46`.
+The exact-tree scoped report is external `modeling-preview-layers-182-20261207/
+final-quick.json`, covering editor/workspace/skill and affected AI/safety consumers,
+source/security regressions and the installed/native boundaries above. The earlier
+installed run passed its 88 selected cases but failed source-stability after
+concurrent own test/document edits; that report is not acceptance. This remains
+scoped Windows development verification, not full/Linux/release or artistic
+acceptance. Original game files and the user's existing viewers are preserved.
+
 **Current next:** retain fail-closed incomplete analysis; improve bounded MCP batch
 guidance and actionable face-addressed planarity errors in a separately tested
 series before considering another task-only attempt. Surface-analysis scalability
 remains unresolved; raising its budget or bypassing offer validation is not a fix.
-No new modeler run is started by this checkpoint. The earlier run16
+Any repair of the current user's coplanar artwork needs a separate exact model
+preview and explicit confirmation; the diagnostic does not authorize it. No new
+modeler run is started by this checkpoint. The earlier run16
 documentation-only checkpoint passed seven startup/safety documentation cases
 without rebuilding the then-unchanged EXE or expanding its 47-test runtime gate;
-the orientation follow-up above has its own source/native/packaged verification.
+the orientation and preview follow-ups above have their own
+source/native/packaged verification.
 
 **Historical implementation/trial notes below are retained for provenance.** Their
 old runtime versions, installed-state claims and final `Next` are superseded by the

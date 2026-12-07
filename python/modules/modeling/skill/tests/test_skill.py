@@ -38,6 +38,8 @@ def test_rules_require_autonomous_work_without_repeated_permission_questions():
 
 def test_feedback_explains_advisory_surface_conflicts_and_incomplete_analysis():
     feedback=build_skill(None).load(['feedback'])['text']
+    assert 'Equal element_id/other_element_id' in feedback and 'face layers inside one mesh' in feedback
+    assert 'separate those layers or remove hidden overlaps' in feedback
     assert 'coplanar_surface_overlap' in feedback and 'repair_applied=false' in feedback
     assert 'not a camera/depth or moving-part safety guarantee' in feedback
     assert 'surface_analysis_incomplete' in feedback and 'never claim a complete scan' in feedback
@@ -102,7 +104,7 @@ def test_asset_intent_is_mesh_first_bounded_and_does_not_fake_missing_deliverabl
                    'Textures still block draft_offer', 'animation goals require matching authored clips',
                     'mesh_bevel:', 'mesh_bridge:', 'mesh_split:', 'There is no automatic unwrap'):
         assert phrase in text
-    assert skill.version=='1.8.1'
+    assert skill.version=='1.8.2'
 
 
 def test_mcp_discovery_routes_to_ai_resource_not_manual_authority():

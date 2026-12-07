@@ -144,6 +144,9 @@ func run() -> void:
 	for row in records.result.items:
 		if row.plan_id==old_plan.plan_id: stale = row
 	assert(not stale.confirmation_available and stale.reprepare.merge_groups==old_plan.optimization.static_groups)
+	assert(stale.reprepare.include_preview)
+	# Reprepare preserves the shown old option, not a newly disabled default.
+	screen.publication.preview_toggle.button_pressed = false
 	await screen.publication.show_preview(stale)
 	var viewing := await preview()
 	var notice: Label = viewing.find_child("RecoveredViewOnlyNotice",true,false)
@@ -155,12 +158,14 @@ func run() -> void:
 	await process_frame
 	var confirmed := await preview()
 	assert(confirmed != viewing and not confirmed.get_ok_button().disabled)
-	assert(confirmed.get_ok_button().text=="Подтвердить запись всех 2 файлов")
+	assert(confirmed.get_ok_button().text=="Подтвердить запись всех 3 файлов")
 	assert(not FileAccess.file_exists("res://models/static/chest.tscn"))
 	confirmed.get_ok_button().pressed.emit()
 	await wait_idle()
 	assert(FileAccess.file_exists("res://models/static/chest.gamodel.json"),screen.status.text)
 	assert(FileAccess.file_exists("res://models/static/chest.tscn"),screen.status.text)
+	var viewer_path := "res://model_previews/"+str(screen.client.identity.model_id)+"/preview.tscn"
+	assert(FileAccess.file_exists(viewer_path) and load(viewer_path) is PackedScene)
 	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://models/static/chest.gamodel.json"))
 	assert(source.elements.size()==8)
 	var ids: Array = []
@@ -199,5 +204,6 @@ func run() -> void:
 	await wait_idle()
 	assert(not FileAccess.file_exists("res://models/static/chest.gamodel.json"))
 	assert(not FileAccess.file_exists("res://models/static/chest.tscn"))
+	assert(not FileAccess.file_exists(viewer_path))
 	print("MODELING_STATIC_PUBLICATION_NATIVE_OK")
 	quit(0)

@@ -3,7 +3,7 @@
   "module_id": "modeling.workspace",
   "capability_id": "modeling.workspace",
   "tool_name": "modeling_workspace",
-  "description": "Ручная вкладка моделирования: рабочие сессии, история, адресное отображение. Требует доверенного native UI scope; не вызывается моделью. Сохранение source+scene и необязательного самодостаточного GLB проходит полный preview, отдельное подтверждение и общую файловую воронку.",
+  "description": "Ручная вкладка моделирования: рабочие сессии, история, адресное отображение. Требует доверенного native UI scope; не вызывается моделью. Сохранение source+scene и необязательного самодостаточного GLB проходит полный preview, отдельное подтверждение и общую файловую воронку. include_preview добавляет фиксированную сцену просмотра model_previews/<model_id>/preview.tscn без построения кода моделью.",
   "input_schema": {
     "type": "object",
     "additionalProperties": false,
@@ -120,6 +120,9 @@
         ]
       },
       "include_glb": {
+        "type": "boolean"
+      },
+      "include_preview": {
         "type": "boolean"
       },
       "continue_previous": {

@@ -56,4 +56,15 @@ preview без обращения к модели и без эффектов; п
 revision, проверка чужих правок и rollback не отключаются. Это не разрешение
 на произвольный `assistant_confirm` или передачу данных AI/MCP. [ADR-0118](adr/0118-artwork-file-consent.md).
 
+В `modeling.workspace` опциональный `include_preview` добавляет к той же публикации
+детерминированную `model_previews/<model_id>/preview.tscn`. Native Modeling включает
+её по умолчанию с opt-out; старый API без опции сохраняет прежнюю пару файлов,
+Graphics опцию не получает. Wrapper ссылается на same-plan модель и фиксированный
+обычный `editor/runtime/model_preview.gd`: камера, свет и просмотр существующих
+клипов не требуют работы AI или изменения настроек игры. Опция связана с
+owner/replay/reprepare/permission generation; согласие, WAL, конфликты и rollback
+остаются у прежних владельцев. Чистый `modeling.shared.surface_conflicts` дополнительно
+адресует копланарные слои разных исходных граней одного mesh, без ремонта и без
+роста общих бюджетов. [ADR-0129](adr/0129-model-preview-and-surface-layers.md).
+
 Ограничения путей, процессов, сети, секретов и внешнего профиля проверяются отдельно от бизнес-логики: [инварианты и их тесты](security/invariants.md). Перед сдачей исправления используйте [проверки проекта](README.md).

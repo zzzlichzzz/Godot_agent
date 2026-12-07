@@ -217,6 +217,32 @@ gate. Нет клиентского флага аттестации, довер�
 `python/modules/modeling/safety/tests/`,
 `tests/py/live/test_modeling_safety_native.py` (реальные Godot/EXE).
 
+### SEC-MODEL8 — готовый просмотр не создаёт полномочий
+
+`include_preview` — только boolean в прежнем manual `publish_prepare`. Omission
+равен `false`; native Modeling явно предлагает включённую настройку с отключением,
+Graphics её не передаёт. Выход `model_previews/<model_id>/preview.tscn` — фиксированный
+экранированный шаблон, ссылающийся только на same-plan сцену и поставляемый обычный
+runtime `editor/runtime/model_preview.gd`, не модельный код и не `@tool`. Имя/ID/путь
+не становятся секциями сцены или executable paths. Prepare не загружает wrapper
+и не исполняет ресурсы игры. Настройки проекта, Input Map, main scene, исходная
+геометрия и клипы не меняются. Список клипов не создаёт новые анимации.
+Совпадение derived preview с same-plan сценой, включая варианты регистра,
+отклоняется до сериализации/журнала: выход не может подменить собственную модель.
+
+Опция входит в owner/replay/digest/reprepare и native permission generation:
+изменение настройки до решения отменяет публикацию. Все файлы и полные before/after
+проходят прежние preview/SHA/TTL/native consent/WAL/conflict/receipt-owned rollback.
+Просмотр не принимает и не извлекает AI draft, не является renderer attestation
+или гарантией отсутствия z-fighting. Отключение не удаляет прежний просмотр.
+Диагностика разных исходных граней внутри mesh не меняет геометрию и делит прежние
+fail-closed бюджеты с междетальной проверкой; одинаковый element ID не разрешает
+неявный ремонт. См. [ADR-0129](../adr/0129-model-preview-and-surface-layers.md).
+Проверки: `tests/py/security/test_modeling_preview_security.py`,
+`tests/py/integration/test_modeling_preview.py`,
+`python/modules/modeling/editor/tests/test_surface_layers.py`,
+`tests/py/live/test_modeling_preview.py`, native publication/static probes.
+
 ### SEC-MODEL1 — внутреннее геометрическое ядро
 
 `modeling.editor` не регистрирует публичных инструментов, не пишет проект,

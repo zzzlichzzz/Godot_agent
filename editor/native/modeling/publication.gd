@@ -9,6 +9,8 @@ var resource_note := "Открытие не импортирует правки 
 var automatic_enabled := true
 var automatic_toggle: CheckButton
 var permission_generation := 0
+var preview_enabled := true
+var preview_toggle: CheckButton
 var _static_path := ""
 var _static_groups: Array = []
 var _static_identity: Dictionary = {}
@@ -24,6 +26,12 @@ func add_toggle(parent: Control) -> void:
 	parent.add_child(automatic_toggle)
 	automatic_toggle.toggled.connect(set_automatic)
 	if source_suffix == ".gamodel.json":
+		preview_toggle = CheckButton.new()
+		preview_toggle.text = "Сцена просмотра модели"
+		preview_toggle.tooltip_text = "При сохранении добавить model_previews/<model_id>/preview.tscn с камерой, светом и управлением готовыми анимациями. Без AI и без изменения модели/настроек. Нужен установленный аддон. Отключение не удаляет прежние просмотры."
+		preview_toggle.set_pressed_no_signal(preview_enabled)
+		parent.add_child(preview_toggle)
+		preview_toggle.toggled.connect(set_preview)
 		var button := Ui.button(parent,"Экспорт статики…",choose_static_save)
 		button.tooltip_text = "Объединить только выбранные группы в экспортированной сцене. Исходник и подвижные группы сохраняются. Всегда с preview."
 		var glb_button := Ui.button(parent,"Экспорт GLB…",choose_glb_save)
@@ -101,12 +109,18 @@ func set_automatic(enabled: bool) -> void:
 	permission_generation += 1
 	if is_instance_valid(automatic_toggle): automatic_toggle.set_pressed_no_signal(enabled)
 
+func set_preview(enabled: bool) -> void:
+	preview_enabled = enabled
+	permission_generation += 1
+	if is_instance_valid(preview_toggle): preview_toggle.set_pressed_no_signal(enabled)
+
 func _permission() -> Dictionary:
 	var safety: Dictionary = {}
 	if source_suffix==".gamodel.json" and workspace.get("safety")!=null:
 		safety=workspace.safety.publication_context()
 	return {"identity":workspace.client.identity.duplicate(true),"revision":workspace.client.revision,
-		"port":workspace.client.local_port,"generation":permission_generation,"enabled":automatic_enabled,"safety":safety}
+		"port":workspace.client.local_port,"generation":permission_generation,"enabled":automatic_enabled,"safety":safety,
+		"include_preview":source_suffix==".gamodel.json" and preview_enabled}
 
 func _unchanged(snapshot: Dictionary) -> bool:
 	if snapshot.is_empty() or snapshot == _permission(): return true
@@ -167,12 +181,14 @@ func _path_dialog(title: String, previous: String, callback: Callable) -> void:
 	Ui.popup(dialog,Vector2i(680,220))
 	input.grab_focus()
 
-func prepare(path: String, after_save: Callable = Callable(), static_groups: Array = [], require_preview: bool = false, include_glb: bool = false) -> bool:
+func prepare(path: String, after_save: Callable = Callable(), static_groups: Array = [], require_preview: bool = false, include_glb: bool = false, preview_option: Variant = null) -> bool:
 	if workspace._working or workspace.client.identity.is_empty(): return false
 	var permission := _permission()
 	workspace._working = true
 	workspace.status.text = "Подготовка одной файловой транзакции. Игра пока не изменяется…"
 	var args := {"path":path}
+	if source_suffix == ".gamodel.json":
+		args["include_preview"] = permission.include_preview if preview_option == null else bool(preview_option)
 	if not static_groups.is_empty(): args["merge_groups"] = static_groups.duplicate()
 	if include_glb: args["include_glb"] = true
 	var safe_required: bool = permission.safety.get("enabled",false)
@@ -293,7 +309,7 @@ func show_preview(plan: Dictionary, after_save: Callable = Callable(), permissio
 		var retry := Ui.button(box,"Переподготовить — новый план и полный preview",func():
 			if not _unchanged(context): return
 			dialog.hide(); dialog.queue_free()
-			await prepare(plan.reprepare.path,Callable(),plan.reprepare.merge_groups,true,plan.reprepare.get("include_glb",false)))
+			await prepare(plan.reprepare.path,Callable(),plan.reprepare.merge_groups,true,plan.reprepare.get("include_glb",false),plan.reprepare.get("include_preview",false)))
 		retry.name = "RepreparePublication"
 	var tabs := TabContainer.new()
 	tabs.custom_minimum_size = Vector2(popup_size.x-40,maxi(100,popup_size.y-260))
@@ -357,6 +373,10 @@ func _decide(plan: Dictionary, approved: bool, after_save: Callable = Callable()
 	if approved and receipt["state"] == "COMMITTED": files_changed.emit(plan["files"].map(func(f): return f["path"]))
 	workspace.status.text = "Файловая транзакция: %s · %s. Квитанции и отдельный rollback доступны в «Записи / откат»." % [
 		receipt["state"],receipt.get("entry_id",plan["plan_id"])]
+	if approved and receipt["state"] == "COMMITTED":
+		for file in plan["files"]:
+			if file["path"].begins_with("res://model_previews/"):
+				workspace.status.text += " Просмотр (открыть сцену и F6): " + file["path"]
 	if approved and receipt["state"] == "COMMITTED" and after_save.is_valid(): await after_save.call()
 
 func show_records() -> void:

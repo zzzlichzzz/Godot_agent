@@ -5,6 +5,7 @@ from python.kernel.paths import normalize_rel
 from python.formats.glb import encode as encode_glb
 from .commands import fail, get, opaque, state
 from .safety import gate
+from .preview import output as preview_output
 
 FIELDS = {
     'open':{'request_id','chat_id','path'},
@@ -59,7 +60,7 @@ def opened(args, core, store, ctx, files):
 def publication(args, core, store, ctx):
     action = args.get('action')
     required = {'action'}|FIELDS.get(action,set())
-    optional = {'merge_groups','safety_request','include_glb'} if action=='publish_prepare' else set()
+    optional = {'merge_groups','safety_request','include_glb','include_preview'} if action=='publish_prepare' else set()
     if action not in FIELDS or not required<=set(args) or set(args)-required-optional:
         fail('Неверные поля файлового действия моделирования.')
     files = ctx.port('file_publication')
@@ -81,6 +82,7 @@ def publication(args, core, store, ctx):
             if row['state']=='PREPARED' and not row['confirmation_available']:
                 row['reprepare'] = dict(path=plan['path'],merge_groups=plan['owner'].get('static_groups',[]))
                 if plan.get('include_glb'): row['reprepare']['include_glb'] = True
+                row['reprepare']['include_preview'] = plan.get('include_preview',False)
                 if gated(plan):
                     row['reprepare']['safety_request'] = plan.get('safety_request',plan['owner'].get('safety_request'))
             items.append(row)
@@ -93,6 +95,9 @@ def publication(args, core, store, ctx):
         include_glb = args.get('include_glb',False)
         if type(include_glb) is not bool:
             fail('include_glb must be an explicit boolean.')
+        include_preview = args.get('include_preview',False)
+        if type(include_preview) is not bool:
+            fail('include_preview must be an explicit boolean.')
         if 'safety_request' in args:
             gate(args,core,session,store,ctx)
         if any(p.get('request_id')==args['request_id'] and gated(p) for p in plans.values()):
@@ -103,11 +108,14 @@ def publication(args, core, store, ctx):
         files.check_path(ctx,scene_path)
         glb_path = target[:-len('.gamodel.json')]+'.glb' if include_glb else None
         if glb_path is not None: files.check_path(ctx,glb_path)
+        viewer = preview_output(session.document,scene_path) if include_preview else None
+        if viewer is not None: files.check_path(ctx,viewer[0])
         source = core.serialize(session.document)
         if len(source)>READ_TEXT_MAX_BYTES:
             fail('Исходник превышает существующий файловый лимит; экспорт не запускался.')
         owner = dict(tool='modeling_workspace',identity=session.identity,revision=session.document['revision'],
                      source_sha256=sha256(source).hexdigest(),include_glb=include_glb)
+        if include_preview: owner['include_preview'] = True
         compiler = ctx.port('modeling_compiler')
         groups = compiler.groups(core,session.document,args.get('merge_groups',[]))
         if groups: owner['static_groups'] = groups
@@ -127,6 +135,7 @@ def publication(args, core, store, ctx):
         spec = compiler.compile(core,session.document,groups)
         scene = ctx.port('modeling_scene').serialize(spec)
         outputs = {target:source,scene_path:scene}
+        if viewer is not None: outputs[viewer[0]] = viewer[1]
         if include_glb:
             texture_paths = sorted({row['texture']['path'] for row in spec['materials']
                                     if isinstance(row.get('texture'),dict)})
@@ -142,8 +151,10 @@ def publication(args, core, store, ctx):
             except (ValueError,TypeError,KeyError) as exc:
                 fail('GLB export refused: '+str(exc))
         preview = files.prepare(ctx,outputs,owner,args['request_id'],validate_previous)
+        # Journal maps are canonicalized by key; retries must return the same order.
+        preview['files'].sort(key=lambda row:row['path'])
         plans[preview['plan_id']] = dict(digest=preview['digest'],owner=owner,path=target,
-            request_id=args['request_id'],include_glb=include_glb)
+            request_id=args['request_id'],include_glb=include_glb,include_preview=include_preview)
         if spec.get('optimization'):
             plans[preview['plan_id']]['optimization'] = spec['optimization']
             preview['optimization'] = spec['optimization']
