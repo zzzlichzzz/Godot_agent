@@ -14,6 +14,7 @@ ARGS = dict(type='object', additionalProperties=False, required=['action'], prop
     'merge_groups':dict(type='array',maxItems=100,uniqueItems=True,items=dict(type='string',minLength=1,maxLength=64)),
     'plan_id':dict(type='string',maxLength=64), 'digest':dict(type='string',maxLength=64),
     'approved':dict(type='boolean'), 'side':dict(type='string',enum=['before','after']),
+    'include_glb':dict(type='boolean'),
     'draft_id':dict(type='string',maxLength=64),
     'selected_id':dict(type='string',minLength=1,maxLength=64),
     'reference_id':dict(type='string',minLength=1,maxLength=64),
@@ -28,8 +29,9 @@ ARGS = dict(type='object', additionalProperties=False, required=['action'], prop
 
 TOOLS = (ToolSpec(name='modeling_workspace',
     description='Ручная вкладка моделирования: рабочие сессии, история, адресное отображение. '
-                'Требует доверенного native UI scope; не вызывается моделью. Сохранение пары source+scene '
-                'только через полный preview, отдельное подтверждение и общую файловую воронку.',
+                'Требует доверенного native UI scope; не вызывается моделью. Сохранение source+scene '
+                'и необязательного самодостаточного GLB проходит полный preview, отдельное подтверждение '
+                'и общую файловую воронку.',
     args=ARGS, result=dict(type='object'), effects='write', idempotent=True,
     errors=('invalid_input','not_found','conflict','stale_plan','denied','unavailable'),
     availability='editor', limits=dict(elements=1000, operations=256, sessions=8, page=100)),)

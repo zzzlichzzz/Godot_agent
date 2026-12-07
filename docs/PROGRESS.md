@@ -3322,10 +3322,11 @@ matching authored clips and every new/changed clip to be declared; texture goals
 still refuse completion because file/image handoff is not implemented. The generated
 `contract/capabilities/modeling_ai.json` is synchronized from the ToolSpec.
 
-The public skill source is now version 1.6.0: finished assets default to schema-5
+The public skill source is now version 1.7.0: finished assets default to schema-5
 indexed polygon meshes, with schema 6 for saved rigid clips. It documents bounded
 stable-ID animation tracks, animation reads, and a hinge clip example as well as
-the guarded topology operations. The installed/public runtime is still stale: MCP
+the guarded topology operations and the explicitly confirmed native GLB export.
+The installed/public runtime is still stale: MCP
 discovery reports skill 1.0.1 and remains bound to the old unattended temporary
 project, `engine:null`, without architecture/editor/runtime modules or native scope.
 Extrusion supports one selected polygon with an exclusive UV island and either a
@@ -3357,19 +3358,29 @@ batching. The Godot data-only serializer validates DTO 5 and creates an
 resources. This is rigid-part motion only, not skeletal animation.
 
 The hinge transforms remain draft pose previews; an explicit `animation_clip_set`
-now creates saved clips. Automatic unwrap, PNG file handoff, GLB/glTF export and
-image/wireframe review remain unavailable. Mesh safety still refuses qualification
-pending supported analysis. Neither schema/serializer tests nor motion probes are
-artistic acceptance.
+creates saved clips. Native/manual publication now optionally includes a same-stem
+`.glb` in the existing source/scene transaction. The pure GLB writer preserves
+material surfaces, pivot hierarchy and rigid animation channels, reverses triangle
+winding for glTF, embeds only validated PNGs referenced by material bindings, and
+refuses missing/extra images, unsupported hidden parts or exceeded budgets. The
+native «Экспорт GLB…» action always requires preview and explicit confirmation;
+the preview verifies complete bytes and SHA256 and shows a bounded structural
+summary rather than an unbounded hex dump. No texture sidecars are written. This is
+safe PNG handoff/embedding, not AI image generation or automatic unwrap; texture
+goals still block AI draft offers. Godot 4.6.3 imported the GLB, found the embedded
+PNG and played its button-press clip. GLB loop intent is retained as metadata; native
+`.tscn` remains the authoritative Godot animation path. Mesh safety still refuses
+qualification pending supported analysis. These technical checks are not artistic
+acceptance.
 
-The schema-6 animation, AI/scope, topology, security, compiler/static-export, skill
-and native export regressions pass. Scoped quick for `modeling.ai`, `modeling.compiler`,
-`modeling.editor`, `modeling.skill` and `modeling.workspace` passed 112 selected
-tests; all five owner self-checks, layers, limits, contract and security guards are
-green. The complete native export test file passed on Godot 4.6.3, including loading
-and playing a button press and joystick tilt, plus refusal of a scaled ancestor.
-Architecture lint passed 949 checks; limits report no violations and five existing
-warnings remain. `native_complete=false`.
+The schema-6 animation, AI/scope, topology, GLB/publication, security,
+compiler/static-export, skill and native export regressions pass, including a
+separately verified real Godot GLB import with embedded PNG and clip playback and
+a bounded native GLB preview summary. The source skill and its tests now identify
+version 1.7.0. The current scoped quick passed 227 selected tests with all six
+Modeling self-checks, layers, limits, contract and security guards green;
+architecture lint passed 950 checks and hard limits report no violations with five
+existing warnings. `native_complete=false`.
 No arcade model or scene was
 created, and no game files, settings, source chest assets, installed EXE or foreign
 Graphics work were changed. The public MCP binding/native consent blocker remains;
@@ -3387,6 +3398,8 @@ The guarded inset series is published in `a5a11601`; bounded topology operators 
 skill 1.4.0 are published in `672b6785`. The schema-6 rigid-animation implementation
 and skill 1.6.0 are committed and pushed in `f6e6497553e6b2e535cecdb8c8e4608ff47284fb`
 ([commit](https://github.com/zzzlichzzz/Godot_agent/commit/f6e6497553e6b2e535cecdb8c8e4608ff47284fb)).
+The GLB writer, optional transactional publication path, native preview and source
+skill 1.7.0 are current uncommitted work; no matching candidate is installed.
 A fresh external Windows candidate was built from `672b6785` plus 17 hash-verified
 production overlays at
 `C:\Users\Lich\AppData\Local\Temp\opencode\modeling-animation-20261207-1b3002c9139b\build\dist\godot_agent_server.exe`
@@ -3395,9 +3408,10 @@ production overlays at
 external and is not installed. Installed EXE, game files and settings remain
 unchanged. Foreign Graphics/README/UID work remains excluded.
 
-**Next:** implement GLB export and bounded texture asset handoff through the existing
-preview/consent/WAL/conflict/rollback funnel; then continue the isolated task-only
-modeling cycle once its MCP binding and native scope are correct.
+**Next:** complete scoped verification and a coordinated source-only commit/push for
+the GLB increment; then continue the isolated task-only modeling cycle once its MCP
+binding and native scope are correct. Further texture authoring/handoff remains a
+separate capability from embedding already assigned PNG assets in GLB.
 Before another task-only attempt, establish a correctly bound isolated project
 and genuine native scope using supported tools. Rigid clips are implemented in
 source but not yet installed in the public runtime. Do not claim a completed arcade

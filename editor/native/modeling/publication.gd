@@ -26,6 +26,8 @@ func add_toggle(parent: Control) -> void:
 	if source_suffix == ".gamodel.json":
 		var button := Ui.button(parent,"Экспорт статики…",choose_static_save)
 		button.tooltip_text = "Объединить только выбранные группы в экспортированной сцене. Исходник и подвижные группы сохраняются. Всегда с preview."
+		var glb_button := Ui.button(parent,"Экспорт GLB…",choose_glb_save)
+		glb_button.tooltip_text = "Создать самодостаточный glTF 2.0 бинарный GLB с PNG и анимациями в одной preview/confirm/rollback транзакции."
 
 func choose_static_save() -> void:
 	if workspace._working or workspace.client.identity.is_empty(): return
@@ -128,6 +130,12 @@ func choose_save(after_save: Callable = Callable()) -> void:
 	_path_dialog("Сохранить исходник и ресурсы Godot",workspace._state.get("source_path",""),
 		func(path): await prepare(path,after_save))
 
+func choose_glb_save() -> void:
+	if workspace._working or workspace.client.identity.is_empty(): return
+	var previous: String = workspace._state.get("source_path","")
+	_path_dialog("Сохранить исходник, сцену и GLB",previous,func(path):
+		await prepare(path,Callable(),[],true,true))
+
 func choose_open() -> void:
 	if workspace._working: return
 	_path_dialog("Открыть редактируемый исходник","",func(path):
@@ -159,13 +167,14 @@ func _path_dialog(title: String, previous: String, callback: Callable) -> void:
 	Ui.popup(dialog,Vector2i(680,220))
 	input.grab_focus()
 
-func prepare(path: String, after_save: Callable = Callable(), static_groups: Array = [], require_preview: bool = false) -> bool:
+func prepare(path: String, after_save: Callable = Callable(), static_groups: Array = [], require_preview: bool = false, include_glb: bool = false) -> bool:
 	if workspace._working or workspace.client.identity.is_empty(): return false
 	var permission := _permission()
 	workspace._working = true
 	workspace.status.text = "Подготовка одной файловой транзакции. Игра пока не изменяется…"
 	var args := {"path":path}
 	if not static_groups.is_empty(): args["merge_groups"] = static_groups.duplicate()
+	if include_glb: args["include_glb"] = true
 	var safe_required: bool = permission.safety.get("enabled",false)
 	if safe_required: args["safety_request"]=permission.safety.request.duplicate(true)
 	var answer: Dictionary = await workspace.client.command("publish_prepare",args)
@@ -224,13 +233,20 @@ func show_preview(plan: Dictionary, after_save: Callable = Callable(), permissio
 	workspace._working = true
 	workspace.status.text = "Загрузка полного before/after; разрешение записи ещё не дано…"
 	var contents: Array = []
+	var invalid_glb := false
 	for file in plan["files"]:
 		var before := await _read_bytes(plan,file,"before",context)
 		var after := await _read_bytes(plan,file,"after",context)
 		if not before.get("ok",false) or not after.get("ok",false):
 			workspace._working = false
 			return
-		contents.append({"before":_text(before["bytes"]),"after":_text(after["bytes"]),"file":file,
+		var before_text := _text(before["bytes"])
+		var after_text := _text(after["bytes"])
+		if file["path"].ends_with(".glb"):
+			before_text = preload("publication_bytes.gd").glb_summary(before["bytes"])
+			after_text = preload("publication_bytes.gd").glb_summary(after["bytes"])
+			if not after_text.begins_with("GLB 2.0"): invalid_glb = true
+		contents.append({"before":before_text,"after":after_text,"file":file,
 			"before_raw":before["bytes"],"after_raw":after["bytes"]})
 	workspace._working = false
 	if permission.get("enabled",false):
@@ -252,12 +268,17 @@ func show_preview(plan: Dictionary, after_save: Callable = Callable(), permissio
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.text = "Plan: %s\nDigest: %s\nКаталоги: %s\nВсе before/after загружены целиком. Ручные правки выходных ресурсов будут заменены; обратно в исходник они не переносятся. Undo документа не откатывает эти файлы." % [
 		plan["plan_id"],plan["digest"],str(plan["directories"])]
+	if plan["files"].any(func(file): return file["path"].ends_with(".glb")):
+		note.text += "\nGLB показан как ограниченная структурная сводка; точные полные bytes загружены и сверены по SHA256."
 	if plan.has("optimization"):
 		var stats: Dictionary = plan.optimization
 		note.text += "\nСтатические группы: %s · mesh-узлы %d → %d. Это не обещание FPS; исходник сохранён без объединения." % [str(stats.static_groups),int(stats.source_meshes),int(stats.output_meshes)]
 		note.text += " Только этот экспорт: обычное сохранение снова создаст отдельные детали."
-	var can_confirm: bool = plan.get("confirmation_available",true)
-	if not can_confirm:
+	var can_confirm: bool = plan.get("confirmation_available",true) and not invalid_glb
+	if invalid_glb:
+		note.text += "\nGLB не прошёл structural preview: запись этого плана заблокирована."
+		dialog.get_ok_button().disabled = true
+	elif not can_confirm:
 		note.text += "\nСессия или модель изменились: старый план доступен только для просмотра. Нужна новая подготовка и полный preview."
 		dialog.get_ok_button().disabled = true
 		dialog.cancel_button_text = "Закрыть — не применять старый план"
@@ -268,11 +289,11 @@ func show_preview(plan: Dictionary, after_save: Callable = Callable(), permissio
 	if not can_confirm:
 		var readonly := Ui.label(box,"Старый план — только просмотр. Переподготовьте новый план и проверьте полный preview.")
 		readonly.name = "RecoveredViewOnlyNotice"
-	if not can_confirm and plan.has("reprepare"):
+	if not can_confirm and not invalid_glb and plan.has("reprepare"):
 		var retry := Ui.button(box,"Переподготовить — новый план и полный preview",func():
 			if not _unchanged(context): return
 			dialog.hide(); dialog.queue_free()
-			await prepare(plan.reprepare.path,Callable(),plan.reprepare.merge_groups,true))
+			await prepare(plan.reprepare.path,Callable(),plan.reprepare.merge_groups,true,plan.reprepare.get("include_glb",false)))
 		retry.name = "RepreparePublication"
 	var tabs := TabContainer.new()
 	tabs.custom_minimum_size = Vector2(popup_size.x-40,maxi(100,popup_size.y-260))

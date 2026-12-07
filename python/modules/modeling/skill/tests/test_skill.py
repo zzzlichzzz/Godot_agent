@@ -64,9 +64,10 @@ def test_group_hinge_and_native_publication_handoff_are_explicit():
     assert 'do not create or save an animation clip' in feedback
     assert 'Use animation_clip_set after explicit schema-6 upgrade' in feedback
     assert 'Hinge clip:' in feedback and 'rotation_delta' in feedback
-    for phrase in ('world-axis-aligned bounds','Модель → Сохранить / экспорт…',
+    for phrase in ('world-axis-aligned bounds','Модель → Сохранить / экспорт…','Экспорт GLB…',
                    '.gamodel.json','.tscn','Файлы без подтверждений',
-                   'before draft_offer','enabled by default'):
+                   'before draft_offer','enabled by default','bounded GLB summary',
+                   'valid PNGs referenced by materials are embedded'):
         assert phrase in feedback
 
 
@@ -100,4 +101,4 @@ def test_asset_intent_is_mesh_first_bounded_and_does_not_fake_missing_deliverabl
                    'Textures still block draft_offer', 'animation goals require matching authored clips',
                     'mesh_bevel:', 'mesh_bridge:', 'mesh_split:', 'There is no automatic unwrap'):
         assert phrase in text
-    assert skill.version=='1.6.0'
+    assert skill.version=='1.7.0'
