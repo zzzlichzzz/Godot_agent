@@ -3329,7 +3329,7 @@ provider-loop, full CI, Linux, main and release gates remain open.
 
 ## Q003 — AI-first asset authoring and arcade reference
 
-**7 декабря 2026 — implementation in progress; no task-only artistic result.**
+**7 декабря 2026 — run16 finished draft-only; not applied or artistically accepted.**
 
 **Current checkpoint (supersedes the historical runtime/blocker notes below):**
 Native animation scope is fixed in `659598a4`; indexed-mesh PNG handoff is fixed
@@ -3358,7 +3358,9 @@ Reading a token/connection file or HTTP route is not a way to obtain authority.
 The connection resource reports informative `expires_at`/`remaining_seconds` only
 for its exact current approved context; reading it never extends or rebinds scope.
 
-ADR-0128 and SEC-MODEL5 now define explicit native `mcp_prepare.continue_previous`:
+The continuation series is published in `fa1071792d2e6eea46d90a9f5d7d93dac3e2ea75`
+([commit](https://github.com/zzzlichzzz/Godot_agent/commit/fa1071792d2e6eea46d90a9f5d7d93dac3e2ea75)).
+ADR-0128 and SEC-MODEL5 define explicit native `mcp_prepare.continue_previous`:
 only this same connection's own open draft with unchanged identity/context/base
 may continue. Preview pins its revision and payload/content digests; approval
 journals the fixed decision/deadline before CAS-rebinding the draft scope, then
@@ -3395,14 +3397,78 @@ calls, so the modeler's original claim of missing native context is not the actu
 cause. Its unchanged feedback is preserved in `modeler-review-safe.json`. The
 standalone-load guidance regression has an expected RED and a scoped GREEN;
 the final candidate passed quick and its installed-path packaged regression.
-The next independent run16 is isolated at
+Independent run16 completed in isolation at
 `C:\Users\Lich\AppData\Local\Temp\opencode\arcade-native-run-20261207-16`, with
 the same task/reference, no construction hints and normal native consent/renewal.
 Native approval preceded its single task-only submission to session
 `ses_daee54ec1ffeOm97e5Lw02EC3G`. The modeler confirmed actual image visibility;
-its completed feedback and a real same-draft continuation still require review.
-The probe logs approved ticket/draft/continuation changes but constructs no geometry.
-No arcade source/scene/GLB or artistic/native acceptance is claimed at this checkpoint.
+its original feedback is preserved unchanged in external `modeler-review-safe.json`
+(SHA256 `08e07df7b2706722dbd9af4e69187cf397b485002eba4a56baf4ce1265dea172`).
+The session became idle with outcome `succeeded`; that denotes normal agent
+completion, not successful asset application. Its final text explicitly reports
+expired consent before application, no exported files, no rendered comparison
+during the attempt and incomplete intersection analysis. It also identifies the
+unaddressed nonplanar-face error as a difficulty; atomic batches and independent
+control pivots helped. These statements remain the modeler's own feedback, not
+substituted by the parent's later copy review.
+
+The immutable saved-state audit confirms an open schema-6 draft at revision 8:
+47 elements (five groups and 42 editable meshes), 44 materials, 12,130 triangles
+and 16 validated rigid clips. Draft SHA256 is
+`792576a357ab182fce868ea108e169454fbc67b6b3ca590e9ef9dcb21178e1ff`.
+Working state is still schema 1, revision 0, with no elements or clips. Diagnosis
+returns `valid:false` with exactly `surface_analysis_incomplete`; this is not a
+complete clean scan. No authored `.gamodel.json`, `.tscn` or GLB was saved in the
+original project, and no original applied-model screenshot exists. The final
+external audit is `final-audit-1796659161.json`, with verdict
+`DRAFT_ONLY_NOT_APPLIED_NOT_ARTISTIC_ACCEPTANCE`.
+
+`scope-tickets.ndjson` proves actual content-preserving native continuation, not
+just continuation of an empty draft. There were 14 approved tickets with three
+initial draft IDs; all 11 continuation tickets refer to the one authored draft
+`mcp_e037c3d2dae441a0ac2544a855675685`. Pins cover revisions 0, 1, 2, 4, 6 and 7;
+repeated pins at the same revision have equal content digests. Every logged working
+revision is zero. The probe logs consent transitions but constructs no geometry.
+The owned Godot exited with code 0, the launcher closed its owned server, and only
+run16's exact location-scoped MCP connection was removed; no run16 process remains.
+
+A separate clean diagnostic project used the existing data-only serializer on an
+unchanged copy of that draft, without repairing geometry/materials/clips or applying
+the original workspace. Real Godot 4.6.3 rendered four cabinet views and active/rest
+control close-ups. All 16 clips were sampled at authored nonzero-motion keys: each
+moved a declared target, with no non-target local transform changes. This is sampled
+copy playback, not exhaustive motion testing or original native-workspace acceptance.
+Images are labeled `UNAPPLIED DRAFT r8 / surface analysis incomplete / NOT ACCEPTED`;
+evidence is in external `offline-draft-review-1796659313`. The cabinet, recessed CRT,
+turquoise edging, colored side graphics and separate controls are recognizable,
+but front CHIPPY lettering is mirrored and graphics/wear/shape detail are simplified.
+No reference-level artistic quality or modeler-created export is claimed.
+
+Transport diagnosis was reproduced without dispatching live Modeling commands:
+an inert stdio replay of saved batch inputs accepted a 924,211-byte compact frame
+but refused a 1,004,057-byte frame against the unchanged 1,000,000-byte limit, with
+parse-error `id:null`; the following ping survived both. OpenCode separately logged
+rejection of a null-ID response and an MCP execution timeout; this is compatible
+with the reproduced framing refusal, not proof of every original transport step.
+CLI `/wait` transport timeouts are distinct and never establish modeler completion.
+External BVH/dual-tree surface-analysis experiments still exhausted the existing
+250,000-work budget and did not solve the blocker. Neither prototype was adopted;
+no production algorithm, safety budget, consent limit or request limit was changed.
+
+**Current next:** retain fail-closed incomplete analysis; improve bounded MCP batch
+guidance and actionable face-addressed planarity errors in a separately tested
+series before considering another task-only attempt. Surface-analysis scalability
+remains unresolved; raising its budget or bypassing offer validation is not a fix.
+No new modeler run is started by this checkpoint. This documentation-only update
+does not rebuild the unchanged EXE or rerun/expand the earlier 47-test runtime gate.
+Documentation-only quick passed seven startup/safety documentation cases without
+skips; layers, limits, contract and security guards passed, with five existing
+limits warnings and `native_complete=false`. Artistic, full, Linux and release
+acceptance remain open.
+
+**Historical implementation/trial notes below are retained for provenance.** Their
+old runtime versions, installed-state claims and final `Next` are superseded by the
+current checkpoint above, not current blockers or instructions.
 
 The caller supplied a three-view arcade-cabinet reference and asked for an
 autonomous cycle: a task-only modeler reports only the result, difficulties and
@@ -3514,8 +3580,9 @@ size 46,983,776 bytes); packaged update/start checks passed (3 tests). It remain
 external and is not installed. Installed EXE, game files and settings remain
 unchanged. Foreign Graphics/README/UID work remains excluded.
 
-**Next:** continue the isolated task-only modeling cycle once its MCP binding and
-native scope are correct. Further texture authoring/handoff remains a separate
+**Historical next (superseded above):** continue the isolated task-only modeling
+cycle once its MCP binding and native scope are correct. Further texture
+authoring/handoff remains a separate
 capability from embedding already assigned PNG assets in GLB.
 Before another task-only attempt, establish a correctly bound isolated project
 and genuine native scope using supported tools. Rigid clips are implemented in
