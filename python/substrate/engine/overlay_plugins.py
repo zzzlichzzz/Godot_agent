@@ -6,7 +6,9 @@ from python.kernel.errors import AppError
 
 _SECTION = re.compile(rb'(?m)^[ \t]*\[([^]\r\n]+)\][ \t]*(?:;[^\r\n]*)?\r?$')
 _ENABLED = re.compile(rb'enabled[ \t]*=[ \t]*PackedStringArray\((.*?)\)[ \t]*(?:;.*)?')
-_PATH = rb'"res://addons/[^"\\:\x00-\x1f]+/plugin\.cfg"'
+# Plugins are project-local, not necessarily under addons/. Their paths are
+# validated only to remove/preserve the section, never to read or import them.
+_PATH = rb'"res://(?:[^"\\:\x00-\x1f]+/)?plugin\.cfg"'
 _PATHS = re.compile(rb'\s*(?:' + _PATH + rb'(?:\s*,\s*' + _PATH + rb')*)?\s*')
 
 
@@ -32,7 +34,7 @@ class OverlaySettings:
                 value = _ENABLED.fullmatch(line)
                 if (enabled or not value or not _PATHS.fullmatch(value[1]) or
                         any(p in (b'', b'.', b'..') for path in re.findall(_PATH, value[1])
-                            for p in path[len(b'"res://addons/'):-len(b'/plugin.cfg"')].split(b'/'))):
+                            for p in path[len(b'"res://'):-1].split(b'/'))):
                     raise AppError('denied', 'Неподдерживаемое объявление editor_plugins в project.godot.')
                 enabled = True
             section = cls(raw[:header.start()] + raw[end:], block, following[1] if following else b'')

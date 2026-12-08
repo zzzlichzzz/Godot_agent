@@ -91,7 +91,14 @@ def test_external_or_encoded_engine_reference_never_imported(tmp_path, payload):
     assert caught.value.kind == 'denied' and not calls
 
 
-@pytest.mark.parametrize('reference',['../owned-plugin/plugin.cfg','..\\owned-plugin\\plugin.cfg','./../owned-plugin/plugin.cfg','..'])
+@pytest.mark.parametrize('reference', [
+    '../owned-plugin/plugin.cfg', '..\\owned-plugin\\plugin.cfg', './../owned-plugin/plugin.cfg', '..',
+    'res://editor/../owned-plugin/plugin.cfg', 'res://editor/./owned-plugin/plugin.cfg',
+    'res://editor//owned-plugin/plugin.cfg', 'res:///owned-plugin/plugin.cfg',
+    'res://editor\\owned-plugin/plugin.cfg', 'res://editor/owned:plugin/plugin.cfg',
+    'user://editor/owned-plugin/plugin.cfg', 'D:/editor/owned-plugin/plugin.cfg',
+    'res://editor/owned-plugin/other.cfg',
+])
 def test_relative_editor_plugin_reference_is_checked_before_engine(tmp_path,reference):
     adapter,project,calls=fixture(tmp_path)
     (project/'project.godot').write_text('config_version=5\n[editor_plugins]\nenabled=PackedStringArray("'+reference+'")\n',encoding='utf-8')
@@ -99,18 +106,21 @@ def test_relative_editor_plugin_reference_is_checked_before_engine(tmp_path,refe
     assert caught.value.kind=='denied' and not calls
 
 
-def test_enabled_editor_plugin_is_not_copied_or_enabled_in_scratch(tmp_path):
+@pytest.mark.parametrize('relative', ['addons/example', 'editor/voxel_atlas_refresh', '.'])
+def test_enabled_editor_plugin_is_not_copied_or_enabled_in_scratch(tmp_path, relative):
     adapter,project,_=fixture(tmp_path)
-    plugin=project/'addons/example'; plugin.mkdir(parents=True)
+    plugin=project/relative; plugin.mkdir(parents=True, exist_ok=True)
     cfg=plugin/'plugin.cfg'; cfg.write_bytes(b'[plugin]\nscript="editor.gd"\n')
     script=plugin/'editor.gd'; script.write_bytes(b'@tool\nextends EditorPlugin\n')
     settings=project/'project.godot'
-    settings.write_bytes(b'config_version=5\r\n[editor_plugins]\r\nenabled=PackedStringArray("res://addons/example/plugin.cfg")\r\n[application]\r\nconfig/name="T1"\r\n')
+    reference = 'res://' + (relative + '/' if relative != '.' else '') + 'plugin.cfg'
+    settings.write_bytes(('config_version=5\r\n[editor_plugins]\r\nenabled=PackedStringArray("' + reference + '")\r\n[application]\r\nconfig/name="T1"\r\n').encode('utf-8'))
     before={p:p.read_bytes() for p in (settings,cfg,script)}
     inspected=[]
     def inspect(argv,**options):
         scratch=Path(argv[argv.index('--path')+1]); inspected.append(scratch)
-        assert scratch!=project and not (scratch/'addons/example').exists()
+        assert scratch!=project and not list(scratch.rglob('plugin.cfg'))
+        assert not list(scratch.rglob('editor.gd'))
         assert (scratch/'project.godot').read_bytes()==b'config_version=5\r\n[application]\r\nconfig/name="T1"\r\n'
         return type('Result',(),dict(returncode=1))()
     adapter.runner=inspect
