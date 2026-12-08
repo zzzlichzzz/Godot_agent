@@ -8,7 +8,7 @@ from python.kernel.errors import AppError
 
 class ModelingAIAuthority:
     def __init__(self, feature='modeling', seconds=120):
-        if (feature, seconds) not in (('modeling', 120), ('graphics', 300)):
+        if (feature, seconds) not in (('modeling', 120), ('graphics', 300), ('graphics_animation', 300)):
             raise ValueError('Unsupported AI authority policy')
         self.seconds = seconds
         self._active = ContextVar(feature+'_ai_scope', default=None)

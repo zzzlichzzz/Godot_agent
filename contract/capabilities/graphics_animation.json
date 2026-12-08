@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "module_id": "graphics.animation",
+  "capability_id": "graphics.animation",
+  "tool_name": "graphics_animation",
+  "description": "Нативная покадровая пиксельная анимация 1..32×32, история, точный preview и MCP consent.",
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "action"
+    ],
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "list",
+          "new",
+          "state",
+          "read",
+          "batch",
+          "undo",
+          "redo",
+          "close",
+          "reopen",
+          "bind_chat",
+          "ai_context",
+          "preview",
+          "mcp_list",
+          "mcp_prepare",
+          "mcp_decision",
+          "publish_prepare",
+          "publish_list",
+          "publish_preview",
+          "publish_confirm",
+          "publish_rollback"
+        ]
+      },
+      "identity": {
+        "type": "object"
+      },
+      "request_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "chat_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "width": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 32
+      },
+      "height": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 32
+      },
+      "expected_revision": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "operations": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 256,
+        "items": {
+          "type": "object"
+        }
+      },
+      "discard": {
+        "type": "boolean"
+      },
+      "query": {
+        "type": "object"
+      },
+      "approved": {
+        "type": "boolean"
+      },
+      "connection_id": {
+        "type": "string",
+        "minLength": 32,
+        "maxLength": 32
+      },
+      "ticket_id": {
+        "type": "string",
+        "minLength": 32,
+        "maxLength": 64
+      },
+      "path": {
+        "type": "string",
+        "maxLength": 240
+      },
+      "plan_id": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "digest": {
+        "type": "string",
+        "maxLength": 128
+      },
+      "side": {
+        "type": "string",
+        "enum": [
+          "before",
+          "after"
+        ]
+      },
+      "offset": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 32768
+      }
+    }
+  },
+  "result_schema": {
+    "type": "object"
+  },
+  "effects": [
+    "write"
+  ],
+  "idempotent": true,
+  "requires_preview": false,
+  "errors": [
+    "invalid_input",
+    "not_found",
+    "conflict",
+    "stale_plan",
+    "denied",
+    "unavailable"
+  ],
+  "availability": "editor",
+  "cost": "cheap",
+  "limits": {
+    "width": 32,
+    "height": 32,
+    "frames": 16,
+    "commands": 256
+  }
+}

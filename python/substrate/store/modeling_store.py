@@ -31,7 +31,7 @@ def encode(value):
 class ModelingStore:
     """One external instance/project namespace. Intent survives every crash window."""
     def __init__(self, state_dir, project_root, *, namespace='modeling'):
-        if namespace not in ('modeling', 'graphics'):
+        if namespace not in ('modeling', 'graphics', 'graphics_animation'):
             raise ValueError('Unsupported private workspace namespace')
         self.project_id = 'project_'+project_digest(project_root)[:32]
         self.root = os.path.join(os.path.abspath(state_dir), namespace, self.project_id)

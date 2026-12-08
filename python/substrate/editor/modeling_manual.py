@@ -8,7 +8,7 @@ from python.kernel.errors import AppError
 
 class ModelingManual:
     def __init__(self, project_root, *, feature='modeling', label='Моделирование'):
-        if feature not in ('modeling', 'graphics'):
+        if feature not in ('modeling', 'graphics', 'graphics_animation'):
             raise ValueError('Unsupported native workspace authority')
         self._scope = ContextVar(feature+'_manual', default=False)
         self._label = label

@@ -14,3 +14,10 @@ def graphics_bridge(agent,ports):
     if 'graphics.editor' in agent.disabled() or any(name not in ports for name in names): return None
     from python.substrate.editor.graphics_mcp import GraphicsMCP
     return GraphicsMCP(*(ports[name] for name in names))
+
+
+def animation_bridge(agent, ports):
+    names=('animation_store','animation_links','animation_ai_authority','animation_drafts')
+    if 'graphics.animation' in agent.disabled() or any(name not in ports for name in names): return None
+    from python.substrate.editor.animation_mcp import AnimationMCP
+    return AnimationMCP(*(ports[name] for name in names))

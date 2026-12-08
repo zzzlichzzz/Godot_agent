@@ -2,6 +2,43 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
+## Native pixel-animation workspace — 8 декабря 2026
+
+В detached worktree G015 создан отдельный `graphics.animation`: timeline и playback
+32×32 RGBA, frame editing/history, текущие previews, scoped MCP-consent для AI draft
+и транзакционная четырёхфайловая публикация. File publication для анимации по умолчанию
+выключена; опубликованные PNG/ресурсы Godot прошли импорт и rollback на установленном
+Windows EXE. Общее поведение остаётся в native editor, а серверные решения и операции
+над кадрами — в отдельном модуле; существующий static Graphics workflow сохранён.
+Публичные правила: [animation-workspace.md](animation-workspace.md), архитектурное
+решение: [ADR-0130](adr/0130-pixel-animation-workspace.md).
+
+Установленные проверки на Windows / Godot 4.6.3 прошли: native timeline/export
+roundtrip, native MCP consent/apply/refresh/undo/redo/revoke, и replay artist attempt 10
+с пятью отдельными кадрами, захваченными прямо с native canvas во время playback.
+`tools/verify.py quick --module graphics.animation` с этими тремя live tests — `ok`:
+989 файлов архитектурных стражей, шесть известных limit warnings, 44 tool contracts,
+security guards, 28 animation unit cases, live-corpus readiness и три выбранных теста
+без пропусков. Installed EXE SHA256:
+`4db68209abd2dda74b1243085677d10d65443a70e347b7076b2aa082c9e1d143`.
+Это scoped development verification, не full/release acceptance. После сборки свежего
+кандидата из integrated sources установленный EXE и кандидат сверены по SHA256; native
+timeline, MCP и attempt-10 replay повторно прошли из integration worktree.
+
+Независимые попытки 01–10, три ревизии последней попытки, feedback и provider/replay
+failures сохранены вне checkout в `../artist-trials-20261208/`. В попытке 10 artist
+открыл исходный референс и PNG-ревизии, описал обнаруженные проблемы, сделанные после
+просмотра изменения и ограничения; он не использовал Godot/MCP. Хост отдельно проверил
+оригинал и все пять native canvas captures во время playback и считает результат
+удовлетворительным для компактной 32×32 анимации. Вывод опирается на согласованные
+кадры/тайминги, но не на непрерывную видеозапись или внешнее пользовательское одобрение.
+Замеченная ранее рассинхронизация выбранного кадра и его свойств исправлена и покрыта
+native probe. `native_complete: false` ожидаемо для профиля `quick`; это scoped
+development verification, не full/release acceptance. Код проверяется в изолированной
+development worktree; staged Modeling/docs и другие посторонние изменения должны
+остаться вне animation commit. Перед публикацией требуются выборочная фиксация только
+animation changes и сверка remote HEAD согласованной ветки.
+
 ## Слияние релизных исправлений в development — 7 декабря 2026
 
 Владелец явно подтвердил конечную ветку `development`, с сохранением новых

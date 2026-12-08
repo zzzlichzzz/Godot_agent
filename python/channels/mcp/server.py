@@ -25,14 +25,16 @@ GUIDE = (
 
 
 class McpServer:
-    def __init__(self, agent, name="godot-agent", version="0.1.0",modeling=None,graphics=None):
+    def __init__(self, agent, name="godot-agent", version="0.1.0",modeling=None,graphics=None,animation=None):
         self._agent = agent
         self._name = name
         self._version = version
         self._modeling=modeling
         self._graphics=graphics
+        self._animation=animation
         self._resources={uri:bridge for uri,bridge in (
-            ('godot-agent://modeling/connection',modeling),('godot-agent://graphics/connection',graphics)) if bridge}
+            ('godot-agent://modeling/connection',modeling),('godot-agent://graphics/connection',graphics),
+             ('godot-agent://graphics-animation/connection',animation)) if bridge}
 
     def handle(self, request):
         """JSON-RPC запрос → ответ; уведомления дают None (ответа нет)."""
@@ -89,9 +91,11 @@ class McpServer:
                 with self._modeling.scope():answer_payload=self._agent.call(params['name'],arguments)
             elif params['name']=='graphics_ai' and self._graphics:
                 with self._graphics.scope():answer_payload=self._agent.call(params['name'],arguments)
+            elif params['name']=='graphics_animation_ai' and self._animation:
+                with self._animation.scope():answer_payload=self._agent.call(params['name'],arguments)
             else:answer_payload = self._agent.call(params["name"], arguments)
         except AppError as exc:answer_payload=dict(ok=False,**exc.payload())
-        image=(answer_payload.get('result') or {}).get('png_b64') if params['name']=='graphics_ai' and answer_payload.get('ok') else None
+        image=(answer_payload.get('result') or {}).get('png_b64') if params['name'] in ('graphics_ai', 'graphics_animation_ai') and answer_payload.get('ok') else None
         text_payload=(dict(answer_payload,result={k:v for k,v in answer_payload['result'].items() if k!='png_b64'}) if image else answer_payload)
         content=[dict(type='text',text=json.dumps(text_payload,ensure_ascii=False))]
         if image:content.append(dict(type='image',data=image,mimeType='image/png'))

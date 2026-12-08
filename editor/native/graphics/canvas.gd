@@ -86,6 +86,7 @@ func _draw() -> void:
 	for y in range(0,int(document["height"]),8):
 		for x in range(0,int(document["width"]),8):
 			draw_rect(Rect2(top+Vector2(x,y)*zoom,Vector2(mini(8,int(document["width"])-x),mini(8,int(document["height"])-y))*zoom),Color(0.22,0.24,0.27) if (x/8+y/8)%2 == 0 else Color(0.16,0.18,0.21))
+	_draw_underlay(area)
 	if tile_preview:
 		for y in range(-1,2):
 			for x in range(-1,2):
@@ -108,6 +109,9 @@ func _draw() -> void:
 func gesture_rect() -> Rect2i:
 	var first := Vector2i(mini(_start.x,_end.x),mini(_start.y,_end.y))
 	return Rect2i(first,Vector2i(absi(_end.x-_start.x)+1,absi(_end.y-_start.y)+1))
+
+func _draw_underlay(_area: Rect2) -> void:
+	pass # Optional presentation-only extension (animation onion skin).
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:

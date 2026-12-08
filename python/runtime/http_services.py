@@ -106,6 +106,8 @@ def build_http_agent(project,state,session,refs=None):
     session.modeling_manual=ports.get('modeling_manual')
     session.graphics_manual=ports.get('graphics_manual')
     session.graphics_ai_authority=ports.get('graphics_ai_authority')
+    session.animation_manual=ports.get('animation_manual')
+    session.animation_ai_authority=ports.get('animation_ai_authority')
     # HTTP panel composition is the only profile that exposes the provider draft gate.
     # CLI/MCP default composition has no such port and therefore cannot invoke it.
     ports['modeling_ai_authority']=ModelingAIAuthority()

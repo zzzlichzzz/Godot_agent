@@ -26,6 +26,21 @@ def install_feature_ports(loaded, fs, ports, registry):
             ports[name] = value
     _install_modeling_ports(loaded, fs, ports, registry)
     _install_graphics_ports(loaded, fs, ports, registry)
+    _install_animation_ports(loaded, fs, ports, registry)
+
+
+def _install_animation_ports(loaded, fs, ports, registry):
+    names = {'animation_manual', 'animation_store'}
+    owners = [item.spec.id for item in loaded if names.intersection(item.spec.requires_ports)
+              and item.spec.id not in registry.disabled()]
+    if not owners:
+        return
+    try:
+        from python.runtime.animation_bindings import install
+        install(fs, ports)
+    except Exception as exc:
+        registry.mark_failures([{'module': owner,
+            'reason': 'animation platform unavailable: '+type(exc).__name__} for owner in owners])
 
 
 def _install_graphics_ports(loaded, fs, ports, registry):

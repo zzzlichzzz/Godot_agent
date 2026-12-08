@@ -108,6 +108,29 @@ fsync выполняется до atomic replace. Предыдущий `.tmp` н
 доступа не маскируется retry. Регрессия Windows delete-pending имени и сохранности
 чужого staging: `tests/py/integration/test_workspace_atomic.py`.
 
+### SEC-ANIMATION — отдельная покадровая authority и файловая публикация
+
+`graphics_animation` требует отдельный project-bound process-local manual scope;
+static Graphics/Modeling, MCP, CLI и поля JSON его не выдают. Приватные документы,
+drafts, leases и WAL находятся в namespace `graphics_animation`. До файлового
+preview/решения общая `publication.files` не меняет игру. Source, PNG atlas,
+SpriteFrames и AnimatedSprite2D — одна ограниченная транзакция; stale confirm,
+partial failure, repeat и postimage-conflict не обходятся. Откат файлов не требует
+неизменности текущего рабочего рисунка и не откатывает его историю.
+
+`graphics_animation_ai` получает только выбранную анимацию по отдельному native
+согласию точному живому MCP-соединению: состав кадров/RGBA/палитра/длительности,
+получатель и контроль дальнейшей передачи показаны до одобрения. 32 уникальные
+команды/300 секунд, последняя зарезервирована для offer/reject, без продления.
+Обычное чтение инструкций, файловый переключатель и JSON не являются согласием.
+Expiry/revoke/disconnect/cancellation и смена исходника запрещают новые эффекты.
+Каждый текущий кадр должен быть просмотрен до offer; onion — только presentation.
+Offer — одна history-запись; recovery доказывает исходный replace receipt, а не
+только сходство байтов. Обязательная обратная связь модели не означает приёмку.
+Проверки: `tests/py/security/test_animation_security.py`,
+`tests/py/integration/test_animation_mcp.py`, `test_animation_publication.py`,
+`python/modules/graphics/animation/tests/`; реальные native/package gates отдельно.
+
 ### SEC-MODEL2 — ручное рабочее пространство
 
 Геометрические действия `modeling_workspace` (`effects=write`) меняют только

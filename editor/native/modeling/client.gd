@@ -21,7 +21,7 @@ func request(args: Dictionary) -> Dictionary:
 	return await post("/modeling/manual",args)
 
 func post(path: String,args: Dictionary,seconds: float = 30.0) -> Dictionary:
-	if path not in ["/graphics/manual","/graphics/context/prepare","/graphics/context/decision","/modeling/manual","/modeling/context/prepare","/modeling/context/decision","/chat","/chat/stop"]:
+	if path not in ["/graphics/manual","/graphics/animation","/graphics/context/prepare","/graphics/context/decision","/modeling/manual","/modeling/context/prepare","/modeling/context/decision","/chat","/chat/stop"]:
 		return {"ok":false,"kind":"denied","message":"Недопустимый маршрут modeling UI."}
 	if busy:
 		return {"ok": false, "kind": "unavailable", "message": "Дождитесь текущей операции."}
