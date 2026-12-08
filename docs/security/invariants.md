@@ -478,6 +478,13 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
 - Exclusive external state-owned scratch; no project/source state, reparse
   traversal, foreign adoption/cleanup. Policy before reads/copies.
 - No untrusted code in overlay: autoloads/binary resources fail closed.
+  Enabled editor plugins with canonical `res://.../plugin.cfg` paths are removed
+  before import regardless of their directory (including outside `addons/`).
+  No plugin configuration or source is read/copied; project settings changes
+  restore the original section bytes. External/traversing/escaped paths remain
+  refused. Regression: `tests/py/editor_t1/test_overlay_plugins.py`,
+  `tests/py/security/test_t1_overlay_security.py`,
+  `tests/py/live/test_scene_plan_plugins.py` (source and installed MCP/EXE).
   [ADR-0113](../adr/0113-isolated-scene-script-references.md) разрешает только
   канонические scene `.gd` ссылки через инертную проекцию интерфейса, с явным
   предупреждением. Исходные скрипты никогда не копируются/исполняются;
