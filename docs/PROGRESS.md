@@ -3931,8 +3931,8 @@ provider-loop, full CI, Linux, main and release gates remain open.
 
 ## Q003 — AI-first asset authoring and arcade reference
 
-**8 декабря 2026 — bounded MCP transfer, automatic saved-model preview and
-face-layer diagnostics; previous asset trials remain unaccepted.**
+**8 декабря 2026 — bounded native renewal, MCP transfer, saved-model preview and
+face-layer diagnostics; character completion remains unverified.**
 
 **Current checkpoint (supersedes the historical runtime/blocker notes below):**
 Native animation scope is fixed in `659598a4`; indexed-mesh PNG handoff is fixed
@@ -4233,7 +4233,73 @@ for a fresh attempt with the same model/reference and only this technical failur
 explanation; freeze the verified tools and audit actual application/save/visuals.
 Do not repair, accept or extract a draft on the modeler's behalf.
 
-**Current next:** independently verify the character retry's completed asset;
+**Character retry and native-renewal follow-up:** the new isolated
+`xingchiapi-sol/gpt-6.1-sol` session `ses_dad7e7b3effe6WdU9l4OQX4Ybu` uses frozen
+`1.8.3` tools/runtime and one task/reference plus only the proven transfer-failure
+explanation. It is not a completed asset. The first external native probe exited
+normally at its one-hour harness deadline, revoking access while the session was
+still active. Only this disposable host was restored, selecting the unchanged
+original identity through read-only list/state, not new/reopen. Host lifetime is
+separate from native authority: grants remain 120 seconds/eight commands. Provider
+upstream errors and an unsupported Code Mode class declaration were also observed;
+the modeler revised its own code. None establishes an applied character.
+
+A six-operation, 410,914-byte packet was independently rejected by the unchanged
+pure UV validator: adjacent faces in one island had discontinuous endpoint UVs,
+not floating-point noise. The first geometry had 1,456 such edges. All six input
+geometries reproduced the error without executing captured code or replaying live
+commands. Two existing UV-contract regressions passed. The modeler subsequently
+corrected its own geometry and saved revisions; this was not an instrument fix or
+parent-authored repair.
+
+A later valid seven-operation batch of 479,336 argument bytes failed at the final
+authority check. Its actual execute began with at most 24.265080 seconds remaining
+on the grant; one pure offline measurement needed 28.402064 seconds before saving,
+including current/history restore and transaction validation. Result restoration
+would add 14.151348 seconds. Actual tool execution lasted 43.656 seconds after a
+57.038-second creation-to-execution delay. This supports expiry during valid work,
+not an oversized frame or permission to weaken validation/extend the deadline.
+The offline measurement is not an instrumented live profile or timing guarantee.
+Evidence is external `character61-native-run-20261208-02/`
+`grant-expiry-diagnosis-1796691988903200200.json` and its pinned pure profile.
+
+Separately, an inert real-Godot reproduction proved a native control-flow defect:
+expiry stopped the poll timer, then one transient continuation-prepare conflict
+returned without another attempt. `editor/native/modeling/mcp.gd` now allows only
+two delayed retries (one and two seconds) for typed conflict/unavailable during an
+already-bound continuation. Recipient/connection, exact scope, identity, port,
+selection, working revision, consent generation and existing ordinary renewal
+consent must stay unchanged before and after each retry. Cancellation/tree exit
+invalidates pending preparations. Fresh/unbound/manual preparation and approval
+are not retried; denial, invalid input and stale plans stop. Persistent contention
+still stops after three total prepare attempts. Server expiry is never replaced
+or extended, and no form answer supplies native authority.
+
+The RED native regression reproduced one prepare instead of two; additional RED
+response-drift cases caught a late response being accepted after identity drift.
+The final native harness covers 34 inert scenarios, including both transient
+errors, bounded exhaustion, consent/context/cancellation races, decision conflict
+and replay of an already-expired server decision. Combined renewal/workspace
+regressions pass in real Godot 4.6.3. The request-capture compatibility failure
+from eagerly reading client port/revision was fixed by snapshotting only an
+existing bound continuation. Reports are external in
+`modeling-mcp-native-renewal-20261208`; the final owner-scoped installed/native
+gate is `final-quick.json`. This native-only correction changes no server sources
+or installed EXE and requires no runtime rebuild. It is not full/Linux/release
+or artistic acceptance and is not injected into the frozen live attempt.
+
+At the latest verified continuation acknowledgement the authored draft was open
+at revision 8 with nine groups, 43 meshes and 55 materials; working revision
+remained zero. Existing access questions are answered only after verifying actual
+same-draft native approval, remaining budget and, for busy-state questions, idle
+telemetry plus a successful read-only native state call. Receipts distinguish
+technical access replies from the single task; no geometry hints, lock deletion,
+draft acceptance/extraction or new task was sent. Observation remains active in
+the external lab; counts and an approved continuation do not establish saved
+output, visual correspondence or completion.
+
+**Current next:** observe the existing character retry through real completion,
+then independently verify its actual application, saved asset and visual result;
 retain fail-closed incomplete analysis. Actionable face-addressed planarity errors
 and surface-analysis scalability remain unresolved; raising budgets or bypassing
 offer validation is not a fix.

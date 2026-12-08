@@ -14,6 +14,7 @@ var _local_state := "idle"
 var _expires_at := 0.0
 var _remaining_commands = null
 var _last_error := ""
+var _prepare_epoch := 0
 const Ui = preload("ui.gd")
 const T = preload("../agent_theme.gd")
 
@@ -107,11 +108,27 @@ func open() -> void:
 	if rows.is_empty(): workspace.status.text = "Нет MCP-соединений этого проекта и recovery-профиля. Подключите stdio MCP с тем же внешним --state."
 
 func prepare(connection_id: String, continue_previous: bool = false) -> void:
+	_prepare_epoch += 1
 	var stamp: int = workspace.consent.generation
+	var binding := {"epoch":_prepare_epoch}
+	if continue_previous and not _scope.is_empty():
+		binding.merge({"stamp":stamp,"scope":_scope.duplicate(true),
+			"port":workspace.client.local_port,"selection":workspace._selection.duplicate(),
+			"revision":workspace.client.revision,"connection_id":connection_id})
 	var fields := ["id","name","type","parent","position","basis","geometry","pivot","material","visible","locked","animations"]
-	var answer: Dictionary = await workspace.client.command("mcp_prepare",{
-		"connection_id":connection_id,"ids":workspace._selection.duplicate(),"fields":fields,
-		"continue_previous":continue_previous})
+	var args := {"connection_id":connection_id,"ids":workspace._selection.duplicate(),"fields":fields,
+		"continue_previous":continue_previous}
+	var answer: Dictionary = await workspace.client.command("mcp_prepare",args)
+	# Only retry transient preparation, never approval or a fresh/manual request.
+	# A stopped poll timer must not turn one busy response into permanent silence.
+	for retry in range(2):
+		if answer.get("ok",false) or answer.get("kind","") not in ["conflict","unavailable"]: break
+		if not continue_previous or not _retry_allowed(binding): break
+		await get_tree().create_timer(float(retry+1)).timeout
+		if not _retry_allowed(binding): break
+		answer = await workspace.client.command("mcp_prepare",args)
+		if not _retry_allowed(binding): return
+	if not is_inside_tree() or _prepare_epoch != binding.epoch: return
 	if not workspace._answer(answer): return
 	_scope = answer["result"]["scope"]
 	_observe(answer)
@@ -138,6 +155,18 @@ func prepare(connection_id: String, continue_previous: bool = false) -> void:
 	_dialog.confirmed.connect(func(): await decide(true,shown_scope))
 	_dialog.canceled.connect(func(): await decide(false,shown_scope); shown_dialog.queue_free())
 	Ui.popup(_dialog,Vector2i(760,600))
+
+func _retry_allowed(binding: Dictionary) -> bool:
+	if not binding.has("scope"): return false
+	if not is_inside_tree() or not is_instance_valid(workspace): return false
+	if _prepare_epoch != binding.epoch or workspace._working or workspace.client.busy: return false
+	var scope: Dictionary = binding.scope
+	var identity: Dictionary = scope.get("context",{}).get("identity",{})
+	if identity.is_empty() or scope.get("connection_id","") != binding.connection_id: return false
+	if _scope != scope or workspace.consent.generation != binding.stamp: return false
+	if workspace.client.identity != identity or workspace.client.local_port != binding.port: return false
+	if workspace._selection != binding.selection or workspace.client.revision != binding.revision: return false
+	return workspace.consent.renew_mcp(identity,scope.get("recipient",{}))
 
 func decide(approved: bool, shown_scope: Dictionary = {}, stamp: int = -1) -> Dictionary:
 	var target := _scope if shown_scope.is_empty() else shown_scope
@@ -170,6 +199,7 @@ func revoke() -> void:
 	await decide(false)
 
 func cancel() -> void:
+	_prepare_epoch += 1
 	if is_instance_valid(_timer): _timer.stop()
 	if _scope.is_empty(): return
 	# Bounded detached revoke survives UI teardown; no mutation/publication authority.
