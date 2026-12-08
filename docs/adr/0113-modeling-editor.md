@@ -16,12 +16,14 @@
 
 ## Владельцы и подключения
 
-Область `modeling`, модуль `modeling.editor` владеет чистым форматом, геометрией,
-атомарными пакетами, ревизиями и историей. Чистый `domain/` работает с данными,
-не читает файлы/часы/сеть и не создаёт случайные ID. Application-слой владеет
-жизненным циклом сессий, изолированных предложений и навыком; порты объявляет
-потребитель, адаптеры не импортируют чужой domain. При достижении R-06 выделяется
-когезивный владелец хранения/публикации, а не модуль на каждую кнопку.
+Область `modeling` разделена по ответственности: `modeling.editor` владеет чистым
+форматом, геометрией, атомарными пакетами, query/scope и serialization primitives;
+`modeling.sessions` владеет чистым revisioned session/draft state, undo/redo,
+replay и проверяемыми checkpoints. Граница зафиксирована в принятом
+[ADR-0131](0131-modeling-session-state-owner.md). Чистый `domain/` работает с
+данными, не читает файлы/часы/сеть и не создаёт случайные ID. `modeling.workspace`
+владеет lifecycle, native authority, lock и durable publication. Порты объявляет
+потребитель, адаптеры не импортируют чужой domain.
 
 Активный UI подключается через `plugin.cfg → editor/native/agent_entry.gd`.
 GDScript отвечает за UI, ввод, камеру, main-thread, transient-предпросмотр drag
@@ -49,9 +51,10 @@ preview. Контракт генерируется `tools/gen_contract.py`; пр
 
 ### Конкретизация ручного входа (этап 2)
 
-`modeling.workspace` владеет рабочими сессиями и их durable checkpoints через
-объявленные `modeling_core`, `modeling_store`, `modeling_manual` порты. Снимки
-включают историю и idempotency, но не пути игры. Адаптер хранит intent с полным
+`modeling.workspace` владеет lifecycle рабочих сессий и durable checkpoints;
+чистую state machine предоставляет `modeling.sessions`, связанный с
+`modeling_core`. Workspace использует объявленные core/session/store/manual
+порты. Снимки включают историю и idempotency, но не пути игры. Адаптер хранит intent с полным
 следующим состоянием до атомарной публикации checkpoint; восстановление проверяет
 хеши и не трактует повреждение как пустую модель. Лимиты проверяются до записи.
 
@@ -124,7 +127,8 @@ Align/attach используют точный bbox проверенных пр�
 
 ## Пакеты, история и изоляция
 
-Каждый пакет связан с model/session/draft identity, expected revision и request ID.
+Каждый пакет связан с model/session/draft identity, expected revision и request ID;
+revision, история и replay принадлежат `modeling.sessions`.
 Сначала валидируются все операции и бюджеты, затем выполняется копия, затем
 валидируется целое и атомарно публикуется результат. Повтор request ID с тем же
 canonical body возвращает исходную квитанцию, с другим body — конфликт. Отказ не
@@ -132,6 +136,7 @@ canonical body возвращает исходную квитанцию, с др
 stats/диагностика. Чтения адресные: поля, ID/поддерево и пагинация, не весь mesh.
 
 Любое изменение модели, undo/redo и принятие предложения увеличивают revision;
+переходы исполняет общий pure `modeling.sessions` state machine.
 номера не переиспользуются. Undo восстанавливает содержимое, но не старую revision.
 Camera/hover/selection не меняют geometry revision. История — только геометрия,
 не rollback записанных файлов. Принятое предложение — одна операция истории.

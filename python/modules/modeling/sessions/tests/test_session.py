@@ -3,16 +3,16 @@ from copy import deepcopy
 import pytest
 
 from python.kernel.errors import AppError
-from python.modules.modeling.editor.domain.document import new_document
-from python.modules.modeling.editor.serialization import canonical
-from python.modules.modeling.editor.session import Session
+from python.modules.modeling.sessions.app import ModelingSessions
+from .support import FakeDocumentCore
 
 IDENTITY = dict(project_id='project', chat_id='chat', session_id='session', model_id='m')
 ADD = [dict(op='add', id='box', type='box')]
 
 
 def session():
-    return Session(new_document('m'), IDENTITY)
+    core = ModelingSessions.compose(FakeDocumentCore())
+    return core.session(core.new('m'), IDENTITY)
 
 
 def test_detached_state_and_receipt_and_retry_never_reexecute():
@@ -63,11 +63,11 @@ def test_manual_edit_even_after_undo_permanently_invalidates_old_draft():
     draft.transact(draft.identity, 0, 'draft-add', ADD)
     s.transact(IDENTITY, 0, 'rename', [dict(op='rename', name='new')])
     s.history(IDENTITY, 1, 'undo', 'undo')
-    before = canonical(s.document)
+    before = s._core.serialize(s.document)
     with pytest.raises(AppError) as error:
         s.accept(IDENTITY, 2, 'accept', draft)
     assert error.value.kind == 'conflict'
-    assert canonical(s.document) == before and not draft.closed
+    assert s._core.serialize(s.document) == before and not draft.closed
 
 
 @pytest.mark.parametrize('field', list(IDENTITY))
@@ -75,7 +75,8 @@ def test_foreign_identity_cannot_mutate_or_accept(field):
     s = session()
     foreign = dict(IDENTITY, **{field:'foreign'})
     with pytest.raises(AppError): s.transact(foreign, 0, 'x', ADD)
-    draft = Session(new_document(foreign['model_id']), foreign).fork(foreign, 'draft')
+    other = ModelingSessions.compose(FakeDocumentCore())
+    draft = other.session(other.new(foreign['model_id']), foreign).fork(foreign, 'draft')
     with pytest.raises(AppError): s.accept(IDENTITY, 0, 'accept', draft)
     assert s.document['revision'] == 0
 

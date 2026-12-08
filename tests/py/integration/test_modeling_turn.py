@@ -59,7 +59,8 @@ def test_progressive_multi_step_turn_applies_only_explicit_finished_offer(tmp_pa
     before=ports['modeling_store'].load(scope['context']['identity']['model_id'])
     assert [e['id'] for e in before['session']['document']['elements']]==['box']
     assert len(before['session']['undo'])==1
-    assert ports['modeling_core'].restore(ports['modeling_drafts'].load('proposal')['checkpoint']).document['revision']==1
+    sessions=ports['modeling_sessions'].compose(ports['modeling_core'])
+    assert sessions.restore(ports['modeling_drafts'].load('proposal')['checkpoint']).document['revision']==1
 
 
 def test_raw_context_and_missing_consent_never_send(tmp_path):

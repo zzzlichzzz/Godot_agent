@@ -145,10 +145,12 @@ def test_mcp_transport_budget_is_explicit_and_does_not_confuse_source_with_wire_
     assert len(text.encode('utf-8'))<=16000
     budget=json.loads(next(line.removeprefix('Batch limits JSON: ')
         for line in text.splitlines() if line.startswith('Batch limits JSON: ')))
-    assert budget==dict(max_line_bytes=1000000,target_arguments_bytes=900000,max_operations=256)
+    assert budget==dict(max_line_bytes=8388608,target_arguments_bytes=7500000,
+                        max_json_nodes=650000,max_operations=256)
     for phrase in ('TextEncoder', 'JSON.stringify(arguments)', 'not string.length',
                    'not the 8MiB source limit', 'complete operations in dependency order',
-                   'single operation', 'never truncate', 'Do not raise transport or consent limits'):
+                    'single operation', 'never truncate', '650000 JSON nodes',
+                   'Stay within byte, node, operation and consent limits'):
         assert phrase in text
 
 

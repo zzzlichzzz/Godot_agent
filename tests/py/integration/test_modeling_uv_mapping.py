@@ -6,6 +6,7 @@ import pytest
 
 from python.kernel.errors import AppError
 from python.modules.modeling.editor.app import ModelingCore
+from python.modules.modeling.sessions.app import ModelingSessions
 
 PNG = dict(path='res://tile.png', source=None, filter='nearest', repeat=True)
 BOX_FACES = ('left/-X', 'right/+X', 'bottom/-Y', 'top/+Y', 'front/-Z', 'back/+Z')
@@ -195,12 +196,13 @@ def test_full_format_atomic_batch_is_one_session_undo_redo_with_stale_conflict()
     core, original = seed(version=2)
     original['materials'][0]['texture']['repeat'] = False
     identity = dict(project_id='project',chat_id='chat',session_id='session',model_id='mapping')
-    session = core.session(original, identity)
+    sessions = ModelingSessions.compose(core)
+    session = sessions.session(original, identity)
     session.transact(identity,1,'uv',[operation({'front/-Z':rule(90)}),
         operation({'front/-Z':rule(270,True,True,(.25,2)), 'top/+Y':rule(180)})])
     changed = session.document
     assert changed['schema_version'] == 4 and changed['materials'][0]['texture']['repeat'] is True
-    assert core.restore(core.checkpoint(session)).document == changed
+    assert sessions.restore(sessions.checkpoint(session)).document == changed
     with pytest.raises(AppError, match='Stale'): session.transact(identity,1,'stale',[operation({})])
     session.history(identity,2,'undo','undo')
     assert session.document == dict(original,revision=3)

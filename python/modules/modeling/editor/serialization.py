@@ -1,14 +1,25 @@
 """Bounded JSON boundary, kept outside the geometry domain (R-11)."""
+from hashlib import sha256
 import json
 from .domain.document import MAX_BYTES, fail, validate
 
 
-def canonical(doc):
-    result = (json.dumps(validate(doc), ensure_ascii=False, sort_keys=True, separators=(',', ':'),
+def _canonical_validated(doc):
+    """Encode an internally owned document that has already passed validate()."""
+    result = (json.dumps(doc, ensure_ascii=False, sort_keys=True, separators=(',', ':'),
                          allow_nan=False)+'\n').encode('utf-8')
     if len(result) > MAX_BYTES:
         fail('Serialized model exceeds 8 MiB.')
     return result
+
+
+def canonical(doc):
+    return _canonical_validated(validate(doc))
+
+
+def digest(doc):
+    """Public content digest with the same validation boundary as canonical()."""
+    return sha256(canonical(doc)).hexdigest()
 
 
 def parse(raw):

@@ -6,8 +6,31 @@ from pathlib import Path
 import sys
 from .server import McpServer
 
-MAX_LINE=1_000_000
+MAX_LINE=8_388_608
 MAX_DEPTH=64
+MAX_JSON_NODES=650_000
+
+def _preflight(raw):
+    if isinstance(raw,str):quote,openers,closers,space='"','{[',']}',' \t\r\n,:'
+    else:quote,openers,closers,space=34,(123,91),(125,93),(32,9,10,13,44,58)
+    in_string=escaped=atom=False;depth=-1;nodes=0
+    for char in raw:
+        if in_string:
+            if escaped:escaped=False
+            elif char==92 or char=='\\':escaped=True
+            elif char==quote:in_string=False
+            continue
+        if char==quote:
+            nodes+=1;in_string=True;atom=False
+        elif char in openers:
+            nodes+=1;depth+=1;atom=False
+            if depth>=MAX_DEPTH:raise ValueError('JSON limits')
+        elif char in closers:
+            depth-=1;atom=False
+            if depth< -1:raise ValueError('JSON limits')
+        elif char in space:atom=False
+        elif not atom:nodes+=1;atom=True
+        if nodes>MAX_JSON_NODES:raise ValueError('JSON limits')
 
 def finite_json(raw):
     def reject(value):raise ValueError('Nonfinite JSON')
@@ -15,12 +38,15 @@ def finite_json(raw):
         result=dict(pairs)
         if len(result)!=len(pairs):raise ValueError('Duplicate JSON key')
         return result
-    body=json.loads(raw,parse_constant=reject,object_pairs_hook=unique);pending=[(body,0)]
+    _preflight(raw)
+    body=json.loads(raw,parse_constant=reject,object_pairs_hook=unique);pending=[(iter((body,)),0)]
     while pending:
-        value,depth=pending.pop()
+        values,depth=pending[-1]
+        try:value=next(values)
+        except StopIteration:pending.pop();continue
         if depth>MAX_DEPTH or isinstance(value,float) and not math.isfinite(value):raise ValueError('JSON limits')
-        if isinstance(value,dict):pending.extend((item,depth+1) for item in value.values())
-        elif isinstance(value,list):pending.extend((item,depth+1) for item in value)
+        if isinstance(value,dict):pending.append((iter(value.values()),depth+1))
+        elif isinstance(value,list):pending.append((iter(value),depth+1))
     return body
 
 def serve_stdio(agent,input_stream=None,output_stream=None,modeling=None,graphics=None,animation=None):

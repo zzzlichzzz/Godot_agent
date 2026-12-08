@@ -4,7 +4,7 @@ from .app import build_core
 
 MODULE = ModuleSpec(
     id='modeling.editor',
-    description='Bounded parametric model documents, affine geometry, atomic operations and isolated proposals.',
+    description='Bounded parametric documents, affine geometry, atomic operations and isolated scopes.',
     version='0.1.0',
     internal_services=('modeling.core',),
     port_factories={'modeling_core':build_core},

@@ -4325,28 +4325,48 @@ gate is `final-quick.json`. This native-only correction changes no server source
 or installed EXE and requires no runtime rebuild. It is not full/Linux/release
 or artistic acceptance and is not injected into the frozen live attempt.
 
-At the latest verified continuation acknowledgement the authored draft was open
-at revision 8 with nine groups, 43 meshes and 55 materials; working revision
-remained zero. Existing access questions are answered only after verifying actual
-same-draft native approval, remaining budget and, for busy-state questions, idle
-telemetry plus a successful read-only native state call. Receipts distinguish
-technical access replies from the single task; no geometry hints, lock deletion,
-draft acceptance/extraction or new task was sent. Observation remains active in
-the external lab; counts and an approved continuation do not establish saved
-output, visual correspondence or completion.
+The character attempt `ses_dad7e7b3effe6WdU9l4OQX4Ybu` is closed. Its final private
+schema-5 draft is r11: 64 elements (9 groups and 55 meshes), 55 materials, 18,496
+triangles and no animation clips. The independent audit reports `valid:false`, with
+28 `coplanar_surface_overlap` issues and one `surface_analysis_incomplete` issue.
+The working model remains schema 1/revision 0 with no elements. No authored project
+asset, application to working state, native publication or visual acceptance was
+found. The modeler's own review still listed unfinished footwear/gaiters, heart
+overlaps and final checking; a successful session outcome is not evidence of a
+finished asset.
 
-**Current next:** observe the existing character retry through real completion,
-then independently verify its actual application, saved asset and visual result;
-retain fail-closed incomplete analysis. Actionable face-addressed planarity errors
-and surface-analysis scalability remain unresolved; raising budgets or bypassing
-offer validation is not a fix.
-Any repair of the current user's coplanar artwork needs a separate exact model
-preview and explicit confirmation; the diagnostic does not authorize it. No new
-modeler run is started by the documentation alone. The earlier run16
-documentation-only checkpoint passed seven startup/safety documentation cases
-without rebuilding the then-unchanged EXE or expanding its 47-test runtime gate;
-the orientation and preview follow-ups above have their own
-source/native/packaged verification.
+The last two captured `draft_batch` calls contained 41,230 bytes/one operation and
+697,723 bytes/eight operations. Both pure transitions were valid, but their replies
+arrived after the approved turn expired; neither was an oversized-frame refusal.
+Offline comparison of the exact, unchanged r11 checkpoint found repeated validation
+work: geometry-validator calls fell from 6,073 to 3,084 and validating serialization
+calls from 102 to 2 with the candidate. Timings are indicative only, not a service
+guarantee. A later resource call failed busy after the two-second lock wait; the
+historical lock owner is unknown and must not be called stale. The native host and
+owned descendants were closed; no watcher or pending responder remains.
+
+The repair is now integrated and owner-scoped verification is green: 130 selected
+tests across the five Modeling owners, with common guards and module/unit/corpus
+checks passing (`native_complete=false`). The installed Windows candidate's SHA256
+is `2196003593c145584e4efdf665fcf409fc4a3edb601a9aef5a7c9a9c241b207b`; its isolated
+packaged regression passed one test with no skips. This does not establish native
+UI, artwork, publication, full, Linux or release acceptance. The editor line ceiling
+remains 3,000; pure revision/history/checkpoint state now belongs to `modeling.sessions`
+under ADR-0131. MCP stdio now uses the approved 8 MiB frame and 650,000-node bounds;
+HTTP, geometry/source, consent/time and operation-count ceilings were not raised.
+ADR-0132's candidate geometry-budget policy remains proposed, not implemented.
+
+**Current next:** after the verified code series is committed and pushed, start a
+fresh task-only attempt from the preserved original reference using the requested
+model, without parent-authored geometry edits or repeated redesign hints. Let the
+modeler complete its own draft and offer; independently confirm native application,
+asset publication and visual correspondence in Godot. Do not infer authority from
+chat answers. Retain fail-closed incomplete analysis. Actionable face-addressed
+planarity errors and surface-analysis scalability remain unresolved; raising budgets
+or bypassing offer validation is not a fix. Any repair of the existing draft's
+coplanar artwork still needs a separate exact preview and explicit confirmation.
+The earlier run16 documentation-only checkpoint and historical trial notes below
+remain provenance and are not current status.
 
 **Historical implementation/trial notes below are retained for provenance.** Their
 old runtime versions, installed-state claims and final `Next` are superseded by the

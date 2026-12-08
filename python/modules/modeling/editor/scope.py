@@ -2,7 +2,7 @@
 from copy import deepcopy
 from .domain.document import ELEMENT_KEYS, fail, ident, validate
 from .domain.query import descendants, read
-from .session import digest
+from .serialization import digest
 
 
 def context(document, ids, fields):

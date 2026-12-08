@@ -1,10 +1,11 @@
 import pytest
 from python.kernel.errors import AppError
-from python.modules.modeling.editor.app import ModelingCore
+from python.modules.modeling.sessions.app import ModelingSessions
+from .support import FakeDocumentCore
 
 
 def session():
-    c = ModelingCore()
+    c = ModelingSessions.compose(FakeDocumentCore())
     return c, c.session(c.new('model','Chest'), dict(project_id='project',chat_id='chat',
                                                      session_id='session',model_id='model'))
 

@@ -1,12 +1,10 @@
 """Internal pure core port; durable workspace authority is a separate boundary."""
-from .domain.document import new_document, validate
-from .serialization import canonical, parse
+from .domain.document import fail, ident, integer, keys, new_document, validate
+from .serialization import _canonical_validated, canonical, parse
 from .domain.mesh import diagnostics, transformed
 from .domain.operations import apply_batch
 from .domain.query import read, world_matrices, placements, frame
 from .domain.affine import compose, invert
-from .session import Session
-from .checkpoint import checkpoint, restore, reopen
 from .export import export_spec
 from .scope import context, check_scope, diagnostic_feedback
 
@@ -16,14 +14,16 @@ class ModelingCore:
     schema_version = 1
     new = staticmethod(new_document)
     validate = staticmethod(validate)
+    model_error = staticmethod(fail)
+    validate_identifier = staticmethod(ident)
+    validate_integer = staticmethod(integer)
+    require_keys = staticmethod(keys)
     serialize = staticmethod(canonical)
+    serialize_owned = staticmethod(_canonical_validated)
     parse = staticmethod(parse)
+    transition = staticmethod(apply_batch)
     read = staticmethod(read)
     placements = staticmethod(placements)
-    session = staticmethod(Session)
-    checkpoint = staticmethod(checkpoint)
-    restore = staticmethod(restore)
-    reopen = staticmethod(reopen)
     export_spec = staticmethod(export_spec)
     context = staticmethod(context)
     check_scope = staticmethod(check_scope)

@@ -1,4 +1,5 @@
 """Checked draft transitions, scoped feedback and durable request replay."""
+from copy import deepcopy
 from time import time
 from python.kernel.errors import AppError
 from .asset_intent import check_offer, validate as validate_asset_intent
@@ -8,11 +9,16 @@ def fail(message, kind='invalid_input'):
     raise AppError(kind,message)
 
 
-def result(core,payload,draft_id):
-    draft=core.restore(payload['checkpoint'])
+def result(core,payload,draft_id,draft=None,summary=None):
+    if draft is None:
+        draft=core.restore(payload['checkpoint'])
+    if summary is None:
+        summary=core.read(draft.document)
+    else:
+        summary=deepcopy(summary)
     value=dict(draft_id=draft_id,revision=draft.document['revision'],
         base_revision=payload['base_revision'],base_digest=payload['base_digest'],
-        summary=core.read(draft.document),state='DRAFT')
+        summary=summary,state='DRAFT')
     if 'asset_intent' in payload:
         value['asset_intent']=payload['asset_intent']
     return value
@@ -23,7 +29,8 @@ def diagnose(core,document,ids,fields):
 
 
 def working(args,ctx,store,scope):
-    core,drafts=ctx.port('modeling_core'),ctx.port('modeling_drafts')
+    core=ctx.port('modeling_sessions').compose(ctx.port('modeling_core'))
+    drafts=ctx.port('modeling_drafts')
     identity,command,draft_id=args['identity'],args['command'],args['draft_id']
     record=store.load(identity['model_id'])
     if record is None:
@@ -83,7 +90,7 @@ def execute(args,ctx,store,scope):
             payload['asset_intent']=intent
         ctx.port('modeling_ai_authority').require(identity['chat_id'])
         drafts.save(draft_id,None,payload)
-        return result(core,payload,draft_id)
+        return result(core,payload,draft_id,draft)
     if payload is None or payload.get('owner')!=identity or payload.get('status')!='open':
         fail('Draft не найден или уже закрыт.','not_found')
     if payload.get('scope')!=scope:
@@ -133,7 +140,7 @@ def execute(args,ctx,store,scope):
         read_query.pop('view',None)
         return core.read(draft.document,'elements',**read_query)
     if command=='draft_diagnostics':
-        return dict(result(core,payload,draft_id),diagnostics=diagnose(
+        return dict(result(core,payload,draft_id,draft),diagnostics=diagnose(
             core,draft.document,ids,scope['context']['fields']))
     if command=='draft_reject':
         drafts.save(draft_id,store.digest(payload),dict(payload,status='rejected',updated_at=time()))
@@ -146,5 +153,6 @@ def execute(args,ctx,store,scope):
     updated=dict(payload,checkpoint=core.checkpoint(draft),updated_at=time())
     ctx.port('modeling_ai_authority').require(identity['chat_id'])
     drafts.save(draft_id,store.digest(payload),updated)
-    return dict(result(core,updated,draft_id),receipt=receipt,diagnostics=diagnose(
+    summary=receipt['stats'] if receipt['revision']==draft.document['revision'] else None
+    return dict(result(core,updated,draft_id,draft,summary),receipt=receipt,diagnostics=diagnose(
         core,draft.document,ids,scope['context']['fields']))

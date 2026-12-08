@@ -75,7 +75,8 @@ def replay_workspace(folder, compare):
             restarted=build_agent(str(root),'test',ports=fresh)
             # Observe through independently reconstructed storage/core adapters.
             snapshot=fresh['modeling_store'].load(result['identity']['model_id'])
-            restored=fresh['modeling_core'].restore(snapshot['session'])
+            session_core=fresh['modeling_sessions'].compose(fresh['modeling_core'])
+            restored=session_core.restore(snapshot['session'])
             actual=dict(name=restored.document['name'],revision=restored.document['revision'],
                         dirty=snapshot['dirty'],can_undo=bool(snapshot['session']['undo']),
                         can_redo=bool(snapshot['session']['redo']),

@@ -7,6 +7,7 @@ from python.kernel.errors import AppError
 from python.modules.modeling.editor.app import ModelingCore
 from python.modules.modeling.editor.domain.mesh import triangle_faces, transformed
 from python.modules.modeling.compiler.api import ModelCompiler
+from python.modules.modeling.sessions.app import ModelingSessions
 
 
 def polygon():
@@ -73,7 +74,8 @@ def test_mesh_component_edits_are_stable_local_atomic_and_reopenable():
         corner_id='c3', uv=[1.25, .8])], 'uv-c3')
     identity = dict(project_id='test-project', chat_id='test-chat', session_id='test-session',
                     model_id=uv_changed['model_id'])
-    reopened = core.reopen(core.checkpoint(core.session(uv_changed, identity)), 'reopened-session')
+    sessions = ModelingSessions.compose(core)
+    reopened = sessions.reopen(sessions.checkpoint(sessions.session(uv_changed, identity)), 'reopened-session')
     assert reopened.document == uv_changed
     assert reopened.document['elements'][0]['geometry']['faces'][0]['corners'][3]['uv'] == [1.25, .8]
     with pytest.raises(AppError):

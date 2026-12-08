@@ -15,7 +15,8 @@ def complete(args, ctx, scope):
     if (authority.require(identity.get('chat_id'))!=scope or identity!=scope['context']['identity']
             or draft_id!=scope['draft_id']):
         raise AppError('denied','Завершение не совпадает с одобренным modeling scope.')
-    core,store,drafts=ctx.port('modeling_core'),ctx.port('modeling_store'),ctx.port('modeling_drafts')
+    core=ctx.port('modeling_sessions').compose(ctx.port('modeling_core'))
+    store,drafts=ctx.port('modeling_store'),ctx.port('modeling_drafts')
     _,session=get(dict(identity=identity),core,store)
     payload=drafts.load(draft_id)
     if not payload or payload.get('owner')!=identity or payload.get('scope')!=scope:

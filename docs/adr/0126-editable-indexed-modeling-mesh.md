@@ -50,10 +50,12 @@ Render vertices may be duplicated for UV, normal or material boundaries; that
 does not duplicate editable source vertices. Box/cylinder mesh generation stays
 on its existing path and keeps parity for schemas 1–4.
 
-The first implementation slice must keep the public owner and caller boundaries:
+The first implementation slice must keep the public owner and caller boundaries
+as refined by accepted [ADR-0131](0131-modeling-session-state-owner.md):
 
 - `modeling.editor` validates and atomically applies stable-ID topology and UV
-  edits to a detached copy, advances one revision, and records one Undo entry.
+  edits to a detached copy. `modeling.sessions` advances one revision and records
+  one Undo entry through the same validated core transition.
 - Public topology reads are paged and scope-filtered by mesh/face/component;
   never return an unbounded whole mesh as default model context. AI drafts retain
   existing isolated-draft, explicit decision and one-Undo behavior. They gain no
@@ -81,15 +83,16 @@ as a hidden sequence of box/cylinder primitives.
 
 ## Ownership and size constraints
 
-The cohesive owner remains `modeling.editor`; pure topology/triangulation code
-may be extracted only as an internal helper with no IO or foreign-domain
+The cohesive document/geometry owner remains `modeling.editor`; session-state
+ownership is assigned to `modeling.sessions` by ADR-0131. Pure topology/triangulation
+code may be extracted only as an internal helper with no IO or foreign-domain
 imports. Choose file boundaries after measuring the current working tree. The
 reviewed baseline was 2,950/3,000 `modeling.editor` lines (including tests),
 5,796 lines in the modeling area and 8,380/8,400 in `python/modules/editing`;
 concurrent work can change these counts. Do not raise any limit, pin, or skip.
-If this feature cannot fit while respecting existing limits, stop and propose a
-cohesive ownership adjustment before implementation; do not quietly exceed a
-cap or create one module for each operator.
+If further behavior cannot fit while respecting existing limits, propose another
+cohesive ownership adjustment before implementation; do not quietly exceed a cap
+or create one module for each operator.
 
 ## Required staged verification
 

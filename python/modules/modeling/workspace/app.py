@@ -11,7 +11,8 @@ def call(tool, args, ctx):
     if tool!='modeling_workspace':
         raise AppError('unknown_tool', 'Неизвестный инструмент моделирования.')
     ctx.port('modeling_manual').require()
-    core, store = ctx.port('modeling_core'), ctx.port('modeling_store')
+    core = ctx.port('modeling_sessions').compose(ctx.port('modeling_core'))
+    store = ctx.port('modeling_store')
     with store.locked():
         if args.get('action') in ('safety_report','safety_repair_prepare'):
             return safety(args,core,store,ctx)
