@@ -14,5 +14,7 @@
 | `snapshot_record.py` | R-07: эталон |
 | `snapshot_diff.py` | R-09: дифференциальный прогон |
 | `security_audit.py` | R-20: инварианты SEC-01…SEC-08 (статика) |
-| `scaffold_module.py` | R-02: новая фича |
-| `package.py` | R-01: поставка |
+| `scaffold_module.py` | Заглушка `TODO`; генератор модулей пока не реализован |
+| `package.py` | Заглушка `TODO`; для ZIP аддона используйте `build_addon_release.py` |
+| `build_addon_release.py` | Детерминированный platform ZIP из отслеживаемых Git файлов; вывод — вне репозитория, публикацию и скачивание бинарников не выполняет |
+| `build_http_exe.py` | Офлайн-сборка HTTP/MCP-сервера через PyInstaller; используйте свежий внешний `--work` и `--candidate` для изолированного кандидата |
