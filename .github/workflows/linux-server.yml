@@ -11,14 +11,31 @@ on:
       profile:
         type: string
         default: full
+      modules:
+        type: string
+        default: ''
+      tests:
+        type: string
+        default: ''
+      artifacts:
+        type: string
+        default: none
+      reuse_run_id:
+        type: string
+        default: ''
 permissions:
   contents: read
+  actions: read
 jobs:
   build-and-test:
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
       VERIFY_PROFILE: ${{ inputs.profile || 'full' }}
+      PATCH_MODULES: ${{ inputs.modules || '' }}
+      PATCH_TESTS: ${{ inputs.tests || '' }}
+      PATCH_ARTIFACTS: ${{ inputs.artifacts || 'none' }}
+      REUSE_RUN_ID: ${{ inputs.reuse_run_id || '' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -45,48 +62,98 @@ jobs:
           chromedriver --version
           echo "GODOT_AGENT_CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
           echo "GODOT_AGENT_CHROMEDRIVER_PATH=$(command -v chromedriver)" >> "$GITHUB_ENV"
-      - name: Build a native candidate and install the archived executable
+      - name: Run complete Linux artifact prerequisites
         if: env.VERIFY_PROFILE == 'full'
         run: |
           python -B -m pytest -q tests/py/panel_tf/test_exe_bootstrap.py tests/py/security/test_linux_browser_packages.py tests/py/security/test_chat_boundaries.py tests/py/security/test_mcp_request_boundary.py tests/py/channels_t1 tests/py/panel_tf/test_chrome_autodetect.py::test_linux_driver_service_failure_offers_packages_on_the_real_chat_response tests/py/panel_tf/test_deepseek_unframed_read.py tests/py/panel_tf/test_action_spellings.py tests/py/panel_tf/test_parser_resilience.py tests/py/panel_tf/test_model_command_feedback.py tests/py/panel_tf/test_read_name_tolerance.py tests/py/security/test_read_name_tolerance.py
           python -B -m pytest -q python/modules/deployment/updates/tests tests/py/security/test_addon_update_store.py tests/py/security/test_addon_release_packaging.py tests/py/security/test_addon_release_download.py tests/py/security/test_release_adapter_permission.py tests/py/editor_t1/test_native_gd_security.py
           python tools/selfcheck.py deployment.updates
           python tools/selfcheck.py assistant.write
+      - name: Build and install Linux server candidate
+        if: env.VERIFY_PROFILE == 'full' || (env.VERIFY_PROFILE == 'patch' && (env.PATCH_ARTIFACTS == 'linux' || env.PATCH_ARTIFACTS == 'both') && env.REUSE_RUN_ID == '')
+        run: |
           python tools/build_http_exe.py --work "$RUNNER_TEMP/candidate" --candidate
-          install -Dm755 "$RUNNER_TEMP/candidate/dist/godot_agent_server" "$RUNNER_TEMP/stage/python/dist/godot_agent_server"
-          tar -C "$RUNNER_TEMP/stage" -czf "$RUNNER_TEMP/godot-agent-linux-x86_64.tar.gz" python/dist/godot_agent_server
-          tar -xzf "$RUNNER_TEMP/godot-agent-linux-x86_64.tar.gz"
-          cmp "$RUNNER_TEMP/candidate/dist/godot_agent_server" python/dist/godot_agent_server
+          install -Dm755 "$RUNNER_TEMP/candidate/dist/godot_agent_server" python/dist/godot_agent_server
           test -x python/dist/godot_agent_server
           echo "GODOT_AGENT_TEST_SERVER_EXE=$PWD/python/dist/godot_agent_server" >> "$GITHUB_ENV"
-          (cd "$RUNNER_TEMP" && sha256sum godot-agent-linux-x86_64.tar.gz > SHA256SUMS)
       - name: Verify and archive the committed Linux release binary
-        if: env.VERIFY_PROFILE == 'release'
+        if: env.VERIFY_PROFILE == 'release' || (env.VERIFY_PROFILE == 'patch' && ((env.PATCH_ARTIFACTS != 'linux' && env.PATCH_ARTIFACTS != 'both') || env.REUSE_RUN_ID != ''))
         run: |
           git diff --exit-code HEAD -- python/dist/godot_agent_server
           test -x python/dist/godot_agent_server
           sha256sum python/dist/godot_agent_server
+          echo "GODOT_AGENT_TEST_SERVER_EXE=$PWD/python/dist/godot_agent_server" >> "$GITHUB_ENV"
+      - name: Archive exact Linux server artifact
+        if: env.VERIFY_PROFILE == 'full' || env.VERIFY_PROFILE == 'release' || (env.VERIFY_PROFILE == 'patch' && (env.PATCH_ARTIFACTS == 'linux' || env.PATCH_ARTIFACTS == 'both'))
+        run: |
           install -Dm755 python/dist/godot_agent_server "$RUNNER_TEMP/stage/python/dist/godot_agent_server"
           tar -C "$RUNNER_TEMP/stage" -czf "$RUNNER_TEMP/godot-agent-linux-x86_64.tar.gz" python/dist/godot_agent_server
           tar -xOf "$RUNNER_TEMP/godot-agent-linux-x86_64.tar.gz" python/dist/godot_agent_server | cmp - python/dist/godot_agent_server
-          echo "GODOT_AGENT_TEST_SERVER_EXE=$PWD/python/dist/godot_agent_server" >> "$GITHUB_ENV"
           (cd "$RUNNER_TEMP" && sha256sum godot-agent-linux-x86_64.tar.gz > SHA256SUMS)
+      - name: Download prior Linux patch evidence
+        if: env.VERIFY_PROFILE == 'patch' && env.REUSE_RUN_ID != ''
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: linux-verification-evidence
+          run-id: ${{ inputs.reuse_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/reuse
       - name: Exercise Godot launches, standalone relaunch, cold dock and isolated browser
+        if: env.VERIFY_PROFILE != 'patch'
         run: |
           xvfb-run -a python -B -m pytest -v tests/py/live/test_installed_server_start.py tests/py/live/test_cold_start_dock.py tests/py/live/test_linux_owned_browser.py tests/py/live/test_browser_setup_dock.py tests/py/live/test_busy_turn_dock.py tests/py/live/test_enter_to_send.py tests/py/live/test_addon_folder_name.py tests/py/live/test_addon_update_ui.py tests/py/live/test_bundled_mcp_update.py tests/py/live/test_update_choice_dock.py --junitxml="$RUNNER_TEMP/tests.xml"
           python -B tools/check_native_junit.py dock "$RUNNER_TEMP/tests.xml"
       - name: Verify the complete archive through native installation and rollback
+        if: env.VERIFY_PROFILE != 'patch'
         run: |
           python -B -m pytest -v tests/py/live/test_full_addon_release.py --junitxml="$RUNNER_TEMP/full-release.xml"
           python -B tools/check_native_junit.py archive "$RUNNER_TEMP/full-release.xml"
       - name: Install the native Mint package using the shipped helper
+        if: env.VERIFY_PROFILE != 'patch'
         run: |
           docker run --rm --user 0:0 --entrypoint /bin/sh \
             -v "$PWD/python/dist/godot_agent_server:/candidate:ro" \
             -v "$PWD/tests/py/live/mint_browser_packages.sh:/probe.sh:ro" \
             linuxmintd/mint22.1-amd64@sha256:3759cdcebe98582905b26ef417c442f1ba7446d4b20f74801182e978ea69db54 /probe.sh
       - name: Run complete strict project acceptance on Linux
+        if: env.VERIFY_PROFILE != 'patch'
         run: xvfb-run -a python -B tools/verify.py "$VERIFY_PROFILE" --report "$RUNNER_TEMP/linux-verification.json"
+      - name: Run risk-scoped patch acceptance on Linux
+        if: env.VERIFY_PROFILE == 'patch'
+        run: |
+          xvfb-run -a python - <<'PY'
+          import os
+          import subprocess
+          import sys
+
+          def lines(name):
+              return [value.strip() for value in os.environ.get(name, '').splitlines()
+                      if value.strip()]
+
+          modules = lines('PATCH_MODULES')
+          tests = lines('PATCH_TESTS')
+          if not modules or not tests:
+              raise SystemExit('patch profile requires PATCH_MODULES and PATCH_TESTS')
+          artifacts = os.environ.get('PATCH_ARTIFACTS', 'none')
+          if artifacts not in {'none', 'linux', 'windows', 'both'}:
+              raise SystemExit('invalid PATCH_ARTIFACTS selection')
+          command = [sys.executable, '-B', 'tools/verify.py', 'patch']
+          for module in modules:
+              command.extend(['--module', module])
+          for test in tests:
+              command.extend(['--test', test])
+          if artifacts in {'linux', 'both'}:
+              command.extend(['--artifact', 'linux'])
+          if artifacts in {'windows', 'both'}:
+              command.extend(['--artifact', 'windows'])
+          if os.environ.get('REUSE_RUN_ID'):
+              report = os.path.join(os.environ['RUNNER_TEMP'], 'reuse', 'linux-verification.json')
+              if not os.path.isfile(report):
+                  raise SystemExit('prior Linux patch report missing')
+              command.extend(['--reuse-report', report])
+          command.extend(['--report', os.path.join(os.environ['RUNNER_TEMP'], 'linux-verification.json')])
+          raise SystemExit(subprocess.run(command, check=False).returncode)
+          PY
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -98,6 +165,7 @@ jobs:
             ${{ runner.temp }}/tests.xml
             ${{ runner.temp }}/full-release.xml
       - uses: actions/upload-artifact@v7.0.2
+        if: env.VERIFY_PROFILE == 'full' || env.VERIFY_PROFILE == 'release' || (env.VERIFY_PROFILE == 'patch' && (env.PATCH_ARTIFACTS == 'linux' || env.PATCH_ARTIFACTS == 'both'))
         with:
           name: linux-x86_64-server
           archive: true
