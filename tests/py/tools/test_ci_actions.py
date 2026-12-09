@@ -21,11 +21,12 @@ def check_actions(source, counts):
         assert re.search(r'^\s+archive: true\s*$', upload, re.MULTILINE)
 
 
-@pytest.mark.parametrize('name,count', [('verification.yml', 2), ('linux-server.yml', 1)])
-def test_workflows_use_explicit_supported_node24_actions(name, count):
+@pytest.mark.parametrize('name,checkout_count,upload_count', [
+    ('verification.yml', 2, 2), ('linux-server.yml', 1, 2)])
+def test_workflows_use_explicit_supported_node24_actions(name, checkout_count, upload_count):
     source = (ROOT/'.github/workflows'/name).read_text('utf-8')
-    counts = Counter({'actions/checkout': count, 'actions/setup-python': count,
-                      'actions/upload-artifact': 3-count})
+    counts = Counter({'actions/checkout': checkout_count, 'actions/setup-python': checkout_count,
+                      'actions/upload-artifact': upload_count})
     check_actions(source, counts)
 
 
@@ -41,7 +42,7 @@ def test_action_contract_rejects_deprecated_runtime_and_changed_artifact_format(
     assert old in source
     with pytest.raises(AssertionError):
         check_actions(source.replace(old, new, 1), Counter({
-            'actions/checkout': 2, 'actions/setup-python': 2, 'actions/upload-artifact': 1}))
+            'actions/checkout': 2, 'actions/setup-python': 2, 'actions/upload-artifact': 2}))
 
 
 @pytest.mark.parametrize('override', ['FORCE_JAVASCRIPT_ACTIONS_TO_NODE24',
@@ -50,4 +51,4 @@ def test_runtime_override_is_not_a_substitute_for_supported_actions(override):
     source = (ROOT/'.github/workflows/verification.yml').read_text('utf-8')
     with pytest.raises(AssertionError):
         check_actions(source+'\nenv:\n  '+override+': true\n', Counter({
-            'actions/checkout': 2, 'actions/setup-python': 2, 'actions/upload-artifact': 1}))
+            'actions/checkout': 2, 'actions/setup-python': 2, 'actions/upload-artifact': 2}))

@@ -9,6 +9,8 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
+PATCH_TEST = ('tests/py/tools/test_verification_profiles.py::'
+              'test_quick_only_runs_selected_owners_and_regressions')
 
 
 def load_gate():
@@ -23,6 +25,7 @@ def prepared(monkeypatch):
     gate = load_gate()
     calls = []
     monkeypatch.setattr(gate, 'source_identity', lambda: {'commit': 'same', 'source_sha256': 'same'})
+    monkeypatch.setattr(gate, 'patch_behavior_identity', lambda *_: 'behavior')
     monkeypatch.setattr(gate, 'native_binary_identity', lambda: 'same-binary')
     monkeypatch.setattr(gate, 'live_environment', lambda: ('ok', 'native fixture'))
     monkeypatch.setattr(gate.selfcheck, 'run_check', lambda *a: ('ok', 'static fixture'))
@@ -52,9 +55,29 @@ def prepared(monkeypatch):
     return gate, calls
 
 
+def patch_evidence(gate, environment):
+    names = ['area.first:module', 'area.first:unit', 'area.first:corpus', 'selected-tests']
+    return {
+        'profile': 'patch', 'status': 'ok', 'patch_complete': True,
+        'platform': gate.sys.platform,
+        'source': {'commit': 'previous-commit', 'source_sha256': 'same'},
+        'patch_behavior_sha256': 'behavior',
+        'selection': {'modules': ['area.first'], 'tests': [PATCH_TEST], 'artifacts': []},
+        'environment': environment, 'native_server_sha256': 'same-binary',
+        'checks': [{'name': name, 'status': 'ok', 'detail': 'passed before'} for name in names],
+    }
+
+
 @pytest.mark.parametrize('argv', [
     ['quick'], ['quick', '--test', 'tests/py/tools', '--phase', 'offline'],
-    ['full', '--module', 'area.first'], ['release', '--test', 'tests/py/tools'],
+    ['patch'], ['patch', '--module', 'area.first'],
+    ['patch', '--test', 'tests/py/tools'],
+    ['patch', '--module', '../outside', '--test', 'tests/py/tools'],
+    ['patch', '--module', 'area.first', '--test', '../outside.py'],
+    ['patch', '--module', 'area.first', '--test', 'missing/test.py'],
+    ['quick', '--test', PATCH_TEST, '--artifact', 'linux'],
+    ['full', '--module', 'area.first'], ['full', '--artifact', 'linux'],
+    ['release', '--test', 'tests/py/tools'],
 ])
 def test_partial_or_unspecified_acceptance_is_rejected(argv):
     gate = load_gate()
@@ -71,6 +94,218 @@ def test_quick_only_runs_selected_owners_and_regressions(prepared, monkeypatch):
     assert calls == [('module', 'area.first'), ('unit', 'area.first'),
                      ('corpus', 'area.first'), ('pytest', ['selected/test_case.py'], [])]
     assert [c['name'] for c in result['checks'][:4]] == ['layers', 'limits', 'contract', 'security']
+
+
+def test_patch_runs_only_selected_owners_and_regressions(prepared):
+    gate, calls = prepared
+    result = gate.execute_profile(gate.parser().parse_args([
+        'patch', '--module', 'area.first', '--test', PATCH_TEST]))
+    assert result['status'] == 'ok' and result['patch_complete']
+    assert not result['native_complete']
+    assert result['selection'] == {
+        'modules': ['area.first'], 'tests': [PATCH_TEST], 'artifacts': []}
+    assert calls == [
+        ('module', 'area.first'), ('unit', 'area.first'), ('corpus', 'area.first'),
+        ('pytest', [PATCH_TEST], gate.platform_exclusions(gate.sys.platform)),
+    ]
+
+
+def test_patch_selection_records_affected_platform_artifacts(prepared):
+    gate, _ = prepared
+    report = gate.execute_profile(gate.parser().parse_args([
+        'patch', '--module', 'area.first', '--test', PATCH_TEST,
+        '--artifact', 'windows', '--artifact', 'linux']))
+    assert report['selection']['artifacts'] == ['linux', 'windows']
+
+
+@pytest.mark.parametrize('status', ['fail', 'needs_live', 'not_implemented'])
+def test_patch_does_not_accept_failed_or_skipped_selected_tests(prepared, monkeypatch, status):
+    gate, _ = prepared
+    monkeypatch.setattr(gate.run_tests, 'run_suite', lambda *a, **kw: (status, 'blocked'))
+    report = gate.execute_profile(gate.parser().parse_args([
+        'patch', '--module', 'area.first', '--test', PATCH_TEST]))
+    assert report['status'] == 'fail' and not report['patch_complete']
+
+
+def test_patch_reuses_matching_prior_checks_but_reruns_static_guards(prepared, monkeypatch, tmp_path):
+    gate, calls = prepared
+    environment = {'python': '3.11', 'platform': gate.sys.platform, 'os': 'fixture', 'tools': {}}
+    monkeypatch.setattr(gate, 'environment_identity', lambda: environment)
+    payload = patch_evidence(gate, environment)
+    payload['source']['source_sha256'] = 'different-because-prose-or-workflow-changed'
+    evidence = tmp_path / 'prior-patch.json'
+    evidence.write_text(json.dumps(payload), encoding='utf-8')
+
+    report = gate.execute_profile(gate.parser().parse_args([
+        'patch', '--module', 'area.first', '--test', PATCH_TEST,
+        '--reuse-report', str(evidence)]))
+
+    assert report['status'] == 'ok' and report['patch_complete']
+    assert report['source']['commit'] == 'same'
+    assert report['reused']['source_commit'] == 'previous-commit'
+    assert report['reused']['checks'] == [
+        'area.first:module', 'area.first:unit', 'area.first:corpus', 'selected-tests']
+    assert calls == []
+    assert all(item['status'] == 'ok' for item in report['checks'])
+
+
+@pytest.mark.parametrize('malformed', [None, {'source': None}, {'checks': 'not-a-list'}])
+def test_patch_reuse_rejects_malformed_evidence(prepared, monkeypatch, tmp_path, malformed):
+    gate, _ = prepared
+    environment = {'python': '3.11', 'platform': gate.sys.platform, 'os': 'fixture', 'tools': {}}
+    monkeypatch.setattr(gate, 'environment_identity', lambda: environment)
+    payload = patch_evidence(gate, environment) if malformed is not None else None
+    if malformed is not None:
+        payload.update(malformed)
+    evidence = tmp_path / 'malformed-patch.json'
+    evidence.write_text(json.dumps(payload), encoding='utf-8')
+
+    with pytest.raises(ValueError, match='reuse report'):
+        gate.execute_profile(gate.parser().parse_args([
+            'patch', '--module', 'area.first', '--test', PATCH_TEST,
+            '--reuse-report', str(evidence)]))
+
+
+def test_patch_requires_a_packaged_server_fingerprint(prepared, monkeypatch):
+    gate, _ = prepared
+    monkeypatch.setattr(gate, 'native_binary_identity', lambda: None)
+    with pytest.raises(ValueError, match='GODOT_AGENT_TEST_SERVER_EXE'):
+        gate.execute_profile(gate.parser().parse_args([
+            'patch', '--module', 'area.first', '--test', PATCH_TEST]))
+
+
+def test_patch_behavior_identity_ignores_prose_but_hashes_code_and_tests(tmp_path, monkeypatch):
+    import hashlib
+    import subprocess
+
+    gate = load_gate()
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    for relative, content in {
+        'tools/verify.py': 'print("before")\n',
+        'tools/README.md': 'prose before\n',
+        'docs/release.md': 'prose before\n',
+        'tests/py/test_gate.py': 'assert True\n',
+        'tests/py/final_t1/test_final_package_docs.py': 'def test_docs(): pass\n',
+        'fixtures/case.md': 'fixture before\n',
+        'fixtures/case.bin': 'fixture bytes before',
+        'fixtures/unclassified.asset': 'unknown fixture bytes before',
+        'tests/py/testdata/input.html': '<p>test fixture before</p>\n',
+        'python/modules/assistant/write/prompt.md': 'system input before\n',
+        'plugin.gd': 'extends EditorPlugin\n',
+        'plugin.gd.uid': 'uid://before\n',
+        'python/dist/godot_agent_server.exe': 'candidate before',
+        '.github/workflows/verification.yml': 'name: before\n',
+    }.items():
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding='utf-8')
+    subprocess.run(['git', 'add', '.'], cwd=tmp_path, check=True)
+    monkeypatch.setattr(gate, 'ROOT', tmp_path)
+
+    before = gate.patch_behavior_identity()
+    (tmp_path / 'tools/README.md').write_text('prose after\n', encoding='utf-8')
+    assert gate.patch_behavior_identity() == before
+    (tmp_path / 'docs/release.md').write_text('prose after\n', encoding='utf-8')
+    assert gate.patch_behavior_identity() == before
+    docs_test = 'tests/py/final_t1/test_final_package_docs.py'
+    docs_before = gate.patch_behavior_identity([docs_test])
+    assert docs_before != before
+    (tmp_path / 'docs/release.md').write_text('changed docs input\n', encoding='utf-8')
+    assert gate.patch_behavior_identity([docs_test]) != docs_before
+    (tmp_path / 'python/dist/godot_agent_server.exe').write_text('candidate after', encoding='utf-8')
+    assert gate.patch_behavior_identity() == before
+    (tmp_path / 'fixtures/case.md').write_text('fixture after\n', encoding='utf-8')
+    assert gate.patch_behavior_identity() != before
+    (tmp_path / 'fixtures/case.md').write_text('fixture before\n', encoding='utf-8')
+    (tmp_path / 'fixtures/case.bin').write_text('fixture bytes after', encoding='utf-8')
+    assert gate.patch_behavior_identity() != before
+    (tmp_path / 'fixtures/case.bin').write_text('fixture bytes before', encoding='utf-8')
+    (tmp_path / 'fixtures/unclassified.asset').write_text('unknown fixture bytes after', encoding='utf-8')
+    assert gate.patch_behavior_identity() != before
+    (tmp_path / 'fixtures/unclassified.asset').write_text('unknown fixture bytes before', encoding='utf-8')
+    (tmp_path / 'tests/py/testdata/input.html').write_text('<p>test fixture after</p>\n', encoding='utf-8')
+    assert gate.patch_behavior_identity() != before
+    (tmp_path / 'tests/py/testdata/input.html').write_text('<p>test fixture before</p>\n', encoding='utf-8')
+    (tmp_path / 'python/modules/assistant/write/prompt.md').write_text('system input after\n', encoding='utf-8')
+    assert gate.patch_behavior_identity() != before
+    (tmp_path / 'python/modules/assistant/write/prompt.md').write_text('system input before\n', encoding='utf-8')
+    (tmp_path / 'plugin.gd.uid').write_text('uid://after\n', encoding='utf-8')
+    assert gate.patch_behavior_identity() != before
+    (tmp_path / 'plugin.gd.uid').write_text('uid://before\n', encoding='utf-8')
+    (tmp_path / '.github/workflows/verification.yml').write_text('name: after\n', encoding='utf-8')
+    assert gate.patch_behavior_identity() != before
+    (tmp_path / '.github/workflows/verification.yml').write_text('name: before\n', encoding='utf-8')
+    (tmp_path / 'tools/verify.py').write_text('print("after")\n', encoding='utf-8')
+    assert gate.patch_behavior_identity() != before
+
+
+def test_patch_behavior_identity_includes_git_inexpressible_fixtures(tmp_path, monkeypatch):
+    import hashlib
+    import subprocess
+
+    gate = load_gate()
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    (tmp_path / 'tools').mkdir()
+    (tmp_path / 'tools/verify.py').write_text('pass\n', encoding='utf-8')
+    subprocess.run(['git', 'add', '.'], cwd=tmp_path, check=True)
+    monkeypatch.setattr(gate, 'ROOT', tmp_path)
+    fixture_state = b'captured fixture A'
+    monkeypatch.setattr(
+        gate, 'fixture_fingerprint', lambda _root: hashlib.sha256(fixture_state).digest())
+
+    first = gate.patch_behavior_identity()
+    fixture_state = b'captured fixture B'
+    assert gate.patch_behavior_identity() != first
+
+
+def test_environment_identity_binds_python_runtime_and_behavior_env(tmp_path, monkeypatch):
+    gate = load_gate()
+    executable = tmp_path / 'python.exe'
+    executable.write_bytes(b'python-a')
+    monkeypatch.setattr(gate.sys, 'executable', str(executable))
+    monkeypatch.setattr(gate.importlib.metadata, 'distributions', lambda: [
+        SimpleNamespace(metadata={'Name': 'pytest'}, version='9.1')])
+    monkeypatch.setenv('GODOT_AGENT_PATCH_TEST_FLAG', 'first')
+    first = gate.environment_identity()
+    monkeypatch.setenv('GODOT_AGENT_PATCH_TEST_FLAG', 'second')
+    assert gate.environment_identity() != first
+    monkeypatch.setenv('GODOT_AGENT_PATCH_TEST_FLAG', 'first')
+    monkeypatch.setenv('DISPLAY', ':99')
+    display = gate.environment_identity()
+    monkeypatch.setenv('DISPLAY', ':123')
+    assert gate.environment_identity() == display
+    monkeypatch.delenv('DISPLAY')
+    assert gate.environment_identity() != display
+    executable.write_bytes(b'python-b')
+    assert gate.environment_identity() != first
+
+
+@pytest.mark.parametrize('mismatch', ['behavior', 'selection', 'artifacts', 'environment', 'binary', 'result'])
+def test_patch_reuse_rejects_stale_or_incomplete_evidence(prepared, monkeypatch, tmp_path, mismatch):
+    gate, _ = prepared
+    environment = {'python': '3.11', 'platform': gate.sys.platform, 'os': 'fixture', 'tools': {}}
+    monkeypatch.setattr(gate, 'environment_identity', lambda: environment)
+    payload = patch_evidence(gate, environment)
+    if mismatch == 'behavior':
+        payload['patch_behavior_sha256'] = 'different'
+    elif mismatch == 'selection':
+        payload['selection']['tests'] = ['tests/py/tools']
+    elif mismatch == 'artifacts':
+        payload['selection']['artifacts'] = ['windows']
+    elif mismatch == 'environment':
+        payload['environment'] = dict(environment, python='other')
+    elif mismatch == 'binary':
+        payload['native_server_sha256'] = 'different-binary'
+    else:
+        payload['status'] = 'fail'
+        payload['patch_complete'] = False
+    evidence = tmp_path / 'stale-patch.json'
+    evidence.write_text(json.dumps(payload), encoding='utf-8')
+
+    with pytest.raises(ValueError, match='reuse report'):
+        gate.execute_profile(gate.parser().parse_args([
+            'patch', '--module', 'area.first', '--test', PATCH_TEST,
+            '--reuse-report', str(evidence)]))
 
 
 def test_json_progress_survives_windows_legacy_stdout(prepared, monkeypatch):
@@ -238,6 +473,64 @@ def test_workflow_routes_do_not_build_linux_on_ordinary_push():
     assert 'tools/verify.py' in text and 'tools/verify.py' in linux
     assert 'check_native_junit.py dock' in linux and 'check_native_junit.py archive' in linux
     assert 'mint_browser_packages.sh' in linux
+
+
+def test_patch_workflows_allow_prior_platform_evidence_reuse():
+    windows = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    linux = (ROOT / '.github/workflows/linux-server.yml').read_text(encoding='utf-8')
+    for workflow, artifact, report in (
+        (windows, 'windows-verification-evidence', 'windows-verification.json'),
+        (linux, 'linux-verification-evidence', 'linux-verification.json'),
+    ):
+        assert 'reuse_run_id:' in workflow
+        assert 'actions: read' in workflow
+        assert 'actions/download-artifact@v4.3.0' in workflow
+        assert 'name: ' + artifact in workflow
+        assert 'run-id: ${{ inputs.reuse_run_id }}' in workflow
+        assert 'github-token: ${{ github.token }}' in workflow
+        assert report in workflow
+        assert '--reuse-report' in workflow
+    assert "if: env.VERIFY_PROFILE == 'patch' && env.REUSE_RUN_ID != ''" in windows
+    assert "if: env.VERIFY_PROFILE == 'patch' && env.REUSE_RUN_ID != ''" in linux
+    assert "xvfb-run -a python - <<'PY'" in linux
+
+
+def test_patch_workflows_build_only_declared_artifacts_before_reuse():
+    windows = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    linux = (ROOT / '.github/workflows/linux-server.yml').read_text(encoding='utf-8')
+    assert 'options: [none, windows, linux, both]' in windows
+    for workflow in (windows, linux):
+        assert "env.PATCH_ARTIFACTS == 'both'" in workflow
+        assert 'env.REUSE_RUN_ID == ' in workflow
+    assert 'python tools/build_http_exe.py --candidate --work "$env:RUNNER_TEMP/candidate"' in windows
+    assert 'python tools/build_http_exe.py --work "$RUNNER_TEMP/candidate" --candidate' in linux
+    candidate_upload = windows.split('name: windows-server-candidate', 1)[0].rsplit('      - uses: actions/upload-artifact@v7.0.2', 1)[1]
+    assert 'if: always()' not in candidate_upload
+    assert "Verify the committed Windows release binary" in windows
+    assert 'Verify and archive the committed Linux release binary' in linux
+    assert "if: env.VERIFY_PROFILE == 'full' || env.VERIFY_PROFILE == 'release' || (env.VERIFY_PROFILE == 'patch' && (env.PATCH_ARTIFACTS == 'linux' || env.PATCH_ARTIFACTS == 'both'))" in linux
+    verification = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    assert 'Require both selected native verification jobs' in verification
+
+
+def test_patch_dispatch_uses_the_cross_platform_verification_workflow():
+    linux = (ROOT / '.github/workflows/linux-server.yml').read_text(encoding='utf-8')
+    standalone = linux.split('  workflow_call:', 1)[0]
+    reusable = linux.split('  workflow_call:', 1)[1]
+    assert 'options: [full, release]' in standalone
+    assert 'options: [patch, full, release]' not in standalone
+    assert 'profile:' in reusable and 'type: string' in reusable
+    verification = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    assert 'options: [patch, full, release]' in verification
+    assert 'with:\n      profile: ${{ inputs.profile || \'full\' }}' in verification
+    assert 'needs: [full-linux, full-windows]' in verification
+
+
+def test_workflow_job_names_identify_the_selected_patch_gate():
+    text = (ROOT / '.github/workflows/verification.yml').read_text(encoding='utf-8')
+    assert "name: Linux ${{ inputs.profile || 'full' }} verification" in text
+    assert "name: Windows ${{ inputs.profile || 'full' }} verification" in text
+    assert "inputs.profile == 'patch' && 'Patch verification'" in text
 
 
 def test_push_covers_development_and_frozen_release_lines():

@@ -1,15 +1,62 @@
-"""Real stdio/Godot regression for plugins outside addons; no project code runs."""
+"""Real stdio MCP/Godot regression; project-owned plugins stay inert in preview."""
 import json
 import os
 from pathlib import Path
+import queue
+import subprocess
+import sys
+import threading
 
 import pytest
 
-from tests.py.integration.test_graphics_stdio import Stdio
 from tests.py.transfer_t1.test_write import physical
 
 ROOT = Path(__file__).resolve().parents[3]
 PROJECT = ROOT / 'fixtures/corpus/assistant/write/cases/editor_plugins_project.godot'
+
+
+class Stdio:
+    def __init__(self, project, state, log, executable=None):
+        self.log = log.open('w', encoding='utf-8')
+        command = [str(executable), '--mcp'] if executable else [
+            sys.executable, '-m', 'python.channels.mcp.stdio']
+        self.process = subprocess.Popen(
+            [*command, '--project', str(project), '--state', str(state)], cwd=ROOT,
+            env=dict(os.environ, PYTHONDONTWRITEBYTECODE='1', PYTHONIOENCODING='utf-8'),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log,
+            text=True, encoding='utf-8')
+        self.lines = queue.Queue()
+
+        def read_lines():
+            for line in self.process.stdout:
+                self.lines.put(line)
+            self.lines.put(None)
+
+        self.reader = threading.Thread(target=read_lines, daemon=True)
+        self.reader.start()
+        self.sequence = 0
+
+    def rpc(self, method, **params):
+        self.sequence += 1
+        self.process.stdin.write(json.dumps(dict(
+            jsonrpc='2.0', id=self.sequence, method=method, params=params)) + '\n')
+        self.process.stdin.flush()
+        line = self.lines.get(timeout=60)
+        assert line is not None, f'MCP exited before replying: {self.log.name}'
+        response = json.loads(line)
+        assert response.get('id') == self.sequence and 'result' in response, response
+        return response['result']
+
+    def close(self):
+        self.process.stdin.close()
+        try:
+            self.process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait(timeout=10)
+        self.reader.join(timeout=5)
+        self.process.stdout.close()
+        self.log.close()
 
 
 @pytest.mark.needs_live
@@ -21,9 +68,11 @@ def test_scene_resource_and_settings_with_project_local_editor_plugins(tmp_path,
         pytest.skip('real Godot and explicit installed EXE required; skip is not acceptance')
     project = tmp_path / 'project'
     project.mkdir()
-    (project / 'project.godot').write_bytes(PROJECT.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
+    (project / 'project.godot').write_bytes(
+        PROJECT.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
     (project / 'material.tres').write_bytes(
-        b'[gd_resource type="StandardMaterial3D" format=3 uid="uid://cyncsb"]\n\n[resource]\nroughness = 0.8\n')
+        b'[gd_resource type="StandardMaterial3D" format=3 uid="uid://cyncsb"]\n\n'
+        b'[resource]\nroughness = 0.8\n')
     for relative in ('addons/godot_agent', 'editor/voxel_atlas_refresh'):
         plugin = project / relative
         plugin.mkdir(parents=True)
@@ -62,7 +111,8 @@ def test_scene_resource_and_settings_with_project_local_editor_plugins(tmp_path,
         assert undone['state'] == 'ROLLED_BACK' and physical(project) == snapshot
 
     scene = 'res://test.tscn'
-    create = dict(action='create_scene', scene=scene, root=dict(name='Test', type='Node2D'), operations=[])
+    create = dict(action='create_scene', scene=scene,
+                  root=dict(name='Test', type='Node2D'), operations=[])
     try:
         client.rpc('initialize', clientInfo=dict(name='Isolated scene plugin regression', version='1'))
         assert 'assistant_plan' in {tool['name'] for tool in client.rpc('tools/list')['tools']}
@@ -85,10 +135,11 @@ def test_scene_resource_and_settings_with_project_local_editor_plugins(tmp_path,
             (dict(action='edit_scene', scene=scene, operations=[dict(
                 op='add_node', parent='.', name='Marker', type='Marker2D')]), scene, b'name="Marker"'),
             (dict(action='edit_resource', resource='res://material.tres', operations=[dict(
-                op='set_property', target=[], property='roughness', value=dict(type='float', value=0.5))]),
-                'res://material.tres', b'roughness = 0.5'),
+                op='set_property', target=[], property='roughness',
+                value=dict(type='float', value=0.5))]), 'res://material.tres', b'roughness = 0.5'),
             (dict(action='edit_project_settings', operations=[dict(
-                op='add_input_action', name='agent_test', deadzone=0.2)]), 'res://project.godot', b'agent_test={'),
+                op='add_input_action', name='agent_test', deadzone=0.2)]),
+             'res://project.godot', b'agent_test={'),
         ]
         for action, path, expected in actions:
             plan = preview(action, path)
@@ -105,4 +156,4 @@ def test_scene_resource_and_settings_with_project_local_editor_plugins(tmp_path,
         rollback(created, receipt, before)
     finally:
         client.close()
-    assert client.process.returncode == 0
+    assert client.process.returncode == 0, client.log.name

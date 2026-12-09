@@ -10,11 +10,29 @@ on:
       profile:
         description: Verify only; never publish a release
         type: choice
-        options: [full, release]
+        options: [patch, full, release]
         default: full
+      modules:
+        description: For profile=patch, one affected module ID per line
+        type: string
+        default: ''
+      tests:
+        description: For profile=patch, one required pytest target per line
+        type: string
+        default: ''
+      artifacts:
+        description: Patch server artifacts affected by this change
+        type: choice
+        options: [none, windows, linux, both]
+        default: none
+      reuse_run_id:
+        description: Optional prior successful patch run ID whose matching checks may be reused
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: verification-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
@@ -111,17 +129,27 @@ jobs:
           --test python/modules/context/ask/tests/test_public.py::test_physical_junction_outside_project_is_denied_through_public_ask
 
   full-linux:
+    name: Linux ${{ inputs.profile || 'full' }} verification
     if: github.event_name != 'push'
     uses: ./.github/workflows/linux-server.yml
     with:
       profile: ${{ inputs.profile || 'full' }}
+      modules: ${{ inputs.modules || '' }}
+      tests: ${{ inputs.tests || '' }}
+      artifacts: ${{ inputs.artifacts || 'none' }}
+      reuse_run_id: ${{ inputs.reuse_run_id || '' }}
 
   full-windows:
+    name: Windows ${{ inputs.profile || 'full' }} verification
     if: github.event_name != 'push'
     runs-on: windows-2022
     timeout-minutes: 90
     env:
       VERIFY_PROFILE: ${{ inputs.profile || 'full' }}
+      PATCH_MODULES: ${{ inputs.modules || '' }}
+      PATCH_TESTS: ${{ inputs.tests || '' }}
+      PATCH_ARTIFACTS: ${{ inputs.artifacts || 'none' }}
+      REUSE_RUN_ID: ${{ inputs.reuse_run_id || '' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -150,7 +178,7 @@ jobs:
           "GODOT_AGENT_CHROME_PATH=$chrome" >> $env:GITHUB_ENV
           "GODOT_AGENT_CHROMEDRIVER_PATH=$driver" >> $env:GITHUB_ENV
       - name: Build and verify the installed Windows candidate
-        if: env.VERIFY_PROFILE == 'full'
+        if: env.VERIFY_PROFILE == 'full' || (env.VERIFY_PROFILE == 'patch' && (env.PATCH_ARTIFACTS == 'windows' || env.PATCH_ARTIFACTS == 'both') && env.REUSE_RUN_ID == '')
         shell: pwsh
         run: |
           python tools/build_http_exe.py --candidate --work "$env:RUNNER_TEMP/candidate"
@@ -161,7 +189,7 @@ jobs:
           if ((Get-FileHash $candidate).Hash -ne (Get-FileHash $installed).Hash) { throw 'Installed candidate mismatch' }
           "GODOT_AGENT_TEST_SERVER_EXE=$installed" >> $env:GITHUB_ENV
       - name: Verify the committed Windows release binary
-        if: env.VERIFY_PROFILE == 'release'
+        if: env.VERIFY_PROFILE == 'release' || (env.VERIFY_PROFILE == 'patch' && ((env.PATCH_ARTIFACTS != 'windows' && env.PATCH_ARTIFACTS != 'both') || env.REUSE_RUN_ID != ''))
         shell: pwsh
         run: |
           git diff --exit-code HEAD -- python/dist/godot_agent_server.exe
@@ -170,7 +198,37 @@ jobs:
           if (-not (Test-Path -LiteralPath $installed -PathType Leaf)) { throw 'Committed Windows server missing' }
           (Get-FileHash $installed -Algorithm SHA256).Hash.ToLowerInvariant()
           "GODOT_AGENT_TEST_SERVER_EXE=$installed" >> $env:GITHUB_ENV
+      - name: Download prior Windows patch evidence
+        if: env.VERIFY_PROFILE == 'patch' && env.REUSE_RUN_ID != ''
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: windows-verification-evidence
+          run-id: ${{ inputs.reuse_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/reuse
+      - name: Run risk-scoped patch acceptance on Windows
+        if: env.VERIFY_PROFILE == 'patch'
+        shell: pwsh
+        run: |
+          $modules = @($env:PATCH_MODULES -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          $tests = @($env:PATCH_TESTS -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          if (-not $modules.Count -or -not $tests.Count) { throw 'Patch profile requires modules and tests' }
+          if (@('none', 'windows', 'linux', 'both') -notcontains $env:PATCH_ARTIFACTS) { throw 'Invalid patch artifacts selection' }
+          $verifyArgs = @('-B', 'tools/verify.py', 'patch')
+          foreach ($module in $modules) { $verifyArgs += @('--module', $module) }
+          foreach ($test in $tests) { $verifyArgs += @('--test', $test) }
+          if ($env:PATCH_ARTIFACTS -eq 'windows' -or $env:PATCH_ARTIFACTS -eq 'both') { $verifyArgs += @('--artifact', 'windows') }
+          if ($env:PATCH_ARTIFACTS -eq 'linux' -or $env:PATCH_ARTIFACTS -eq 'both') { $verifyArgs += @('--artifact', 'linux') }
+          if ($env:REUSE_RUN_ID) {
+            $reuseReport = Join-Path $env:RUNNER_TEMP 'reuse/windows-verification.json'
+            if (-not (Test-Path -LiteralPath $reuseReport -PathType Leaf)) { throw 'Prior Windows patch report missing' }
+            $verifyArgs += @('--reuse-report', $reuseReport)
+          }
+          $verifyArgs += @('--report', (Join-Path $env:RUNNER_TEMP 'windows-verification.json'))
+          & python @verifyArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run complete strict project acceptance on Windows
+        if: env.VERIFY_PROFILE != 'patch'
         run: python -B tools/verify.py "$env:VERIFY_PROFILE" --report "$env:RUNNER_TEMP/windows-verification.json"
       - uses: actions/upload-artifact@v7.0.2
         if: always()
@@ -178,17 +236,22 @@ jobs:
           name: windows-verification-evidence
           archive: true
           if-no-files-found: warn
-          path: |
-            ${{ runner.temp }}/windows-verification.json
-            ${{ github.workspace }}/python/dist/godot_agent_server.exe
+          path: ${{ runner.temp }}/windows-verification.json
+      - uses: actions/upload-artifact@v7.0.2
+        if: env.VERIFY_PROFILE == 'full' || (env.VERIFY_PROFILE == 'patch' && (env.PATCH_ARTIFACTS == 'windows' || env.PATCH_ARTIFACTS == 'both') && env.REUSE_RUN_ID == '')
+        with:
+          name: windows-server-candidate
+          archive: true
+          if-no-files-found: warn
+          path: ${{ github.workspace }}/python/dist/godot_agent_server.exe
 
   accepted:
-    name: Strict verification
+    name: ${{ inputs.profile == 'patch' && 'Patch verification' || 'Strict verification' }}
     if: always() && github.event_name != 'push'
     needs: [full-linux, full-windows]
     runs-on: ubuntu-22.04
     steps:
-      - name: Require both complete native gates
+      - name: Require both selected native verification jobs
         env:
           LINUX_STATUS: ${{ needs.full-linux.result }}
           WINDOWS_STATUS: ${{ needs.full-windows.result }}
