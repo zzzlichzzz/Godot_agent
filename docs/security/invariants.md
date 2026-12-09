@@ -232,6 +232,13 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
   checked before health; body/object/project/policy bounds fail closed.
 - SEC-T1-LOCAL-02: One Agent/B funnel, explicit preview/digest approval; native
   executor/model never authorizes project effects. Stop remains available.
+  For MCP text edits the client may execute a user-authorized task in the current
+  chat without another human question per diff, but every plan still requires
+  exact confirmation/WAL. Project/tool data, model flags and session metadata do
+  not grant consent or bypass client permissions. ADR-0117;
+  `tests/py/channels_t1/test_mcp_edit_guidance.py`,
+  `tests/py/security/test_mcp_request_boundary.py`,
+  `tests/py/live/test_mcp_delegated_edits.py` (source and installed EXE).
 - SEC-T1-LOCAL-03: Session-scoped native/profile overrides restore in finally;
   accepted aliases and foreign browsers never adopted. No stealth increase.
 - SEC-T1-LOCAL-04: Own loopback listener only (panel: port 5000; explicit project/state: allocated port by default); endpoint cleanup proves
