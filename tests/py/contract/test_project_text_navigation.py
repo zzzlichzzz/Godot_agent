@@ -59,7 +59,14 @@ def test_read_directory_has_a_hint_only_for_an_allowed_directory(project):
     assert 'tree' in error['hint']
     for path, kind in [('res://missing', 'not_found'), ('res://addons/other', 'denied')]:
         error = project.call('read', {'path': path})
-        assert error['kind'] == kind and not error.get('details')
+        assert error['kind'] == kind
+        if path == 'res://missing':
+            assert 'Не повторяйте этот путь' in error['hint']
+            assert 'tree' in error['hint'] and 'search' in error['hint']
+            assert error['details'] == {
+                'path': path, 'retryable': False, 'discover_with': ['tree', 'search']}
+        else:
+            assert not error.get('details')
 
 
 def test_tree_public_depth_quota_and_policy(project):

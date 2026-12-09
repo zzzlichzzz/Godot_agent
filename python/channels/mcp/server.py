@@ -13,8 +13,12 @@ INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
 GUIDE = (
-    "Start with tree for project layout, search for text, read for line ranges or pages, "
-    "and functions for GDScript functions. Use context for available sections. "
+    "Start with tree for project layout or search for exact text before reading a path you did not receive from the user. "
+    "Use read only for an exact existing res:// file path established by the request, tree, or search; "
+    "do not guess filenames or probe similar paths. If read returns not_found, do not retry that path or try variants: "
+    "use tree/search to discover the exact path, then read only a returned path. "
+    "For a known large file, use line ranges or pages instead of requesting the whole file. "
+    "Use functions for GDScript functions and context for available sections. "
     "For targeted analysis use scene, usages, analyze_rename or verify as needed. "
     "For text edits use assistant_plan.operations and inspect the returned diffs. "
     "A request to implement a text edit authorizes the necessary edits for that task. "

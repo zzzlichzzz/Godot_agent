@@ -3,7 +3,9 @@ from python.kernel.tool_spec import ToolSpec
 
 READ = ToolSpec(
     name="read",
-    description="Read a project file (UTF-8, LF). Select an inclusive line range or continue with next_offset.",
+    description=("Read an existing project file (UTF-8, LF) at an exact res:// path established by the request, tree, or search. "
+                 "Do not guess or retry missing paths; use tree/search to discover paths first. "
+                 "Select an inclusive line range or continue with next_offset."),
     args={"type": "object", "properties": {
         "path": {"type": "string", "minLength": 6, "description": "Путь файла res://."},
         "max_chars": {"type": "integer", "minimum": 1, "maximum": 200000, "default": 50000},

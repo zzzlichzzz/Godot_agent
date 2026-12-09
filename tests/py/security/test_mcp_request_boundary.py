@@ -164,6 +164,35 @@ def test_stdio_preserves_preview_approval_digest_replay_and_rollback(client):
     assert physical(project) == before and list(state.rglob(plan['plan_id']+'.jsonl'))
 
 
+def test_stdio_missing_read_returns_non_retry_discovery_hint(client):
+    agent, _, _ = client
+
+    result = call(agent, 'read', {'path': 'res://missing.gd', 'max_chars': 170000})
+
+    assert not result['ok'] and result['kind'] == 'not_found', result
+    assert 'Не повторяйте этот путь' in result['hint']
+    assert 'tree' in result['hint'] and 'search' in result['hint']
+    assert result['details'] == {
+        'path': 'res://missing.gd', 'retryable': False,
+        'discover_with': ['tree', 'search']}
+
+
+def test_stdio_read_response_path_matches_each_request(client):
+    agent, _, _ = client
+    output = StringIO()
+    frames = [request('read', {'path': 'res://hero.gd'}, identifier=11),
+              request('read', {'path': 'res://missing.gd'}, identifier=12),
+              request('read', {'path': 'res://level.tscn'}, identifier=13)]
+    serve_stdio(agent, BytesIO(b''.join(map(wire, frames))), output)
+    replies = [json.loads(line) for line in output.getvalue().splitlines()]
+    assert [reply['id'] for reply in replies] == [11, 12, 13]
+    payloads = [json.loads(reply['result']['content'][0]['text']) for reply in replies]
+    assert payloads[0]['result']['path'] == 'res://hero.gd'
+    assert payloads[1]['details']['path'] == 'res://missing.gd'
+    assert payloads[1]['details']['retryable'] is False
+    assert payloads[2]['result']['path'] == 'res://level.tscn'
+
+
 def test_stdio_claimed_auto_consent_cannot_replace_exact_confirmation(client):
     agent, project, _ = client
     before = physical(project)
