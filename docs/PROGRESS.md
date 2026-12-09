@@ -37,12 +37,19 @@ candidate/installed SHA256 — `6641b11b5fe8b2770cc791e64c449219df141b867f72e481
 Первый quick с ошибочным несуществующим `editing.write_rollback` был **fail**
 и не засчитан; повтор использует настоящего владельца `editing.rollback`.
 
-**Следующее действие:** native `patch` для выбранных владельцев/тестов и
-`artifacts=both`, установка проверенных Windows/Linux CI bytes, затем проверка
-committed SHA256 с `reuse_run_id`. Это не `main` или публикация релиза.
-Настройки OpenCode не менялись; после обновления нужно переподключить MCP в
-`/mcps` и вручную проверить поведение настоящей модели. Отдельная правка
-UID-предупреждения `AgentStatusBar.tscn` пока не применена.
+Отдельная правка UID-предупреждения `AgentStatusBar.tscn` также подготовлена:
+из `ext_resource` удалён только недействительный optional `uid`, путь, resource
+ID и sidecar `AgentStatusBar.gd.uid` сохранены. Фокусированный unit-тест,
+`test_ui_bugs_live.py` и live-проверка панели прошли; чистый disposable
+`release-0.10.3-uid-repro` на Godot **4.6.3** завершился с exit code 0 без
+`invalid UID` и `SCRIPT ERROR`. Это не требует новой сборки сервера.
+
+**Следующее действие:** зафиксировать эту серию в коммите и отправить
+`release/0.10.3` на согласованный remote. Native `patch`, установка новых
+Windows/Linux CI bytes, `reuse_run_id`, `main`, тег и публикация релиза пока не
+требуются и не выполняются. Настройки OpenCode не менялись; после обновления
+нужно переподключить MCP в `/mcps` и вручную проверить поведение настоящей
+модели.
 
 ## История подготовки 0.10.1
 

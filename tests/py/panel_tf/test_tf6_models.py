@@ -90,7 +90,9 @@ def test_keyed_requests_reach_only_the_keyed_provider(cold_tf6, monkeypatch, pat
         assert result['models'] == ['synthetic-model']
 
 
-def test_scene_script_uid_matches_actual_sidecar():
+def test_scene_script_reference_omits_invalid_optional_uid():
     scene = (ROOT / 'editor/native/AgentStatusBar.tscn').read_text('utf-8')
-    match = re.search(r'\[ext_resource type="Script" uid="([^"]+)"', scene)
-    assert match.group(1) == (ROOT / 'editor/native/AgentStatusBar.gd.uid').read_text('utf-8').strip()
+    match = re.search(r'(?m)^\[ext_resource type="Script"[^\n]+\]$', scene)
+    assert match and 'path="AgentStatusBar.gd"' in match.group(0)
+    assert ' uid=' not in match.group(0)
+    assert (ROOT / 'editor/native/AgentStatusBar.gd.uid').read_text('utf-8').strip()
