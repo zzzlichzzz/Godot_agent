@@ -59,6 +59,36 @@ behavior SHA256 `14f866c31e1dda97d8d1bc0a32cb342663c4737cd87cb54b058ccfedfa1c788
 чистые native full gate. SHA256 локального v3-кандидата —
 `d63b1d8e93a879b5933a4b151af262e049ed7ca2b3f46b9b8d1e054b658a77c9`.
 
+Реальный public-release prepare внешним packaged helper остановился на metadata:
+`checking_release → failed`, `TimeoutError: The read operation timed out`, до
+скачивания архива. Параллельный bundled MCP успешно выполнил **24 read**. Проверка
+после отказа подтвердила точные исходные байты disposable-проекта, отсутствие
+архива и WAL. Это подтверждает один сетевой отказ в текущей среде, но не причину
+исходного пользовательского случая; успешная реальная загрузка пока не доказана.
+Evidence: `C:/Users/Lich/AppData/Local/Temp/opencode/updater-live-download-gxsmzxue/`.
+Свежий v4 helper повторил отказ уже после metadata на `connecting`, также без
+полученных байтов: **25 read** MCP, проект неизменён, WAL отсутствует.
+Evidence: `C:/Users/Lich/AppData/Local/Temp/opencode/updater-live-download-q4xyjzmn/`.
+Отдельные source metadata и HEAD архива затем ответили успешно; это не является
+успешным updater download/prepare и не объясняет непостоянный timeout.
+
+Дополнительно IO отказ необязательного `progress.json` дал RED четырём новым
+регрессиям: мог прервать apply, скрыть настоящий отказ или объявить ошибкой уже
+успешный эффект. Теперь только IO этого presentation-record подавляется с
+сохранением throttling; plan/WAL/result и валидация прогресса не ослаблены.
+Новые случаи и storage/lease-набор дают **27 passed**. Нужен native full
+на этой последней ревизии. Полный run `48613050205` относится к
+предшествующему `4b62d9d3`, а не этому уточнению.
+
+Чистый профильный quick последнего уточнения — **ok: 2 owner-unit / 6 corpus /
+57 pytest**, без ошибок/пропусков; отчёт
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-quick-20261210-v5.json`,
+база `4b62d9d301fe726da333db4608aed3ae05943b3e` с progress-IO исправлением,
+behavior SHA256 `b64b56f4289f23472265015d4caa54252b54f94a9a1fdb90c78afa98fb2b42a3`.
+Свежий v4 Windows-кандидат прошёл **4 packaged случая**, без skip/failure;
+SHA256 `7f2121a5cde09f4e2b522cf86c34c31bf0b23936158275fabe2eaba6effd4dfd`.
+Это по-прежнему не полный допуск: `patch_complete=false`, `native_complete=false`.
+
 Открыто: полные native Windows/Linux gate точной новой ревизии и установка их
 проверенных артефактов. Первая локальная сборка отказала из-за отсутствующего PyInstaller
 runtime hook в прежнем внешнем окружении; создание venv из его base также

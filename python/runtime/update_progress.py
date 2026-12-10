@@ -20,6 +20,11 @@ class Progress:
         now = time.monotonic()
         if self.last == phase and now - self.at < 0.2 and (not total or current != total):
             return
-        self.store.save('progress.json', dict(schema=1, operation=self.operation, phase=phase,
-                                             current=current, total=total))
+        try:
+            self.store.save('progress.json', dict(schema=1, operation=self.operation, phase=phase,
+                                                 current=current, total=total))
+        except OSError:
+            # UI polling/AV can temporarily deny replacement on Windows. This
+            # record is not WAL or a result: never abort or misreport an effect.
+            pass
         self.last, self.at = phase, now
