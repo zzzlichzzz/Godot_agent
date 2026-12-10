@@ -72,6 +72,18 @@ byte-offset каждого OS-эффекта. Worker копирует устан
 `test_background_update_sites.py`, `test_addon_update_store.py`, реальный dock
 `test_update_launch_lifecycle.py` и `test_plugin_startup.py`.
 
+SEC-16 ([ADR-0118](../adr/0118-update-progress-and-runtime-exclusion.md)):
+`progress.json` — ограниченные данные отображения, не команда/согласие.
+Скачивание публикует только проверенные SHA256 байты; ошибка/таймаут удаляет
+временный файл, сохраняя прежний архив. После подтверждения остановка HTTP
+асинхронна и требует authenticated `ok:true`; ответ не заменяет проверку выхода.
+HTTP/MCP/CLI держат shared kernel lease своей установки, apply/rollback — exclusive;
+занятость поставляемого executable дополнительно проверяется до WAL/первой записи.
+Новый runtime не стартует под exclusive, падение освобождает lease. Чужие процессы
+и PID из файлов не останавливаются. Проверки: `test_update_streaming.py`,
+`test_update_runtime_lease.py`, `test_runtime_installation_lease.py`,
+`test_update_progress.py`, `test_bundled_mcp_update.py`, `test_installed_server_start.py`.
+
 Для запуска packaged chat server действует отдельная парная SEC-05/16-проверка:
 только точные SHA256 `agent_server_link.gd` и `agent_server_launch.gd` совместно
 разрешают их проверенные byte-offset OS-вызовов. Worker выполняет `OS.create_process`

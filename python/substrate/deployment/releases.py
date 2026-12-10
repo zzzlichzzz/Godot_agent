@@ -1,8 +1,12 @@
 """Fixed-origin GitHub release adapter. No credentials or arbitrary URLs."""
 import json
+import hashlib
+import os
 import platform
+import time
 import urllib.request
-from .update_store import atomic
+import uuid
+from .update_store import ordinary
 
 API = 'https://api.github.com/repos/zzzlichzzz/Godot_agent/releases/latest'
 
@@ -39,19 +43,53 @@ def latest(policy):
     return policy.asset(json.loads(body, object_pairs_hook=policy.unique), current_platform())
 
 
-def download(info, target, policy):
+def download(info, target, policy, progress=None):
     # Only a selection returned by the fixed-origin release validator is accepted.
     release = {'tag_name': info['tag'], 'assets': [{'name': info['download_url'].rsplit('/', 1)[-1],
         'browser_download_url': info['download_url'], 'digest': 'sha256:' + info['sha256']}]}
     checked = policy.asset(release, current_platform())
     request = urllib.request.Request(checked['download_url'], headers={'User-Agent': 'Godot-Agent-Updater'})
-    with open_release(request, timeout=120) as response:
-        # GitHub redirects assets to its HTTPS release storage; never HTTP/local.
-        from urllib.parse import urlsplit
-        final = urlsplit(response.url)
-        if final.scheme != 'https' or final.hostname not in ('github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'):
-            raise ValueError('Untrusted asset redirect')
-        body = response.read(400_000_001)
-    if len(body) > 400_000_000:
-        raise ValueError('Release archive too large')
-    atomic(target, body)
+    ordinary(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temp = target.with_name(target.name + '.' + uuid.uuid4().hex + '.download-tmp')
+    deadline = time.monotonic() + 900
+    try:
+        with open_release(request, timeout=20) as response:
+            from urllib.parse import urlsplit
+            final = urlsplit(response.url)
+            if (final.scheme != 'https' or final.port not in (None, 443) or final.username or final.password
+                    or final.hostname not in ('github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com')):
+                raise ValueError('Untrusted asset redirect')
+            length = getattr(response, 'headers', {}).get('Content-Length')
+            total = int(length) if length is not None else 0
+            if total < 0 or total > 400_000_000:
+                raise ValueError('Release archive too large')
+            received, checksum = 0, hashlib.sha256()
+            read = getattr(response, 'read1', response.read)
+            if progress:
+                progress(0, total)
+            with open(ordinary(temp), 'xb') as stream:
+                os.chmod(temp, 0o600)
+                while True:
+                    if time.monotonic() > deadline:
+                        raise TimeoutError('Release download deadline exceeded')
+                    chunk = read(256 * 1024)
+                    if not chunk:
+                        break
+                    received += len(chunk)
+                    if received > 400_000_000 or total and received > total:
+                        raise ValueError('Release archive too large')
+                    checksum.update(chunk)
+                    stream.write(chunk)
+                    if progress:
+                        progress(received, total)
+                if total and received != total:
+                    raise ValueError('Incomplete release download')
+                if checksum.hexdigest() != checked['sha256']:
+                    raise ValueError('Release archive checksum mismatch')
+                stream.flush()
+                os.fsync(stream.fileno())
+            ordinary(target)
+            os.replace(temp, target)
+    finally:
+        temp.unlink(missing_ok=True)

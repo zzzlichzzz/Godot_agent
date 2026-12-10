@@ -49,9 +49,10 @@ func _run(source: String, helper: String, job: String, args: PackedStringArray, 
 			return {"error": "Не удалось разрешить запуск update helper"}
 	if _is_cancelled():
 		return {"cancelled": true}
-	var result_path := job.path_join("result.json")
-	if FileAccess.file_exists(result_path):
-		DirAccess.remove_absolute(result_path)
+	for name in ["result.json", "progress.json"]:
+		var result_path := job.path_join(name)
+		if FileAccess.file_exists(result_path):
+			DirAccess.remove_absolute(result_path)
 	var pid := OS.create_process(helper, args, false)
 	if pid <= 0:
 		return {"error": "Не удалось запустить доверенный update helper"}

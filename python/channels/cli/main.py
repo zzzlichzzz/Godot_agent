@@ -35,8 +35,13 @@ def main(argv=None, *, agent_factory=None, stdin=None, stdout=None):
         from python.runtime.bootstrap import build_agent
         agent_factory = build_agent
     try:
-        agent = agent_factory(project_root=args.project, profile='cli', state_dir=args.state_dir)
-        return run(args, agent, stdin, stdout)
+        from python.runtime.installation import InstallationBusy, runtime_lease
+        with runtime_lease():
+            agent = agent_factory(project_root=args.project, profile='cli', state_dir=args.state_dir)
+            return run(args, agent, stdin, stdout)
+    except InstallationBusy:
+        print(json.dumps(dict(ok=False,kind='unavailable',message='Installation is being updated; retry after it completes')),file=stdout)
+        return 1
     except AppError as error:
         value = error.payload(); value['ok'] = False
         print(json.dumps(value, ensure_ascii=False), file=stdout)

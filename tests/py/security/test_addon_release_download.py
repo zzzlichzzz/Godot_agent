@@ -31,7 +31,7 @@ def test_validated_asset_download_preserves_bytes(tmp_path, monkeypatch, platfor
     target = tmp_path / 'release.zip'
     releases.download(info, target, policy)
     assert target.read_bytes() == body
-    assert requests == [(info['download_url'], 120)]
+    assert requests == [(info['download_url'], 20)]  # bounded idle wait; streaming has a separate total deadline
 
 
 def test_untrusted_final_asset_origin_never_writes_archive(tmp_path, monkeypatch):

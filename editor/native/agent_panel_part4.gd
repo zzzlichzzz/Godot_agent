@@ -319,15 +319,28 @@ static func _on_updater_available(panel, info: Dictionary) -> void:
 		panel._update_badge.visible = true
 
 static func _on_updater_progress(panel, phase: String, current: int, total: int) -> void:
+	var statuses := {
+		"preparing_helper": "update_status_preparing", "checking_release": "update_status_checking",
+		"connecting": "update_status_connecting", "verifying": "update_status_verifying",
+		"awaiting_confirmation": "update_status_approval", "stopping_server": "update_status_stopping",
+		"waiting_for_editor": "update_status_wait_editor", "waiting_for_runtime": "update_status_wait_runtime",
+		"installing": "update_status_extracting", "extracting": "update_status_extracting",
+		"rolling_back": "update_status_rollback", "completed": "update_status_result",
+		"failed": "update_status_failed",
+	}
 	if panel._update_dialog_progress:
 		panel._update_dialog_progress.visible = true
-		panel._update_dialog_progress.max_value = total
+		panel._update_dialog_progress.indeterminate = phase != "downloading" or total <= 0
+		panel._update_dialog_progress.max_value = maxi(total, 1)
 		panel._update_dialog_progress.value = current
 	if panel._update_dialog_status:
 		if phase == "downloading":
-			panel._update_dialog_status.text = panel._t("update_status_downloading") % current
-		elif phase == "extracting":
-			panel._update_dialog_status.text = panel._t("update_status_extracting")
+			if total > 0:
+				panel._update_dialog_status.text = panel._t("update_status_download_bytes") % [clampi(int(100.0 * current / total), 0, 100), current / 1048576.0, total / 1048576.0]
+			else:
+				panel._update_dialog_status.text = panel._t("update_status_download_unknown") % (current / 1048576.0)
+		elif statuses.has(phase):
+			panel._update_dialog_status.text = panel._t(statuses[phase])
 
 static func _on_updater_completed(panel, _restart_needed: bool) -> void:
 	if panel._update_dialog_progress:
