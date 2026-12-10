@@ -20,8 +20,21 @@ fixture-серией; неизменившиеся 1453 случая повто�
 до ADR-0116 (число upload-шагов, имя Linux build, раздельное архивирование и
 условия patch/reuse); локальный RED воспроизведён в
 `C:/Users/Lich/AppData/Local/Temp/opencode/updater-workflow-fixtures-red-20261211.xml`.
-Следующее действие — сохранить проверенную fixture-серию, уточнить эти тесты
-без изменения workflow/ослабления guards, затем повторить native full точного commit.
+Fixture-серия сохранена в `f867f0ee5071d547bf119a6498e44da692e5c2f5` и отправлена
+в `origin/release/0.10.3`. Workflow-тесты приведены к ADR-0116 без правок самих
+workflow: точные условия full/fresh affected patch/reuse, раздельные evidence и
+candidate, installed SHA256, executable mode и сравнение байтов архива сохранены.
+Негативные проверки сначала доказывают успех оригинала; удаление условия,
+ограничения платформы/reuse, checksum/cmp или upload должно давать отказ.
+Локальный GREEN — **116 pytest**, без ошибок/skip; JUnit —
+`C:/Users/Lich/AppData/Local/Temp/opencode/updater-workflow-fixtures-green-20261211-v2.xml`.
+Профильный `quick` test-support также **ok: 139 pytest**, все guards зелёные,
+без ошибок/skip; отчёт —
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-workflow-fixtures-quick-20261211.json`,
+база `f867f0ee5071d547bf119a6498e44da692e5c2f5`, behavior SHA256
+`dadcde5b56c78c2fa177d8ec315d1a64da494fd034e807abe3451f2af46b4d44`.
+Следующее действие — commit/push и native full точного commit; этот GREEN
+не является полной приёмкой, `patch_complete=false`, `native_complete=false`.
 
 Сценарий владельца: панель сообщает о загрузке без видимого трафика, а работающий
 сервер может мешать замене файлов. На disposable-проекте настоящий Godot **4.6.3**
