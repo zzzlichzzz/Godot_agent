@@ -73,8 +73,9 @@ def executable_available(path):
                                    ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
         api.CreateFileW.restype = wintypes.HANDLE
         api.CloseHandle.argtypes = [wintypes.HANDLE]
-        # Request DELETE access without deleting/renaming or changing bytes.
-        handle = api.CreateFileW(str(path), 0x10000, 7, None, 3, 0x80, None)
+        # DELETE alone can succeed for a mapped executable image. Request WRITE
+        # too: Windows refuses that open while the image is mapped. No bytes change.
+        handle = api.CreateFileW(str(path), 0x40010000, 7, None, 3, 0x80, None)
         if handle == ctypes.c_void_p(-1).value:
             raise InstallationBusy(errno.EAGAIN, 'Installed executable is busy; close its server and MCP')
         api.CloseHandle(handle)

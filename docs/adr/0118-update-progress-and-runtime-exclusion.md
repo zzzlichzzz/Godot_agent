@@ -32,7 +32,7 @@ lease того же inode вне проекта: живой runtime или др�
 OS снимает lease при падении процесса; PID/reused PID не являются полномочием.
 Заблокированную установку helper ожидает ограниченно, затем оставляет явный
 отказ без изменения аддона. Перед WAL дополнительно проверяется занятость
-поставляемых executable (Windows delete-sharing / Linux proc executable),
+поставляемых executable (Windows write/delete-sharing и mapped image / Linux proc executable),
 включая старые процессы, ещё не поддерживающие lease. Первый переход со старой
 версии всё равно требует обычного закрытия всех редакторов и MCP.
 
