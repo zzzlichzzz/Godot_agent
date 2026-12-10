@@ -80,15 +80,13 @@ def executable_available(path):
             raise InstallationBusy(errno.EAGAIN, 'Installed executable is busy; close its server and MCP')
         api.CloseHandle(handle)
     elif os.name == 'posix':
-        target = path.stat()
-        for process in Path('/proc').iterdir():
-            if not process.name.isdecimal():
-                continue
-            try:
-                if process.stat().st_uid != os.getuid():
-                    continue
-                running = (process / 'exe').stat()
-                if (running.st_dev, running.st_ino) == (target.st_dev, target.st_ino):
-                    raise InstallationBusy(errno.EAGAIN, 'Installed executable is busy; close its server and MCP')
-            except (FileNotFoundError, ProcessLookupError):
-                pass
+        # Linux denies write-open of an executing inode with ETXTBSY. No data is
+        # written/truncated, and unrelated /proc permissions cannot block updates.
+        try:
+            descriptor = os.open(path, os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+        except OSError as exc:
+            if exc.errno != errno.ETXTBSY:
+                raise
+            raise InstallationBusy(errno.EAGAIN, 'Installed executable is busy; close its server and MCP') from None
+        else:
+            os.close(descriptor)

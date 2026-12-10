@@ -79,9 +79,12 @@ SEC-16 ([ADR-0118](../adr/0118-update-progress-and-runtime-exclusion.md)):
 асинхронна и требует authenticated `ok:true`; ответ не заменяет проверку выхода.
 HTTP/MCP/CLI держат shared kernel lease своей установки, apply/rollback — exclusive;
 занятость поставляемого executable дополнительно проверяется до WAL/первой записи.
+На Linux это write-open без создания/truncate/write, с `O_NOFOLLOW` и неблокирующим
+дескриптором; только `ETXTBSY` означает ожидание runtime. Обход `/proc` не требуется,
+остальные ошибки открытия запрещают операцию, а не дают разрешение на замену.
 Новый runtime не стартует под exclusive, падение освобождает lease. Чужие процессы
 и PID из файлов не останавливаются. Проверки: `test_update_streaming.py`,
-`test_update_runtime_lease.py`, `test_runtime_installation_lease.py`,
+`test_update_runtime_lease.py`, `test_update_linux_preflight.py`, `test_runtime_installation_lease.py`,
 `test_update_progress.py`, `test_bundled_mcp_update.py`, `test_installed_server_start.py`.
 
 Для запуска packaged chat server действует отдельная парная SEC-05/16-проверка:

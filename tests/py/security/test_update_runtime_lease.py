@@ -84,11 +84,14 @@ def test_old_busy_executable_refuses_before_journal_or_first_write(deployment, b
         assert child.poll() is None, child.communicate(timeout=10)
         close = lambda: child.communicate(b'exit\n', timeout=10)
     else:
-        # Run trusted local Python as an older, non-cooperating installed runtime.
-        shutil.copy2(sys.executable, installed)
+        # A copied trusted system ELF avoids Python-home/library relocation.
+        # Keep it alive on owned stdin, then close normally with EOF.
+        shutil.copy2('/bin/cat', installed)
         installed.chmod(0o700)
-        child = subprocess.Popen([str(installed), '-c', 'import sys; print("ready",flush=True); sys.stdin.read()'],
+        child = subprocess.Popen([str(installed)],
                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        child.stdin.write(b'ready\n')
+        child.stdin.flush()
         assert child.stdout.readline().strip() == b'ready'
         close = lambda: child.communicate(timeout=10)
     try:

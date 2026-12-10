@@ -89,6 +89,37 @@ behavior SHA256 `b64b56f4289f23472265015d4caa54252b54f94a9a1fdb90c78afa98fb2b42a
 SHA256 `7f2121a5cde09f4e2b522cf86c34c31bf0b23936158275fabe2eaba6effd4dfd`.
 Это по-прежнему не полный допуск: `patch_complete=false`, `native_complete=false`.
 
+Linux artifact prerequisites для `4b62d9d3` выявили дефект нового preflight:
+`test_preview_approval_replay_rollback_and_preservation` и
+`test_foreign_change_not_overwritten_by_rollback` отказали на `PermissionError`
+постороннего `/proc/951/exe`. Полный run `48613050205` не принят: Linux prerequisites
+**fail**, Windows позднее отменён superseding dispatch. Run `48615244263` на
+`c0056356` ещё содержит тот же `/proc`-алгоритм и не покрывает это исправление.
+Не подавляем ошибки доступа и не исключаем тесты: Linux проверка заменена на
+write-open самого executable без создания/truncate/write. Ядро отказывает с
+`ETXTBSY` для исполняемого inode; прочие IO ошибки остаются обычным отказом.
+ADR-0118 дополнен до production-правки. Четыре переносимых регрессии — RED→GREEN;
+они вместе с lease/storage/command-набором дают **31 passed**. Реальная проверка
+запущенного Linux executable остаётся в native `test_update_runtime_lease.py`;
+локально WSL/Linux недоступен. Quick v6 для Linux-правки — **2 owner-unit / 6 corpus /
+61 pytest**, без ошибок/пропусков; report
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-quick-20261210-v6.json`.
+Затем registry `check_native_junit.py` расширен ровно новым bundled-MCP lease
+сценарием: workflow уже собирает его из выбранного файла, и gate обязан требовать
+именно этот identity. Прежние 20 обязательных dock identities сохранены, новый
+тест запрещает отсутствие/дублирование lease-сценария (RED до registry-правки).
+Tooling quick — **98 pytest**, guards PASS, без ошибок/пропусков; report
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-native-registry-quick-20261210.json`.
+Для Linux runtime-регрессии копируется только доверенный системный `/bin/cat`
+(удержание owned stdin → нормальное EOF), без зависимости от переноса Python home
+или `libpython`; Windows-проверки mapped image и handle неизменны.
+Итоговый объединённый quick v7 — **2 owner-unit / 6 corpus / 159 pytest**, без
+ошибок/пропусков, все guards PASS; report
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-quick-20261210-v7.json`,
+behavior SHA256 `15421e9f3fcaab3c903c5a986f6f2e097daf880b3163964946ff548daf72b22e`.
+Это не full/native допуск. Следом commit/push и новый полный native run с реальным
+Linux kernel/packaged boundary; устанавливать его артефакты только после проверки.
+
 Открыто: полные native Windows/Linux gate точной новой ревизии и установка их
 проверенных артефактов. Первая локальная сборка отказала из-за отсутствующего PyInstaller
 runtime hook в прежнем внешнем окружении; создание venv из его base также
