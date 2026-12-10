@@ -20,11 +20,9 @@ LAUNCH_MANIFEST = json.loads((ROOT/
 
 @pytest.mark.parametrize('fact', MANIFEST['script_facts'], ids=lambda fact: fact['path'])
 def test_current_facts_match_independently_pinned_reference(fact):
-    raw = (ROOT/fact['path']).read_bytes()
     # The saved responsiveness capture is the intermediate 6c2ad1d layer for
-    # files that received a later launch/live-input overlay.
-    if fact['path'] in SERVER_LAUNCH:
-        raw = before_server_launch(fact['path'], raw)
+    # files that received a later launch or updater overlay.
+    raw = before_server_launch(fact['path'], (ROOT/fact['path']).read_bytes())
     assert [len(raw), hashlib.sha256(raw).hexdigest()] == [fact['bytes'], fact['sha256']]
     assert (raw.count(b'\n'), raw.count(b'\r\n')) == (fact['LF'], fact['CRLF'])
     text = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')

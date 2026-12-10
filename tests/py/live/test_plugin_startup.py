@@ -9,6 +9,13 @@ import pytest
 from .test_ui_bugs_live import ROOT, _find_godot, import_native_project, isolated_native_project
 
 
+def _instrument_statement(source, statement, replacement):
+    """Refuse drift; never match a substring inside a differently nested line."""
+    anchor = '\n' + statement
+    assert source.count(anchor) == 1, 'Startup instrumentation anchor changed: ' + repr(statement)
+    return source.replace(anchor, '\n' + replacement, 1)
+
+
 @pytest.mark.needs_live
 def test_plugin_enable_and_api_export_responsiveness(isolated_native_project):
     godot = _find_godot()
@@ -25,16 +32,20 @@ def test_plugin_enable_and_api_export_responsiveness(isolated_native_project):
     for method in ('_load_locale', '_register_signals', '_build_menu', '_build_context_menus',
                    '_build_debugger', '_build_dock'):
         call = '\t' + method + '()\n'
-        source = source.replace(call, '\tvar start' + method + ' := Time.get_ticks_usec()\n' + call +
-            '\tprint("STARTUP_STAGE ' + method + ' ", (Time.get_ticks_usec()-start' + method + ')/1000.0)\n', 1)
+        source = _instrument_statement(source, call,
+            '\tvar start' + method + ' := Time.get_ticks_usec()\n' + call +
+            '\tprint("STARTUP_STAGE ' + method + ' ", (Time.get_ticks_usec()-start' + method + ')/1000.0)\n')
     entry.write_text(source, 'utf-8')
     updater = addon / 'editor/native/agent_update_launch.gd'
     source = updater.read_text('utf-8')
-    source = source.replace('\tif fresh:\n', '\tvar launch_start := Time.get_ticks_usec()\n\tif fresh:\n', 1)
-    source = source.replace('\tvar result_path :=', '\tprint("STARTUP_STAGE helper_copy_ms ", (Time.get_ticks_usec()-launch_start)/1000.0)\n\tvar result_path :=', 1)
+    source = _instrument_statement(source, '\tif fresh:\n',
+        '\tvar launch_start := Time.get_ticks_usec()\n\tif fresh:\n')
+    call = '\tfor name in ["result.json", "progress.json"]:\n'
+    source = _instrument_statement(source, call,
+        '\tprint("STARTUP_STAGE helper_copy_ms ", (Time.get_ticks_usec()-launch_start)/1000.0)\n' + call)
     call = '\tvar pid := OS.create_process(helper, args, false)\n'
-    source = source.replace(call, '\tlaunch_start = Time.get_ticks_usec()\n' + call +
-        '\tprint("STARTUP_STAGE helper_create_ms ", (Time.get_ticks_usec()-launch_start)/1000.0)\n', 1)
+    source = _instrument_statement(source, call, '\tlaunch_start = Time.get_ticks_usec()\n' + call +
+        '\tprint("STARTUP_STAGE helper_create_ms ", (Time.get_ticks_usec()-launch_start)/1000.0)\n')
     updater.write_text(source, 'utf-8')
     probe = project / 'addons/entry_probe'
     probe.mkdir()

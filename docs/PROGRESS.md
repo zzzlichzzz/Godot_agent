@@ -4,6 +4,25 @@
 
 ## Подготовка 0.10.3: прогресс и занятая установка обновления — 10 декабря 2026
 
+**Продолжение разрешено владельцем 11 декабря.** Прерванный по его запросу
+локальный `full --phase offline` не засчитывается: в сохранённом логе прошли
+guards и module/corpus, но итогового pytest-результата и полного отчёта нет.
+Тяжёлый локальный full не перезапускается; полная приёмка продолжится в CI.
+Последний fixture-focused `quick` —
+**ok: 1453 pytest**, guards зелёные, без ошибок/skip; одна Linux-only identity
+исключена штатным Windows scope. Отчёт —
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-fixtures-quick-20261210.json`.
+Перед продолжением проверено точное совпадение behavior SHA256
+`58afaef8a7f7f5c71b4590e430b4e6f16366bfae44e072dc3fa00fd4c7460f44` с текущей
+fixture-серией; неизменившиеся 1453 случая повторно не запускаются.
+Три ранее падавших live-стенда также прошли на настоящем Godot. `python/dist/`
+не заменён. В старом push-CI обнаружены ещё пять устаревших workflow-проверок
+до ADR-0116 (число upload-шагов, имя Linux build, раздельное архивирование и
+условия patch/reuse); локальный RED воспроизведён в
+`C:/Users/Lich/AppData/Local/Temp/opencode/updater-workflow-fixtures-red-20261211.xml`.
+Следующее действие — сохранить проверенную fixture-серию, уточнить эти тесты
+без изменения workflow/ослабления guards, затем повторить native full точного commit.
+
 Сценарий владельца: панель сообщает о загрузке без видимого трафика, а работающий
 сервер может мешать замене файлов. На disposable-проекте настоящий Godot **4.6.3**
 воспроизвёл преждевременный `Downloading (0%)` до запуска helper и сохранение
@@ -117,17 +136,32 @@ Tooling quick — **98 pytest**, guards PASS, без ошибок/пропуск
 ошибок/пропусков, все guards PASS; report
 `C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-quick-20261210-v7.json`,
 behavior SHA256 `15421e9f3fcaab3c903c5a986f6f2e097daf880b3163964946ff548daf72b22e`.
-Это не full/native допуск. Следом commit/push и новый полный native run с реальным
-Linux kernel/packaged boundary; устанавливать его артефакты только после проверки.
+Это не full/native допуск. Серия отправлена как `ddbbcd56`; полный run
+[`48617256010`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48617256010)
+на этой точной ревизии завершился **fail на обеих платформах**, не принят.
+Linux prerequisites, сборка, **21 dock case**, archive install/rollback и Mint
+package-helper прошли. Общий offline pytest не собрался из-за отсутствующего
+внешнего proof-слоя для изменённых updater/locale/part4/worker. В native live
+отказали startup instrumentation (вставка стала попадать в другую вложенность)
+и оба secondary-surfaces mock (`shutdown_server -> void` вместо `bool`).
+Эти три live-отказа и collection failure воспроизведены локально до исправления.
+
+Добавлен отдельный точный обратимый updater-слой и независимые текущие script
+facts, снятые прежним закреплённым native extractor. Все старые manifests/pins
+сохранены; endpoint/hunk/preimage mutations и восстановление без Git ancestry
+обязательны. Live-стенды используют проверяемые whole-line anchors замеров и
+актуальную transport mock signature; бюджеты времени, UI/approval assertions,
+доверенный helper и production GDScript не меняются. Исторические/current
+facts и capture-proof проверки — **450 passed**, без ошибок/пропусков.
 
 Открыто: полные native Windows/Linux gate точной новой ревизии и установка их
 проверенных артефактов. Первая локальная сборка отказала из-за отсутствующего PyInstaller
 runtime hook в прежнем внешнем окружении; создание venv из его base также
 отказало из-за неполного stdlib. Общее окружение не менялось, отдельное готово.
 Локально нет Windows symlink privileges (`WinError 1314`); обязательные сценарии
-нельзя считать проверенными через skip. Следующее действие — отправить уточнение
-в согласованную ветку и запустить workflow **Verification**, `profile=full`,
-на обеих платформах с новой сборкой точного source.
+нельзя считать проверенными через skip. Live-стенды и fixture collection уже
+исправлены и проверены; осталось уточнить ADR-0116 workflow-тесты, затем
+запустить workflow **Verification**, `profile=full`, на обеих платформах.
 Новые EXE ещё не установлены в checkout; main, development, 0.10.2, тег и релиз
 не меняются.
 
