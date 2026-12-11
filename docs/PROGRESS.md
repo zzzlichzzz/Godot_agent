@@ -33,19 +33,43 @@ candidate, installed SHA256, executable mode и сравнение байтов 
 `C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-workflow-fixtures-quick-20261211.json`,
 база `f867f0ee5071d547bf119a6498e44da692e5c2f5`, behavior SHA256
 `dadcde5b56c78c2fa177d8ec315d1a64da494fd034e807abe3451f2af46b4d44`.
-Следующее действие — commit/push и native full точного commit; этот GREEN
-не является полной приёмкой, `patch_complete=false`, `native_complete=false`.
+Эта workflow-test серия отправлена в `f7e0abc619dade3c7e0538414b7c5cbd305b829a`;
+этот GREEN не является полной приёмкой, `patch_complete=false`, `native_complete=false`.
 
 После отправки `f7e0abc6` exact-source full run `48664879823` действительно
 дошёл до строгого acceptance на обеих ОС, но завершился fail: Windows и Linux
 получили по два отказа в `test_runtime_installation_lease.py` для MCP.
 Тестовый startup mock не доходил до `default_ports` и канал отвечал общим
 `invalid project or external profile`, тогда как HTTP/CLI и остальные
-12k+ случаев прошли. Это совместимость disposable-фасада, а не ослабление
-runtime lease. Тест теперь создаёт временные project/state каталоги перед
-вызовом MCP; локальный файл и весь integration-набор после исправления прошли
-**6 passed**. Новый exact-source full будет отправлен только после профильного
-quick; репозиторные `python/dist/` всё ещё не заменены.
+12k+ случаев прошли. Создание временных project/state каталогов в `7d763149`
+дало локальные **6 passed** и профильные **145 passed**, но не устранило сбой
+полного набора: run `48679469206` повторил ровно те же две MCP-ошибки на обеих ОС.
+Предположение о несуществующих каталогах как причине опровергнуто.
+
+В последнем full Windows offline: **12760 passed / 2 failed**, live:
+**142 passed**; Linux offline: **12746 passed / 2 failed**, live:
+**141 passed**, плюс штатные платформенные deselection. Linux prerequisites,
+21 dock identity, archive install/rollback и Mint также прошли, но оба native
+gate и общий full остаются **fail**; сборки не установлены.
+
+Причина подтверждена короткой последовательностью на неизменённом `7d763149`:
+`test_bootstrap_import_lazy_until_default_ports` перед runtime lease файлом даёт
+**5 passed / 2 failed**, воспроизводя CI без тяжёлого локального full. Cold-import
+тест восстанавливал `sys.modules`, но оставлял другой `runtime.bootstrap` в
+родительском package; MCP-test подменял устаревший объект, а канал импортировал
+настоящий. Теперь изолирован именно package-child cache. Старые проверки lazy
+activation сохранены; добавлены identity-проверки для существующего и отсутствующего
+parent binding (обе дали RED до исправления). Gateway → lease → MCP diagnostics
+набор после исправления даёт **24 passed**, без ошибок/skip; JUnit —
+`C:/Users/Lich/AppData/Local/Temp/opencode/updater-import-order-green-20261211.xml`.
+Production runtime, security pins, lease assertions и workflow не менялись.
+Профильный `quick` этой test-only серии — **ok: 41 pytest**, guards зелёные,
+без ошибок/skip; отчёт —
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-import-isolation-quick-20261211.json`,
+база `7d763149c05bac50167e9b056042cbbc06d5b744`, behavior SHA256
+`d156ec97604b2438a839dc1d11ebe0c54b831610c7aa7b370f3e306ea8574d92`.
+Следующее действие — commit/push и новый native full точного commit;
+репозиторные `python/dist/` всё ещё не заменены.
 
 Сценарий владельца: панель сообщает о загрузке без видимого трафика, а работающий
 сервер может мешать замене файлов. На disposable-проекте настоящий Godot **4.6.3**
