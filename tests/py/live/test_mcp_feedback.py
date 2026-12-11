@@ -198,6 +198,69 @@ def test_packed_scene_links_to_scripted_dependencies(mcp, name):
     assert physical(project) == before and not marker.exists()
 
 
+def test_packed_scene_guards_nested_shader_include(mcp):
+    client, project = mcp
+    source, _ = _scripted_source(project, 'Fortress', project.parent / 'script-ran-during-preview')
+    source.write_bytes(source.read_bytes().replace(
+        b'[node', b'[ext_resource type="Shader" path="res://stone.gdshader" id="2"]\n\n[node'))
+    (project / 'stone.gdshader').write_bytes(b'shader_type spatial;\n#include "common.gdshaderinc"\n')
+    (project / 'common.gdshaderinc').write_bytes(b'#include "res://layout.gdshaderinc"\n')
+    layout = project / 'layout.gdshaderinc'
+    layout.write_bytes(b'const float SCALE = 1.0;\n')
+    before = physical(project)
+    action = dict(action='create_scene', scene='res://composed.tscn', root=dict(name='Root', type='Node3D'), operations=[
+        dict(op='instantiate_scene', parent='.', name='Fortress', source_scene='res://fortress.tscn')])
+    plan = ok(client, 'assistant_plan', action=action)
+    assert 'path="res://fortress.tscn"' in plan['diffs'][0]['after']
+    assert physical(project) == before
+    layout.write_bytes(b'const float SCALE = 2.0;\n')
+    changed = physical(project)
+    assert call(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'],
+                approved=True)['kind'] == 'stale_plan'
+    assert physical(project) == changed and not (project.parent / 'script-ran-during-preview').exists()
+
+
+def test_attach_coordinator_preserves_typed_node_exports(mcp):
+    client, project = mcp
+    marker = project.parent / 'script-ran-during-preview'
+    backend = project / 'backend.gd'
+    backend.write_bytes(('extends Node3D\nstatic var mark = FileAccess.open(%s, FileAccess.WRITE)\n'
+                         % json.dumps(marker.as_posix())).encode('utf-8'))
+    (project / 'coordinator.gd').write_bytes(
+        b'extends Node3D\nconst Backend = preload("res://backend.gd")\n'
+        b'@export var fortress: Backend\n@export var status_label: Label = null\n'
+        b'@export_range(0.1, 4.0, 0.1) var shot_radius := 2.4\n')
+    scene = project / 'composed.tscn'
+    scene.write_bytes(b'[gd_scene format=3]\n\n[node name="Root" type="Node3D"]\n')
+    before = physical(project)
+    action = dict(action='edit_scene', scene='res://composed.tscn', operations=[
+        dict(op='attach_script', node='.', script='res://coordinator.gd')])
+    plan = ok(client, 'assistant_plan', action=action)
+    after = plan['diffs'][0]['after']
+    assert 'path="res://coordinator.gd"' in after and 'script = ExtResource(' in after
+    assert 'backend.gd' not in after and physical(project) == before and not marker.exists()
+
+    backend.write_bytes(before['backend.gd'] + b'\n')
+    assert call(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'],
+                approved=True)['kind'] == 'stale_plan'
+    assert scene.read_bytes() == before['composed.tscn'] and not marker.exists()
+    backend.write_bytes(before['backend.gd'])
+
+    scene.write_bytes(b'[gd_scene format=3]\n'
+                      b'[ext_resource type="Script" path="res://coordinator.gd" id="1"]\n'
+                      b'[ext_resource type="Script" path="res://backend.gd" id="2"]\n'
+                      b'[node name="Root" type="Node3D" node_paths=PackedStringArray("fortress", "status_label")]\n'
+                      b'script = ExtResource("1")\nfortress = NodePath("Fortress")\nstatus_label = NodePath("Label")\n'
+                      b'[node name="Fortress" type="Node3D" parent="."]\nscript = ExtResource("2")\n'
+                      b'[node name="Label" type="Label" parent="."]\n')
+    before = physical(project)
+    action['operations'] = [dict(op='add_node', name='Marker', type='Marker3D', parent='.')]
+    preview = ok(client, 'assistant_plan', action=action)['diffs'][0]['after']
+    assert 'fortress = NodePath("Fortress")' in preview and 'status_label = NodePath("Label")' in preview
+    assert 'node_paths=PackedStringArray("fortress", "status_label")' in preview
+    assert physical(project) == before and not marker.exists()
+
+
 def test_combine_scene_links_and_attach_a_coordinator(mcp):
     client, project = mcp
     marker = project.parent / 'script-ran-during-preview'

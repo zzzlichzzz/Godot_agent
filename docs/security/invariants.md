@@ -311,11 +311,14 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
    отказывают, когда их требуется загрузить в Godot. Для размещения ссылки на
    `PackedScene` [ADR-0135](../adr/0135-mcp-packed-scene-links.md) допускает снимок
    таких зависимостей без их копирования в overlay: движок видит только
-   минимальную сцену-заместитель. Неизменяемые dependency hashes входят в digest/expected,
+    минимальную сцену-заместитель. [ADR-0136](../adr/0136-mcp-shader-node-reference-isolation.md)
+    разрешает `.gdshaderinc` только в незагружаемом снимке и инертные exports
+    нативных Node-типов с `null`; прямые типовые `preload`-ссылки разбираются без
+    загрузки скрипта или расширения списка входов Godot. Dependency hashes входят в digest/expected,
   их изменение до confirm — stale_plan без эффекта. У guards нет write/rollback.
   Tests: `tests/py/security/test_scene_script_isolation.py`,
    `tests/py/panel_tf/test_scripted_scene_workflow.py`,
-   `tests/py/live/test_mcp_feedback.py::test_packed_scene_links_to_scripted_dependencies`.
+    `tests/py/live/test_mcp_feedback.py` (place-only, shader includes, typed Node exports).
   Quoted engine references canonical policy-readable res:// or UID only;
    external/escaped text resource references refused before import. Shader quoted
    references use the same policy; relative shader paths normalize against their

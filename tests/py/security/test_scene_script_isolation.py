@@ -21,18 +21,22 @@ def request():
 
 def test_only_inert_interface_reaches_the_engine(tmp_path):
     adapter, project, _ = fixture(tmp_path)
-    source = (b'extends Node2D\n@export var speed: float = 320.0\n'
+    source = (b'extends Node2D\nconst Actor = preload("res://actor.gd")\n'
+              b'@export var actor: Actor\n@export var label: Label = null\n@export var speed: float = 320.0\n'
               b'@export var tint: Color\nsignal finished(score: int, reason: String)\n'
               b'func _on_finished(score: int, reason: String = ""):\n\tpass\n'
               b'var canary = FileAccess.open("res://PRIVATE_CANARY", FileAccess.WRITE)\n'
               b'func _ready():\n\tOS.set_environment("PRIVATE_CANARY", "yes")\n')
     (project/'game.gd').write_bytes(source)
+    (project/'actor.gd').write_bytes(b'@tool\nextends Node2D\nstatic var value = OS.execute("PRIVATE_CANARY", [])\n')
     observed = []
     def inspect(argv, **_):
         scratch = Path(argv[argv.index('--path')+1])
         projected = (scratch/'game.gd').read_text('utf-8')
         assert 'extends Node2D' in projected and '@export var speed: float = 320.0' in projected
         assert '@export var tint: Color = Color(0, 0, 0, 1)' in projected
+        assert '@export var actor: Node2D = null' in projected and '@export var label: Label = null' in projected
+        assert 'preload' not in projected and not (scratch/'actor.gd').exists()
         assert 'signal finished(_p0, _p1)' in projected
         assert 'func _on_finished(_p0, _p1 = null):' in projected
         assert all(word not in projected for word in ('PRIVATE_CANARY', 'FileAccess', 'OS.', '_ready', 'canary'))
@@ -52,10 +56,29 @@ def test_only_inert_interface_reaches_the_engine(tmp_path):
     'extends ProjectClass\n@export var unsafe: ProjectClass\n',
     'extends Node2D\n@export var speed = dangerous()\n',
     'extends Node2D\n@export var speed: float:\n\tget: return 1.0\n',
+    'extends Node2D\n@export var actor: Node2D = Node2D.new()\n',
+    'extends Node2D\n@export var actor: Node2D:\n\tget: return null\n',
 ])
 def test_unsupported_script_interface_refuses_before_engine(tmp_path, source):
     adapter, project, calls = fixture(tmp_path)
     (project/'game.gd').write_text(source, encoding='utf-8')
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(request())
+    assert caught.value.kind == 'denied' and not calls
+
+
+@pytest.mark.parametrize(('path', 'contents'), [
+    ('addons/protected/actor.gd', 'extends Node2D'),
+    ('actor.gd', 'extends Resource'),
+    ('actor.gd', 'extends "res://parent.gd"'),
+])
+def test_unsupported_export_type_alias_refuses_before_engine(tmp_path, path, contents):
+    adapter, project, calls = fixture(tmp_path)
+    alias_source = project/path
+    alias_source.parent.mkdir(parents=True, exist_ok=True)
+    alias_source.write_text(contents+'\n', encoding='utf-8')
+    (project/'game.gd').write_text('extends Node2D\nconst Actor = preload("res://'+path+'")\n'
+                                   '@export var actor: Actor\n', encoding='utf-8')
     with pytest.raises(AppError) as caught:
         adapter.prepare(request())
     assert caught.value.kind == 'denied' and not calls
@@ -80,12 +103,18 @@ def _place_level(*operations):
 def test_opaque_instance_does_not_copy_the_source_or_its_dependencies(tmp_path):
     adapter, project, calls = fixture(tmp_path)
     scene = (b'[gd_scene format=3]\n[ext_resource type="Resource" path="res://catalog.tres" id="1"]\n'
+             b'[ext_resource type="Shader" path="res://shaders/stone.gdshader" id="2"]\n'
              b'[node name="Original" type="Node2D"]\nmetadata/catalog = ExtResource("1")\n')
     (project/'level.tscn').write_bytes(scene)
     (project/'catalog.tres').write_bytes(b'[gd_resource type="Resource" format=3]\n'
                                         b'[ext_resource type="Script" path="res://game.gd" id="1"]\n'
                                         b'[resource]\nscript = ExtResource("1")\n')
     (project/'game.gd').write_bytes(b'@tool\nextends Resource\n')
+    shaders = project/'shaders'
+    shaders.mkdir()
+    (shaders/'stone.gdshader').write_bytes(b'shader_type canvas_item;\n#include "shared.gdshaderinc"\n')
+    (shaders/'shared.gdshaderinc').write_bytes(b'#include "res://layout.gdshaderinc"\n')
+    (project/'layout.gdshaderinc').write_bytes(b'const float SCALE = 1.0;\n')
     runner = adapter.runner
     observed = []
 
@@ -94,6 +123,7 @@ def test_opaque_instance_does_not_copy_the_source_or_its_dependencies(tmp_path):
         stub = (scratch/'level.tscn').read_bytes()
         assert b'type="Node2D"' in stub and b'Original' not in stub and b'ExtResource' not in stub
         assert not (scratch/'catalog.tres').exists() and not (scratch/'game.gd').exists()
+        assert not (scratch/'shaders').exists() and not (scratch/'layout.gdshaderinc').exists()
         observed.append(stub)
         return runner(argv, **options)
 
@@ -108,6 +138,24 @@ def test_opaque_instance_does_not_copy_the_source_or_its_dependencies(tmp_path):
     with pytest.raises(AppError) as caught:
         adapter.prepare(_place_level(touch_instance))
     assert caught.value.kind == 'denied' and len(calls) == 1
+
+
+@pytest.mark.parametrize(('header', 'link_only'), [
+    ('addons/protected/layout.gdshaderinc', True),
+    ('layout.gdshaderinc', False),
+])
+def test_shader_include_stays_policy_checked_and_snapshot_only(tmp_path, header, link_only):
+    adapter, project, calls = fixture(tmp_path)
+    (project/'level.tscn').write_bytes(b'[gd_scene format=3]\n'
+        b'[ext_resource type="Shader" path="res://stone.gdshader" id="1"]\n[node name="Level" type="Node2D"]\n')
+    (project/'stone.gdshader').write_text('shader_type canvas_item;\n#include "'+header+'"\n', encoding='utf-8')
+    include_file = project/header
+    include_file.parent.mkdir(parents=True, exist_ok=True)
+    include_file.write_bytes(b'const float SCALE = 1.0;\n')
+    action = _place_level() if link_only else dict(action='edit_scene', scene='res://level.tscn', operations=[])
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(action)
+    assert caught.value.kind == 'denied' and not calls
 
 
 @pytest.mark.parametrize('attrs', [

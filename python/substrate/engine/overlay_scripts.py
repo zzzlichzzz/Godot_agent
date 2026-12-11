@@ -23,21 +23,26 @@ def check_scene(rel, raw):
             raise AppError('denied', 'Скриптовая или экранированная ссылка не изолирована: res://'+rel)
 
 
-def inputs(captured, addon, project_interface):
-    classes = {}
-    if any(name.endswith('.gd') for name in captured):
-        if project_interface is None:
-            raise AppError('unavailable', 'Не подключён безопасный анализатор интерфейса GDScript.')
-        # Only the shipped ClassDB snapshot, never a project's global-class or
-        # editable per-project API cache, can authorize an extends identifier.
-        try:
-            cache = addon/'agent_api_cache/default_api_cache.json'
-            if cache.stat().st_size > 16*1024*1024: raise ValueError()
-            classes = json.loads(cache.read_bytes())['classes']
-            if not isinstance(classes, dict): raise ValueError()
-        except (OSError, ValueError, KeyError, TypeError):
-            raise AppError('unavailable', 'Нет доверенного native ClassDB для изоляции скриптов.') from None
-    return {name: project_interface(raw, classes) if name.endswith('.gd') else raw for name, raw in captured.items()}
+def inspect_scripts(captured, project_interface):
+    scripts = {name: raw for name, raw in captured.items() if name.endswith('.gd')}
+    if scripts and project_interface is None:
+        raise AppError('unavailable', 'Не подключён безопасный анализатор интерфейса GDScript.')
+    return {name: project_interface(raw) for name, raw in scripts.items()}
+
+
+def inputs(loaded, addon, interfaces, snapshot):
+    if not interfaces: return loaded
+    # Only the shipped ClassDB snapshot, never a project's global-class or
+    # editable per-project API cache, can authorize a native class identifier.
+    try:
+        cache = addon/'agent_api_cache/default_api_cache.json'
+        if cache.stat().st_size > 16*1024*1024: raise ValueError()
+        classes = json.loads(cache.read_bytes())['classes']
+        if not isinstance(classes, dict): raise ValueError()
+    except (OSError, ValueError, KeyError, TypeError):
+        raise AppError('unavailable', 'Нет доверенного native ClassDB для изоляции скриптов.') from None
+    type_bases = {}
+    return {**loaded, **{name: interface.render(classes, snapshot, type_bases) for name, interface in interfaces.items()}}
 
 
 def without_surrogate_uids(raw):
