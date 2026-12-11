@@ -24,6 +24,12 @@ SHA256 серверов против native reports, ELF/PE сигнатуры, 
 единственный архивный member с mode `755` и JUnit identities dock/archive.
 Receipt: `C:/Users/Lich/AppData/Local/Temp/opencode/updater-native-48689291265-vt5na49y/receipt.json`.
 
+По явному запросу владельца полный набор после этого не повторялся. Релизный
+commit `1591f0bb` меняет только версию `plugin.cfg` с `0.10.2` на `0.10.3` и
+релизную документацию; server binaries и поведенческий код совпадают с прошедшим
+full. Следовательно, CI full привязан к указанному выше предрелизному source
+commit, а не заявляется как запуск на метаданных `0.10.3`.
+
 Именно эти байты установлены в `python/dist/`:
 
 - Windows `godot_agent_server.exe`: **30 773 746 bytes**, SHA256
@@ -31,6 +37,10 @@ Receipt: `C:/Users/Lich/AppData/Local/Temp/opencode/updater-native-48689291265-v
 - Linux `godot_agent_server`: **41 119 344 bytes**, SHA256
   `a22cbd8a3e7b17717fd58f6920d0b44f3c7954c26ec08f45c899bb1b10091e72`;
   Git executable mode сохранён как `100755`.
+
+Финальная упаковка версии `0.10.3` собирается отдельно после установки номера
+версии. Архивы содержат 921 manifest-listed file каждый; весь состав, размер,
+SHA256 каждого файла, платформенный сервер и checksum ZIP проверяются напрямую.
 
 Установленный Windows EXE дополнительно прошёл **4 packaged live tests** на
 временных проектах с Godot 4.6.3: внешний helper/apply/rollback, bundled MCP,
