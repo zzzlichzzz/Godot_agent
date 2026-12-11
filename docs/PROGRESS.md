@@ -37,7 +37,7 @@ layers/limits/contract/security — `ok` (прежнее предупрежде�
 evidence — `ga-0110-offline-collection-20261211-v2.txt` в том же внешнем каталоге.
 Production runtime этой серией не менялся; версия поставки — `0.11.0`.
 
-**Полный gate пока не пройден:**
+**История первого неуспешного полного gate:**
 [`48828761759`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48828761759)
 для точного source `17b84597dbcc7117ee5f04497923356b2259eaa4` завершился отказом.
 Windows: **9 failed / 12844 passed / 1 deselected** offline и **13 failed /
@@ -63,8 +63,9 @@ CLI-only модуль ошибочно собирался с профилем `t
 исчезновение endpoint само по себе не даёт права обновлять установку. Native-тест
 теперь ограниченно ждёт PID фактического сервера, отсутствие endpoint и реальную
 доступность exclusive lease, сохраняя проверку отказа во время работы сервера.
-Production shutdown/locking не менялись; результат этого ожидания на Linux ещё
-предстоит получить, исходный CI-таймлайн не объявляется доказанным.
+Production shutdown/locking не менялись; ожидание затем прошло на настоящем
+Linux в full `48852842919`. Это не восстанавливает исходный CI-таймлайн и не
+объявляет его причину доказанной.
 
 Целевой stabilization `quick` — **196 pytest / 51 owner-unit / 4 corpus**, без
 ошибок и пропусков, общие guards `ok` (прежнее предупреждение размера editing).
@@ -85,9 +86,11 @@ panel/standalone запуск с наблюдением фактического
 Свежий test ZIP `godot-agent-v0.11.0-windows-x86_64-test-de5477d3.zip` сохранён
 на Desktop без замены старых архивов; SHA256 —
 `f2dba5b7ff8db9d688936102b2d465dad400a9f77101bff0686abe36bbed9ba6`.
-Для этого точного source запущен full
+Для этого точного source был запущен full
 [`48847739595`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48847739595).
-Он не подтверждает последующее исправление transport ниже.
+Он отменён следующим dispatch: оба native job имеют `conclusion=cancelled`,
+Strict отказал из-за отменённых зависимостей. Это не новый подтверждённый отказ
+тестов и не допуск последующего исправления transport ниже.
 
 Установленный test ZIP проходит импорт и настоящий plugin readiness на путях с
 пробелами/кириллицей, re-edit с четырьмя точными откатами и восемь packaged
@@ -143,14 +146,69 @@ disposable-установке с пробелами/кириллицей; пол
 в ещё не опубликованный `0.11.0`. Отдельные **4 packaged live tests** проходят
 helper/MCP/lease и настоящий panel/standalone запуск с освобождением установки;
 JUnit — `ga-0110-transport-final-native-20261211.xml`. Ошибок и пропусков нет.
-Полного native допуска этой runtime-правки пока нет.
 
-**Следующее действие:** для зафиксированного transport-fix собрать новый test ZIP
-с сохранением прежних и запустить exact-source Windows/Linux full в CI.
-После успеха установить проверенные binaries и пройти
-`release` для committed bytes, финальную архивную приёмку и post-upload updater.
-Тяжёлый локальный full не повторяется. До успешных обязательных gate тег, GitHub
-Release и перенос в `main` не выполняются.
+Transport-fix отправлен как `d1909c090ad62cc58d76257e66363978a86d96c6`.
+Новый Desktop test ZIP `godot-agent-v0.11.0-windows-x86_64-test-d1909c09.zip`
+сохранён рядом с прежними; SHA256 —
+`3776f2ea2e2a372586101dce6bc52ffa616d914ae0054822ed8e10905f17af07`.
+Установленный test ZIP проходит настоящий plugin startup в переименованной
+папке на путях с пробелами/кириллицей, copied-game re-edit, поддерживаемые
+создание/повторную правку и все восемь packaged регрессий с точными откатами.
+Неподдерживаемая сохранённая сцена остаётся отдельным отказом без эффектов,
+старый dynamic smoke не переименован в успешный. Evidence —
+`ga-0110-transport-package-d1909c09-e3e0ce4e25324e03adb912ffb1c486a5/runtime-smoke/receipt.json`.
+
+### Успешный full и установка проверенных binaries
+
+Exact-source full
+[`48852842919`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48852842919)
+для `d1909c090ad62cc58d76257e66363978a86d96c6` прошёл: Windows, Linux и общий
+Strict verification — `success`. Windows — **12 890 offline / 168 native live**,
+Linux — **12 876 offline / 167 native live**, без ошибок и пропусков. Linux
+также прошёл **21 dock-case**, установку/откат полного архива и native Mint-helper.
+
+Внешний collector сверил dispatch/ref/SHA, все job, digest четырёх GitHub artifacts,
+оба `full/all/ok` отчёта с `native_complete=true`, каждый check `ok`, prepared
+local source/behavior fingerprints, PE/ELF, Linux tar checksum/member/mode и
+точные JUnit identities. Receipt —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0110-full-48852842919-sj2906h3/receipt.json`.
+Source SHA256 — `8837fc004366df13a871ccbbb1bd8961be1d35706a7621b1d79a3a7cb2462457`,
+behavior SHA256 — `317c4418ac49c8bf0ad6d57a7204d264fc42e030ec8122ca8549db0fc535fa99`.
+
+Именно скачанные проверенные bytes установлены в `python/dist/`, без пересборки:
+
+- Windows: **30 854 519 bytes**, SHA256
+  `fa5855a3d72e98a873ce473ba2e0ac8c13192d91d978064a389e79645b7a5330`.
+- Linux: **41 201 664 bytes**, SHA256
+  `336192f789754562fe39eaa4385525cf1298b93afb6189f4ae4e70f094ffd304`;
+  Git mode остаётся `100755`.
+
+Прежние поставляемые binaries сохранены только как внешний backup; их SHA256
+и точные новые identities записаны в `installation-receipt.json` рядом с full
+receipt. Локальный тяжёлый full не запускался. После установки scoped `quick`
+прошёл **43 pytest / 2 owner-unit / 6 corpus**, без ошибок/пропусков, guards `ok`;
+отчёт — `ga-0110-ci-installed-quick-20261211.json`. Установленный CI EXE прошёл
+**4 packaged live tests**, без ошибок/пропусков: panel/standalone запуск,
+реальное завершение PID и освобождение lease, MCP, helper/apply/rollback и
+исключение updater во время MCP. JUnit — `ga-0110-ci-installed-20261211.xml`.
+
+Именно этот EXE без experimental override прошёл настоящий public
+check/download/prepare `0.10.3`, отказ apply без согласия, approved apply
+**921 files** и точный rollback, сохранив пользовательские bytes/root UID.
+Receipt — `ga-0110-ci-frozen-updater-76ebf71aa9434ca3bc5787d8c6a2effc/receipt.json`.
+Как и прежний transport-стенд, это synthetic prior-version `0.10.2`, не
+подмена финальной проверки настоящего upgrade `0.10.3 → 0.11.0`.
+После обновления инструкций поставки docs/packaging/workflow `quick` прошёл
+**30 pytest**, без ошибок/пропусков, guards `ok`; отчёт —
+`ga-0110-shipping-docs-quick-20261211.json`. Behavior fingerprint после только
+binary/prose-правок совпадает с успешным full; исходники runtime не менялись.
+
+**Следующее действие:** зафиксировать проверенные binaries и документацию в
+`release/0.11.0`, затем запустить `release` для committed bytes и финальную
+архивную приёмку. После их успеха — публикация и post-upload asset/updater
+checks. `full` не подменяет эти шаги; тег,
+GitHub Release и перенос в `main` пока не выполнены. Перенос в `main` и учёт
+исправлений в `development` по-прежнему выполняет владелец.
 
 ## Выпуск 0.10.3 — 11 декабря 2026
 

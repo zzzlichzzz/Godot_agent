@@ -1,10 +1,13 @@
 # Полные релизы и обновления
 
-Текущий полный релиз — [v0.10.3](release-notes-v0.10.3.md).
-Публикация относится только к точным platform ZIP и их SHA256.
+Описание этой поставки — [v0.11.0](release-notes-v0.11.0.md).
+Уже опубликованные версии доступны в [GitHub Releases](https://github.com/zzzlichzzz/Godot_agent/releases).
+Публикация относится только к точным platform ZIP и их SHA256; наличие ветки
+или инструкции для версии само по себе не означает, что её выпуск опубликован.
 
-Готовится [v0.11.0](release-notes-v0.11.0.md) в `release/0.11.0` (прежняя
-`release/0.10.4`). Статус обязательных проверок — в [PROGRESS.md](PROGRESS.md).
+Исходники `0.11.0` сопровождаются в `release/0.11.0` (прежняя `release/0.10.4`).
+Статус обязательных проверок и публикации — в [PROGRESS.md](PROGRESS.md).
+Описание предыдущего полного выпуска — [v0.10.3](release-notes-v0.10.3.md).
 
 Скачивайте **godot-agent-vVERSION-windows-x86_64.zip** или
 **godot-agent-vVERSION-linux-x86_64.zip**, не GitHub Source code ZIP.
