@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 from python.kernel.errors import AppError
 from python.kernel.paths import PathPolicy, normalize_rel
+from .overlay_links import check_reference_asset, placeholder, reference_sources, restore_link_uids
 from .overlay_plugins import OverlaySettings
 from .native_refusals import explanation
 from .overlay_scripts import check_scene, inputs as isolated_inputs, without_surrogate_uids
@@ -31,12 +32,13 @@ def contains(root, path):
     try: path.relative_to(root); return True
     except ValueError: return False
 
-def walk_values(value):
+def walk_values(value, reference_only=()):
     if isinstance(value, dict):
         for key, item in value.items():
-            if key != 'summary': yield from walk_values(item)
+            if key == 'source_scene' and value.get('op') == 'instantiate_scene' and item[6:] in reference_only: continue
+            if key != 'summary': yield from walk_values(item, reference_only)
     elif isinstance(value, list):
-        for item in value: yield from walk_values(item)
+        for item in value: yield from walk_values(item, reference_only)
     else: yield value
 
 class EngineOverlay:
@@ -65,10 +67,11 @@ class EngineOverlay:
                 raise AppError('denied', 'executable/binary structural dependency не изолирована')
         return rel
 
-    def _references(self, rel, raw):
+    def _references(self, rel, raw, *, reference_only=False):
         suffix = Path(rel).suffix.lower()
         if rel == 'project.godot': raw = OverlaySettings.capture(raw).project
-        if suffix in ('.tscn', '.tres'): check_scene(rel, raw)
+        if suffix in ('.tscn', '.tres'):
+            (check_reference_asset if reference_only else check_scene)(rel, raw)
         if rel == 'project.godot' and re.search(rb'(?im)^\s*\[autoload\]', raw):
             raise AppError('denied', 'autoload structural проект не изолирован')
         if suffix not in ('.tscn', '.tres', '.godot', '.gdshader'): return
@@ -96,20 +99,31 @@ class EngineOverlay:
                 or (rel != 'project.godot' and suffix == '.godot')):
             raise AppError('denied', 'недопустимая зависимость structural операции')
 
-    def _capture(self, action, target):
-        pending = {'project.godot'} | {v[6:] for v in walk_values(action) if isinstance(v, str) and v.startswith('res://')}
-        captured = {}; total = 0
-        while pending:
-            rel = pending.pop(); self._safe_asset(rel); path = self.project/rel; plain(path)
-            if rel in captured: continue
-            if action['action'] == 'create_scene' and rel == target: continue
-            if not path.is_file(): raise AppError('invalid_input', 'Не найден файл structural операции: res://'+rel)
-            if path.stat().st_size > MAX_BYTES-total or len(captured) >= 4096: raise AppError('invalid_input', 'structural snapshot превышает лимит')
-            raw = self.files.read_raw(rel) if self.files else path.read_bytes(); total += len(raw)
-            if total > MAX_BYTES: raise AppError('invalid_input', 'structural snapshot превышает лимит')
-            captured[rel] = raw
-            pending.update(self._references(rel, raw))
-        return captured
+    def _capture(self, action, target, sources):
+        pending = {'project.godot'} | {v[6:] for v in walk_values(action, sources)
+                                       if isinstance(v, str) and v.startswith('res://')}
+        captured = {}; graph = {}; total = 0
+
+        def walk(pending, *, reference_only):
+            nonlocal total
+            while pending:
+                rel = pending.pop()
+                if rel in captured: continue
+                self._safe_asset(rel); path = self.project/rel; plain(path)
+                if action['action'] == 'create_scene' and rel == target: continue
+                if not path.is_file(): raise AppError('invalid_input', 'Не найден файл structural операции: res://'+rel)
+                if path.stat().st_size > MAX_BYTES-total or len(captured) >= 4096:
+                    raise AppError('invalid_input', 'structural snapshot превышает лимит')
+                raw = self.files.read_raw(rel) if self.files else path.read_bytes(); total += len(raw)
+                if total > MAX_BYTES: raise AppError('invalid_input', 'structural snapshot превышает лимит')
+                captured[rel] = raw
+                graph[rel] = set(self._references(rel, raw, reference_only=reference_only))
+                pending.update(graph[rel] - captured.keys())
+
+        walk(pending, reference_only=False)
+        loaded = set(captured)
+        walk(sources - loaded, reference_only=True)
+        return captured, loaded, graph
 
     def _run(self, argv, env):
         try:
@@ -119,7 +133,7 @@ class EngineOverlay:
             raise AppError('unavailable', 'Godot structural preparation недоступна') from None
         if result.returncode != 0: raise AppError('unavailable', 'Godot structural preparation не завершена')
 
-    def _check_instance_dependencies(self, pending, target, captured):
+    def _check_instance_dependencies(self, pending, target, graph):
         seen = set()
         while pending:
             rel = pending.pop()
@@ -127,7 +141,7 @@ class EngineOverlay:
                 raise AppError('invalid_input', 'Вставка PackedScene создаёт цикл зависимости сцен.')
             if rel not in seen:
                 seen.add(rel)
-                pending.update(self._references(rel, captured[rel]))
+                pending.update(graph[rel])
 
     def prepare(self, action):
         self.last_dependencies = {}
@@ -136,13 +150,22 @@ class EngineOverlay:
             raise AppError('denied', 'overlay state должен быть внешним')
         if not self.godot_bin or not Path(self.godot_bin).is_absolute():
             raise AppError('unavailable', 'задайте абсолютный GODOT_AGENT_GODOT_BIN')
-        before = self._capture(action,rel)
+        sources = reference_sources(action)
+        before, loaded, graph = self._capture(action, rel, sources)
         if 'project.godot' not in before: raise AppError('invalid_input', 'project.godot отсутствует')
         if action['action'] != 'create_scene' and rel not in before: raise AppError('invalid_input', 'structural target отсутствует')
         instances = {op['source_scene'][6:] for op in action['operations'] if op['op'] == 'instantiate_scene'}
-        self._check_instance_dependencies(instances.copy(), rel, before)
+        self._check_instance_dependencies(instances.copy(), rel, graph)
         settings = OverlaySettings.capture(before['project.godot'])
-        inputs = isolated_inputs(dict(before, **{'project.godot': settings.project}), self.addon, self.script_interface)
+        inputs = {name: before[name] for name in loaded}
+        inputs['project.godot'] = settings.project
+        inputs = isolated_inputs(inputs, self.addon, self.script_interface)
+        loaded_identities = {os.path.normcase(name) for name in loaded}
+        original_uids = {}
+        for name in sources:
+            if os.path.normcase(name) not in loaded_identities:
+                inputs[name], uid = placeholder(name, before[name])
+                original_uids[b'res://' + name.encode('utf-8')] = uid
         target = self.project / rel; plain(target)
         exists=lambda: self.files.exists(rel) if self.files else target.exists()
         if action['action'] == 'create_scene' and exists(): raise AppError('conflict', 'create_scene target уже существует')
@@ -169,7 +192,7 @@ class EngineOverlay:
             env = dict(os.environ, GODOT_AGENT_OVERLAY_ROOT=str(project))
             self._run(['--headless', '--editor', '--import', '--path', project], env)
             self._run(['--headless', '--editor', '--path', project, '--script', 'res://_t1_overlay/harness.gd', '--', request, response], env)
-            if self._capture(action,rel) != before or (exists() and rel not in before):
+            if self._capture(action, rel, sources)[0] != before or (exists() and rel not in before):
                 raise AppError('conflict', 'проект изменился во время structural prepare')
             if not response.is_file() or response.stat().st_size > MAX_BYTES: raise AppError('unavailable', 'нет ограниченного structural response')
             try: report = json.loads(response.read_bytes())
@@ -190,12 +213,16 @@ class EngineOverlay:
             after = output.read_bytes(); digest = hashlib.sha256(after).hexdigest()
             key = 'resource_hash' if native['action'] == 'edit_resource' else 'project_hash' if native['action'] == 'edit_project_settings' else 'scene_hash'
             if result.get(key) != digest: raise AppError('conflict', 'native target hash не подтверждён')
-            scripted = any(name.endswith('.gd') for name in before)
+            scripted = any(name.endswith('.gd') for name in inputs)
             if scripted:
                 after = without_surrogate_uids(after)
+            if original_uids:
+                after = restore_link_uids(after, original_uids)
             if scripted or instances:
                 self.last_dependencies = {name: raw for name, raw in before.items() if name != rel}
             if rel == 'project.godot': after = settings.restore(after)
             files = [] if before.get(rel) == after else [dict(path='res://' + rel, before_bytes=before.get(rel), after_bytes=after)]
             warnings = ['Структура и ссылки проверены без исполнения исходных скриптов; игровая логика не проверялась.'] if scripted else []
+            if original_uids:
+                warnings.append('Проверено размещение ссылок на PackedScene; содержимое подсцен не загружалось.')
             return files, warnings

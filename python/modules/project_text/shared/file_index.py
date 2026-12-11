@@ -42,7 +42,10 @@ class ProjectTextFileSystem:
         if tree and (rel.casefold() == ".agent_history" or rel.casefold().startswith(".agent_history/")):
             raise AppError("denied", "Доступ к служебной папке истории запрещён.")
         if not can_read_project_path(rel, policy, self._agent(policy)):
-            raise AppError("denied", "Путь отклонён политикой доступа (read): " + path)
+            hint = ("Исходники аддонов закрыты. Не повторяйте чтение или поиск по этому каталогу. "
+                    "Смотрите публичную схему инструмента; зависимости игровых сцен показывает scene_deps."
+                    if not tree and policy.is_addon(rel) else "")
+            raise AppError("denied", "Путь отклонён политикой доступа (read): " + path, hint=hint)
         return rel
 
     def read_text(self, rel):

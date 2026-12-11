@@ -95,6 +95,15 @@ def test_standalone_limits_visible_before_calls(mcp):
     assert 'no_module' in guide and 'headless' in guide
     assert 'headless' in tools['verify']['description']
     assert 'provider/model' in tools['assistant_turn']['description']
+    hidden = project / 'addons' / 'godot_agent' / 'implementation.gd'
+    hidden.parent.mkdir(parents=True)
+    hidden.write_bytes(b'extends Node\n# search_marker\n')
+    (project / 'example.gd').write_bytes(b'extends Node\n# search_marker\n')
+    protected = call(client, 'read', path='res://addons/godot_agent/implementation.gd')
+    assert protected['kind'] == 'denied' and 'scene_deps' in protected['hint'] and 'search_marker' not in str(protected)
+    hidden_search = ok(client, 'search', query='search_marker', include_rel_prefixes=['addons/godot_agent'])
+    assert not hidden_search['matches']
+    assert {row['path'] for row in ok(client, 'search', query='search_marker')['matches']} == {'res://example.gd'}
 
 
 def test_packed_scene_preview_guard_confirm_and_rollback(mcp):
@@ -131,6 +140,85 @@ def test_packed_scene_preview_guard_confirm_and_rollback(mcp):
     error = call(client, 'assistant_plan', action=action)
     assert error['kind'] == 'invalid_input' and 'цикл' in error['message'].lower()
     assert physical(project) == circular
+
+
+def _scripted_source(project, name, marker):
+    script_name = name.lower() + '.gd'
+    canary = ('@tool\nextends %s\nstatic var mark = FileAccess.open(%s, FileAccess.WRITE)\n'
+              % ('Node3D' if name == 'Player' else 'Resource', json.dumps(marker.as_posix())))
+    script = project / script_name
+    script.write_bytes(canary.encode('utf-8'))
+    uid = b'uid://bc0srd1urk0p7\n' if name == 'Player' else b'uid://bc0srd1urk0p9\n'
+    (project / (script_name + '.uid')).write_bytes(uid)
+    source = project / (name.lower() + '.tscn')
+    script_ref = b'[ext_resource type="Script" path="res://' + script_name.encode('ascii') + b'" id="1"]\n\n'
+    if name == 'Player':
+        dependency = script
+        source.write_bytes(b'[gd_scene format=3]\n\n' + script_ref +
+                           b'[node name="Player" type="Node3D"]\nscript = ExtResource("1")\n')
+    else:
+        dependency = project / 'catalog.tres'
+        dependency.write_bytes(b'[gd_resource type="Resource" format=3]\n\n' + script_ref +
+                               b'[resource]\nscript = ExtResource("1")\n')
+        source.write_bytes(b'[gd_scene format=3 uid="uid://bc0srd1urk0p8"]\n\n'
+                           b'[ext_resource type="Resource" path="res://catalog.tres" id="1"]\n\n'
+                           b'[node name="Fortress" type="Node3D"]\nmetadata/catalog = ExtResource("1")\n')
+    return source, dependency
+
+
+@pytest.mark.parametrize('name', ['Player', 'Fortress'])
+def test_packed_scene_links_to_scripted_dependencies(mcp, name):
+    client, project = mcp
+    marker = project.parent / 'script-ran-during-preview'
+    source, dependency = _scripted_source(project, name, marker)
+    before = physical(project)
+    scene = 'res://composed.tscn'
+    action = dict(action='create_scene', scene=scene, root=dict(name='Composed', type='Node3D'), operations=[
+        dict(op='instantiate_scene', parent='.', name=name, source_scene='res://' + source.name)])
+    plan = ok(client, 'assistant_plan', action=action)
+    after = plan['diffs'][0]['after']
+    assert [row['path'] for row in plan['diffs']] == [scene]
+    assert f'path="res://{source.name}"' in after and f'name="{name}"' in after
+    assert 'type="PackedScene"' in after and 'instance=ExtResource(' in after
+    assert ('uid="uid://bc0srd1urk0p8"' in after) == (name == 'Fortress')
+    assert name.lower() + '.gd' not in after and 'catalog.tres' not in after
+    assert physical(project) == before and not marker.exists()
+
+    original = dependency.read_bytes()
+    dependency.write_bytes(original + b'\n')
+    args = dict(plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert call(client, 'assistant_confirm', **args)['kind'] == 'stale_plan'
+    assert not (project / 'composed.tscn').exists() and not marker.exists()
+    dependency.write_bytes(original)
+    plan = ok(client, 'assistant_plan', action=action)
+    receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert receipt['state'] == 'COMMITTED'
+    assert (project / 'composed.tscn').read_bytes() == plan['diffs'][0]['after'].encode('utf-8')
+    ok(client, 'assistant_rollback', plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    assert physical(project) == before and not marker.exists()
+
+
+def test_combine_scene_links_and_attach_a_coordinator(mcp):
+    client, project = mcp
+    marker = project.parent / 'script-ran-during-preview'
+    _scripted_source(project, 'Player', marker)
+    _scripted_source(project, 'Fortress', marker)
+    template = b'[gd_scene format=3]\n\n[node name="Root" type="Node3D"]\n'
+    for name in ('environment', 'debris', 'composed'):
+        (project / (name + '.tscn')).write_bytes(template)
+    (project / 'coordinator.gd').write_bytes(b'extends Node3D\n')
+    before = physical(project)
+    names = ('Environment', 'Fortress', 'Debris', 'Player')
+    operations = [dict(op='instantiate_scene', parent='.', name=name, source_scene=f'res://{name.lower()}.tscn')
+                  for name in names]
+    operations.append(dict(op='attach_script', node='.', script='res://coordinator.gd', replace_existing=True))
+    plan = ok(client, 'assistant_plan', action=dict(action='edit_scene', scene='res://composed.tscn', operations=operations))
+    assert plan['state'] == 'PREPARED' and len(plan['diffs']) == 1
+    after = plan['diffs'][0]['after']
+    assert after.count('instance=ExtResource(') == len(names)
+    assert all(f'name="{name}"' in after and f'path="res://{name.lower()}.tscn"' in after for name in names)
+    assert 'path="res://coordinator.gd"' in after and 'script = ExtResource(' in after
+    assert physical(project) == before and not marker.exists()
 
 
 @pytest.mark.parametrize('mcp', [True], indirect=True)

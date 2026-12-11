@@ -22,9 +22,9 @@ def _package_names(platform):
     included = set(names)
     for name in names:
         # Older updaters do not accept plugin.gd.uid at the archive root of the addon.
-        if name.endswith('.gd') and name != 'plugin.gd' and name + '.uid' not in included:
+        if name.endswith(('.gd', '.gdshader')) and name != 'plugin.gd' and name + '.uid' not in included:
             raise ValueError(f'Commit UID sidecar for {name} before packaging')
-        if name.endswith('.uid') and not (name.endswith('.gd.uid') and name[:-4] in included):
+        if name.endswith('.uid') and (name[:-4] not in included or name.endswith('.uid.uid')):
             continue
         yield name
 

@@ -71,6 +71,60 @@ def test_scripted_resource_is_still_denied(tmp_path):
     assert caught.value.kind == 'denied' and not calls
 
 
+def _place_level(*operations):
+    return dict(action='create_scene', scene='res://composed.tscn', root=dict(name='Root', type='Node2D'),
+                operations=[dict(op='instantiate_scene', parent='.', name='Placed', source_scene='res://level.tscn'),
+                            *operations])
+
+
+def test_opaque_instance_does_not_copy_the_source_or_its_dependencies(tmp_path):
+    adapter, project, calls = fixture(tmp_path)
+    scene = (b'[gd_scene format=3]\n[ext_resource type="Resource" path="res://catalog.tres" id="1"]\n'
+             b'[node name="Original" type="Node2D"]\nmetadata/catalog = ExtResource("1")\n')
+    (project/'level.tscn').write_bytes(scene)
+    (project/'catalog.tres').write_bytes(b'[gd_resource type="Resource" format=3]\n'
+                                        b'[ext_resource type="Script" path="res://game.gd" id="1"]\n'
+                                        b'[resource]\nscript = ExtResource("1")\n')
+    (project/'game.gd').write_bytes(b'@tool\nextends Resource\n')
+    runner = adapter.runner
+    observed = []
+
+    def inspect(argv, **options):
+        scratch = Path(argv[argv.index('--path')+1])
+        stub = (scratch/'level.tscn').read_bytes()
+        assert b'type="Node2D"' in stub and b'Original' not in stub and b'ExtResource' not in stub
+        assert not (scratch/'catalog.tres').exists() and not (scratch/'game.gd').exists()
+        observed.append(stub)
+        return runner(argv, **options)
+
+    adapter.runner = inspect
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(_place_level())
+    assert caught.value.kind == 'unavailable' and len(observed) == len(calls) == 1
+    assert (project/'level.tscn').read_bytes() == scene and not (project/'composed.tscn').exists()
+
+    # Changing the placed instance must not validate properties against the placeholder.
+    touch_instance = dict(op='set_node_property', node='Placed', property='visible', value={'type': 'bool', 'value': False})
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(_place_level(touch_instance))
+    assert caught.value.kind == 'denied' and len(calls) == 1
+
+
+@pytest.mark.parametrize('attrs', [
+    b'path="res://addons/protected/behavior.gd" id="1"',
+    b'path="res://../outside/behavior.gd" id="1"',
+    b'path="res://esc\\u0061ped.gd" id="1"',
+    b'uid="uid://bc0srd1urk0p7" id="1"',
+])
+def test_opaque_instance_rejects_unsafe_or_unresolved_dependencies(tmp_path, attrs):
+    adapter, project, calls = fixture(tmp_path)
+    (project/'level.tscn').write_bytes(b'[gd_scene format=3]\n[ext_resource type="Script" ' + attrs +
+                                      b']\n[node name="Original" type="Node2D"]\nscript = ExtResource("1")\n')
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(_place_level())
+    assert caught.value.kind == 'denied' and not calls
+
+
 def test_missing_interface_binding_refuses_without_running_engine(tmp_path):
     adapter, project, calls = script_free_fixture(tmp_path)
     (project/'game.gd').write_text('extends Node2D\n', encoding='utf-8')
