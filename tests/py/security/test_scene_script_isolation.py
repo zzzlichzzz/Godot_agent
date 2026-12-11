@@ -173,6 +173,45 @@ def test_opaque_instance_rejects_unsafe_or_unresolved_dependencies(tmp_path, att
     assert caught.value.kind == 'denied' and not calls
 
 
+@pytest.mark.parametrize('root_body,link_body', [
+    (b'', b'position = Vector2(3, 4)\n'),
+    (b'metadata/prefab = ExtResource("1")\n', b''),
+    (b'metadata/node = NodePath(\n"Placed"\n)\n', b''),
+    (b'', b'[node name="Extension" type="Node" parent="Placed/Slot"]\n'),
+    (b'', b'[connection signal="ready" from="Placed" to="." method="_ready"]\n'),
+    (b'', b'[editable path="Placed"]\n'),
+])
+def test_saved_reference_that_requires_contents_does_not_use_placeholder(tmp_path, root_body, link_body):
+    adapter, project, calls = fixture(tmp_path)
+    (project/'game.gd').write_bytes(b'@tool\nextends Node2D\n')
+    (project/'level.tscn').write_bytes(b'[gd_scene format=3]\n'
+        b'[ext_resource type="Script" path="res://game.gd" id="1"]\n'
+        b'[node name="Original" type="Node2D"]\nscript = ExtResource("1")\n')
+    composition = (b'[gd_scene format=3]\n'
+                   b'[ext_resource type="PackedScene" path="res://level.tscn" id="1"]\n'
+                   b'[node name="Root" type="Node2D"]\n' + root_body +
+                   b'[node name="Placed" parent="." instance=ExtResource("1")]\n' + link_body)
+    (project/'composed.tscn').write_bytes(composition)
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(dict(action='edit_scene', scene='res://composed.tscn', operations=[
+            dict(op='add_node', name='Sibling', type='Node', parent='.')]))
+    assert caught.value.kind == 'denied' and not calls
+    assert (project/'composed.tscn').read_bytes() == composition
+
+
+def test_saved_instance_cycle_is_not_hidden_by_placeholders(tmp_path):
+    adapter, project, calls = fixture(tmp_path)
+    for current, other in (('level', 'composed'), ('composed', 'level')):
+        (project/(current+'.tscn')).write_text(
+            '[gd_scene format=3]\n[ext_resource type="PackedScene" path="res://'+other+'.tscn" id="1"]\n'
+            '[node name="Root" type="Node2D"]\n[node name="Placed" parent="." instance=ExtResource("1")]\n',
+            encoding='utf-8')
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(dict(action='edit_scene', scene='res://composed.tscn', operations=[
+            dict(op='add_node', name='Sibling', type='Node', parent='.')]))
+    assert caught.value.kind == 'invalid_input' and 'цикл' in str(caught.value) and not calls
+
+
 def test_missing_interface_binding_refuses_without_running_engine(tmp_path):
     adapter, project, calls = script_free_fixture(tmp_path)
     (project/'game.gd').write_text('extends Node2D\n', encoding='utf-8')

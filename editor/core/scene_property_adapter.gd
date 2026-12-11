@@ -3,6 +3,8 @@ extends "../native/agent_scene_executor.gd"
 # All other properties retain the frozen executor's STORAGE/ownership checks.
 const POSITION_OFFSETS = ["offset_left", "offset_top", "offset_right", "offset_bottom"]
 var _position_targets: Array[Control] = []
+var _extension_parent: Node
+var _extensions: Array[Node] = []
 
 func _apply_operation(root: Node, operation: Dictionary) -> Dictionary:
 	if operation.get("op") != "instantiate_scene":
@@ -26,6 +28,28 @@ func _apply_operation(root: Node, operation: Dictionary) -> Dictionary:
 	parent.add_child(instance)
 	instance.owner = root
 	return {"ok": true, "summary": "Вставлен %s → %s" % [source, _path(root, instance)]}
+
+func _is_local(root: Node, node: Node) -> bool:
+	return (node != null and node == _extension_parent) or super._is_local(root, node)
+
+func _add_node(root: Node, operation: Dictionary) -> Dictionary:
+	var parent := _node(root, str(operation.get("parent", "")))
+	if parent == null or super._is_local(root, parent) or not _t1_owned_overlay():
+		return super._add_node(root, operation)
+	var instance := parent.owner
+	while instance != null and instance != root and not instance.scene_file_path.is_empty():
+		if instance.owner == root:
+			# Allow this parent only during built-in child creation, not during
+			# property/script/reparent checks on any existing imported node.
+			_extension_parent = parent
+			var result := super._add_node(root, operation)
+			_extension_parent = null
+			if bool(result.get("ok", false)):
+				root.set_editable_instance(instance, true)
+				_extensions.append(parent.get_node(NodePath(str(operation["name"]))))
+			return result
+		instance = instance.owner
+	return super._add_node(root, operation)
 
 func _set_node_property(root: Node, operation: Dictionary) -> Dictionary:
 	var node := _node(root, str(operation.get("node", "")))
@@ -70,17 +94,25 @@ func _position_layout_supported(control: Control) -> bool:
 
 func _apply_operations(root: Node, operations: Array, changes: Array[String]) -> Dictionary:
 	_position_targets.clear()
+	_extensions.clear()
 	var applied := super._apply_operations(root, operations, changes)
 	var controls := _position_targets.duplicate()
+	var extensions := _extensions.duplicate()
 	_position_targets.clear()
-	if not bool(applied.get("ok", false)) or controls.is_empty():
+	_extensions.clear()
+	if not bool(applied.get("ok", false)) or (controls.is_empty() and extensions.is_empty()):
 		return applied
 	var packed := PackedScene.new()
 	if packed.pack(root) != OK:
-		return _fail("pack_failed", "Не удалось проверить сохранение Control.position")
+		return _fail("pack_failed", "Не удалось проверить повторную загрузку PackedScene")
 	var restored := packed.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	if restored == null:
-		return _fail("instantiate_failed", "Не удалось проверить сохранение Control.position")
+		return _fail("instantiate_failed", "Не удалось проверить повторную загрузку PackedScene")
+	for child in extensions:
+		var copy := _node(restored, _path(root, child))
+		if copy == null or copy.owner != restored or copy.get_class() != child.get_class():
+			restored.free()
+			return _fail("postcondition_failed", "PackedScene не сохранил локальный дочерний узел")
 	var valid := true
 	for control in controls:
 		if not is_instance_valid(control):

@@ -314,8 +314,13 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
     минимальную сцену-заместитель. [ADR-0136](../adr/0136-mcp-shader-node-reference-isolation.md)
     разрешает `.gdshaderinc` только в незагружаемом снимке и инертные exports
     нативных Node-типов с `null`; прямые типовые `preload`-ссылки разбираются без
-    загрузки скрипта или расширения списка входов Godot. Dependency hashes входят в digest/expected,
-  их изменение до confirm — stale_plan без эффекта. У guards нет write/rollback.
+     загрузки скрипта или расширения списка входов Godot.
+   [ADR-0137](../adr/0137-mcp-repeat-scene-composition.md) сохраняет тот же режим
+   для нетронутых простых ссылок в сохранённой сцене; переопределения и связи,
+   которым нужно содержимое, не подменяются. После native save сверяются путь,
+   UID ресурса и идентичность сохранённых экземпляров. Dependency hashes входят
+   в digest/expected; их изменение до confirm — stale_plan без эффекта. У guards
+   нет write/rollback.
   Tests: `tests/py/security/test_scene_script_isolation.py`,
    `tests/py/panel_tf/test_scripted_scene_workflow.py`,
     `tests/py/live/test_mcp_feedback.py` (place-only, shader includes, typed Node exports).
@@ -326,8 +331,13 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
    Relative editor/resource references, escaped settings and executable/config
    suffixes cannot bypass classification; .gdc also denied (ADR0089). Conservative
    scalar/parent-node false refusals are an explicit safety gap, not native parity.
-- Actual native prepare/raw/semantic/dependency proof before execute. Only target
-  delta; before bytes reproved; original project unchanged.
+ - Actual native prepare/raw/semantic/dependency proof before execute. Only target
+   delta; before bytes reproved; original project unchanged.
+- [ADR-0137](../adr/0137-mcp-repeat-scene-composition.md): в detached overlay
+  `add_node` временно допускает существующего родителя из локального экземпляра.
+  Новый узел принадлежит редактируемой сцене; PackedScene roundtrip проверяет его
+  путь, класс и владельца. Остальные операции не получают право менять импортированный узел.
+  Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
 - [ADR-0115](../adr/0115-control-position-persistence.md): только native
   `Control.position: Vector2` допускается через проверенные float STORAGE offsets
   без READ_ONLY и roundtrip PackedScene в доверенном subclass-адаптере.
