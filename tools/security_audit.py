@@ -91,7 +91,9 @@ def check_network_imports():
                     '09e3a166fe03b5902ea87cca7f9c7bde886e5c0bf6b1628ce399b023fe9ca721',
                     'b4c715ffde8a1aa9c8237d0fe74eaaab25622b4a30c3184727d39d0ca3d06ec2',
                     # ADR-0118: bounded streaming, SHA256-before-publish, unchanged fixed hosts.
-                    'c671d6b1dd9561ea7a573f46fdd0087390d71bb5a46fb2b330b820eb6ed538cb'}):
+                    'c671d6b1dd9561ea7a573f46fdd0087390d71bb5a46fb2b330b820eb6ed538cb',
+                    # One-shot HTTPS without forced-close header; same TLS/redirect/size/hash policy.
+                    '61972f01d5eb5148112383715032b6c214b0a808be8098c0f436f836d7b1583f'}):
             continue
         text = path.read_bytes().decode("utf-8", "replace")
         bridge = BRIDGE_CLIENT in path.parents

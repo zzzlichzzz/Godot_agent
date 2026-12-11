@@ -87,6 +87,16 @@ HTTP/MCP/CLI держат shared kernel lease своей установки, app
 `test_update_runtime_lease.py`, `test_update_linux_preflight.py`, `test_runtime_installation_lease.py`,
 `test_update_progress.py`, `test_bundled_mcp_update.py`, `test_installed_server_start.py`.
 
+HTTPS updater не передаёт принудительный `Connection: close`, вызывающий зависание
+ответа у некоторых посредников. Каждый запрос остаётся одноразовым: стандартный
+urllib закрывает соединение, а response context закрывает поток и при ошибке.
+Проверка сертификата/hostname, фиксированные HTTPS-источники, запрет чужих redirect,
+20-секундный idle timeout, лимиты, SHA256 и атомарная публикация не ослабляются.
+Wire-регрессия `test_release_http_transport.py` проходит настоящий urllib/http.client
+через fake sockets, отвергает возвращение forced-close, проверяет закрытие всех
+соединений/потоков и сохранение прежнего архива при отказе. Exact-byte permission
+остаётся привязанным к reviewed adapter; drift и sibling copy запрещены.
+
 Для запуска packaged chat server действует отдельная парная SEC-05/16-проверка:
 только точные SHA256 `agent_server_link.gd` и `agent_server_launch.gd` совместно
 разрешают их проверенные byte-offset OS-вызовов. Worker выполняет `OS.create_process`

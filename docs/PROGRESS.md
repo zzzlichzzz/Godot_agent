@@ -81,17 +81,76 @@ panel/standalone запуск с наблюдением фактического
 `ga-0110-stabilization-native-20261211.xml`. SHA256 свежего test EXE —
 `221bfd940bff759fa4eaea53d71246891497c35eb77b76a4361e0311d39324e3`.
 
-Реальный public updater probe всё ещё даёт intermittent timeout на metadata
-или до archive headers; эксперимент `read1` получил metadata, но не завершил
-product download. Успешная CLI-загрузка опубликованного `0.10.3` не подменяет
-этот результат. Production network adapter и его security pin не менялись.
+Стабилизация зафиксирована и отправлена как `de5477d31dfe1f7b91c674984f843e4c24528d9f`.
+Свежий test ZIP `godot-agent-v0.11.0-windows-x86_64-test-de5477d3.zip` сохранён
+на Desktop без замены старых архивов; SHA256 —
+`f2dba5b7ff8db9d688936102b2d465dad400a9f77101bff0686abe36bbed9ba6`.
+Для этого точного source запущен full
+[`48847739595`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48847739595).
+Он не подтверждает последующее исправление transport ниже.
 
-**Следующее действие:** зафиксировать исправления и свежий test ZIP, затем
-повторить exact-source Windows/Linux full
-в CI. После его успеха установить проверенные binaries и пройти `release` для
-committed bytes и финальную архивную приёмку. Тяжёлый локальный full не
-повторяется. До успешных обязательных gate тег, GitHub Release и перенос в
-`main` не выполняются.
+Установленный test ZIP проходит импорт и настоящий plugin readiness на путях с
+пробелами/кириллицей, re-edit с четырьмя точными откатами и восемь packaged
+scene-port/position/override регрессий. Старый dynamic authoring smoke **не прошёл**:
+текущая сохранённая сцена игры содержит override, требующий загрузки `@tool`
+скрипта с accessor. ADR-0113 требует отказа до Godot; на идентичных 37 файлах
+старый `d7536fa8` и новый EXE возвращают тот же отказ без эффектов. Отдельный
+положительный сценарий на неизменённых копиях assets проходит создание и
+повторную правку поддерживаемой композиции, typed bindings/local overrides,
+отказ без согласия и два точных обратных отката. Это не успешное редактирование
+неподдерживаемой сохранённой сцены. Evidence — `runtime-smoke/followup-receipt.json`
+в `ga-0110-stabilization-package-de5477d3-10d075fb71c84fc6a0e534fb6862a8b6`.
+
+### Исправление public updater transport
+
+Исторический timeout воспроизведён настоящим product adapter: metadata проходит,
+DNS/TCP/TLS и передача archive request завершаются, но headers от `github.com`
+не приходят за 20 секунд. Независимые однофакторные curl-контроли получают `302`
+без `Connection: close`, а с ним — timeout; изменение Accept/Accept-Encoding
+само по себе симптом не устраняет. Эксперимент с опущенным forced-close проходит
+штатную redirect-policy и проверяет все **32 661 883 bytes** опубликованного
+`0.10.3`, SHA256 `614eba9794af52aba114714538b8735c5e70fb7dc47889662a08d478062fccfb`.
+
+Исправление остаётся в `substrate/deployment/releases.py`: стандартные urllib
+TLS, redirect validation и одноразовый cleanup сохранены; убран только
+принудительный header. Пулы, новые origin, увеличенные timeout или ослабление
+size/length/SHA256/atomic publication не добавлены. Новая wire-регрессия дала
+RED на прежнем запросе и GREEN после исправления; восстановление forced-close
+в памяти процесса снова обнаруживается. Проверены запрещённые redirects,
+закрытие соединений/потоков, сохранение прежнего архива при hash/idle отказах
+и SSLContext без удалённого в Python 3.12 private hostname-switch. Exact-byte
+security approval добавлен только для reviewed adapter SHA256
+`61972f01d5eb5148112383715032b6c214b0a808be8098c0f436f836d7b1583f`;
+исторические approvals и запрет drift/sibling сохранены.
+
+Product adapter без experimental override уже загрузил и проверил настоящий
+публичный `0.10.3`, не оставив partial files; evidence —
+`ga-0110-fixed-updater-product-ttt4fk4d/receipt.json`. Целевой `quick` после
+последней runtime-правки — **26 pytest / 2 owner-unit / 6 corpus**, без ошибок
+и пропусков, guards `ok`; отчёт — `ga-0110-updater-transport-final-quick-20261211.json`.
+После финального review дополнительно проходят **36 pytest / 2 owner-unit / 6 corpus**,
+включая security-audit и документационные guards; отчёт —
+`ga-0110-updater-transport-final-reviewed-quick-20261211.json`.
+Свежая Windows-сборка последнего runtime —
+`ga-0110-transport-final-build-a156933978c349cf910755b19f995608/dist/godot_agent_server.exe`,
+SHA256 `628ff7563b090295fccff1df57bf583587c984b32959b5eef76068fce881fd56`.
+Настоящий frozen helper без monkeypatch прошёл public check/download/prepare,
+отказ apply без согласия, approved apply **921 files** и точный rollback на
+disposable-установке с пробелами/кириллицей; пользовательские bytes/root UID
+сохранены. Evidence — `ga-0110-frozen-updater-e0a821ff39f64a4cb218b54fa97128da/receipt.json`.
+Здесь использована явно синтетическая prior-version `0.10.2`: это доказательство
+публичного frozen transport и installation guards, не upgrade настоящего `0.10.3`
+в ещё не опубликованный `0.11.0`. Отдельные **4 packaged live tests** проходят
+helper/MCP/lease и настоящий panel/standalone запуск с освобождением установки;
+JUnit — `ga-0110-transport-final-native-20261211.xml`. Ошибок и пропусков нет.
+Полного native допуска этой runtime-правки пока нет.
+
+**Следующее действие:** для зафиксированного transport-fix собрать новый test ZIP
+с сохранением прежних и запустить exact-source Windows/Linux full в CI.
+После успеха установить проверенные binaries и пройти
+`release` для committed bytes, финальную архивную приёмку и post-upload updater.
+Тяжёлый локальный full не повторяется. До успешных обязательных gate тег, GitHub
+Release и перенос в `main` не выполняются.
 
 ## Выпуск 0.10.3 — 11 декабря 2026
 
