@@ -565,14 +565,14 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
    `add_node` временно допускает существующего родителя из локального экземпляра.
    Editable instances ограничены владельцами на пути к родителю; соседние
    экземпляры не меняются. Новый узел принадлежит редактируемой сцене;
-   PackedScene roundtrip проверяет его путь, класс и владельца. Остальные
-   операции не получают право менять импортированный узел.
+    PackedScene roundtrip проверяет его путь, класс и владельца. Разрешение на
+    создание локального узла не даёт полномочий другим операциям.
    Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
 - [ADR-0138](../adr/0138-mcp-resaved-scenes-and-node-ports.md): неиспользуемые
    `PackedScene` и ссылки на нетронутый корень остаются в guards, не загружая
-   исходные скрипты. Привязка `NodePath` меняет только хранимое поле локального
-   узла в detached overlay. Проверяются класс, точный скрипт прямого алиаса и
-   ссылка после roundtrip. Прочие пути, права и запреты загрузки не расширяются.
+    исходные скрипты. Привязка `NodePath` меняет только хранимое поле узла в
+    detached overlay. Проверяются класс, точный скрипт прямого алиаса и ссылка
+    после roundtrip. Граница владения полем описана в ADR-0140.
    `tests/py/live/test_mcp_scene_ports.py` проверяет canary, отказ для
    несовместимой цели, `stale_plan` и сохранность внешней правки при откате.
 - [ADR-0115](../adr/0115-control-position-persistence.md): только native
@@ -580,15 +580,22 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
   без READ_ONLY и roundtrip PackedScene в доверенном subclass-адаптере.
   Нулевые anchors, свободная LTR-раскладка вне Container проверяются до setter
   и после всех операций: detached layout не заменяет runtime. Конечные координаты,
-  локальность/ownership, прежние ограничения остальных свойств и frozen parent
-   обязательны. Проверки: `tests/py/panel_tf/test_control_scene_position.py`,
+   проверенное ownership, прежние ограничения остальных свойств и frozen parent
+    обязательны. Проверки: `tests/py/panel_tf/test_control_scene_position.py`,
    `tests/py/security/test_control_position_persistence.py`.
  - [ADR-0139](../adr/0139-node3d-position-persistence.md): в detached adapter
    нативный `Node3D.position: Vector3` меняет только origin сохраняемого
-   доступного для записи `transform` локального узла. Native roundtrip сохраняет
-   transform и ссылку на подсцену. Принадлежность текущей сцене обязательна;
-   даже editable instance не даёт доступа к свойствам импортированного дочернего
-   узла. Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
+    доступного для записи `transform`. Native roundtrip проверяет transform и
+    ссылку на подсцену. Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
+ - [ADR-0140](../adr/0140-instance-property-overrides.md): только detached
+    `set_node_property` может создать локальное переопределение атрибута
+    импортированного узла с проверяемыми владельцами-экземплярами. Класс, путь
+    владения, ссылка на подсцену и результат проверяются после roundtrip.
+    Источники и соседние экземпляры не получают правок, нельзя сменить скрипт,
+    владельца или соединения. Загрузка настоящих зависимостей остаётся строгой;
+    их изменение до confirm блокирует запись. Проверки:
+    `tests/py/live/test_mcp_instance_property_overrides.py`,
+    `tests/py/security/test_scene_script_isolation.py`.
  - Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
   One B executor/WAL/explicit confirmation only.
 - SEC05 permission exact path/full raw SHA/byte positions, inactive references.

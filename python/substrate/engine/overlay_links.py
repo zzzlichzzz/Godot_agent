@@ -26,6 +26,8 @@ _RESOURCE_USE = re.compile(rb'\bExtResource\b(?:[ \t]*\([ \t]*"([A-Za-z0-9_]+)"[
 _NODE_PATH_USE = re.compile(rb'\bNodePath[ \t\r\n]*\([ \t\r\n]*(?:"([^"]*)"[ \t\r\n]*)?(\))?')
 _NODE_PORTS = re.compile(rb'(?<!\S)node_paths=PackedStringArray\(("[A-Za-z_]\w*"(?:, "[A-Za-z_]\w*")*)\)(?=[ \t\]])')
 _PORT_VALUE = re.compile(rb'([A-Za-z_]\w*)[ \t]*=[ \t]*NodePath\("([^":%/]+(?:/[^":%/]+)*)"\)')
+_PORT_PARENT = re.compile(rb'(?:[ \t]+type="[A-Za-z_]\w*")?[ \t]+parent="([^"\\]+)"(?=[ \t]|$)')
+_PORT_SEGMENT = re.compile(rb'[^./:%@"\\\r\n]+')
 _SCRIPT_KEY = re.compile(rb'^(?:script|"script")(?=[ \t=]|$)')
 
 
@@ -66,17 +68,43 @@ def reference_sources(action):
 
 def _scene_lines(raw):
     in_string = False
-    for line in raw.splitlines():
+    for index, line in enumerate(raw.splitlines()):
         line = line.strip()
         if not in_string and (not line or line.startswith(b';')):
             continue
         section = _SECTION.match(line) if not in_string else None
-        yield line, section[1] if section else None, in_string
+        yield index, line, section[1] if section else None, in_string
         quotes = (sum(bool(m[1]) for m in _UNESCAPED_QUOTE.finditer(line))
                   if b'\\' in line else line.count(b'"'))
         in_string ^= quotes % 2 == 1
     if in_string:
-        yield None, None, True
+        yield None, None, None, True
+
+
+def relative_node_port_lines(raw):
+    """Identify in-scene parent steps in canonical serialized Node fields, not resource paths."""
+    if b'NodePath("..' not in raw:
+        return set()
+    result, ports, depth = set(), set(), 0
+    for index, line, section, quoted in _scene_lines(raw):
+        if line is None:
+            return set()
+        if quoted:
+            continue
+        if section or line.startswith(b'['):
+            ports, depth = set(), 0
+            if section == b'node' and (header := _ROOT.fullmatch(line)) \
+                    and (parent := _PORT_PARENT.match(header['fields'])) and (declared := _NODE_PORTS.search(line)):
+                parts = parent[1].split(b'/')
+                if parent[1] == b'.' or all(_PORT_SEGMENT.fullmatch(part) for part in parts):
+                    depth = 1 if parent[1] == b'.' else len(parts) + 1
+                    ports = set(_STRINGS.findall(declared[1]))
+        elif ports and (match := _PORT_VALUE.fullmatch(line)) and match[1] in ports:
+            parts = match[2].split(b'/')
+            up = next((index for index, part in enumerate(parts) if part != b'..'), len(parts))
+            if 0 < up <= depth and all(_PORT_SEGMENT.fullmatch(part) for part in parts[up:]):
+                result.add(index)
+    return result
 
 
 def _scan_saved_links(raw, *, check_uses=True):
@@ -86,7 +114,7 @@ def _scan_saved_links(raw, *, check_uses=True):
     link = None
     if check_uses and b'\\' in raw:
         return None  # the loaded-scene guard will reject encoded text
-    for line, section, quoted in _scene_lines(raw):
+    for _, line, section, quoted in _scene_lines(raw):
         if line is None:
             return None
         if section:
@@ -190,7 +218,7 @@ def _uid_field(uid):
 def _root_slot(raw):
     head = root_line = b''
     refs, scripts = {}, []
-    for line, section, quoted in _scene_lines(raw.removeprefix(b'\xef\xbb\xbf')):
+    for _, line, section, quoted in _scene_lines(raw.removeprefix(b'\xef\xbb\xbf')):
         if line is None:
             return b'', b'', {}, []
         if not head:

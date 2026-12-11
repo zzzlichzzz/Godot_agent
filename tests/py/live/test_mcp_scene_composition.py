@@ -128,7 +128,7 @@ def test_add_local_child_beneath_scene_instance(mcp, nested):
         dict(child, parent=f'{container}/Slots/Missing')]))
     assert rejected['details']['native_code'] == 'invalid_parent' and physical(project) == composed
     rejected = call(client, 'assistant_plan', action=dict(action='edit_scene', scene=SCENE, operations=[
-        dict(op='set_node_property', node=parent, property='visible', value={'type': 'bool', 'value': False})]))
+        dict(op='attach_script', node=parent, script='res://extension.gd')]))
     assert rejected['details']['native_code'] == 'node_not_local' and physical(project) == composed
 
     second = _edit(client, dict(child, name='Another'))
@@ -207,7 +207,7 @@ def test_persist_local_3d_position_in_composition(mcp, saved):
     receipt = _apply(client, project, plan, before)
     composed = physical(project)
     for operation, code in (
-        (move('Rover/Interior', [1, 2, 3]), 'node_not_local'),
+        (move('Rover/Interior', [1, 2, 3], property_name='global_position'), 'property_missing'),
         (move('Rover', [1, 2], 'Vector2'), 'property_type'),
         (move('Rover', [1, 2, 3], property_name='global_position'), 'property_missing'),
     ):

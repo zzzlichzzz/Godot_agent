@@ -7,6 +7,17 @@
 По запросу владельца переносится `release/0.10.4` (`2a11ab66`) в development
 (`93f60002`) с приоритетом релизных MCP-исправлений. Graphics/Modeling и static-raster
 rollback сохранены: 240 защищённых feature-файлов совпадают с development-базой.
+При финальной сверке источник продвинулся до `d7536fa8`: этот дополнительный commit
+о локальных overrides связанных сцен также включён отдельным merge checkpoint.
+Приведённые ниже 110 source cases относятся к первому checkpoint `9fa3c8b2`, а не
+к повторной проверке новых исходников. Его installed Windows EXE прошёл 26 native
+cases без ошибок/пропусков; свежие сборки и overrides-регрессии выполняются отдельно.
+Повторный source `quick` после `d7536fa8` прошёл: 74 unit, 8 corpus и 122 выбранных
+случая без ошибок/пропусков, включая реальные Godot-регрессии instance overrides,
+повторной композиции и Node3D ports. Новый Windows EXE собран из этих исходников,
+SHA256 `3741c8f81751c3533876502f7a9567225c6a22bac0ad288031c57a1b880c645f`;
+его 920 embedded inputs совпали с runtime sources. Installed-проверка этой новой
+сборки и точный Linux artifact пока остаются отдельными незавершёнными проверками.
 MCP использует релизные delegated consent, local editor context, installation lease,
 scene composition и Node3D position persistence; optional feature bridges сохранены.
 Предел `assistant_turn.max_turns` — релизные 8, не прежние development 32.
@@ -28,8 +39,8 @@ entry/updater; исторические manifests, business goldens и pins не
 capture-inventory/current-source-pin долги и release capture для прежнего
 `scene_property_adapter.gd`; CLI-only readiness в selfcheck также требует отдельного
 исправления. Смешанный широкий запуск остаётся FAIL и не заменяется scoped PASS.
-Следующее действие для этой интеграции: закончить installed Windows MCP-регрессии,
-получить/проверить Linux artifact из точного source, затем сверить installed/committed
+Следующее действие для этой интеграции: проверить новые instance overrides на source
+и installed Windows, получить/проверить Linux artifact из точного source, затем сверить installed/committed
 SHA256. Main, release-ветки и их ручные проекты не меняются; это не допуск к релизу.
 
 ## Native pixel-animation workspace — 8 декабря 2026
