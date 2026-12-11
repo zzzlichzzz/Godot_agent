@@ -16,8 +16,9 @@ cases без ошибок/пропусков; свежие сборки и overr
 случая без ошибок/пропусков, включая реальные Godot-регрессии instance overrides,
 повторной композиции и Node3D ports. Новый Windows EXE собран из этих исходников,
 SHA256 `3741c8f81751c3533876502f7a9567225c6a22bac0ad288031c57a1b880c645f`;
-его 920 embedded inputs совпали с runtime sources. Installed-проверка этой новой
-сборки и точный Linux artifact пока остаются отдельными незавершёнными проверками.
+его 920 embedded inputs совпали с runtime sources. Installed-проверка этой сборки
+прошла: 29 MCP/update native cases и два packaged Graphics/Modeling smoke без ошибок
+и пропусков. Точный Linux artifact пока остаётся отдельной незавершённой проверкой.
 MCP использует релизные delegated consent, local editor context, installation lease,
 scene composition и Node3D position persistence; optional feature bridges сохранены.
 Предел `assistant_turn.max_turns` — релизные 8, не прежние development 32.
@@ -31,17 +32,28 @@ scoped `quick` для `assistant.write`, `editing.rollback`, `deployment.updates
 preview/reject/stale/apply/rollback с неисполняемым project-local plugin canary.
 
 Сохранены development missing-helper guard и release progress/shutdown updater;
-fixture прогресса проверяет существующий, но незапускаемый helper, а не обходит guard.
+fixture прогресса проверяет существующий, но некорректный helper, а не обходит guard.
 Новая точная обратимая composition proof восстанавливает исходные branch endpoints
 entry/updater; исторические manifests, business goldens и pins не переписывались.
+
+Native patch [48825277089](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48825277089)
+для `08e393b0` завершился **FAIL**: Windows — 210 выбранных PASS, Linux — 208 PASS / один
+FAIL в fixture прогресса. POSIX запускал дочерний процесс для некорректного helper,
+а тест проверял ошибку до его завершения. Ожидание теперь охватывает и launcher, и
+PID в прежнем пятисекундном бюджете; требуются ровно одна ошибка и отсутствие
+активного helper. Production updater и missing-helper guard не менялись. Локальный
+`quick --module deployment.updates` прошёл: два unit, шесть corpus и два native
+теста без ошибок/пропусков. Повторная Linux-проверка ещё обязательна; предыдущий
+провал не переобъявляется успехом, candidate artifact на нём не был опубликован.
 
 Полный gate **не пройден**: отдельно воспроизведены старые development tool-count/
 capture-inventory/current-source-pin долги и release capture для прежнего
 `scene_property_adapter.gd`; CLI-only readiness в selfcheck также требует отдельного
 исправления. Смешанный широкий запуск остаётся FAIL и не заменяется scoped PASS.
-Следующее действие для этой интеграции: проверить новые instance overrides на source
-и installed Windows, получить/проверить Linux artifact из точного source, затем сверить installed/committed
-SHA256. Main, release-ветки и их ручные проекты не меняются; это не допуск к релизу.
+Следующее действие для этой интеграции: повторить native patch с portable fixture,
+получить/проверить Linux artifact из точного source, затем сверить installed/committed
+SHA256. Main, release-ветки и их ручные проекты этой интеграцией не меняются;
+это не допуск к релизу.
 
 ## Native pixel-animation workspace — 8 декабря 2026
 

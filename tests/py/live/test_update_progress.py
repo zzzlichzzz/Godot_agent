@@ -43,7 +43,8 @@ def updater_probe(tmp_path):
 
 def test_helper_launch_and_wait_phases_replace_stale_download_text(updater_probe):
     project, run_probe = updater_probe
-    # Exercise launch failure after preparation, not the earlier missing-file guard.
+    # Exercise terminal helper failure, not the earlier missing-file guard.
+    # Windows rejects these bytes at launch; POSIX may start a child that then exits.
     dist = project / 'addons/godot_agent/python/dist'
     dist.mkdir(parents=True)
     filename = 'godot_agent_server.exe' if os.name == 'nt' else 'godot_agent_server'
@@ -76,9 +77,9 @@ func run():
     updater.start_update()
     need(events == [["preparing_helper", 0, 0]] and updater._pid <= 0, "claimed download before helper launch")
     var deadline = Time.get_ticks_msec() + 5000
-    while is_instance_valid(updater._launcher) and Time.get_ticks_msec() < deadline:
+    while (is_instance_valid(updater._launcher) or updater._pid > 0) and Time.get_ticks_msec() < deadline:
         await process_frame
-    need(failures.size() == 1 and updater._pid <= 0, "unlaunchable helper must fail normally")
+    need(not is_instance_valid(updater._launcher) and failures.size() == 1 and updater._pid <= 0, "invalid helper must reach one terminal failure")
     var panel = ProbePanel.new()
     root.add_child(panel)
     var part4 = load("res://addons/godot_agent/editor/native/agent_panel_part4.gd")
