@@ -100,6 +100,31 @@ def _place_level(*operations):
                             *operations])
 
 
+@pytest.mark.parametrize('saved', [False, True], ids=['new', 'saved'])
+def test_instance_property_override_does_not_relax_script_isolation(tmp_path, saved):
+    adapter, project, calls = fixture(tmp_path)
+    (project/'game.gd').write_bytes(b'@tool\nextends Node2D\n@export var speed := 6.0\n')
+    (project/'level.tscn').write_bytes(b'[gd_scene format=3]\n'
+        b'[ext_resource type="Script" path="res://game.gd" id="1"]\n'
+        b'[node name="Level" type="Node2D"]\n'
+        b'[node name="Interior" type="Node2D" parent="."]\nscript = ExtResource("1")\n')
+    change = dict(op='set_node_property', node='Placed/Interior', property='speed',
+                  value=dict(type='float', value=7.5))
+    if saved:
+        (project/'composed.tscn').write_bytes(b'[gd_scene format=3]\n'
+            b'[ext_resource type="PackedScene" path="res://level.tscn" id="1"]\n'
+            b'[node name="Root" type="Node2D"]\n'
+            b'[node name="Placed" parent="." instance=ExtResource("1")]\n')
+        action = dict(action='edit_scene', scene='res://composed.tscn', operations=[change])
+    else:
+        action = _place_level(change)
+    before = {p.name: p.read_bytes() for p in project.iterdir() if p.is_file()}
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(action)
+    assert caught.value.kind == 'denied' and not calls
+    assert {p.name: p.read_bytes() for p in project.iterdir() if p.is_file()} == before
+
+
 def test_opaque_instance_does_not_copy_the_source_or_its_dependencies(tmp_path):
     adapter, project, calls = fixture(tmp_path)
     scene = (b'[gd_scene format=3]\n[ext_resource type="Resource" path="res://catalog.tres" id="1"]\n'

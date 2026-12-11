@@ -11,7 +11,7 @@ from pathlib import Path
 from python.kernel.errors import AppError
 from python.kernel.paths import PathPolicy, normalize_rel
 from .overlay_links import (check_reference_asset, check_saved_links, placeholder,
-                            reference_sources, restore_link_uids, saved_links)
+                            reference_sources, relative_node_port_lines, restore_link_uids, saved_links)
 from .overlay_plugins import OverlaySettings
 from .native_refusals import explanation
 from .overlay_scripts import check_scene, inputs as isolated_inputs, inspect_scripts, without_surrogate_uids
@@ -77,8 +77,9 @@ class EngineOverlay:
         if rel == 'project.godot' and re.search(rb'(?im)^\s*\[autoload\]', raw):
             raise AppError('denied', 'autoload structural проект не изолирован')
         if suffix not in ('.tscn', '.tres', '.godot') and not shader: return
-        for line in raw.splitlines():
-            if deferred and line.strip() in deferred: continue
+        node_ports = relative_node_port_lines(raw) if suffix == '.tscn' else ()
+        for index, line in enumerate(raw.splitlines()):
+            if index in node_ports or (deferred and line.strip() in deferred): continue
             for m in re.finditer(rb'"([^"\r\n]*)"', line):
                 value = m[1].decode('utf-8', 'strict')
                 path_field = line.lstrip().startswith(b'[ext_resource') and re.search(rb'\bpath\s*=\s*$', line[:m.start()])
@@ -244,7 +245,11 @@ class EngineOverlay:
                 after = restore_link_uids(after, original_uids)
             if retained:
                 check_saved_links(after, retained)
-            if scripted or instances or saved:
+            # A saved instance can require strict loading even without any scripts
+            # or new/deferred links. Guard the sources that proved its overrides.
+            linked_scenes = native['action'] == 'edit_scene' and any(
+                name != rel and name.lower().endswith('.tscn') for name in loaded)
+            if scripted or instances or saved or linked_scenes:
                 self.last_dependencies = {name: raw for name, raw in before.items() if name != rel}
             if rel == 'project.godot': after = settings.restore(after)
             files = [] if before.get(rel) == after else [dict(path='res://' + rel, before_bytes=before.get(rel), after_bytes=after)]

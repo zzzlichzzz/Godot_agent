@@ -95,6 +95,11 @@ def test_bind_label_port_from_non_root_node(mcp):
     assert 'status = NodePath("../Notice")' in after
     assert 'remote_path = NodePath("Notice")' in after
     receipt = _apply(client, project, plan, before)
+    saved = physical(project)
+    follow_up = _edit(client, HUD)
+    assert 'status = NodePath("../Notice")' in follow_up['diffs'][0]['after']
+    hud = _apply(client, project, follow_up, saved)
+    _undo(client, project, follow_up, hud, saved)
     _undo(client, project, plan, receipt, before)
 
 

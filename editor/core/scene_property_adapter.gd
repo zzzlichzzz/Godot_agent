@@ -1,11 +1,13 @@
 extends "../native/agent_scene_executor.gd"
 # ADR-0115/0139: native position setters persist through offsets or transform.
 # ADR-0138: exported Node fields use Godot's native object/NodePath round trip.
+# ADR-0140: verified property overrides stay in the containing scene.
 const POSITION_OFFSETS = ["offset_left", "offset_top", "offset_right", "offset_bottom"]
 var _position_targets: Array[Control] = []
 var _spatial_position_targets: Array[Node3D] = []
-var _extension_parent: Node
+var _primitive_node: Node
 var _extensions: Array[Node] = []
+var _overridden_fields: Dictionary = {}
 var _node_ports: Dictionary = {}
 var _port_aliases: Dictionary = {}
 var _linked_root_scripts: Dictionary = {}
@@ -39,40 +41,91 @@ func _apply_operation(root: Node, operation: Dictionary) -> Dictionary:
 	return {"ok": true, "summary": "Вставлен %s → %s" % [source, _path(root, instance)]}
 
 func _is_local(root: Node, node: Node) -> bool:
-	return (node != null and node == _extension_parent) or super._is_local(root, node)
+	return (node != null and node == _primitive_node) or super._is_local(root, node)
+
+func _instance_owners(root: Node, node: Node) -> Array[Node]:
+	# PackedScene.pack walks the parent tree and skips branches whose owner isn't editable.
+	var instances: Array[Node] = []
+	var ancestor := node
+	while ancestor != null and ancestor != root:
+		var instance := ancestor.owner
+		if instance != root:
+			if instance == null or instance.scene_file_path.is_empty():
+				return []
+			if not instances.has(instance):
+				instances.append(instance)
+		ancestor = ancestor.get_parent()
+	return instances if ancestor == root else []
+
+func _mark_editable(root: Node, instances: Array[Node]) -> void:
+	for instance in instances:
+		root.set_editable_instance(instance, true)
 
 func _add_node(root: Node, operation: Dictionary) -> Dictionary:
 	var parent := _node(root, str(operation.get("parent", "")))
 	if parent == null or super._is_local(root, parent) or not _t1_owned_overlay():
 		return super._add_node(root, operation)
-	# PackedScene.pack walks the parent tree and skips branches whose owner isn't editable.
-	var instances: Array[Node] = []
-	var ancestor := parent
-	while ancestor != null and ancestor != root:
-		var instance := ancestor.owner
-		if instance != root:
-			if instance == null or instance.scene_file_path.is_empty():
-				return super._add_node(root, operation)
-			if not instances.has(instance):
-				instances.append(instance)
-		ancestor = ancestor.get_parent()
-	if ancestor != root:
+	var instances := _instance_owners(root, parent)
+	if instances.is_empty():
 		return super._add_node(root, operation)
 	# This exception is scoped to the built-in child creation, not other operations.
-	_extension_parent = parent
+	_primitive_node = parent
 	var result := super._add_node(root, operation)
-	_extension_parent = null
+	_primitive_node = null
 	if bool(result.get("ok", false)):
-		for instance in instances:
-			root.set_editable_instance(instance, true)
+		_mark_editable(root, instances)
 		_extensions.append(parent.get_node(NodePath(str(operation["name"]))))
 	return result
 
 func _set_node_property(root: Node, operation: Dictionary) -> Dictionary:
 	var node := _node(root, str(operation.get("node", "")))
+	if node == null:
+		return super._set_node_property(root, operation)
+	if super._is_local(root, node):
+		return _set_property_value(root, node, operation, false)
+	if not _t1_owned_overlay():
+		return super._set_node_property(root, operation)
+	var instances := _instance_owners(root, node)
+	if instances.is_empty():
+		return super._set_node_property(root, operation)
+	var property_name := str(operation.get("property", ""))
+	var previous = node.get(property_name)
+	var result := _set_property_value(root, node, operation, true)
+	if bool(result.get("ok", false)):
+		var value = node.get(property_name)
+		if typeof(previous) != typeof(value) or previous != value:
+			_mark_editable(root, instances)
+		var fields: Dictionary = _overridden_fields.get(node, {})
+		fields[property_name] = true
+		_overridden_fields[node] = fields
+	return result
+
+func _set_storage_override(root: Node, node: Node, operation: Dictionary) -> Dictionary:
+	var property_name := str(operation.get("property", ""))
+	for info in node.get_property_list():
+		if str(info.get("name")) == property_name:
+			if (int(info.get("usage", 0)) & PROPERTY_USAGE_READ_ONLY) != 0:
+				return _fail("property_forbidden", "Свойство доступно только для чтения")
+			break
+	# Retain the frozen primitive's STORAGE, reserved-name and Variant checks.
+	_primitive_node = node
+	var result := super._set_node_property(root, operation)
+	_primitive_node = null
+	if not bool(result.get("ok", false)):
+		return result
+	var expected = _decode_variant(operation["value"]).get("value")
+	var actual = node.get(property_name)
+	if typeof(actual) == TYPE_FLOAT and (typeof(expected) == TYPE_FLOAT or typeof(expected) == TYPE_INT):
+		if is_equal_approx(float(actual), float(expected)):
+			return result
+	elif typeof(actual) == typeof(expected) and actual == expected:
+		return result
+	return _fail("property_rejected", "Godot не назначил значение переопределяемого свойства")
+
+func _set_property_value(root: Node, node: Node, operation: Dictionary, instance_override: bool) -> Dictionary:
 	var property_name := str(operation.get("property", ""))
 	var tagged: Dictionary = operation.get("value", {})
-	var script := node.get_script() as GDScript if node != null else null
+	var script := node.get_script() as GDScript
 	if script != null and tagged.get("type") == "NodePath" and _t1_owned_overlay():
 		for info in script.get_script_property_list():
 			if str(info.get("name")) == property_name and int(info.get("type")) == TYPE_OBJECT \
@@ -81,12 +134,10 @@ func _set_node_property(root: Node, operation: Dictionary) -> Dictionary:
 	if property_name == "position" and node is Node3D and _t1_owned_overlay():
 		return _set_spatial_position(root, node, tagged)
 	if property_name != "position" or not node is Control:
-		var result := super._set_node_property(root, operation)
+		var result := _set_storage_override(root, node, operation) if instance_override else super._set_node_property(root, operation)
 		if bool(result.get("ok")) and _node_ports.has(node):
 			_node_ports[node].erase(property_name)
 		return result
-	if not _is_local(root, node):
-		return _fail("node_not_local", "Узел не принадлежит этой сцене")
 	var control := node as Control
 	if not _position_layout_supported(control):
 		return _fail("property_rejected", "Control.position требует нулевых anchors и свободной LTR-раскладки")
@@ -115,8 +166,6 @@ func _set_node_property(root: Node, operation: Dictionary) -> Dictionary:
 	return {"ok": true, "summary": "Изменено %s.position" % _path(root, control)}
 
 func _set_spatial_position(root: Node, node: Node3D, tagged: Dictionary) -> Dictionary:
-	if not super._is_local(root, node):
-		return _fail("node_not_local", "Узел не принадлежит редактируемой сцене")
 	var stored := false
 	for info in node.get_property_list():
 		if str(info.get("name", "")) == "transform":
@@ -154,8 +203,6 @@ func _alias_matches(node: Node, property_name: String, target: Node) -> bool:
 	return not ports.has(property_name) or ports[property_name] == _script_identity(target)
 
 func _bind_port(root: Node, node: Node, property_name: String, info: Dictionary, path: String) -> Dictionary:
-	if not super._is_local(root, node):
-		return _fail("node_not_local", "Узел не принадлежит редактируемой сцене")
 	var usage := int(info.get("usage", 0))
 	if (usage & PROPERTY_USAGE_STORAGE) == 0 or (usage & PROPERTY_USAGE_READ_ONLY) != 0 \
 			or property_name in ["owner", "name", "script", "scene_file_path"]:
@@ -213,22 +260,54 @@ func _position_layout_supported(control: Control) -> bool:
 			return false
 	return true
 
+func _same_origin(root: Node, node: Node, restored: Node, copy: Node) -> bool:
+	if copy == null or copy.get_class() != node.get_class():
+		return false
+	if node == root:
+		return copy == restored
+	var copy_owner := _node(restored, _path(root, node.owner)) if node.owner != null else null
+	return copy_owner != null and copy.owner == copy_owner and copy.scene_file_path == node.scene_file_path
+
+func _overrides_survived(root: Node, restored: Node, overrides: Dictionary) -> bool:
+	for node in overrides:
+		var copy := _node(restored, _path(root, node))
+		if not _same_origin(root, node, restored, copy) or _script_identity(node) != _script_identity(copy):
+			return false
+		for instance in _instance_owners(root, node):
+			if not _same_origin(root, instance, restored, _node(restored, _path(root, instance))):
+				return false
+		for field in overrides[node]:
+			if field == "position" and (node is Node3D or node is Control):
+				continue  # Backing transform/offsets are tested separately.
+			var expected = node.get(field)
+			if expected is Node:
+				expected = _node(restored, _path(root, expected))
+				if expected == null:
+					return false
+			var actual = copy.get(field)
+			if typeof(actual) != typeof(expected) or actual != expected:
+				return false
+	return true
+
 func _apply_operations(root: Node, operations: Array, changes: Array[String]) -> Dictionary:
 	_position_targets.clear()
 	_spatial_position_targets.clear()
 	_extensions.clear()
+	_overridden_fields.clear()
 	_node_ports.clear()
 	var applied := super._apply_operations(root, operations, changes)
 	var controls := _position_targets.duplicate()
 	var spatials := _spatial_position_targets.duplicate()
 	var extensions := _extensions.duplicate()
+	var overrides := _overridden_fields.duplicate()
 	var ports := _node_ports.duplicate()
 	_position_targets.clear()
 	_spatial_position_targets.clear()
 	_extensions.clear()
+	_overridden_fields.clear()
 	_node_ports.clear()
 	if not bool(applied.get("ok", false)) \
-			or (controls.is_empty() and spatials.is_empty() and extensions.is_empty() and ports.is_empty()):
+			or (controls.is_empty() and spatials.is_empty() and extensions.is_empty() and ports.is_empty() and overrides.is_empty()):
 		return applied
 	var packed := PackedScene.new()
 	if packed.pack(root) != OK:
@@ -239,6 +318,9 @@ func _apply_operations(root: Node, operations: Array, changes: Array[String]) ->
 	if not _ports_survived(root, restored, ports):
 		restored.free()
 		return _fail("postcondition_failed", "PackedScene не сохранил ссылку на узел")
+	if not _overrides_survived(root, restored, overrides):
+		restored.free()
+		return _fail("postcondition_failed", "PackedScene не сохранил локальное переопределение")
 	for child in extensions:
 		var copy := _node(restored, _path(root, child))
 		if copy == null or copy.owner != restored or copy.get_class() != child.get_class():
@@ -246,9 +328,7 @@ func _apply_operations(root: Node, operations: Array, changes: Array[String]) ->
 			return _fail("postcondition_failed", "PackedScene не сохранил локальный дочерний узел")
 	for node in spatials:
 		var copy := _node(restored, _path(root, node)) as Node3D
-		if copy == null or not super._is_local(restored, copy) \
-				or (node != root and copy.scene_file_path != node.scene_file_path) \
-				or not copy.transform.is_equal_approx(node.transform):
+		if not _same_origin(root, node, restored, copy) or not copy.transform.is_equal_approx(node.transform):
 			restored.free()
 			return _fail("postcondition_failed", "PackedScene не сохранил Node3D.transform")
 	var valid := true
