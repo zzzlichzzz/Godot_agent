@@ -20,9 +20,10 @@ LOADING_NOTICE = json.loads((_REVISIONS / 'loading_notice_revision.json').read_b
 RESPONSIVENESS = json.loads((_REVISIONS / 'responsiveness_revision.json').read_bytes())
 SERVER_LAUNCH = json.loads((_REVISIONS / 'server_launch_revision.json').read_bytes())
 RELEASE_WORKFLOW = json.loads((_REVISIONS / 'release_workflow_revision.json').read_bytes())
+UPDATER = json.loads((_REVISIONS / 'updater_revision.json').read_bytes())
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
-    RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW)
+    RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER)
 
 
 def _before_revision(revision, path, current):
@@ -65,7 +66,12 @@ def before_server_launch(path, current):
 
 def before_release_workflow(path, current):
     """Preserve all older acceptance inputs across continuation/property fixes."""
-    return _before_revision(RELEASE_WORKFLOW, path, current)
+    return _before_revision(RELEASE_WORKFLOW, path, before_updater(path, current))
+
+
+def before_updater(path, current):
+    """Reverse only the reviewed progress/shutdown overlay, preserving prior pins."""
+    return _before_revision(UPDATER, path, current)
 
 
 def before_d128(path, current):

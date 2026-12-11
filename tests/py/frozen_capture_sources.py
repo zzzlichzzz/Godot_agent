@@ -16,12 +16,13 @@ REFERENCE_PATH = 'godot_agent/python/godot_tools/scene_deps.py'
 REFERENCE_PIN = (19866, 'dbd502afeca7fa2fe97d49a995438c551d313d1713e6591865ab2bf3b053067b')
 RESPONSIVENESS = '831e6a5eb995d2a396d15eee32b9aabf77fe843e'
 SERVER_LAUNCH = '6c2ad1dfc7fb3a21e0e0fdfcfaba2ccaf5ba7e37'
+UPDATER = '37cd694b4e47bc2cdd2399752998f0a4cd62142a'
 
 
 def read_source(commit, path):
     from tests.py.browser.reference_inputs import before_attached_reference
     from tests.py.panel_tf.source_inputs import (
-        before_release_workflow, before_responsiveness, before_server_launch)
+        before_release_workflow, before_responsiveness, before_server_launch, before_updater)
 
     if (commit, path) == (REFERENCE, REFERENCE_PATH):
         raw = (ROOT/'python/substrate/scene/scene_deps.py').read_bytes()
@@ -42,6 +43,10 @@ def read_source(commit, path):
             'editor/native/'+name+'.gd' for name in (
                 'agent_panel_part3', 'agent_server_link', 'agent_navigation_link')),
             before_server_launch),
+        UPDATER: dict.fromkeys((
+            'editor/native/'+name+'.gd' for name in (
+                'agent_locale', 'agent_panel_part4', 'agent_updater', 'agent_update_launch')),
+            before_updater),
     }
     reverse = readers.get(commit, {}).get(path)
     if reverse is None:

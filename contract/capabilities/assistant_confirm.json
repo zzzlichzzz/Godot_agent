@@ -3,7 +3,7 @@
   "module_id": "assistant.write",
   "capability_id": "assistant.write",
   "tool_name": "assistant_confirm",
-  "description": "Явно подтвердить или отклонить показанный план.",
+  "description": "Подтвердить или отклонить показанный план с разрешением пользователя. Текстовые правки в рамках разрешённой пользователем задачи в текущем чате модель подтверждает без повторного согласия на каждый diff.",
   "input_schema": {
     "type": "object",
     "properties": {

@@ -89,7 +89,9 @@ def check_network_imports():
         if (rel(path) == 'python/substrate/deployment/releases.py'
                 and hashlib.sha256(path.read_bytes()).hexdigest() in {
                     '09e3a166fe03b5902ea87cca7f9c7bde886e5c0bf6b1628ce399b023fe9ca721',
-                    'b4c715ffde8a1aa9c8237d0fe74eaaab25622b4a30c3184727d39d0ca3d06ec2'}):
+                    'b4c715ffde8a1aa9c8237d0fe74eaaab25622b4a30c3184727d39d0ca3d06ec2',
+                    # ADR-0118: bounded streaming, SHA256-before-publish, unchanged fixed hosts.
+                    'c671d6b1dd9561ea7a573f46fdd0087390d71bb5a46fb2b330b820eb6ed538cb'}):
             continue
         text = path.read_bytes().decode("utf-8", "replace")
         bridge = BRIDGE_CLIENT in path.parents
@@ -365,6 +367,18 @@ def check_gdscript():
     if all((ROOT/name).is_file() and hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == record[0]
            for name, record in background_launch_sites.items()):
         native_sites.update(background_launch_sites)
+    # ADR-0118: presentation-only progress and acknowledged asynchronous shutdown.
+    # Same child-only cancellation/fixed launch argv. Either source drift revokes BOTH.
+    update_progress_sites = {
+        'editor/native/agent_updater.gd': (
+            '594c32efcca7011c4aff55911544914943f3149e14d3d7bc8356cc5047233ad2',
+            {r'OS\.kill': (8520,), r'OS\.shell_open': (10769,)}),
+        'editor/native/agent_update_launch.gd': (
+            '5dca4b68ee9c8386ef8ffcff8b8e7291515ed38976358b946cbc72fbdcc437d2',
+            {r'OS\.create_process': (1888,), r'OS\.kill': (2470,)})}
+    if all((ROOT/name).is_file() and hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == record[0]
+           for name, record in update_progress_sites.items()):
+        native_sites.update(update_progress_sites)
     # Packaged chat-server creation is confined to the root-owned worker and
     # the exact link that supplies its fixed editor binding. Both source pins
     # are required so either member loses permission if the pair drifts.

@@ -22,6 +22,9 @@ var _addon := ""
 var _force := false
 var _confirmation: ConfirmationDialog
 var _launcher: Node
+var _progress_elapsed := 0.0
+var _last_progress := ""
+var _scheduling := false
 
 
 func get_addon_root() -> String:
@@ -36,7 +39,7 @@ func get_current_version() -> String:
 
 
 func check_for_updates(force: bool = false) -> void:
-	if _pid > 0 or is_instance_valid(_launcher):
+	if _pid > 0 or is_instance_valid(_launcher) or _scheduling or is_instance_valid(_confirmation):
 		return
 	_force = force
 	if not force and FileAccess.file_exists(CACHE_FILE):
@@ -64,7 +67,7 @@ func _publish(info: Dictionary) -> void:
 
 func start_update(_target_download_url: String = "") -> void:
 	# Never accept an arbitrary URL from UI/cache. Helper selects the fixed-origin asset.
-	if _pid <= 0 and not is_instance_valid(_launcher):
+	if _pid <= 0 and not is_instance_valid(_launcher) and not _scheduling and not is_instance_valid(_confirmation):
 		_launch("prepare", true)
 
 
@@ -80,10 +83,11 @@ func _launch(operation: String, fresh: bool) -> void:
 	if operation == "apply":
 		args.append_array(["--approved", "--digest", str(_latest_release_info.get("digest", "")), "--parent", str(OS.get_process_id())])
 	_phase = operation
+	_last_progress = ""
 	_launcher = load(get_script().resource_path.get_base_dir().path_join("agent_update_launch.gd")).new()
 	get_tree().root.add_child(_launcher)
 	_launcher.completed.connect(_on_launch_completed)
-	update_progress.emit("downloading" if operation == "prepare" else "checking", 0, 100)
+	update_progress.emit("preparing_helper", 0, 0)
 	_launcher.start(_addon.path_join("python/dist/" + filename), _helper, _job, args, fresh, operation != "apply")
 
 
@@ -99,8 +103,14 @@ func _on_launch_completed(result: Dictionary) -> void:
 	set_process(true)
 
 
-func _process(_delta: float) -> void:
-	if _pid <= 0 or OS.is_process_running(_pid):
+func _process(delta: float) -> void:
+	if _pid <= 0:
+		return
+	_progress_elapsed += delta
+	if _progress_elapsed >= 0.2:
+		_progress_elapsed = 0.0
+		_read_progress()
+	if OS.is_process_running(_pid):
 		return
 	_pid = -1
 	set_process(false)
@@ -118,9 +128,34 @@ func _process(_delta: float) -> void:
 		_publish(response)
 	elif _phase == "prepare":
 		_latest_release_info = response
+		update_progress.emit("awaiting_confirmation", 0, 0)
 		_confirm_plan(response)
 	elif _phase == "apply":
 		update_completed.emit(true)
+
+
+func _read_progress() -> void:
+	var path := _job.path_join("progress.json")
+	if not FileAccess.file_exists(path):
+		return  # Older trusted helpers do not publish byte progress.
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file or file.get_length() > 4096:
+		return
+	var text := file.get_as_text()
+	if text == _last_progress:
+		return
+	var info = JSON.parse_string(text)
+	if not info is Dictionary or info.get("schema", 0) != 1 or info.get("operation", "") != _phase:
+		return
+	if typeof(info.get("current", 0)) not in [TYPE_INT, TYPE_FLOAT] or typeof(info.get("total", 0)) not in [TYPE_INT, TYPE_FLOAT]:
+		return
+	var phase := str(info.get("phase", ""))
+	if phase not in ["checking_release", "connecting", "downloading", "verifying", "awaiting_confirmation", "waiting_for_editor", "waiting_for_runtime", "installing", "rolling_back", "completed", "failed"]:
+		return
+	var current := clampi(int(info.get("current", 0)), 0, 400000000)
+	var total := clampi(int(info.get("total", 0)), 0, 400000000)
+	_last_progress = text
+	update_progress.emit(phase, current, total)
 
 
 func _confirm_plan(info: Dictionary) -> void:
@@ -142,11 +177,18 @@ func _confirm_plan(info: Dictionary) -> void:
 
 
 func _schedule_install() -> void:
+	if _scheduling:
+		return
 	_confirmation.queue_free()
-	shutdown_server()
+	_scheduling = true
+	update_progress.emit("stopping_server", 0, 0)
+	if not await shutdown_server():
+		_scheduling = false
+		return
 	_launch("apply", false)
+	_scheduling = false
 	# Do NOT claim completion: the helper is still waiting for this editor to exit.
-	update_progress.emit("waiting_for_editor", 0, 100)
+	update_progress.emit("waiting_for_editor", 0, 0)
 	var notice := AcceptDialog.new()
 	notice.dialog_text = "Установка запланирована. Сохраните проект, закройте MCP и редактор. При ошибке helper сохранит журнал/резервную копию; результат: " + _job.path_join("result.json")
 	add_child(notice)
@@ -172,13 +214,32 @@ func verify_and_install_zip(_zip_path: String) -> Dictionary:
 	return {"ok": false, "error": "Raw ZIP install disabled: use verified release → plan → approval"}
 
 
-func shutdown_server() -> void:
-	if server_shutdown_url != "":
-		var http := HTTPRequest.new()
-		add_child(http)
-		var token := FileAccess.get_file_as_string("user://godot_agent_token.txt").strip_edges()
-		http.request(server_shutdown_url, ["Content-Type: application/json", "X-Agent-Token: " + token], HTTPClient.METHOD_POST, "{}")
-		get_tree().create_timer(3.0).timeout.connect(http.queue_free)
+func shutdown_server() -> bool:
+	if server_shutdown_url == "":
+		return true
+	var http := HTTPRequest.new()
+	http.timeout = 5.0
+	http.body_size_limit = 4096
+	add_child(http)
+	var token := FileAccess.get_file_as_string("user://godot_agent_token.txt").strip_edges()
+	var body := JSON.stringify({"project_root": ProjectSettings.globalize_path("res://"), "user_data_dir": OS.get_user_data_dir()})
+	var error := http.request(server_shutdown_url, ["Content-Type: application/json", "X-Agent-Token: " + token], HTTPClient.METHOD_POST, body)
+	if error != OK:
+		http.queue_free()
+		update_error.emit("Не удалось запросить остановку сервера; установка не запущена. Закройте сервер/MCP и повторите.")
+		return false
+	var result: Array = await http.request_completed
+	http.queue_free()
+	if result[0] == HTTPRequest.RESULT_CANT_CONNECT:
+		return true  # No HTTP listener; helper still verifies the runtime lease/executable.
+	var parsed := JSON.new()
+	var valid: bool = result[0] == HTTPRequest.RESULT_SUCCESS and result[1] == 200
+	valid = valid and parsed.parse((result[3] as PackedByteArray).get_string_from_utf8()) == OK
+	var response = parsed.data
+	if not valid or not response is Dictionary or response.get("ok", false) != true:
+		update_error.emit("Сервер не подтвердил остановку; установка не запущена. Закройте сервер/MCP и повторите.")
+		return false
+	return true  # Acknowledgement only: helper waits for the actual runtime lease to close.
 
 
 func restart_editor() -> void:

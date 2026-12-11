@@ -4,10 +4,12 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import time
 
 import pytest
 
 from tests.py.security.test_addon_update_store import deployment, prepared, tree
+from python.substrate.deployment.installation import lease
 
 
 @pytest.fixture
@@ -90,3 +92,60 @@ def test_bundled_mcp_starts_and_only_previews(executable, tmp_path):
     assert 'packaged outside sentinel' not in process.stdout
     assert outside.read_bytes() == b'packaged outside sentinel\n'
     assert tree(project) == before
+
+
+def test_installed_mcp_holds_lease_and_helper_waits_before_any_write(executable, deployment):
+    addon, store, _ = deployment
+    project = addon.parent.parent
+    installed = addon / 'python/dist' / ('godot_agent_server.exe' if os.name == 'nt' else 'godot_agent_server')
+    installed.parent.mkdir(parents=True)
+    shutil.copy2(executable, installed)
+    installed.chmod(0o700)
+    _, store, digest = prepared(deployment)
+    before = tree(addon)
+    runtime = subprocess.Popen([str(installed), '--mcp', '--project', str(project),
+                                '--state', str(store.job.parent / 'mcp')],
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    helper = None
+    try:
+        runtime.stdin.write(b'{"jsonrpc":"2.0","id":1,"method":"initialize"}\n')
+        runtime.stdin.flush()
+        # Poll the lease rather than block indefinitely reading a failed child's pipe.
+        deadline = time.monotonic() + 60
+        while True:
+            assert runtime.poll() is None, runtime.communicate(timeout=10)
+            try:
+                with lease(addon, exclusive=True):
+                    pass
+            except BlockingIOError:
+                break
+            assert time.monotonic() < deadline, 'Bundled MCP did not acquire its installed-addon lease'
+            time.sleep(0.1)
+        helper = subprocess.Popen([str(executable), '--agent-update', 'apply', '--addon', str(addon),
+                                   '--job', str(store.job), '--digest', digest, '--approved'],
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        deadline = time.monotonic() + 60
+        while True:
+            assert helper.poll() is None, helper.communicate(timeout=10)
+            progress = store.job / 'progress.json'
+            if progress.is_file() and json.loads(progress.read_bytes()).get('phase') == 'waiting_for_runtime':
+                break
+            assert time.monotonic() < deadline, 'Helper did not report the live MCP exclusion'
+            time.sleep(0.1)
+        assert store.load('journal.json') is None and tree(addon) == before
+        output, errors = runtime.communicate(timeout=60)
+        assert runtime.returncode == 0, errors
+        assert json.loads(output)['id'] == 1
+        output, errors = helper.communicate(timeout=90)
+        assert helper.returncode == 0, (output, errors)
+        assert json.loads((store.job / 'result.json').read_bytes())['ok']
+        restored = subprocess.run([str(executable), '--agent-update', 'rollback', '--addon', str(addon),
+                                   '--job', str(store.job), '--digest', digest, '--approved'],
+                                  capture_output=True, timeout=90)
+        assert restored.returncode == 0, (restored.stdout, restored.stderr)
+        assert tree(addon) == before
+    finally:
+        for owned in (runtime, helper):
+            if owned is not None and owned.poll() is None:
+                owned.kill()
+                owned.communicate(timeout=10)

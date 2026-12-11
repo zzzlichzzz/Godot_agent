@@ -47,15 +47,29 @@ def test_default_port_present_and_callable(tmp_path):
     port = default_ports(tmp_path, 'test', tmp_path.parent/'chat-profile')['chat_gateway']
     assert callable(port.send)
 
-def test_bootstrap_import_lazy_until_default_ports(tmp_path):
-    with patch.dict(sys.modules):
+@pytest.mark.parametrize('cached_parent', [True, False])
+def test_bootstrap_import_lazy_until_default_ports(tmp_path, monkeypatch, cached_parent):
+    runtime = import_module('python.runtime')
+    original = import_module('python.runtime.bootstrap')
+    if cached_parent:
+        monkeypatch.setattr(runtime, 'bootstrap', original, raising=False)
+    else:
+        monkeypatch.delattr(runtime, 'bootstrap')
+    missing = object()
+    before = vars(runtime).get('bootstrap', missing)
+    # Restoring sys.modules alone does not restore runtime.bootstrap's cached
+    # package child; downstream from-imports must see the same module object.
+    with patch.object(runtime, 'bootstrap', original, create=True), patch.dict(sys.modules):
         sys.modules.pop('python.runtime.bootstrap', None)
         sys.modules.pop(GATEWAY, None)
         bootstrap = import_module('python.runtime.bootstrap')
+        assert bootstrap is not original
         assert GATEWAY not in sys.modules
         ports = bootstrap.default_ports(tmp_path, 'test', tmp_path.parent/'chat-profile')
         assert GATEWAY in sys.modules, 'D72 lazy import insertion missing'
         assert callable(ports['chat_gateway'].send)
+    assert sys.modules['python.runtime.bootstrap'] is original
+    assert vars(runtime).get('bootstrap', missing) is before, 'Cold import leaked its cached package child'
 
 @pytest.mark.parametrize('inside', ['state', 'config'])
 def test_profile_inside_project_denied_before_io(tmp_path, inside, monkeypatch):

@@ -2,6 +2,322 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
+## Выпуск 0.10.3 — 11 декабря 2026
+
+Владелец проверил тестовый ZIP на своём проекте, сообщил, что поломок не заметил,
+и явно разрешил публикацию `v0.10.3` и перенос в `main` без повторных тестов.
+Повторные pytest/native gate не запускаются. Используются full evidence run
+`48689291265` и точные проверенные Windows/Linux binaries из записи ниже.
+Релизная правка меняет только `plugin.cfg` на `0.10.3` и документацию, без
+пересборки или изменения поведения. Финальные ZIP проверяются по составу,
+manifest и SHA256; опубликованные старые версии сохраняются. Известный сетевой
+timeout остаётся ограничением, а не объявляется исправленным публикацией.
+
+Перенос выполняется обычным merge без force-push в отдельной временной worktree.
+Два конфликтующих tooling-теста в старом `main` сохраняют уже проверенные
+release-версии; итоговое дерево сверяется с релизной веткой до переноса.
+
+## Подготовка 0.10.3: прогресс и занятая установка обновления — 10 декабря 2026
+
+**Итог полной приёмки — 11 декабря 2026:** GitHub Actions run
+[`48689291265`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48689291265)
+для source commit `2e7d7a650251a1b1ec07acebf1de1b44e1d68337` завершился успешно:
+Windows, Linux и общий Strict verification — `success`. Windows прошёл **12 763
+offline / 142 native live**, Linux — **12 749 offline / 141 native live** тестов,
+без ошибок и пропусков. Linux также прошёл prerequisites, сборку, 21 dock-case,
+архивную установку/откат и Mint package-helper.
+Оба отчёта фиксируют source SHA256
+`5e1f9746cd3801941f01106e5e5ba6a26149be295fbcfb069c64ebcfd8735d4c` и behavior
+fingerprint `d156ec97604b2438a839dc1d11ebe0c54b831610c7aa7b370f3e306ea8574d92`.
+После run изменена только эта запись `docs/PROGRESS.md`; исполняемые и тестовые
+исходники не менялись.
+
+Все четыре CI artifacts скачаны и проверены внешним collector; отчёты обеих ОС
+имеют `full/all/ok`, `native_complete=true`, совпадающие source/behavior
+fingerprints, а каждая проверка имеет статус `ok`. Проверены digest ZIP artifacts,
+SHA256 серверов против native reports, ELF/PE сигнатуры, Linux tar checksum,
+единственный архивный member с mode `755` и JUnit identities dock/archive.
+Receipt: `C:/Users/Lich/AppData/Local/Temp/opencode/updater-native-48689291265-vt5na49y/receipt.json`.
+
+По явному запросу владельца полный набор после этого не повторялся. Релизный
+commit `1591f0bb` меняет только версию `plugin.cfg` с `0.10.2` на `0.10.3` и
+релизную документацию; server binaries и поведенческий код совпадают с прошедшим
+full. Следовательно, CI full привязан к указанному выше предрелизному source
+commit, а не заявляется как запуск на метаданных `0.10.3`.
+
+Именно эти байты установлены в `python/dist/`:
+
+- Windows `godot_agent_server.exe`: **30 773 746 bytes**, SHA256
+  `f0fea732c43b727250e42b36032afc2c3c9078105b425ac8f6b43da26fd01b0c`.
+- Linux `godot_agent_server`: **41 119 344 bytes**, SHA256
+  `a22cbd8a3e7b17717fd58f6920d0b44f3c7954c26ec08f45c899bb1b10091e72`;
+  Git executable mode сохранён как `100755`.
+
+Финальная упаковка версии `0.10.3` собирается отдельно после установки номера
+версии. Архивы содержат 921 manifest-listed file каждый; весь состав, размер,
+SHA256 каждого файла, платформенный сервер и checksum ZIP проверяются напрямую.
+
+Установленный Windows EXE дополнительно прошёл **4 packaged live tests** на
+временных проектах с Godot 4.6.3: внешний helper/apply/rollback, bundled MCP,
+ожидание закрытия MCP до первой записи и запуск сервера через Godot/standalone.
+JUnit: `C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-installed-20261211.xml`.
+Локальный тяжёлый full не запускался; Linux runtime проверен нативно в CI.
+
+Это завершает автоматическую full-приёмку и проверку установленных поставляемых
+артефактов для указанного commit. Это не публикация релиза, перенос в `main` или
+`development` и не доказательство успешной загрузки GitHub asset из этой машины:
+реальный helper probe здесь ранее завершался intermittent timeout до получения
+байтов, поэтому пользовательский сетевой симптом остаётся отдельно неразрешённым.
+Прошлые RED full runs и локальные неуспешные диагностики ниже являются историей,
+не текущим результатом.
+
+### История диагностики и исправления стендов до успешного full
+
+Владелец разрешил продолжить 11 декабря после остановки локального прогона,
+чтобы освободить ПК. Прерванный `full --phase offline` не засчитан; тяжёлый
+локальный full повторно не запускался. Ранее fixture-focused `quick` прошёл
+**1453 pytest**, guards зелёные, без ошибок/skip; одна Linux-only identity
+исключена штатным Windows scope. Отчёт —
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-fixtures-quick-20261210.json`.
+Три ранее падавших live-стенда также прошли на настоящем Godot.
+
+Старый push-CI выявил пять workflow-тестов с ожиданиями до ADR-0116; тесты
+обновлены без изменения workflow, условий gate или security guard. Их `quick`
+прошёл **139 pytest**, без ошибок/skip: `release-0.10.3-updater-workflow-fixtures-quick-20261211.json`.
+
+Два ранних full runs повторили два отказа MCP в runtime-lease тесте на обеих ОС.
+Создание временных project/state каталогов не помогло. Короткая последовательность
+выявила настоящий источник: cold-import test очищал `sys.modules`, но оставлял
+новый `runtime.bootstrap` в родительском package. Исправлена изоляция обеих
+import-cache bindings без ослабления lazy-import или lease assertions; короткий
+набор дал **24 passed**, последующий профильный quick — **41 passed**, без
+ошибок/skip. Production runtime, workflow, security pins и lease assertions
+не менялись. Final full выше прошёл после этой коррекции.
+
+Сценарий владельца: панель сообщает о загрузке без видимого трафика, а работающий
+сервер может мешать замене файлов. На disposable-проекте настоящий Godot **4.6.3**
+воспроизвёл преждевременный `Downloading (0%)` до запуска helper и сохранение
+этой надписи при ожидании редактора. Windows handle без delete-sharing подтвердил
+вход в частичную установку до отказа на EXE; прежний rollback восстановил точные
+байты. Причина отсутствия трафика в исходном пользовательском случае не установлена.
+
+[ADR-0118](adr/0118-update-progress-and-runtime-exclusion.md) сохраняет внешний
+доверенный helper, проверку SHA256, preview/approval, WAL/конфликт/откат. Теперь
+подготовка helper, metadata, соединение, полученные байты, проверка и ожидания —
+разные состояния; неизвестный размер не даёт фиктивный процент. Потоковая загрузка
+публикует архив только после проверки, ограничивает idle/общий timeout и удаляет
+неполный temporary file. Сервер остаётся доступен во время подготовки. Только
+после согласия идёт асинхронный authenticated shutdown с проверкой ответа.
+HTTP/MCP/CLI держат shared kernel lease установки; apply/rollback требуют exclusive
+lease, а занятые EXE старых runtime проверяются до WAL и первой замены. Помощник
+ограниченно ждёт закрытия редактора/runtime и не убивает чужие процессы.
+
+Повторный профильный `quick` — **ok**: общие guards, **2 owner-unit / 6 corpus /
+51 выбранный pytest**, без ошибок и пропусков. Есть реальные Godot progress/shutdown,
+проверки streaming failure/cleanup, source HTTP/MCP/CLI lifetime, crash release,
+WAL/rollback и Windows busy-EXE. Отдельное отключение preflight/exclusive lease
+в памяти процесса даёт ожидаемый RED соответствующих регрессий. Отчёт —
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-quick-20261210-v2.json`,
+база `37cd694b4e47bc2cdd2399752998f0a4cd62142a` с этой серией,
+behavior SHA256 `9f27d8788f1e019313053f88d66de71a1c420ec3222db70260f55f5c00b30345`.
+Это **не full**: `patch_complete=false`, `native_complete=false`.
+
+Первый свежий Windows-кандидат на отдельном полном Python **3.11.18** /
+PyInstaller **6.21.0** прошёл **4 packaged случая** (внешний helper, живой MCP,
+ожидание до записи, точный rollback и установленный HTTP с двумя запусками).
+Проверена совместимость старой `msvcrt`-блокировки и новой `LockFileEx` в обе
+стороны. Дополнительный настоящий запущенный Windows EXE показал, что DELETE
+access сам по себе не исключает mapped image: новая регрессия дала RED на
+`a1a7007c`. Preflight теперь запрашивает WRITE+DELETE без записи байтов; та же
+регрессия и storage-набор дают **20 passed**. Свежая v3-сборка с уточнением
+прошла те же **4 packaged случая**. Первый `full` run `48611086749` отменён
+как superseded, не засчитан.
+
+В последующем локальном quick один rollback после успешного apply отказал с
+`WinError 5` при замене восстановительного EXE (51 passed / 1 failed, отчёт
+`release-0.10.3-updater-quick-20261210-v3.json`). Причина не установлена:
+наблюдающий rename/Restart Manager probe на **10 диагностических повторах**
+storage/lease-набора отказ не воспроизвёл. Ни тест, ни atomic/WAL не ослаблены,
+автоматический retry записи не добавлен; этот неуспешный прогон не засчитывается.
+
+Повторный `quick` с неизменёнными проверками и внешним наблюдателем rename —
+**ok: 2 owner-unit / 6 corpus / 52 pytest**, без ошибок/пропусков. Отчёт —
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-quick-20261210-v4-observed.json`,
+база `a1a7007ce22dce43ca41183b88982c3b31617905` с mapped-image уточнением,
+behavior SHA256 `14f866c31e1dda97d8d1bc0a32cb342663c4737cd87cb54b058ccfedfa1c788b`.
+Этот диагностический успех не объясняет прежний `WinError 5` и не заменяет
+чистые native full gate. SHA256 локального v3-кандидата —
+`d63b1d8e93a879b5933a4b151af262e049ed7ca2b3f46b9b8d1e054b658a77c9`.
+
+Реальный public-release prepare внешним packaged helper остановился на metadata:
+`checking_release → failed`, `TimeoutError: The read operation timed out`, до
+скачивания архива. Параллельный bundled MCP успешно выполнил **24 read**. Проверка
+после отказа подтвердила точные исходные байты disposable-проекта, отсутствие
+архива и WAL. Это подтверждает один сетевой отказ в текущей среде, но не причину
+исходного пользовательского случая; успешная реальная загрузка пока не доказана.
+Evidence: `C:/Users/Lich/AppData/Local/Temp/opencode/updater-live-download-gxsmzxue/`.
+Свежий v4 helper повторил отказ уже после metadata на `connecting`, также без
+полученных байтов: **25 read** MCP, проект неизменён, WAL отсутствует.
+Evidence: `C:/Users/Lich/AppData/Local/Temp/opencode/updater-live-download-q4xyjzmn/`.
+Отдельные source metadata и HEAD архива затем ответили успешно; это не является
+успешным updater download/prepare и не объясняет непостоянный timeout.
+
+Дополнительно IO отказ необязательного `progress.json` дал RED четырём новым
+регрессиям: мог прервать apply, скрыть настоящий отказ или объявить ошибкой уже
+успешный эффект. Теперь только IO этого presentation-record подавляется с
+сохранением throttling; plan/WAL/result и валидация прогресса не ослаблены.
+Новые случаи и storage/lease-набор дают **27 passed**. Нужен native full
+на этой последней ревизии. Полный run `48613050205` относится к
+предшествующему `4b62d9d3`, а не этому уточнению.
+
+Чистый профильный quick последнего уточнения — **ok: 2 owner-unit / 6 corpus /
+57 pytest**, без ошибок/пропусков; отчёт
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-quick-20261210-v5.json`,
+база `4b62d9d301fe726da333db4608aed3ae05943b3e` с progress-IO исправлением,
+behavior SHA256 `b64b56f4289f23472265015d4caa54252b54f94a9a1fdb90c78afa98fb2b42a3`.
+Свежий v4 Windows-кандидат прошёл **4 packaged случая**, без skip/failure;
+SHA256 `7f2121a5cde09f4e2b522cf86c34c31bf0b23936158275fabe2eaba6effd4dfd`.
+Это по-прежнему не полный допуск: `patch_complete=false`, `native_complete=false`.
+
+Linux artifact prerequisites для `4b62d9d3` выявили дефект нового preflight:
+`test_preview_approval_replay_rollback_and_preservation` и
+`test_foreign_change_not_overwritten_by_rollback` отказали на `PermissionError`
+постороннего `/proc/951/exe`. Полный run `48613050205` не принят: Linux prerequisites
+**fail**, Windows позднее отменён superseding dispatch. Run `48615244263` на
+`c0056356` ещё содержит тот же `/proc`-алгоритм и не покрывает это исправление.
+Не подавляем ошибки доступа и не исключаем тесты: Linux проверка заменена на
+write-open самого executable без создания/truncate/write. Ядро отказывает с
+`ETXTBSY` для исполняемого inode; прочие IO ошибки остаются обычным отказом.
+ADR-0118 дополнен до production-правки. Четыре переносимых регрессии — RED→GREEN;
+они вместе с lease/storage/command-набором дают **31 passed**. Реальная проверка
+запущенного Linux executable остаётся в native `test_update_runtime_lease.py`;
+локально WSL/Linux недоступен. Quick v6 для Linux-правки — **2 owner-unit / 6 corpus /
+61 pytest**, без ошибок/пропусков; report
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-quick-20261210-v6.json`.
+Затем registry `check_native_junit.py` расширен ровно новым bundled-MCP lease
+сценарием: workflow уже собирает его из выбранного файла, и gate обязан требовать
+именно этот identity. Прежние 20 обязательных dock identities сохранены, новый
+тест запрещает отсутствие/дублирование lease-сценария (RED до registry-правки).
+Tooling quick — **98 pytest**, guards PASS, без ошибок/пропусков; report
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-native-registry-quick-20261210.json`.
+Для Linux runtime-регрессии копируется только доверенный системный `/bin/cat`
+(удержание owned stdin → нормальное EOF), без зависимости от переноса Python home
+или `libpython`; Windows-проверки mapped image и handle неизменны.
+Итоговый объединённый quick v7 — **2 owner-unit / 6 corpus / 159 pytest**, без
+ошибок/пропусков, все guards PASS; report
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-updater-quick-20261210-v7.json`,
+behavior SHA256 `15421e9f3fcaab3c903c5a986f6f2e097daf880b3163964946ff548daf72b22e`.
+Это не full/native допуск. Серия отправлена как `ddbbcd56`; полный run
+[`48617256010`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48617256010)
+на этой точной ревизии завершился **fail на обеих платформах**, не принят.
+Linux prerequisites, сборка, **21 dock case**, archive install/rollback и Mint
+package-helper прошли. Общий offline pytest не собрался из-за отсутствующего
+внешнего proof-слоя для изменённых updater/locale/part4/worker. В native live
+отказали startup instrumentation (вставка стала попадать в другую вложенность)
+и оба secondary-surfaces mock (`shutdown_server -> void` вместо `bool`).
+Эти три live-отказа и collection failure воспроизведены локально до исправления.
+
+Добавлен отдельный точный обратимый updater-слой и независимые текущие script
+facts, снятые прежним закреплённым native extractor. Все старые manifests/pins
+сохранены; endpoint/hunk/preimage mutations и восстановление без Git ancestry
+обязательны. Live-стенды используют проверяемые whole-line anchors замеров и
+актуальную transport mock signature; бюджеты времени, UI/approval assertions,
+доверенный helper и production GDScript не меняются. Исторические/current
+facts и capture-proof проверки — **450 passed**, без ошибок/пропусков.
+
+На этой стадии оставались незавершёнными native gates и установка артефактов;
+они теперь закрыты успешным run `48689291265` и установленными SHA256, указанными
+в итоговой записи выше. Локальный Windows по-прежнему не имеет symlink privileges;
+это не подменялось skip — полный набор прошёл на поддерживаемых native runners.
+`main`, `development`, `0.10.2`, теги и публикация релиза не затронуты.
+
+## Подготовка 0.10.3: точные пути MCP read — 9 декабря 2026
+
+Сообщённый сценарий: модель повторяла `read` для отсутствующих или угаданных
+путей с большими `max_chars`; на скриншоте путь в `not_found` отличался от
+аргумента вызова. Ожидается чтение точного пути из запроса, `tree` или `search`,
+переход к поиску после отсутствующего файла и соответствие JSON-RPC `id` каждому
+ответу.
+
+В `release/0.10.3` усилены initialize-инструкция и публичное описание `read`:
+не угадывать пути, после `not_found` использовать `tree`/`search`, большие файлы
+читать диапазонами или страницами. Владелец `project_text.read` теперь возвращает
+безопасные `details`: точный `path`, `retryable: false`,
+`discover_with: ["tree", "search"]`; это относится и к исчезновению файла перед
+чтением. Совместимый предел `max_chars=200000` и значение по умолчанию `50000`
+сохранены. Инструкция и подсказка не гарантируют, что модель прекратит повторы.
+
+Повторный профильный `quick` после расширения последовательности
+`hero.gd → missing.gd → level.tscn` прошёл на настоящем Godot **4.6.3**:
+общие guards, **38 unit / 35 corpus / 26 выбранных pytest**, без ошибок и
+пропусков; `patch_complete=false`, `native_complete=false`.
+Отчёт — `C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-mcp-read-quick-20261209-v2.json`,
+исходная база `61942d21192b2bfe7c3ab1cfa980c75e0018a498` с этой серией правок,
+behavior SHA256 `aaf73aafc584946501a606e496802c0eed7da4bcc22d07797f79f738de398b83`.
+Generated contract также совпадает с исходной схемой.
+
+**Открыто:** transport mismatch не воспроизведён. Настоящий source stdio и
+Godot-файловый адаптер сопоставляют ответы с запрошенными путями; из этого
+нельзя заключить, что причина находится в клиенте. Прежний установленный EXE
+прошёл отдельный bundled MCP smoke, но новых правок не содержит. По указанию
+владельца новая сборка не выполняется; development и 0.10.2 не изменяются.
+
+Следующее действие — получить полные аргументы, JSON-RPC IDs и ответы соседних
+вызовов из проблемного клиента без секретов, а также способ запуска MCP
+(EXE или Python), затем повторить именно эту последовательность. До этого
+исходное расхождение путей и поведение настоящей модели остаются непроверенными.
+
+## Подготовка 0.10.3: MCP без повторного вопроса о каждом diff — 9 декабря 2026
+
+Работа идёт только в `release/0.10.3`, в отдельной ручной папке
+`D:/vajno/Godot/godot-agent-release-0.10.3-test/addons/godot_agent`.
+База — точный `release/0.10.2` / `v0.10.2`, commit `85acbe885694e6139de9eed6aee89ef1612e5690`.
+Development и рабочая копия 0.10.2 не изменялись.
+
+По запросу владельца [ADR-0117](adr/0117-mcp-delegated-text-edit-consent.md)
+уточняет существующее согласие: порученная текстовая задача в текущем MCP-чате
+не требует нового вопроса человеку для каждого diff. Модель проверяет preview
+и подтверждает каждый точный план сама. Исправлены initialize-инструкция и оба
+публичных описания инструментов; схемы, исполнитель, политика путей,
+WAL/конфликт/откат и панельное согласие не менялись. Чтение и предложения не
+разрешают запись; неясный объём и разрушающие действия требуют вопроса.
+Project/tool/model data и session metadata не дают новых прав и не обходят
+клиентские `ask`/`deny`.
+
+Независимый RED инструкции — **8 failed / 1 passed**; настоящее source stdio
+и прежний установленный EXE также отдельно отвергли новую initialize-регрессию.
+После исправления первые адресные проверки — **11 passed**. Свежий Windows
+кандидат на Python **3.11.16**, PyInstaller **6.21.0** и Godot **4.6.3** прошёл
+**2 packaged cases**. Он установлен в `python/dist/godot_agent_server.exe`,
+candidate/installed SHA256 — `6641b11b5fe8b2770cc791e64c449219df141b867f72e481cae10bc8bcdffac6`;
+прежний файл и installation receipt сохранены вне checkout в
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-mcp-candidate-20261209-v1`.
+
+Последующий `quick` именно установленного файла — **ok**: общие guards,
+**118 owner-unit / 24 corpus / 68 выбранных pytest**, без ошибок и skips.
+Проверены настоящий source/bundled stdio, две записи без диалога с человеком,
+отказы без approved и с неверным digest, stale/reject/replay, порядок WAL и
+побайтовый rollback. Отчёт —
+`C:/Users/Lich/AppData/Local/Temp/opencode/release-0.10.3-mcp-quick-green.json`.
+Первый quick с ошибочным несуществующим `editing.write_rollback` был **fail**
+и не засчитан; повтор использует настоящего владельца `editing.rollback`.
+
+Отдельная правка UID-предупреждения `AgentStatusBar.tscn` также подготовлена:
+из `ext_resource` удалён только недействительный optional `uid`, путь, resource
+ID и sidecar `AgentStatusBar.gd.uid` сохранены. Фокусированный unit-тест,
+`test_ui_bugs_live.py` и live-проверка панели прошли; чистый disposable
+`release-0.10.3-uid-repro` на Godot **4.6.3** завершился с exit code 0 без
+`invalid UID` и `SCRIPT ERROR`. Это не требует новой сборки сервера.
+
+UID-правка зафиксирована отдельным коммитом `4deb570913eda2067ec7f720e7b6c9f29da4ca7a`.
+Ветка `release/0.10.3` отправлена в `origin` и локальный HEAD совпадает с
+удалённым. Native `patch`, установка новых Windows/Linux CI bytes,
+`reuse_run_id`, `main`, тег и публикация релиза пока не требуются и не
+выполняются. Настройки OpenCode не менялись; после обновления нужно
+переподключить MCP в `/mcps` и вручную проверить поведение настоящей модели.
+
+## История подготовки 0.10.1
+
 **Ближайший шаг:** зафиксировать проверенные native Windows/Linux сборки, повторить `release` для точных committed файлов и подготовить финальные platform ZIP/manifest/SHA256. Полный native `full` для `cf25703` прошёл обе платформы. Ручной сценарий создания игры одним запросом владелец подтвердил; это не закрывает остальные обязательные ручные сценарии. Работа только в `release/0.10.1`, без переноса в `main`, тега или публикации.
 
 ## Полная нативная проверка и синхронизация сборок — 6 декабря 2026

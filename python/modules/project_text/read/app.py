@@ -20,11 +20,21 @@ def call(tool, args, ctx):
         if fs.is_dir(rel):
             raise AppError("not_found", "Файл не найден: " + args["path"],
                            hint="Это каталог. Используйте tree с subdir.", details={"target_type": "directory"})
-        raise AppError("not_found", "Файл не найден: " + args["path"])
+        raise AppError(
+            "not_found", "Файл не найден: " + args["path"],
+            hint=("Не повторяйте этот путь и не пробуйте похожие имена. "
+                  "Сначала используйте tree или search, затем прочитайте только точный res:// путь из результата."),
+            details={"path": args["path"], "retryable": False, "discover_with": ["tree", "search"]},
+        )
     try:
         text = fs.read_text(rel)
     except FileNotFoundError:
-        raise AppError("not_found", "Файл не найден: " + args["path"]) from None
+        raise AppError(
+            "not_found", "Файл не найден: " + args["path"],
+            hint=("Не повторяйте этот путь и не пробуйте похожие имена. "
+                  "Сначала используйте tree или search, затем прочитайте только точный res:// путь из результата."),
+            details={"path": args["path"], "retryable": False, "discover_with": ["tree", "search"]},
+        ) from None
     except OSError:
         raise AppError("denied", "Файл недоступен для чтения: " + args["path"]) from None
-    return core.render("res://" + rel, text, args.get("max_chars", 50000), **selection)
+    return core.render("res://" + rel, text, args.get("max_chars", READ.limits["default_chars"]), **selection)

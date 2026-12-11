@@ -20,6 +20,7 @@ def apply(store, expected, approved=False):
         for row in plan['files']:
             if store.identity(row['path']) != row['before'] or store.staged_identity(row['path']) != row['after']:
                 raise ValueError('Stale deployment or stage')
+        store.preflight(row['path'] for row in plan['files'])
         journal = {'state': 'applying', 'completed': [], 'pending': None, 'digest': expected}
         store.save('journal.json', journal)  # Durable intent before first effect.
         try:
@@ -70,5 +71,6 @@ def rollback(store, expected, approved=False):
         journal = store.load('journal.json')
         if not journal or journal['digest'] != expected or journal['state'] == 'rolled_back':
             raise ValueError('No recoverable installation')
+        store.preflight(row['path'] for row in plan['files'])
         _restore(store, plan, journal)
     return {'ok': True, 'state': 'rolled_back'}

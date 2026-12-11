@@ -12,6 +12,8 @@ import pytest
      'test_server_launch_capture_is_reproducible_from_frozen_git_and_independent_reference', ()),
     ('panel_tf.test_release_workflow_inputs',
      'test_capture_is_reproducible_from_the_pinned_independent_reference', ()),
+    ('panel_tf.test_update_source_inputs',
+     'test_capture_reproduces_the_exact_independent_updater_facts', ()),
     ('browser.test_reference_inputs',
      'test_capture_reproduces_the_exact_proof_or_refuses_other_endpoints', (None,)),
 ])
