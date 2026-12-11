@@ -3,6 +3,7 @@
 import pytest
 
 from python.kernel.errors import AppError
+from python.kernel.wal_log import restored_of
 from python.modules.editing.rollback.domain import core
 
 PLAN = {"plan_id": "plan_x", "digest": "d1", "expected": {"res://a.gd": "ea",
@@ -70,5 +71,5 @@ def test_restored_paths_let_repeat_continue():
     entries = [prepared(), {"state": "RESTORED", "entry_id": "plan_x#1",
                             "path": "res://a.gd"},
                {"state": "RESTORED", "entry_id": "plan_x#2", "path": "res://b.gd"}]
-    assert core.restored_of(entries, "plan_x#1") == {"res://a.gd"}
-    assert core.restored_of(entries, "plan_x#2") == {"res://b.gd"}
+    assert restored_of(entries, "plan_x#1") == {"res://a.gd"}
+    assert restored_of(entries, "plan_x#2") == {"res://b.gd"}

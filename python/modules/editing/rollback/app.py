@@ -1,9 +1,4 @@
-"""modules/editing/rollback/app.py - откат по квитанциям (ADR-0005, §6.6).
-
-Оркестрация (≤ 80 строк): лок → проверки домена → обратный проход по
-квитанциям: сверить post-state с `applied_hash`, восстановить бэкап, записать
-`RESTORED`. Чужая правка после `apply` → `conflict`, файл не трогаем.
-"""
+"""Locked, receipt-based rollback: preflight, inverse effects, RESTORED (ADR-0005 §6.6)."""
 
 from python.kernel.errors import AppError
 from python.modules.editing.shared import funnel, plan_log, script_edits
@@ -35,13 +30,15 @@ def _rollback(ctx, request):
     journal = ctx.port("journal")
     plan_id, entry_id = request["plan_id"], request["entry_id"]
     entries = journal.read(plan_id)
-    core.check_can_rollback(entries, entry_id)
+    state, receipts = core.check_can_rollback(entries, entry_id)
     plan = plan_log.plan_of(entries)
-    if plan_log.state_of(entries) != "ROLLING_BACK":
+    if state == "COMMITTED":
+        funnel.preflight_rollback_directories(ctx, plan, receipts)
+    if state != "ROLLING_BACK":
         journal.append(plan_id, {"state": "ROLLING_BACK", "entry_id": entry_id})
-    done = core.restored_of(entries, entry_id)
+    done = plan_log.restored_of(entries, entry_id)
     restored = []
-    for receipt in core.order(entries, entry_id):
+    for receipt in receipts:
         target = receipt["step_id"]
         if target in done:
             restored.append({"path": target, "hash": funnel.restore_expected(plan, target)})

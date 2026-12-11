@@ -89,7 +89,7 @@ def _target(path, policy):
 
 
 def project_section(root, project_file):
-    """Секция `project`: где мы находимся. `engine: null` — движка в профиле нет."""
+    """Секция `project` описывает источник данных, а не наличие Godot на диске."""
     return {"root": str(root or ""), "project_file": project_file,
             "engine": None, "source": "fs"}
 

@@ -19,6 +19,7 @@ class SceneActionError(ValueError):
 
 
 MAX_OPERATIONS = 20
+_OPERATION_NAMES = ('add_node', 'set_node_property', 'attach_script', 'connect_signal', 'reparent_node')
 _NODE_NAME_RE = re.compile(r"^[^./:@\"\\]+$")
 _MEMBER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CLASS_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -179,7 +180,8 @@ def _normalize_operation(raw):
             raise SceneActionError("Нельзя переместить узел внутрь самого себя")
         return {"op": op, "node": node, "new_parent": parent,
                 "keep_global_transform": bool(raw.get("keep_global_transform", True))}
-    raise SceneActionError("Неизвестная структурная операция: %s" % op)
+    raise SceneActionError("Неизвестная структурная операция: %s. Допустимые операции: %s. "
+                           "Вставка PackedScene не поддерживается." % (op, ", ".join(_OPERATION_NAMES)))
 
 
 def _join(parent, name):

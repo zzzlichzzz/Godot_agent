@@ -1,0 +1,153 @@
+"""Advertise native payloads; the native preparer still checks their semantics."""
+from ...shared.file_proposals import OPERATIONS, TEXT
+from .packages import BOOL, FILES, SCENE, SETTINGS, STRING, STRUCTURAL, obj
+
+
+def options(*values):
+    return dict(type='string', enum=list(values))
+
+
+def array(items, maximum, minimum=0):
+    return dict(type='array', items=items, minItems=minimum, maxItems=maximum)
+
+
+def tagged(field, name, fields, optional=None):
+    return obj({field: options(name), **fields}, optional)
+
+
+def choices(variants):
+    return dict(type='object', oneOf=list(variants))
+
+
+def ops(variants, minimum=1):
+    return array(choices(dict(schema, properties=dict(op=options(name), **schema['properties']),
+                              required=['op', *schema['required']])
+                         for name, schema in variants.items()), 20, minimum)
+
+
+SUMMARY = {'summary': dict(type='string', maxLength=500)}
+PATH = dict(STRING, description='Точный путь res:// в проекте.')
+SCENE_PATH = dict(PATH, description='Точный путь res:// к текстовой .tscn.')
+NODE_PATH = dict(STRING, description='Путь относительно корня сцены: "." или, например, "Parent/Child".')
+SCRIPT_PATH = dict(PATH, description='Путь res:// к существующему скрипту .gd.')
+ROOT = obj(dict(name=STRING, type=dict(STRING, description='Встроенный класс узла Godot, например Node2D.')),
+           dict(script=SCRIPT_PATH))
+NUMBER = {'type': 'number'}
+INT = {'type': 'integer'}
+POSITIVE = dict(NUMBER, exclusiveMinimum=0)
+UNIT = dict(NUMBER, minimum=0, maximum=1)
+VARIANT = obj(dict(type=options('Nil', 'bool', 'int', 'float', 'String', 'StringName', 'NodePath',
+                                'Vector2', 'Vector2i', 'Vector3', 'Vector3i', 'Color'),
+                   value={'type': ['null', 'boolean', 'number', 'string', 'array'],
+                          'description': ('Nil → null; bool/int/float → соответствующий тип JSON; '
+                                          'String/StringName → строка; NodePath → путь от корня. '
+                                          'Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно.')}))
+SCENE_OPS = {name: dict(schema, properties={key: (
+    NODE_PATH if key in ('parent', 'node', 'source', 'target', 'new_parent') else
+    SCRIPT_PATH if key == 'script' else VARIANT if key == 'value' else prop)
+    for key, prop in schema['properties'].items()}) for name, schema in SCENE.items()}
+
+DEVICE = dict(INT, minimum=-1, maximum=15)
+EVENT = choices((
+    tagged('type', 'key', dict(key=dict(STRING, description='Имя клавиши, например SPACE.')),
+           dict(physical=BOOL, ctrl=BOOL, alt=BOOL, shift=BOOL, meta=BOOL)),
+    tagged('type', 'mouse_button', dict(button=dict(INT, minimum=1, maximum=9))),
+    tagged('type', 'joypad_button', dict(button=dict(INT, minimum=0, maximum=31)), dict(device=DEVICE)),
+    tagged('type', 'joypad_motion', dict(axis=dict(INT, minimum=0, maximum=9),
+           axis_value=dict(NUMBER, minimum=-1, maximum=1, description='Ненулевое значение.')), dict(device=DEVICE)),
+))
+SETTINGS_OPS = dict(SETTINGS, add_input_event=obj(dict(action=STRING, event=EVENT)),
+    add_autoload=obj(dict(name=STRING, path=PATH)), remove_autoload=obj(dict(name=STRING)),
+    set_layer_name=obj(dict(layer=options('2d_render', '2d_physics', '2d_navigation',
+                                         '3d_render', '3d_physics', '3d_navigation'),
+                            index=dict(INT, minimum=1, maximum=32), name=dict(type='string', maxLength=120))),
+    set_display_settings=dict(obj({}, dict(
+        viewport_width=dict(INT, minimum=1, maximum=16384), viewport_height=dict(INT, minimum=1, maximum=16384),
+        window_mode=options('windowed', 'minimized', 'maximized', 'fullscreen', 'exclusive_fullscreen'),
+        resizable=BOOL, stretch_mode=options('disabled', 'canvas_items', 'viewport'),
+        stretch_aspect=options('ignore', 'keep', 'keep_width', 'keep_height', 'expand'))), minProperties=2))
+
+RESOURCE_PATH = tagged('type', 'ResourcePath', dict(value=PATH))
+RESOURCE_VALUE = choices((
+    VARIANT, RESOURCE_PATH,
+    tagged('type', 'NewSubresource', {'class': STRING}, dict(properties=array(obj(dict(
+        property=STRING, value=dict(type='object', description='Tagged value; NewSubresource до 4 уровней.'))), 32))),
+))
+TARGET = array(STRING, 8)
+RESOURCE_OPS = {
+    'set_property': obj(dict(target=TARGET, property=STRING, value=RESOURCE_VALUE)),
+    'replace_reference': obj(dict(target=TARGET, old=PATH, new=PATH,
+                                  expected_count=dict(INT, minimum=1, maximum=10000))),
+    'animation_add_value_track': obj(dict(path=STRING, keys=array(obj(dict(time=dict(NUMBER, minimum=0),
+        value=RESOURCE_VALUE), dict(transition=POSITIVE)), 512, 1)), dict(
+        interpolation=options('nearest', 'linear', 'cubic'), update_mode=options('continuous', 'discrete', 'capture'))),
+    'sprite_frames_add_animation': obj(dict(name=STRING, fps=POSITIVE, loop=BOOL,
+        frames=array(obj(dict(texture=RESOURCE_PATH), dict(duration=POSITIVE)), 256, 1))),
+    'theme_set_item': obj(dict(data_type=options('color', 'constant', 'font', 'font_size', 'icon', 'stylebox'),
+        theme_type=STRING, name=STRING, value=RESOURCE_VALUE), dict(overwrite=BOOL)),
+    'tileset_add_atlas_source': obj(dict(source_id=dict(INT, minimum=0), texture=RESOURCE_PATH,
+        texture_region_size=array(dict(INT, minimum=1), 2, 2), tiles=array(array(dict(INT, minimum=0), 2, 2), 512, 1))),
+}
+
+TEXT_ACTIONS = {name: tagged('action', name, schema['properties'], SUMMARY)
+                for name, schema in OPERATIONS['items']['properties'].items()}
+TEXT_OPS = array(choices(TEXT_ACTIONS.values()), 30, 1)
+CHECKS = array(obj(dict(type=options('parse_script', 'load_scene'), path=PATH)), 32)
+SYMBOL = dict(kind=options('class_name', 'function', 'signal', 'variable', 'const', 'enum', 'enum_member'),
+              declaration=dict(TEXT, description='res://path.gd:line[:column], координаты с 1.'),
+              old_name=STRING, new_name=STRING)
+RENAME = dict(mode=options('strict', 'probable'), allow_unverified=BOOL)
+COMMAND = choices((
+    tagged('type', 'create_scene_component', dict(scene=SCENE_PATH, parent=NODE_PATH, name=STRING, node_type=STRING),
+           dict(script=SCRIPT_PATH, properties=array(obj(dict(name=STRING, value=VARIANT)), 12),
+                signals=array(obj(dict(signal=STRING, target=NODE_PATH, method=STRING)), 8))),
+    tagged('type', 'create_input_action', dict(name=STRING), dict(deadzone=UNIT, events=array(EVENT, 8))),
+    tagged('type', 'register_autoload', dict(name=STRING, path=PATH)),
+    tagged('type', 'rename_symbol', SYMBOL, RENAME),
+    tagged('type', 'atomic_files', dict(operations=TEXT_OPS), dict(checks=CHECKS)),
+))
+
+
+def node_refactor(name, **fields):
+    return dict(tagged('action', name, dict(scene=SCENE_PATH, **fields),
+                       dict(SUMMARY, node=STRING, target_node_path=STRING)),
+                anyOf=[dict(required=['target_node_path']), dict(required=['node'])])
+
+
+def scene_action(name):
+    create = name == 'create_scene'
+    fields = dict(scene=SCENE_PATH, operations=ops(SCENE_OPS, 0 if create else 1))
+    if create:
+        fields['root'] = ROOT
+    example = dict(action=name, scene='res://example.tscn', operations=[
+        dict(op='add_node', parent='.', name='Marker', type='Marker2D')])
+    if create:
+        example['root'] = dict(name='Example', type='Node2D')
+    return dict(tagged('action', name, fields, SUMMARY), examples=[example],
+                description='Структурный предпросмотр .tscn. Вставка экземпляра PackedScene не поддерживается.')
+
+
+STAGED_STEP = dict(type='object', required=['action'], properties={
+    'action': options(*sorted(FILES | STRUCTURAL | {'transaction'}))},
+    description=('Поля как у одноимённого action. В смешанном пакете transaction без checks, '
+                 'edit_resource — только set_property, edit_project_settings — только %s; '
+                 'wait_for_import недоступен. Для полного набора операций вызовите действие отдельно.')
+    % ', '.join(SETTINGS))
+ACTION = dict(choices((
+    *TEXT_ACTIONS.values(),
+    tagged('action', 'transaction', dict(operations=TEXT_OPS), dict(SUMMARY, checks=CHECKS)),
+    tagged('action', 'plan', dict(steps=array(STAGED_STEP, 30, 1)),
+           dict(description=TEXT, continues={'type': 'boolean', 'enum': [False]})),
+    tagged('action', 'project_command', dict(command=COMMAND), SUMMARY),
+    dict(tagged('action', 'rename_file', {}, dict(SUMMARY, path=PATH, dest=PATH, old_path=PATH, new_path=PATH,
+                                                 update_references=BOOL)),
+         anyOf=[dict(required=[a, b]) for a in ('path', 'old_path') for b in ('dest', 'new_path')]),
+    tagged('action', 'rename_symbol', SYMBOL, dict(SUMMARY, **RENAME, rename_file=BOOL,
+        exclude=dict(type='array', items=dict(TEXT, description='Место в формате res://path.gd:line[:column].')))),
+    node_refactor('rename_node', new_name=STRING), node_refactor('reparent_node', new_parent=STRING),
+    node_refactor('delete_node'), scene_action('create_scene'), scene_action('edit_scene'),
+    tagged('action', 'edit_resource', dict(resource=dict(PATH, description='Путь res:// к существующему .tres.'),
+           operations=ops(RESOURCE_OPS)), dict(SUMMARY, wait_for_import=array(PATH, 32))),
+    tagged('action', 'edit_project_settings', dict(operations=ops(SETTINGS_OPS)), SUMMARY),
+)), properties={'action': TEXT}, required=['action'],
+    description='Выберите вариант по action. Для create_scene нужны scene, root и operations; для edit_scene — scene и operations.')

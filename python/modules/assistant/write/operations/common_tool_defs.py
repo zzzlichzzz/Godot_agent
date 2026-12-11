@@ -8,8 +8,6 @@ ID={'type':'string','pattern':'^[a-zA-Z0-9_-]{1,100}$'}
 
 DIGEST={'type':'string','pattern':'^[0-9a-f]{64}$'}
 
-ACTION={'type':'object','properties':{'action':TEXT},'required':['action'],'additionalProperties':True}
-
 DIFF={'type':'object','properties':{'path':TEXT,'before':{'type':['string','null']},'after':{'type':['string','null']}},
       'required':['path','before','after'],'additionalProperties':False}
 
