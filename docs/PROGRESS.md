@@ -18,7 +18,9 @@ cases без ошибок/пропусков; свежие сборки и overr
 SHA256 `3741c8f81751c3533876502f7a9567225c6a22bac0ad288031c57a1b880c645f`;
 его 920 embedded inputs совпали с runtime sources. Installed-проверка этой сборки
 прошла: 29 MCP/update native cases и два packaged Graphics/Modeling smoke без ошибок
-и пропусков. Точный Linux artifact пока остаётся отдельной незавершённой проверкой.
+и пропусков. Точный Linux artifact получен из source `66f27a79`: SHA256
+`1b0e3928fd1a3346c2b423e108a36feb5372fc6d5e2e83ce50d04c3443f86779`, mode `100755`.
+Все 920 embedded inputs обеих сборок совпали с объединёнными runtime sources.
 MCP использует релизные delegated consent, local editor context, installation lease,
 scene composition и Node3D position persistence; optional feature bridges сохранены.
 Предел `assistant_turn.max_turns` — релизные 8, не прежние development 32.
@@ -43,17 +45,24 @@ FAIL в fixture прогресса. POSIX запускал дочерний пр
 PID в прежнем пятисекундном бюджете; требуются ровно одна ошибка и отсутствие
 активного helper. Production updater и missing-helper guard не менялись. Локальный
 `quick --module deployment.updates` прошёл: два unit, шесть corpus и два native
-теста без ошибок/пропусков. Повторная Linux-проверка ещё обязательна; предыдущий
-провал не переобъявляется успехом, candidate artifact на нём не был опубликован.
+теста без ошибок/пропусков. Повторный native patch
+[48829338018](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48829338018)
+для `66f27a79` прошёл на обеих платформах: Windows — 210, Linux — 209 выбранных
+случаев без ошибок/пропусков, все guards и проверки трёх владельцев также PASS.
+Linux candidate установлен и проверен в CI до упаковки; полученные байты сверены
+с SHA256 этого отчёта. Предыдущий провал не переобъявляется успехом; candidate
+artifact на нём не был опубликован.
 
 Полный gate **не пройден**: отдельно воспроизведены старые development tool-count/
 capture-inventory/current-source-pin долги и release capture для прежнего
 `scene_property_adapter.gd`; CLI-only readiness в selfcheck также требует отдельного
 исправления. Смешанный широкий запуск остаётся FAIL и не заменяется scoped PASS.
-Следующее действие для этой интеграции: повторить native patch с portable fixture,
-получить/проверить Linux artifact из точного source, затем сверить installed/committed
-SHA256. Main, release-ветки и их ручные проекты этой интеграцией не меняются;
-это не допуск к релизу.
+Следующее действие для этой интеграции: после commit полученного Linux artifact
+сверить installed/committed SHA256 через `reuse_run_id=48829338018`, не повторяя
+подтверждённые сценарии при совпадающих отпечатках. Локальная development-папка
+обновляется только после чистого checkout/ref check; её прежние байты не затираются
+при чужой правке. Main, release-ветки и их ручные проекты этой интеграцией не
+меняются; scoped patch PASS не заменяет full и не является допуском к релизу.
 
 ## Native pixel-animation workspace — 8 декабря 2026
 
