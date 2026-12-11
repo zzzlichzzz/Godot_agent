@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from tests.py.frozen_capture_sources import read_source
+from tests.py.mcp_release_revision import before_mcp_release
 from .source_inputs import RELEASE_WORKFLOW, SOURCE_REVISIONS, _before_revision, before_d128, before_release_workflow
 from tools import capture_release_workflow_inputs as capture_tool
 
@@ -43,7 +44,7 @@ def test_outer_revision_rejects_any_unproved_bytes(path, mutation):
 
 
 def test_capture_is_reproducible_from_the_pinned_independent_reference():
-    revisions, manifest = capture_tool.capture(read_source, lambda path: (ROOT/path).read_bytes())
+    revisions, manifest = capture_tool.capture(read_source, lambda path: before_mcp_release(path, (ROOT/path).read_bytes()))
     assert revisions == RELEASE_WORKFLOW
     assert manifest == json.loads((ROOT/'fixtures/corpus/scene_model/release_workflow_script_facts/manifest.json').read_bytes())
     assert {f['path'] for f in manifest['script_facts']} == {*PATHS, capture_tool.ADDED}

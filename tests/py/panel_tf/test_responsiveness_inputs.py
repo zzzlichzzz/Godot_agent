@@ -8,7 +8,9 @@ import pytest
 
 from python.formats import gdscript
 from tests.py.frozen_capture_sources import read_source
-from .source_inputs import RESPONSIVENESS, SERVER_LAUNCH, before_responsiveness, before_server_launch
+from .source_inputs import (
+    RESPONSIVENESS, SERVER_LAUNCH, _before_revision, before_release_workflow, before_server_launch,
+)
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -34,7 +36,8 @@ def test_current_facts_match_independently_pinned_reference(fact):
 @pytest.mark.parametrize('path', RESPONSIVENESS)
 @pytest.mark.parametrize('mutation', ['append', 'same-size', 'newline', 'reverse', 'preimage'])
 def test_outer_proof_fails_closed_on_any_unreviewed_change(path, mutation, monkeypatch):
-    raw = (ROOT/path).read_bytes()
+    # Mutate this historical layer, not a later endpoint with its own strict proof.
+    raw = before_server_launch(path, (ROOT/path).read_bytes())
     spec = copy.deepcopy(RESPONSIVENESS[path])
     if mutation == 'append':
         raw += b'X'
@@ -48,7 +51,7 @@ def test_outer_proof_fails_closed_on_any_unreviewed_change(path, mutation, monke
         spec['before'][1] = '0'*64
     monkeypatch.setitem(RESPONSIVENESS, path, spec)
     with pytest.raises(ValueError, match='Unexpected source (input|preimage)'):
-        before_responsiveness(path, raw)
+        _before_revision(RESPONSIVENESS, path, raw)
 
 
 def test_capture_is_reproducible_from_frozen_git_and_independent_reference():
@@ -73,7 +76,7 @@ def test_server_launch_current_facts_match_independent_reference(fact):
 @pytest.mark.parametrize('path', SERVER_LAUNCH)
 @pytest.mark.parametrize('mutation', ['append', 'same-size', 'newline', 'reverse', 'preimage'])
 def test_server_launch_outer_proof_fails_closed(path, mutation, monkeypatch):
-    raw = (ROOT/path).read_bytes()
+    raw = before_release_workflow(path, (ROOT/path).read_bytes())
     spec = copy.deepcopy(SERVER_LAUNCH[path])
     if mutation == 'append':
         raw += b'X'
@@ -87,7 +90,7 @@ def test_server_launch_outer_proof_fails_closed(path, mutation, monkeypatch):
         spec['before'][1] = '0'*64
     monkeypatch.setitem(SERVER_LAUNCH, path, spec)
     with pytest.raises(ValueError, match='Unexpected source (input|preimage)'):
-        before_server_launch(path, raw)
+        _before_revision(SERVER_LAUNCH, path, raw)
 
 
 def test_server_launch_capture_is_reproducible_from_frozen_git_and_independent_reference():
