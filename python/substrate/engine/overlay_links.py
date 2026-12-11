@@ -4,6 +4,7 @@ from collections import Counter
 from typing import NamedTuple
 
 from python.kernel.errors import AppError
+from .overlay_scripts import ASSIGN
 
 
 _EXT = re.compile(rb'[ \t]*\[ext_resource[ \t]+type="(?P<type>[A-Za-z_][A-Za-z0-9_]*)"'
@@ -23,6 +24,9 @@ _STRINGS = re.compile(rb'"([^"]*)"')
 _UNESCAPED_QUOTE = re.compile(rb'\\.|(")')
 _RESOURCE_USE = re.compile(rb'\bExtResource\b(?:[ \t]*\([ \t]*"([A-Za-z0-9_]+)"[ \t]*\))?')
 _NODE_PATH_USE = re.compile(rb'\bNodePath[ \t\r\n]*\([ \t\r\n]*(?:"([^"]*)"[ \t\r\n]*)?(\))?')
+_NODE_PORTS = re.compile(rb'(?<!\S)node_paths=PackedStringArray\(("[A-Za-z_]\w*"(?:, "[A-Za-z_]\w*")*)\)(?=[ \t\]])')
+_PORT_VALUE = re.compile(rb'([A-Za-z_]\w*)[ \t]*=[ \t]*NodePath\("([^":%/]+(?:/[^":%/]+)*)"\)')
+_SCRIPT_KEY = re.compile(rb'^(?:script|"script")(?=[ \t=]|$)')
 
 
 class SavedLink(NamedTuple):
@@ -32,66 +36,81 @@ class SavedLink(NamedTuple):
 
 
 def _operation_paths(operations):
-    return {op[key] for op in operations for key in ('node', 'parent', 'source', 'target') if key in op}
+    nodes = {op[key] for op in operations for key in ('node', 'parent', 'source', 'target') if key in op}
+    # A reference may use the native type of a linked root, but not a placeholder's interior.
+    ports = {op['value']['value'] for op in operations
+             if op['op'] == 'set_node_property' and op['value']['type'] == 'NodePath'}
+    return nodes, ports
 
 
-def _touches(instance, paths):
-    return any(path == instance or path.startswith(instance + '/') for path in paths)
+def _touches(instance, nodes, ports):
+    return instance in nodes or any(path.startswith(instance + '/') for path in nodes | ports)
 
 
 def reference_sources(action):
     operations = action['operations']
     if any(op['op'] == 'reparent_node' for op in operations):
         return set()  # Later paths can refer to a moved instance.
-    paths = _operation_paths(operations)
+    nodes, ports = _operation_paths(operations)
     candidates, edited = set(), set()
     for op in operations:
         if op['op'] != 'instantiate_scene':
             continue
         instance = op['name'] if op['parent'] == '.' else op['parent'] + '/' + op['name']
-        chosen = edited if _touches(instance, paths) else candidates
+        chosen = edited if _touches(instance, nodes, ports) else candidates
         chosen.add(op['source_scene'][6:])
     return candidates - edited
 
 
-def _scan_saved_links(raw, *, check_uses=True):
-    """Return only provable bare instance blocks, never infer unknown uses of an id."""
-    resources, uses, bare, required_names = {}, Counter(), [], set()
-    link, in_string = None, False
-    if check_uses and b'\\' in raw:
-        return None  # the loaded-scene guard will reject encoded text
-    if check_uses:
-        for value, closed in _NODE_PATH_USE.findall(raw):
-            if not closed:
-                return None
-            required_names.update(value.split(b':', 1)[0].split(b'/'))
+def _scene_lines(raw):
+    in_string = False
     for line in raw.splitlines():
         line = line.strip()
         if not in_string and (not line or line.startswith(b';')):
             continue
         section = _SECTION.match(line) if not in_string else None
+        yield line, section[1] if section else None, in_string
         quotes = (sum(bool(m[1]) for m in _UNESCAPED_QUOTE.finditer(line))
                   if b'\\' in line else line.count(b'"'))
         in_string ^= quotes % 2 == 1
+    if in_string:
+        yield None, None, True
+
+
+def _scan_saved_links(raw, *, check_uses=True):
+    """Return only provable bare instance blocks, never infer unknown uses of an id."""
+    resources, uses, bare, required_names = {}, Counter(), [], set()
+    root_only_paths, ports = Counter(), set()
+    link = None
+    if check_uses and b'\\' in raw:
+        return None  # the loaded-scene guard will reject encoded text
+    for line, section, quoted in _scene_lines(raw):
+        if line is None:
+            return None
         if section:
             if link:
                 bare.append(link)
             link = _BARE_LINK.fullmatch(line)
-            if section[1] == b'ext_resource':
+            ports = set()
+            if section == b'ext_resource':
                 ref = _EXT.fullmatch(line)
                 if not ref or ref['id'] in resources:
                     return None
                 resources[ref['id']] = (line, ref)
                 continue
-            if section[1] == b'node':
+            if section == b'node':
                 if parent := _PARENT.search(line):
                     required_names.update(parent[1].split(b'/'))
-            elif section[1] in (b'connection', b'editable'):
+                if declared := _NODE_PORTS.search(line):
+                    ports = set(_STRINGS.findall(declared[1]))
+            elif section in (b'connection', b'editable'):
                 for value in _STRINGS.findall(line):
                     required_names.update(value.split(b'/'))
         else:
             link = None  # a property body may depend on the source's real defaults
             if check_uses:
+                if not quoted and ports and (match := _PORT_VALUE.fullmatch(line)) and match[1] in ports:
+                    root_only_paths[match[2]] += 1
                 for value in _STRINGS.findall(line):
                     required_names.update(value.split(b'/')[:-1])
         if check_uses:
@@ -99,8 +118,16 @@ def _scan_saved_links(raw, *, check_uses=True):
                 if use[1] is None:
                     return None
                 uses[use[1]] += 1
-    if in_string:
-        return None
+    if check_uses:
+        for value, closed in _NODE_PATH_USE.findall(raw):
+            if not closed:
+                return None
+            segments = value.split(b':', 1)[0].split(b'/')
+            if root_only_paths[value]:
+                # A marked, canonical node property can point at a bare instance root.
+                root_only_paths[value] -= 1
+                segments = segments[:-1]
+            required_names.update(segments)
     if link:
         bare.append(link)
     return resources, uses, bare, required_names
@@ -114,18 +141,18 @@ def saved_links(action, raw):
     if (scan := _scan_saved_links(raw)) is None:
         return {}
     resources, uses, bare, required_names = scan
-    paths = _operation_paths(operations)
+    paths, ports = _operation_paths(operations)
     declarations = Counter(ref['path'] for _, ref in resources.values())
     nodes = {}
     for row in bare:
         name, parent = row['name'], row['parent']
         path = name if parent == b'.' else parent + b'/' + name
-        if name not in required_names and not _touches(path.decode('utf-8'), paths):
+        if name not in required_names and not _touches(path.decode('utf-8'), paths, ports):
             nodes.setdefault(row['id'], set()).add((name, parent, row['unique_id']))
-    return {line: SavedLink(ref['path'][6:].decode('utf-8'), ref['uid_value'] or b'', frozenset(nodes[key]))
+    return {line: SavedLink(ref['path'][6:].decode('utf-8'), ref['uid_value'] or b'', frozenset(nodes.get(key, ())))
             for key, (line, ref) in resources.items()
             if ref['type'] == b'PackedScene' and ref['path'].startswith(b'res://') and ref['path'].lower().endswith(b'.tscn')
-            and declarations[ref['path']] == 1 and key in nodes and len(nodes[key]) == uses[key]}
+            and declarations[ref['path']] == 1 and len(nodes.get(key, ())) == uses[key]}
 
 
 def check_saved_links(raw, originals):
@@ -158,23 +185,45 @@ def _uid_field(uid):
     return b' uid="' + uid + b'"' if uid else b''
 
 
+def _root_slot(raw):
+    head = root_line = b''
+    refs, scripts = {}, []
+    for line, section, quoted in _scene_lines(raw.removeprefix(b'\xef\xbb\xbf')):
+        if line is None:
+            return b'', b'', {}, []
+        if not head:
+            head = line
+        if section and root_line:
+            break
+        if section == b'node':
+            root_line = line
+        elif section == b'ext_resource' and (ref := _EXT.fullmatch(line)):
+            key = ref['id']
+            refs[key] = ref if key not in refs else None
+        elif root_line and not quoted and _SCRIPT_KEY.match(line):
+            scripts.append(line)
+    return head, root_line, refs, scripts
+
+
 def placeholder(rel, raw):
-    """Keep only the root's native type (if declared) and the real scene UID."""
-    lines = [line.strip() for line in raw.removeprefix(b'\xef\xbb\xbf').splitlines()]
-    head = next((line for line in lines if line and not line.startswith(b';')), b'')
-    root = _ROOT.fullmatch(next((line for line in lines if line.startswith(b'[node ')), b''))
+    """Project the native root. Return an optional script identity as data, not code."""
+    head, root_line, refs, scripts = _root_slot(raw)
+    root = _ROOT.fullmatch(root_line)
     fields = root['fields'] if root else b''
     node_type, instance = _TYPE.search(fields), _INSTANCE.search(fields)
-    inherited = instance and any((ref := _EXT.fullmatch(line)) and ref['id'] == instance[1]
-                                  and ref['type'] == b'PackedScene' and ref['path'].lower().endswith(b'.tscn')
-                                  for line in lines)
+    inherited = instance and (base := refs.get(instance[1])) and base['type'] == b'PackedScene' \
+        and base['path'].lower().endswith(b'.tscn')
     if (not _HEADER.fullmatch(head) or not root or re.search(rb'(?<!\S)parent[ \t]*=', fields)
             or not (node_type or inherited) or (node_type and instance)):
         raise AppError('invalid_input', 'Некорректный корень PackedScene: res://' + rel)
     uid = match[1] if (match := _UID.search(head)) else b''
     kind = node_type[1] if node_type else b'Node'
     scene = b'[gd_scene format=3' + _uid_field(uid) + b']\n\n[node name="Reference" type="' + kind + b'"]\n'
-    return scene, uid
+    script_path = ''
+    if node_type and len(scripts) == 1 and (slot := ASSIGN.fullmatch(scripts[0])) and (ref := refs.get(slot[1])):
+        if ref['type'] in (b'Script', b'GDScript') and ref['path'].startswith(b'res://') and ref['path'].endswith(b'.gd'):
+            script_path = ref['path'].decode('utf-8')
+    return scene, uid, script_path
 
 
 def restore_link_uids(raw, original_uids):

@@ -172,16 +172,18 @@ class EngineOverlay:
         inputs['project.godot'] = settings.project
         inputs = isolated_inputs(inputs, self.addon, interfaces, before)
         loaded_identities = {os.path.normcase(name) for name in loaded}
-        original_uids = {}; retained = []
+        original_uids = {}; retained = []; linked_scripts = {}
         for name in sources | saved_by_path.keys():
             if os.path.normcase(name) not in loaded_identities:
-                inputs[name], uid = placeholder(name, before[name])
-                if saved_link := saved_by_path.get(name):
+                inputs[name], uid, script = placeholder(name, before[name])
+                if (saved_link := saved_by_path.get(name)) and saved_link.nodes:
                     if saved_link.uid and saved_link.uid != uid:
                         raise AppError('conflict', 'UID сохранённого PackedScene не совпадает с источником: res://' + name)
                     uid = saved_link.uid
                     retained.append(saved_link)
                 original_uids[b'res://' + name.encode('utf-8')] = uid
+                if script:
+                    linked_scripts['res://' + name] = script
         target = self.project / rel; plain(target)
         exists=lambda: self.files.exists(rel) if self.files else target.exists()
         if action['action'] == 'create_scene' and exists(): raise AppError('conflict', 'create_scene target уже существует')
@@ -204,6 +206,10 @@ class EngineOverlay:
                 (internal / destination).write_bytes((self.addon / 'editor/core' / name).read_bytes())
             request, response = scratch / 'action.json', scratch / 'response.json'; native = dict(action)
             if native['action'] == 'create_scene': native['_create_action_id'] = uuid.uuid4().hex
+            if native['action'] in ('create_scene', 'edit_scene'):
+                native['_linked_root_scripts'] = linked_scripts
+                native['_node_port_aliases'] = {'res://' + name: aliases for name, interface in interfaces.items()
+                                                if (aliases := interface.node_port_aliases)}
             request.write_text(json.dumps(native, ensure_ascii=False, allow_nan=False), encoding='utf-8')
             env = dict(os.environ, GODOT_AGENT_OVERLAY_ROOT=str(project))
             self._run(['--headless', '--editor', '--import', '--path', project], env)

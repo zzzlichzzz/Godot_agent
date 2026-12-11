@@ -1,10 +1,18 @@
 extends "../native/agent_scene_executor.gd"
 # ADR-0115: a native Control setter persists position through float offsets.
-# All other properties retain the frozen executor's STORAGE/ownership checks.
+# ADR-0138: exported Node fields use Godot's native object/NodePath round trip.
 const POSITION_OFFSETS = ["offset_left", "offset_top", "offset_right", "offset_bottom"]
 var _position_targets: Array[Control] = []
 var _extension_parent: Node
 var _extensions: Array[Node] = []
+var _node_ports: Dictionary = {}
+var _port_aliases: Dictionary = {}
+var _linked_root_scripts: Dictionary = {}
+
+func _open_target(action: Dictionary, expected_hash: String, for_preview: bool) -> Dictionary:
+	_port_aliases = action.get("_node_port_aliases", {})
+	_linked_root_scripts = action.get("_linked_root_scripts", {})
+	return super._open_target(action, expected_hash, for_preview)
 
 func _apply_operation(root: Node, operation: Dictionary) -> Dictionary:
 	if operation.get("op") != "instantiate_scene":
@@ -61,8 +69,19 @@ func _add_node(root: Node, operation: Dictionary) -> Dictionary:
 
 func _set_node_property(root: Node, operation: Dictionary) -> Dictionary:
 	var node := _node(root, str(operation.get("node", "")))
-	if str(operation.get("property", "")) != "position" or not node is Control:
-		return super._set_node_property(root, operation)
+	var property_name := str(operation.get("property", ""))
+	var tagged: Dictionary = operation.get("value", {})
+	var script := node.get_script() as GDScript if node != null else null
+	if script != null and tagged.get("type") == "NodePath" and _t1_owned_overlay():
+		for info in script.get_script_property_list():
+			if str(info.get("name")) == property_name and int(info.get("type")) == TYPE_OBJECT \
+					and int(info.get("hint", 0)) == PROPERTY_HINT_NODE_TYPE:
+				return _bind_port(root, node, property_name, info, str(tagged.get("value")))
+	if property_name != "position" or not node is Control:
+		var result := super._set_node_property(root, operation)
+		if bool(result.get("ok")) and _node_ports.has(node):
+			_node_ports[node].erase(property_name)
+		return result
 	if not _is_local(root, node):
 		return _fail("node_not_local", "Узел не принадлежит этой сцене")
 	var control := node as Control
@@ -92,6 +111,68 @@ func _set_node_property(root: Node, operation: Dictionary) -> Dictionary:
 		_position_targets.append(control)
 	return {"ok": true, "summary": "Изменено %s.position" % _path(root, control)}
 
+func _script_identity(node: Node) -> String:
+	var script := node.get_script() as Script
+	if script != null:
+		return script.resource_path
+	return str(_linked_root_scripts.get(node.scene_file_path, ""))
+
+func _alias_matches(node: Node, property_name: String, target: Node) -> bool:
+	var ports: Dictionary = _port_aliases.get(_script_identity(node), {})
+	return not ports.has(property_name) or ports[property_name] == _script_identity(target)
+
+func _bind_port(root: Node, node: Node, property_name: String, info: Dictionary, path: String) -> Dictionary:
+	if not super._is_local(root, node):
+		return _fail("node_not_local", "Узел не принадлежит редактируемой сцене")
+	var usage := int(info.get("usage", 0))
+	if (usage & PROPERTY_USAGE_STORAGE) == 0 or (usage & PROPERTY_USAGE_READ_ONLY) != 0 \
+			or property_name in ["owner", "name", "script", "scene_file_path"]:
+		return _fail("property_forbidden", "Ссылка требует сохраняемого поля")
+	var target := _node(root, path)
+	if target == null or (target != root and not root.is_ancestor_of(target)):
+		return _fail("invalid_target", "Узел для ссылки не найден в редактируемой сцене")
+	# Editor placeholder instances keep the native Node hint, not class_name.
+	var kind := str(info.get("hint_string", ""))
+	if not ClassDB.class_exists(kind) or not ClassDB.is_parent_class(kind, "Node") \
+			or not target.is_class(kind) or not _alias_matches(node, property_name, target):
+		return _fail("property_type", "Узел не соответствует типу экспортированного поля")
+	node.set(property_name, target)
+	if node.get(property_name) != target:
+		return _fail("property_rejected", "Godot не назначил ссылку на узел")
+	var fields: Dictionary = _node_ports.get(node, {})
+	fields[property_name] = target
+	_node_ports[node] = fields
+	return {"ok": true, "summary": "Назначено %s.%s → %s" % [_path(root, node), property_name, path]}
+
+func _ports_survived(root: Node, restored: Node, bindings: Dictionary) -> bool:
+	for node in bindings:
+		var copy := _node(restored, _path(root, node))
+		for property_name in bindings[node]:
+			var target: Node = bindings[node][property_name]
+			var copy_target := _node(restored, _path(root, target))
+			if copy == null or copy_target == null or copy.get(property_name) != copy_target \
+					or not _alias_matches(copy, property_name, copy_target):
+				return false
+	return true
+
+func _semantic_hash(root: Node, operations: Array) -> String:
+	var other: Array = []
+	var reference_rows: Array[String] = []
+	for operation in operations:
+		if operation.get("op") == "set_node_property":
+			var node := _node(root, str(operation["node"]))
+			var target = node.get(operation["property"]) if node != null else null
+			if target is Node:
+				# Node instance IDs differ between preview and execute. Compare scene paths.
+				reference_rows.append(JSON.stringify([_path(root, node), operation["property"], _path(root, target)]))
+				continue
+		other.append(operation)
+	var base := super._semantic_hash(root, other)
+	if reference_rows.is_empty():
+		return base
+	reference_rows.sort()
+	return _sha256(JSON.stringify([base, reference_rows]).to_utf8_buffer())
+
 func _position_layout_supported(control: Control) -> bool:
 	if control.get_parent() is Container or control.is_layout_rtl():
 		return false
@@ -103,12 +184,15 @@ func _position_layout_supported(control: Control) -> bool:
 func _apply_operations(root: Node, operations: Array, changes: Array[String]) -> Dictionary:
 	_position_targets.clear()
 	_extensions.clear()
+	_node_ports.clear()
 	var applied := super._apply_operations(root, operations, changes)
 	var controls := _position_targets.duplicate()
 	var extensions := _extensions.duplicate()
+	var ports := _node_ports.duplicate()
 	_position_targets.clear()
 	_extensions.clear()
-	if not bool(applied.get("ok", false)) or (controls.is_empty() and extensions.is_empty()):
+	_node_ports.clear()
+	if not bool(applied.get("ok", false)) or (controls.is_empty() and extensions.is_empty() and ports.is_empty()):
 		return applied
 	var packed := PackedScene.new()
 	if packed.pack(root) != OK:
@@ -116,6 +200,9 @@ func _apply_operations(root: Node, operations: Array, changes: Array[String]) ->
 	var restored := packed.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
 	if restored == null:
 		return _fail("instantiate_failed", "Не удалось проверить повторную загрузку PackedScene")
+	if not _ports_survived(root, restored, ports):
+		restored.free()
+		return _fail("postcondition_failed", "PackedScene не сохранил ссылку на узел")
 	for child in extensions:
 		var copy := _node(restored, _path(root, child))
 		if copy == null or copy.owner != restored or copy.get_class() != child.get_class():

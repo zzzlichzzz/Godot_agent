@@ -193,6 +193,11 @@ class _Interface:
         self.aliases = _preload_aliases(tokens, constants, used)
         self.type_dependencies = frozenset(self.aliases.values())
 
+    @property
+    def node_port_aliases(self):
+        return {name: 'res://' + self.aliases[kind] for name, kind in
+                (member for member in self.members if isinstance(member, tuple)) if kind in self.aliases}
+
     def render(self, native_classes, snapshot, type_bases):
         if self.base not in native_classes: refused()
         # Resolve exact, guarded type sources once. Only native class names are emitted.

@@ -339,7 +339,14 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
    экземпляры не меняются. Новый узел принадлежит редактируемой сцене;
    PackedScene roundtrip проверяет его путь, класс и владельца. Остальные
    операции не получают право менять импортированный узел.
-  Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
+   Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
+- [ADR-0138](../adr/0138-mcp-resaved-scenes-and-node-ports.md): неиспользуемые
+   `PackedScene` и ссылки на нетронутый корень остаются в guards, не загружая
+   исходные скрипты. Привязка `NodePath` меняет только хранимое поле локального
+   узла в detached overlay. Проверяются класс, точный скрипт прямого алиаса и
+   ссылка после roundtrip. Прочие пути, права и запреты загрузки не расширяются.
+   `tests/py/live/test_mcp_scene_ports.py` проверяет canary, отказ для
+   несовместимой цели, `stale_plan` и сохранность внешней правки при откате.
 - [ADR-0115](../adr/0115-control-position-persistence.md): только native
   `Control.position: Vector2` допускается через проверенные float STORAGE offsets
   без READ_ONLY и roundtrip PackedScene в доверенном subclass-адаптере.
