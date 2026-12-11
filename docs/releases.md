@@ -1,7 +1,7 @@
 # Полные релизы и обновления
 
-Следующий исправляющий кандидат — [v0.10.2](release-notes-v0.10.2.md).
-Подготовка кандидата не означает публикацию или прохождение полной приёмки.
+Текущий полный релиз — [v0.10.3](release-notes-v0.10.3.md).
+Публикация относится только к точным platform ZIP и их SHA256.
 
 Скачивайте **godot-agent-vVERSION-windows-x86_64.zip** или
 **godot-agent-vVERSION-linux-x86_64.zip**, не GitHub Source code ZIP.
