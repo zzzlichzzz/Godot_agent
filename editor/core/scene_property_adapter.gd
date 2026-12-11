@@ -36,20 +36,28 @@ func _add_node(root: Node, operation: Dictionary) -> Dictionary:
 	var parent := _node(root, str(operation.get("parent", "")))
 	if parent == null or super._is_local(root, parent) or not _t1_owned_overlay():
 		return super._add_node(root, operation)
-	var instance := parent.owner
-	while instance != null and instance != root and not instance.scene_file_path.is_empty():
-		if instance.owner == root:
-			# Allow this parent only during built-in child creation, not during
-			# property/script/reparent checks on any existing imported node.
-			_extension_parent = parent
-			var result := super._add_node(root, operation)
-			_extension_parent = null
-			if bool(result.get("ok", false)):
-				root.set_editable_instance(instance, true)
-				_extensions.append(parent.get_node(NodePath(str(operation["name"]))))
-			return result
-		instance = instance.owner
-	return super._add_node(root, operation)
+	# PackedScene.pack walks the parent tree and skips branches whose owner isn't editable.
+	var instances: Array[Node] = []
+	var ancestor := parent
+	while ancestor != null and ancestor != root:
+		var instance := ancestor.owner
+		if instance != root:
+			if instance == null or instance.scene_file_path.is_empty():
+				return super._add_node(root, operation)
+			if not instances.has(instance):
+				instances.append(instance)
+		ancestor = ancestor.get_parent()
+	if ancestor != root:
+		return super._add_node(root, operation)
+	# This exception is scoped to the built-in child creation, not other operations.
+	_extension_parent = parent
+	var result := super._add_node(root, operation)
+	_extension_parent = null
+	if bool(result.get("ok", false)):
+		for instance in instances:
+			root.set_editable_instance(instance, true)
+		_extensions.append(parent.get_node(NodePath(str(operation["name"]))))
+	return result
 
 func _set_node_property(root: Node, operation: Dictionary) -> Dictionary:
 	var node := _node(root, str(operation.get("node", "")))

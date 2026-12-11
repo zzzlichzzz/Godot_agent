@@ -93,18 +93,24 @@ def test_reedit_saved_scene_preserves_packed_scene_links(mcp):
     assert not marker.exists()
 
 
-def test_add_local_child_beneath_scene_instance(mcp):
+@pytest.mark.parametrize('nested', [False, True], ids=['single', 'nested'])
+def test_add_local_child_beneath_scene_instance(mcp, nested):
     client, project = mcp
     (project / 'assembly.tscn').write_bytes(ROOT)
-    (project / 'appliance.tscn').write_bytes(
-        b'[gd_scene format=3]\n[node name="Appliance" type="Node3D"]\n'
+    (project / ('cassette.tscn' if nested else 'appliance.tscn')).write_bytes(
+        b'[gd_scene format=3]\n[node name="Body" type="Node3D"]\n'
         b'[node name="Slots" type="Node3D" parent="." unique_id=8122435]\n'
         b'[node name="Sockets" type="Node3D" parent="Slots" unique_id=8122436]\n')
+    if nested:
+        (project / 'appliance.tscn').write_bytes(
+            b'[gd_scene format=3]\n[ext_resource type="PackedScene" path="res://cassette.tscn" id="1"]\n'
+            b'[node name="Appliance" type="Node3D"]\n[node name="Cassette" parent="." instance=ExtResource("1")]\n')
     marker = project.parent / 'extension-script-ran'
     (project / 'extension.gd').write_bytes(
         ('extends Node\nstatic var mark = FileAccess.open(%s, FileAccess.WRITE)\n'
          % json.dumps(marker.as_posix())).encode('utf-8'))
-    parent = 'Mounted/Slots/Sockets'
+    container = 'Mounted/Cassette' if nested else 'Mounted'
+    parent = f'{container}/Slots/Sockets'
     before = physical(project)
     child = dict(op='add_node', parent=parent, name='Extension', type='Node')
     initial = _edit(client, _place('Mounted', 'appliance.tscn'), child,
@@ -112,13 +118,14 @@ def test_add_local_child_beneath_scene_instance(mcp):
     after = initial['diffs'][0]['after']
     assert _links(after) == {'Mounted': ('', 'res://appliance.tscn')}
     assert f'name="Extension" type="Node" parent="{parent}"' in after
-    assert '[editable path="Mounted"]' in after and 'path="res://extension.gd"' in after
+    assert set(re.findall(r'^\[editable path="([^"]+)"\]$', after, re.M)) == {'Mounted', container}
+    assert 'path="res://extension.gd"' in after
     assert 'name="Slots"' not in after and 'name="Sockets"' not in after
     receipt = _apply(client, project, initial, before)
     composed = physical(project)
 
     rejected = call(client, 'assistant_plan', action=dict(action='edit_scene', scene=SCENE, operations=[
-        dict(child, parent='Mounted/Slots/Missing')]))
+        dict(child, parent=f'{container}/Slots/Missing')]))
     assert rejected['details']['native_code'] == 'invalid_parent' and physical(project) == composed
     rejected = call(client, 'assistant_plan', action=dict(action='edit_scene', scene=SCENE, operations=[
         dict(op='set_node_property', node=parent, property='visible', value={'type': 'bool', 'value': False})]))
@@ -131,3 +138,29 @@ def test_add_local_child_beneath_scene_instance(mcp):
     _undo(client, project, second, second_receipt, composed)
     _undo(client, project, initial, receipt, before)
     assert not marker.exists()
+
+
+def test_add_local_child_across_distinct_parent_and_owner_chains(mcp):
+    client, project = mcp
+    (project / 'cradle.tscn').write_bytes(ROOT + b'[node name="Slot" type="Node3D" parent="."]\n')
+    (project / 'fitting.tscn').write_bytes(ROOT + b'[node name="Port" type="Node3D" parent="."]\n')
+    # Fitting belongs to Part, not Cradle, even though it is physically inside Cradle.
+    (project / 'part.tscn').write_bytes(
+        b'[gd_scene format=3]\n[ext_resource type="PackedScene" path="res://cradle.tscn" id="1"]\n'
+        b'[ext_resource type="PackedScene" path="res://fitting.tscn" id="2"]\n'
+        b'[node name="Part" type="Node3D"]\n[node name="Cradle" parent="." instance=ExtResource("1")]\n'
+        b'[node name="Fitting" parent="Cradle/Slot" instance=ExtResource("2")]\n[editable path="Cradle"]\n')
+    (project / 'assembly.tscn').write_bytes(
+        b'[gd_scene format=3]\n[ext_resource type="PackedScene" path="res://part.tscn" id="1"]\n'
+        b'[node name="Assembly" type="Node3D"]\n[node name="Front" parent="." instance=ExtResource("1")]\n'
+        b'[node name="Rear" parent="." instance=ExtResource("1")]\n')
+    before = physical(project)
+    parent = 'Front/Cradle/Slot/Fitting/Port'
+    plan = _edit(client, dict(op='add_node', parent=parent, name='Marker', type='Marker3D'))
+    after = plan['diffs'][0]['after']
+    assert f'name="Marker" type="Marker3D" parent="{parent}"' in after
+    assert _links(after) == {name: ('', 'res://part.tscn') for name in ('Front', 'Rear')}
+    assert set(re.findall(r'^\[editable path="([^"]+)"\]$', after, re.M)) == {
+        'Front', 'Front/Cradle', 'Front/Cradle/Slot/Fitting'}
+    receipt = _apply(client, project, plan, before)
+    _undo(client, project, plan, receipt, before)

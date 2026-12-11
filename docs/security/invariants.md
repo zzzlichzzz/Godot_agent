@@ -334,9 +334,11 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
  - Actual native prepare/raw/semantic/dependency proof before execute. Only target
    delta; before bytes reproved; original project unchanged.
 - [ADR-0137](../adr/0137-mcp-repeat-scene-composition.md): в detached overlay
-  `add_node` временно допускает существующего родителя из локального экземпляра.
-  Новый узел принадлежит редактируемой сцене; PackedScene roundtrip проверяет его
-  путь, класс и владельца. Остальные операции не получают право менять импортированный узел.
+   `add_node` временно допускает существующего родителя из локального экземпляра.
+   Editable instances ограничены владельцами на пути к родителю; соседние
+   экземпляры не меняются. Новый узел принадлежит редактируемой сцене;
+   PackedScene roundtrip проверяет его путь, класс и владельца. Остальные
+   операции не получают право менять импортированный узел.
   Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
 - [ADR-0115](../adr/0115-control-position-persistence.md): только native
   `Control.position: Vector2` допускается через проверенные float STORAGE offsets
