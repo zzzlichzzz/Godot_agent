@@ -1,0 +1,14 @@
+{
+  "editor/native/agent_entry.gd": {
+    "before": [26425, "817d4c0de519f3cd7663faf83be20f4446c1a1f074f2dad732ffa9db8b29ecd9"],
+    "after": [26885, "2b08689ed3a448343fce693c7a455f70352c2ec4c53ed569763f3f0418e26eac"],
+    "reverse": [[37, 38, ""], [98, 105, "\t_ensure_fs_dock_connected()\r\n"], [149, 153, ""]],
+    "before_commit": "93f60002edbde1340231725036a832de4d1f2571"
+  },
+  "editor/native/agent_updater.gd": {
+    "before": [10844, "594c32efcca7011c4aff55911544914943f3149e14d3d7bc8356cc5047233ad2"],
+    "after": [11090, "4143f9338cb599332b2bee757a3cb002388531c3d31278d0109bd63652cddb10"],
+    "reverse": [[79, 83, ""]],
+    "before_commit": "2a11ab6674adca45d5660ad1e6e97e8dc9716e01"
+  }
+}

@@ -1,0 +1,390 @@
+"""Reported MCP regressions over source-mode stdio and a disposable Godot project."""
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from tests.py.live.test_scene_plan_plugins import Stdio, physical
+
+
+pytestmark = pytest.mark.needs_live
+SCENE_OPS = {'add_node', 'set_node_property', 'attach_script', 'connect_signal', 'reparent_node'}
+
+
+@pytest.fixture
+def mcp(tmp_path, monkeypatch, request):
+    if not Path(os.environ.get('GODOT_AGENT_GODOT_BIN', '')).is_file():
+        pytest.skip('real Godot required')
+    monkeypatch.setenv('GODOT_AGENT_CONFIG_DIR', str(tmp_path / 'config'))
+    monkeypatch.delenv('GODOT_AGENT_MCP_EDITOR_STATE', raising=False)
+    monkeypatch.setenv('GODOT_AGENT_VERIFY_HEADLESS', '1' if getattr(request, 'param', False) else '0')
+    project = tmp_path / 'project'
+    project.mkdir()
+    (project / 'project.godot').write_bytes(b'config_version=5\n[application]\nconfig/name="MCP feedback"\n')
+    client = Stdio(project, tmp_path / 'state', tmp_path / 'mcp.log')
+    try:
+        yield client, project
+    finally:
+        client.close()
+
+
+def call(client, name, **arguments):
+    reply = client.rpc('tools/call', name=name, arguments=arguments)
+    payload = json.loads(reply['content'][0]['text'])
+    assert reply['isError'] == (not payload['ok'])
+    return payload
+
+
+def ok(client, name, **arguments):
+    payload = call(client, name, **arguments)
+    assert payload['ok'], payload
+    return payload['result']
+
+
+def test_scene_plan_schema_and_preview(mcp):
+    client, project = mcp
+    (project / 'base.tscn').write_bytes(b'[gd_scene format=3]\n\n[node name="Base" type="Node2D"]\n')
+    before = physical(project)
+    tools = {tool['name']: tool for tool in client.rpc('tools/list')['tools']}
+    schema = tools['assistant_plan']['inputSchema']['properties']['action']
+    variants = {s['properties']['action']['enum'][0]: s for s in schema.get('oneOf', [])}
+    add_node = dict(op='add_node', parent='.', name='Marker', type='Marker2D')
+    for kind, path in [('create_scene', 'res://new.tscn'), ('edit_scene', 'res://base.tscn')]:
+        action = dict(action=kind, scene=path, operations=[add_node])
+        if kind == 'create_scene':
+            action['root'] = dict(name='New', type='Node2D')
+        plan = ok(client, 'assistant_plan', action=action)
+        assert plan['state'] == 'PREPARED' and plan['diffs'][0]['path'] == path
+        assert 'name="Marker"' in plan['diffs'][0]['after']
+        assert physical(project) == before
+
+        assert kind in variants, 'MCP does not describe the payload for ' + kind
+        variant = variants[kind]
+        assert set(variant['required']) == set(action)
+        operations = variant['properties']['operations']
+        assert operations['maxItems'] == 20
+        assert operations['minItems'] == (0 if kind == 'create_scene' else 1)
+        ops = {s['properties']['op']['enum'][0]: s for s in operations['items']['oneOf']}
+        assert ops.keys() == SCENE_OPS | {'instantiate_scene'}
+        assert set(ops['add_node']['required']) == set(add_node)
+        assert set(ops['instantiate_scene']['required']) == {'op', 'name', 'parent', 'source_scene'}
+
+    invalid = dict(action, operations=[{'op': 'unknown_operation'}])
+    denied = call(client, 'assistant_plan', action=invalid)
+    assert denied['kind'] == 'invalid_input', denied
+    assert 'instantiate_scene' in denied['message'] and 'unknown_operation' in denied['message']
+    assert SCENE_OPS.issubset(denied['message'].replace(',', ' ').replace('.', ' ').split())
+    mixed = call(client, 'assistant_plan', action={'action': 'plan', 'steps': [invalid]})
+    assert mixed['kind'] == 'denied', mixed
+    assert SCENE_OPS.issubset(mixed['hint'].replace(',', ' ').rstrip('.').split())
+    assert physical(project) == before
+
+
+def test_standalone_limits_visible_before_calls(mcp):
+    client, project = mcp
+    guide = client.rpc('initialize')['instructions']
+    tools = {tool['name']: tool for tool in client.rpc('tools/list')['tools']}
+    context = ok(client, 'context', sections=['project', 'editor', 'runtime'])
+    assert context['sections']['project']['source'] == 'fs'
+    assert {'editor': 'no_module', 'runtime': 'no_module'} == {
+        row['name']: row['reason'] for row in context['unavailable']}
+    (project / 'example.gd').write_bytes(b'extends Node\n')
+    verify = ok(client, 'verify', path='res://example.gd', kinds=['headless'])
+    assert not verify['checked'] and verify['unavailable'][0]['kind'] == 'headless'
+    assert 'no_module' in guide and 'headless' in guide
+    assert 'headless' in tools['verify']['description']
+    assert 'provider/model' in tools['assistant_turn']['description']
+    hidden = project / 'addons' / 'godot_agent' / 'implementation.gd'
+    hidden.parent.mkdir(parents=True)
+    hidden.write_bytes(b'extends Node\n# search_marker\n')
+    (project / 'example.gd').write_bytes(b'extends Node\n# search_marker\n')
+    protected = call(client, 'read', path='res://addons/godot_agent/implementation.gd')
+    assert protected['kind'] == 'denied' and 'scene_deps' in protected['hint'] and 'search_marker' not in str(protected)
+    hidden_search = ok(client, 'search', query='search_marker', include_rel_prefixes=['addons/godot_agent'])
+    assert not hidden_search['matches']
+    assert {row['path'] for row in ok(client, 'search', query='search_marker')['matches']} == {'res://example.gd'}
+
+
+def test_packed_scene_preview_guard_confirm_and_rollback(mcp):
+    client, project = mcp
+    base = project / 'base.tscn'
+    source = project / 'source.tscn'
+    base.write_bytes(b'[gd_scene format=3]\n\n[node name="Base" type="Node2D"]\n')
+    source.write_bytes(b'[gd_scene format=3]\n\n[node name="Source" type="Node2D"]\n\n'
+                       b'[node name="Inner" type="Marker2D" parent="."]\n')
+    before = physical(project)
+    action = dict(action='edit_scene', scene='res://base.tscn', operations=[
+        dict(op='instantiate_scene', parent='.', name='Instance', source_scene='res://source.tscn')])
+    plan = ok(client, 'assistant_plan', action=action)
+    after = plan['diffs'][0]['after']
+    assert 'path="res://source.tscn"' in after and 'type="PackedScene"' in after
+    assert 'name="Instance"' in after and 'instance=ExtResource(' in after
+    assert 'name="Inner"' not in after and physical(project) == before
+
+    source.write_bytes(source.read_bytes().replace(b'Inner', b'Changed'))
+    conflict = call(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert conflict['kind'] == 'stale_plan' and base.read_bytes() == before['base.tscn']
+    source.write_bytes(before['source.tscn'])
+    plan = ok(client, 'assistant_plan', action=action)
+    receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert receipt['state'] == 'COMMITTED' and 'instance=ExtResource(' in base.read_text(encoding='utf-8')
+    assert source.read_bytes() == before['source.tscn']
+    ok(client, 'assistant_rollback', plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    assert physical(project) == before
+
+    source.write_bytes(b'[gd_scene load_steps=2 format=3]\n\n'
+                       b'[ext_resource type="PackedScene" path="res://base.tscn" id="1"]\n\n'
+                       b'[node name="Source" instance=ExtResource("1")]\n')
+    circular = physical(project)
+    error = call(client, 'assistant_plan', action=action)
+    assert error['kind'] == 'invalid_input' and 'цикл' in error['message'].lower()
+    assert physical(project) == circular
+
+
+def _scripted_source(project, name, marker):
+    script_name = name.lower() + '.gd'
+    canary = ('@tool\nextends %s\nstatic var mark = FileAccess.open(%s, FileAccess.WRITE)\n'
+              % ('Node3D' if name == 'Player' else 'Resource', json.dumps(marker.as_posix())))
+    script = project / script_name
+    script.write_bytes(canary.encode('utf-8'))
+    uid = b'uid://bc0srd1urk0p7\n' if name == 'Player' else b'uid://bc0srd1urk0p9\n'
+    (project / (script_name + '.uid')).write_bytes(uid)
+    source = project / (name.lower() + '.tscn')
+    script_ref = b'[ext_resource type="Script" path="res://' + script_name.encode('ascii') + b'" id="1"]\n\n'
+    if name == 'Player':
+        dependency = script
+        source.write_bytes(b'[gd_scene format=3]\n\n' + script_ref +
+                           b'[node name="Player" type="Node3D"]\nscript = ExtResource("1")\n')
+    else:
+        dependency = project / 'catalog.tres'
+        dependency.write_bytes(b'[gd_resource type="Resource" format=3]\n\n' + script_ref +
+                               b'[resource]\nscript = ExtResource("1")\n')
+        source.write_bytes(b'[gd_scene format=3 uid="uid://bc0srd1urk0p8"]\n\n'
+                           b'[ext_resource type="Resource" path="res://catalog.tres" id="1"]\n\n'
+                           b'[node name="Fortress" type="Node3D"]\nmetadata/catalog = ExtResource("1")\n')
+    return source, dependency
+
+
+@pytest.mark.parametrize('name', ['Player', 'Fortress'])
+def test_packed_scene_links_to_scripted_dependencies(mcp, name):
+    client, project = mcp
+    marker = project.parent / 'script-ran-during-preview'
+    source, dependency = _scripted_source(project, name, marker)
+    before = physical(project)
+    scene = 'res://composed.tscn'
+    action = dict(action='create_scene', scene=scene, root=dict(name='Composed', type='Node3D'), operations=[
+        dict(op='instantiate_scene', parent='.', name=name, source_scene='res://' + source.name)])
+    plan = ok(client, 'assistant_plan', action=action)
+    after = plan['diffs'][0]['after']
+    assert [row['path'] for row in plan['diffs']] == [scene]
+    assert f'path="res://{source.name}"' in after and f'name="{name}"' in after
+    assert 'type="PackedScene"' in after and 'instance=ExtResource(' in after
+    assert ('uid="uid://bc0srd1urk0p8"' in after) == (name == 'Fortress')
+    assert name.lower() + '.gd' not in after and 'catalog.tres' not in after
+    assert physical(project) == before and not marker.exists()
+
+    original = dependency.read_bytes()
+    dependency.write_bytes(original + b'\n')
+    args = dict(plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert call(client, 'assistant_confirm', **args)['kind'] == 'stale_plan'
+    assert not (project / 'composed.tscn').exists() and not marker.exists()
+    dependency.write_bytes(original)
+    plan = ok(client, 'assistant_plan', action=action)
+    receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert receipt['state'] == 'COMMITTED'
+    assert (project / 'composed.tscn').read_bytes() == plan['diffs'][0]['after'].encode('utf-8')
+    ok(client, 'assistant_rollback', plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    assert physical(project) == before and not marker.exists()
+
+
+def test_packed_scene_guards_nested_shader_include(mcp):
+    client, project = mcp
+    source, _ = _scripted_source(project, 'Fortress', project.parent / 'script-ran-during-preview')
+    source.write_bytes(source.read_bytes().replace(
+        b'[node', b'[ext_resource type="Shader" path="res://stone.gdshader" id="2"]\n\n[node'))
+    (project / 'stone.gdshader').write_bytes(b'shader_type spatial;\n#include "common.gdshaderinc"\n')
+    (project / 'common.gdshaderinc').write_bytes(b'#include "res://layout.gdshaderinc"\n')
+    layout = project / 'layout.gdshaderinc'
+    layout.write_bytes(b'const float SCALE = 1.0;\n')
+    before = physical(project)
+    action = dict(action='create_scene', scene='res://composed.tscn', root=dict(name='Root', type='Node3D'), operations=[
+        dict(op='instantiate_scene', parent='.', name='Fortress', source_scene='res://fortress.tscn')])
+    plan = ok(client, 'assistant_plan', action=action)
+    assert 'path="res://fortress.tscn"' in plan['diffs'][0]['after']
+    assert physical(project) == before
+    layout.write_bytes(b'const float SCALE = 2.0;\n')
+    changed = physical(project)
+    assert call(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'],
+                approved=True)['kind'] == 'stale_plan'
+    assert physical(project) == changed and not (project.parent / 'script-ran-during-preview').exists()
+
+
+def test_attach_coordinator_preserves_typed_node_exports(mcp):
+    client, project = mcp
+    marker = project.parent / 'script-ran-during-preview'
+    backend = project / 'backend.gd'
+    backend.write_bytes(('extends Node3D\nstatic var mark = FileAccess.open(%s, FileAccess.WRITE)\n'
+                         % json.dumps(marker.as_posix())).encode('utf-8'))
+    (project / 'coordinator.gd').write_bytes(
+        b'extends Node3D\nconst Backend = preload("res://backend.gd")\n'
+        b'@export var fortress: Backend\n@export var status_label: Label = null\n'
+        b'@export_range(0.1, 4.0, 0.1) var shot_radius := 2.4\n')
+    scene = project / 'composed.tscn'
+    scene.write_bytes(b'[gd_scene format=3]\n\n[node name="Root" type="Node3D"]\n')
+    before = physical(project)
+    action = dict(action='edit_scene', scene='res://composed.tscn', operations=[
+        dict(op='attach_script', node='.', script='res://coordinator.gd')])
+    plan = ok(client, 'assistant_plan', action=action)
+    after = plan['diffs'][0]['after']
+    assert 'path="res://coordinator.gd"' in after and 'script = ExtResource(' in after
+    assert 'backend.gd' not in after and physical(project) == before and not marker.exists()
+
+    backend.write_bytes(before['backend.gd'] + b'\n')
+    assert call(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'],
+                approved=True)['kind'] == 'stale_plan'
+    assert scene.read_bytes() == before['composed.tscn'] and not marker.exists()
+    backend.write_bytes(before['backend.gd'])
+
+    scene.write_bytes(b'[gd_scene format=3]\n'
+                      b'[ext_resource type="Script" path="res://coordinator.gd" id="1"]\n'
+                      b'[ext_resource type="Script" path="res://backend.gd" id="2"]\n'
+                      b'[node name="Root" type="Node3D" node_paths=PackedStringArray("fortress", "status_label")]\n'
+                      b'script = ExtResource("1")\nfortress = NodePath("Fortress")\nstatus_label = NodePath("Label")\n'
+                      b'[node name="Fortress" type="Node3D" parent="."]\nscript = ExtResource("2")\n'
+                      b'[node name="Label" type="Label" parent="."]\n')
+    before = physical(project)
+    action['operations'] = [dict(op='add_node', name='Marker', type='Marker3D', parent='.')]
+    preview = ok(client, 'assistant_plan', action=action)['diffs'][0]['after']
+    assert 'fortress = NodePath("Fortress")' in preview and 'status_label = NodePath("Label")' in preview
+    assert 'node_paths=PackedStringArray("fortress", "status_label")' in preview
+    assert physical(project) == before and not marker.exists()
+
+
+def test_combine_scene_links_and_attach_a_coordinator(mcp):
+    client, project = mcp
+    marker = project.parent / 'script-ran-during-preview'
+    _scripted_source(project, 'Player', marker)
+    _scripted_source(project, 'Fortress', marker)
+    template = b'[gd_scene format=3]\n\n[node name="Root" type="Node3D"]\n'
+    for name in ('environment', 'debris', 'composed'):
+        (project / (name + '.tscn')).write_bytes(template)
+    (project / 'coordinator.gd').write_bytes(b'extends Node3D\n')
+    before = physical(project)
+    names = ('Environment', 'Fortress', 'Debris', 'Player')
+    operations = [dict(op='instantiate_scene', parent='.', name=name, source_scene=f'res://{name.lower()}.tscn')
+                  for name in names]
+    operations.append(dict(op='attach_script', node='.', script='res://coordinator.gd', replace_existing=True))
+    plan = ok(client, 'assistant_plan', action=dict(action='edit_scene', scene='res://composed.tscn', operations=operations))
+    assert plan['state'] == 'PREPARED' and len(plan['diffs']) == 1
+    after = plan['diffs'][0]['after']
+    assert after.count('instance=ExtResource(') == len(names)
+    assert all(f'name="{name}"' in after and f'path="res://{name.lower()}.tscn"' in after for name in names)
+    assert 'path="res://coordinator.gd"' in after and 'script = ExtResource(' in after
+    assert physical(project) == before and not marker.exists()
+
+
+@pytest.mark.parametrize('mcp', [True], indirect=True)
+def test_verify_headless_checks_gd_without_running_it(mcp):
+    client, project = mcp
+    script = project / 'probe.gd'
+    marker = project.parent / 'unexpected-script-execution'
+    attempt = 'FileAccess.open(%s, FileAccess.WRITE)' % json.dumps(marker.as_posix())
+
+    def verify(source):
+        script.write_text(source, encoding='utf-8')
+        before = physical(project)
+        result = ok(client, 'verify', path='res://probe.gd', kinds=['headless'])
+        assert physical(project) == before and not marker.exists()
+        return result
+
+    valid = verify('extends Node\nfunc _init():\n\t%s\n' % attempt)
+    assert valid['checked'] and not valid['problems'] and valid['kinds'] == ['headless']
+    assert not valid['unavailable']
+    invalid = verify('extends Node\nfunc bad() -> void:\n\tvar value: int = "text"\n')
+    assert invalid['checked'] and invalid['kinds'] == ['headless'] and invalid['problems']
+    for unsafe in ('static var attempt = ' + attempt, 'const DEP = preload("res://probe.gd")'):
+        rejected = verify('extends Node\n' + unsafe + '\n')
+        assert not rejected['checked'] and not rejected['kinds']
+        assert rejected['unavailable'] == [{'kind': 'headless', 'reason': 'unsafe_for_isolated_check'}]
+
+
+def test_chat_configuration_visible_without_sending(mcp):
+    client, project = mcp
+    state = project.parent / 'state' / 'cli'
+    config = state / 'api_config' / 'api_keys.json'
+
+    def chat_configuration():
+        return ok(client, 'context', sections=['chat'])['sections']['chat']
+
+    assert 'chat' not in ok(client, 'context')['sections']
+    assert chat_configuration() == {'configuration': 'missing_provider'}
+    assert not config.parent.exists()
+    config.parent.mkdir(parents=True)
+
+    def write_config(data):
+        config.write_text(json.dumps(data), encoding='utf-8')
+
+    write_config({'defaults': {'provider': 'ollama'}})
+    assert chat_configuration() == {'configuration': 'missing_model'}
+    write_config({'defaults': {'provider': 'ollama'}, 'providers': {
+        'ollama': {'model': 'synthetic-model', 'keys': ['not-a-real-key']}}})
+    before = physical(state)
+    assert chat_configuration() == {'configuration': 'configured'}
+    assert physical(state) == before and not (state / 'assistant_chat').exists()
+    config.write_text('{', encoding='utf-8')
+    assert chat_configuration() == {'configuration': 'unavailable'}
+
+
+@pytest.mark.parametrize(('path', 'before_text', 'invalid', 'valid', 'kind'), [
+    ('settings.json', None, '{"enabled": }\n', '{"enabled": true}\n', 'json'),
+    ('fixture.py', 'value = 1\n', 'value =\n', 'raise RuntimeError("must not run")\n', 'py'),
+])
+def test_text_plan_checks_final_syntax(mcp, path, before_text, invalid, valid, kind):
+    client, project = mcp
+    uri = 'res://' + path
+    if before_text is not None:
+        (project / path).write_bytes(before_text.encode('utf-8'))
+    before = physical(project)
+    broken = ({'create_file': {'path': uri, 'content': invalid}} if before_text is None
+              else {'patch_file': {'path': uri, 'search': before_text, 'replace': invalid}})
+    rejected = call(client, 'assistant_plan', operations=[broken])
+    assert not rejected['ok'] and rejected['kind'] == 'invalid_input', rejected
+    assert uri in rejected['message'] and 'syntax:' in rejected['message']
+    assert physical(project) == before
+
+    fix = {'patch_file': {'path': uri, 'search': invalid, 'replace': valid}}
+    plan = ok(client, 'assistant_plan', operations=[broken, fix])
+    assert plan['state'] == 'PREPARED' and plan['diffs'][0]['after'] == valid
+    assert physical(project) == before
+    receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert receipt['state'] == 'COMMITTED'
+    result = ok(client, 'verify', path=uri, kinds=[kind])
+    assert result['checked'] and not result['problems']
+    ok(client, 'assistant_rollback', plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    assert physical(project) == before
+
+
+def test_rollback_blocks_before_deleting_files_when_uid_appeared(mcp):
+    client, project = mcp
+    before = physical(project)
+    plan = ok(client, 'assistant_plan', operations=[
+        {'create_file': {'path': 'res://new/nested/example.gd', 'content': 'extends Node\n'}},
+        {'create_file': {'path': 'res://note.txt', 'content': 'keep until rollback\n'}},
+    ])
+    assert physical(project) == before
+    receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert receipt['state'] == 'COMMITTED'
+    uid = project / 'new' / 'nested' / 'example.gd.uid'
+    # Simulate the editor's post-apply import without opening the user's editor.
+    uid.write_bytes(b'uid://example\n')
+    committed = physical(project)
+    args = dict(plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    blocked = call(client, 'assistant_rollback', **args)
+    assert blocked['kind'] == 'conflict', blocked
+    assert physical(project) == committed
+    assert blocked['details'] == {'path': 'res://new/nested', 'reason': 'directory_changed'}
+
+    uid.unlink()
+    assert ok(client, 'assistant_rollback', **args)['state'] == 'ROLLED_BACK'
+    assert physical(project) == before and not (project / 'new').exists()

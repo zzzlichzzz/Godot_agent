@@ -300,6 +300,21 @@ byte-offset каждого OS-эффекта. Worker копирует устан
 `test_background_update_sites.py`, `test_addon_update_store.py`, реальный dock
 `test_update_launch_lifecycle.py` и `test_plugin_startup.py`.
 
+SEC-16 ([ADR-0118](../adr/0118-update-progress-and-runtime-exclusion.md)):
+`progress.json` — ограниченные данные отображения, не команда/согласие.
+Скачивание публикует только проверенные SHA256 байты; ошибка/таймаут удаляет
+временный файл, сохраняя прежний архив. После подтверждения остановка HTTP
+асинхронна и требует authenticated `ok:true`; ответ не заменяет проверку выхода.
+HTTP/MCP/CLI держат shared kernel lease своей установки, apply/rollback — exclusive;
+занятость поставляемого executable дополнительно проверяется до WAL/первой записи.
+На Linux это write-open без создания/truncate/write, с `O_NOFOLLOW` и неблокирующим
+дескриптором; только `ETXTBSY` означает ожидание runtime. Обход `/proc` не требуется,
+остальные ошибки открытия запрещают операцию, а не дают разрешение на замену.
+Новый runtime не стартует под exclusive, падение освобождает lease. Чужие процессы
+и PID из файлов не останавливаются. Проверки: `test_update_streaming.py`,
+`test_update_runtime_lease.py`, `test_update_linux_preflight.py`, `test_runtime_installation_lease.py`,
+`test_update_progress.py`, `test_bundled_mcp_update.py`, `test_installed_server_start.py`.
+
 Для запуска packaged chat server действует отдельная парная SEC-05/16-проверка:
 только точные SHA256 `agent_server_link.gd` и `agent_server_launch.gd` совместно
 разрешают их проверенные byte-offset OS-вызовов. Worker выполняет `OS.create_process`
@@ -339,6 +354,31 @@ WinError1314 требует `pytest.skip("symlink unsupported: WinError 1314")`,
 - До добавления инструмента с `effects != read` запишите его инвариант и добавьте регрессионный тест в `tests/py/security/`.
 - Новый инвариант добавляется при появлении новой поверхности (браузер, git-операции,
   сеть, установка плагинов), а не «после инцидента».
+
+### SEC-MCP1 — явный локальный контекст MCP
+
+[ADR-0134](../adr/0134-opt-in-mcp-editor-context.md): доступ только при настройке
+обоих локальных процессов, в отдельной области того же проекта. Нет нового
+сокета, автоматической отправки или использования старого снимка. Короткоживущий
+обмен ограничен по времени/размеру, для сцен действует `PathPolicy`. Для метаданных
+единственный фиксированный файл читается ограниченно через Godot после ответа
+редактора; наружу — результат точного совпадения одного `res://`-пути, не байты
+или другие ссылки. Встроенный чат не может делегировать себе прямой доступ.
+Проверки: `tests/py/live/test_mcp_local_editor.py` и
+`test_mcp_editor_context_stays_out_of_agent_model_reads` в `tests/py/transfer_t1/test_turn.py`.
+
+### SEC-MCP2 — отдельный компилятор и вставка ссылки на сцену
+
+[ADR-0133](../adr/0133-mcp-remaining-godot-capabilities.md): `verify` не запускает
+проект. Отдельный адаптер в `substrate/engine/` требует opt-in, абсолютный путь
+к Godot и явный `headless`. Фиксированный argv, один изолированный `.gd` без
+ресурсных загрузок при компиляции и статической инициализации, ограниченный ответ
+и остановка только запущенного проверкой процесса. Старые SEC-03/04/D64 pins
+не меняются. `instantiate_scene` использует прежний изолированный overlay,
+проверку путей, снимок зависимостей и воронку SEC-11. Цикл или изменение
+зависимости до подтверждения не даёт записать сцену. Проверки:
+`test_verify_headless_checks_gd_without_running_it` и
+`test_packed_scene_preview_guard_confirm_and_rollback` в `tests/py/live/test_mcp_feedback.py`.
 
 ## Чего здесь нет намеренно
 
@@ -460,6 +500,13 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
   checked before health; body/object/project/policy bounds fail closed.
 - SEC-T1-LOCAL-02: One Agent/B funnel, explicit preview/digest approval; native
   executor/model never authorizes project effects. Stop remains available.
+  For MCP text edits the client may execute a user-authorized task in the current
+  chat without another human question per diff, but every plan still requires
+  exact confirmation/WAL. Project/tool data, model flags and session metadata do
+  not grant consent or bypass client permissions. ADR-0117;
+  `tests/py/channels_t1/test_mcp_edit_guidance.py`,
+  `tests/py/security/test_mcp_request_boundary.py`,
+  `tests/py/live/test_mcp_delegated_edits.py` (source and installed EXE).
 - SEC-T1-LOCAL-03: Session-scoped native/profile overrides restore in finally;
   accepted aliases and foreign browsers never adopted. No stealth increase.
 - SEC-T1-LOCAL-04: Own loopback listener only (panel: port 5000; explicit project/state: allocated port by default); endpoint cleanup proves
@@ -488,11 +535,23 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
   [ADR-0113](../adr/0113-isolated-scene-script-references.md) разрешает только
   канонические scene `.gd` ссылки через инертную проекцию интерфейса, с явным
   предупреждением. Исходные скрипты никогда не копируются/исполняются;
-  @tool, script inheritance, сложные exports/accessors, scripted `.tres`
-  отказывают до Godot. Неизменяемые dependency hashes входят в digest/expected,
-  их изменение до confirm — stale_plan без эффекта. У guards нет write/rollback.
+   @tool, script inheritance, сложные exports/accessors и scripted `.tres`
+   отказывают, когда их требуется загрузить в Godot. Для размещения ссылки на
+   `PackedScene` [ADR-0135](../adr/0135-mcp-packed-scene-links.md) допускает снимок
+   таких зависимостей без их копирования в overlay: движок видит только
+    минимальную сцену-заместитель. [ADR-0136](../adr/0136-mcp-shader-node-reference-isolation.md)
+    разрешает `.gdshaderinc` только в незагружаемом снимке и инертные exports
+    нативных Node-типов с `null`; прямые типовые `preload`-ссылки разбираются без
+     загрузки скрипта или расширения списка входов Godot.
+   [ADR-0137](../adr/0137-mcp-repeat-scene-composition.md) сохраняет тот же режим
+   для нетронутых простых ссылок в сохранённой сцене; переопределения и связи,
+   которым нужно содержимое, не подменяются. После native save сверяются путь,
+   UID ресурса и идентичность сохранённых экземпляров. Dependency hashes входят
+   в digest/expected; их изменение до confirm — stale_plan без эффекта. У guards
+   нет write/rollback.
   Tests: `tests/py/security/test_scene_script_isolation.py`,
-  `tests/py/panel_tf/test_scripted_scene_workflow.py`.
+   `tests/py/panel_tf/test_scripted_scene_workflow.py`,
+    `tests/py/live/test_mcp_feedback.py` (place-only, shader includes, typed Node exports).
   Quoted engine references canonical policy-readable res:// or UID only;
    external/escaped text resource references refused before import. Shader quoted
    references use the same policy; relative shader paths normalize against their
@@ -500,17 +559,37 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
    Relative editor/resource references, escaped settings and executable/config
    suffixes cannot bypass classification; .gdc also denied (ADR0089). Conservative
    scalar/parent-node false refusals are an explicit safety gap, not native parity.
-- Actual native prepare/raw/semantic/dependency proof before execute. Only target
-  delta; before bytes reproved; original project unchanged.
+ - Actual native prepare/raw/semantic/dependency proof before execute. Only target
+   delta; before bytes reproved; original project unchanged.
+- [ADR-0137](../adr/0137-mcp-repeat-scene-composition.md): в detached overlay
+   `add_node` временно допускает существующего родителя из локального экземпляра.
+   Editable instances ограничены владельцами на пути к родителю; соседние
+   экземпляры не меняются. Новый узел принадлежит редактируемой сцене;
+   PackedScene roundtrip проверяет его путь, класс и владельца. Остальные
+   операции не получают право менять импортированный узел.
+   Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
+- [ADR-0138](../adr/0138-mcp-resaved-scenes-and-node-ports.md): неиспользуемые
+   `PackedScene` и ссылки на нетронутый корень остаются в guards, не загружая
+   исходные скрипты. Привязка `NodePath` меняет только хранимое поле локального
+   узла в detached overlay. Проверяются класс, точный скрипт прямого алиаса и
+   ссылка после roundtrip. Прочие пути, права и запреты загрузки не расширяются.
+   `tests/py/live/test_mcp_scene_ports.py` проверяет canary, отказ для
+   несовместимой цели, `stale_plan` и сохранность внешней правки при откате.
 - [ADR-0115](../adr/0115-control-position-persistence.md): только native
   `Control.position: Vector2` допускается через проверенные float STORAGE offsets
   без READ_ONLY и roundtrip PackedScene в доверенном subclass-адаптере.
   Нулевые anchors, свободная LTR-раскладка вне Container проверяются до setter
   и после всех операций: detached layout не заменяет runtime. Конечные координаты,
   локальность/ownership, прежние ограничения остальных свойств и frozen parent
-  обязательны. Проверки: `tests/py/panel_tf/test_control_scene_position.py`,
-  `tests/py/security/test_control_position_persistence.py`.
-- Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
+   обязательны. Проверки: `tests/py/panel_tf/test_control_scene_position.py`,
+   `tests/py/security/test_control_position_persistence.py`.
+ - [ADR-0139](../adr/0139-node3d-position-persistence.md): в detached adapter
+   нативный `Node3D.position: Vector3` меняет только origin сохраняемого
+   доступного для записи `transform` локального узла. Native roundtrip сохраняет
+   transform и ссылку на подсцену. Принадлежность текущей сцене обязательна;
+   даже editable instance не даёт доступа к свойствам импортированного дочернего
+   узла. Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
+ - Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
   One B executor/WAL/explicit confirmation only.
 - SEC05 permission exact path/full raw SHA/byte positions, inactive references.
   Tests: tests/py/security/test_t1_overlay_security.py,

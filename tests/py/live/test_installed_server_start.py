@@ -13,6 +13,8 @@ from urllib.request import Request, build_opener, ProxyHandler
 
 import pytest
 
+from python.substrate.deployment.installation import lease
+
 ROOT = Path(__file__).resolve().parents[3]
 PROBE = '''extends SceneTree
 func _initialize(): call_deferred("run")
@@ -90,6 +92,9 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
                 if not endpoint.exists():
                     log.seek(0); pytest.fail(f'{source} did not start: '+log.read().decode('utf-8','replace')[-2000:])
                 assert request('/health')['ok']
+                with pytest.raises(BlockingIOError):
+                    with lease(addon, exclusive=True):
+                        pytest.fail('Installed HTTP server did not hold its installation lease')
                 assert Path(request('/init', {})['project_root']) == project
                 if os.name!='nt':
                     assert (state/'http_endpoint.json').stat().st_mode & 0o077 == 0
@@ -140,6 +145,8 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
             deadline = time.monotonic() + 10
             while endpoint.exists() and time.monotonic() < deadline: time.sleep(.1)
             assert proc.returncode == 0 and not endpoint.exists()
+            with lease(addon, exclusive=True):
+                pass
             if source == 'panel':
                 log.seek(0); output=log.read()
                 assert b'Case mismatch' not in output and b'SCRIPT ERROR' not in output, output

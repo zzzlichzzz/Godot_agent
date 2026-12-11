@@ -49,6 +49,12 @@ class AtomicFileWriter(object):
         path=self._resolve(rel);os.mkdir(path);self._fsync_dir(os.path.dirname(path))
         return self.directory_identity(rel)
 
+    def directory_contains_only(self, rel, proof, names):
+        if self.directory_identity(rel) != proof:
+            return False
+        with os.scandir(self._resolve(rel)) as entries:
+            return all(entry.name in names and not entry.is_symlink() for entry in entries)
+
     def remove_empty_directory(self, rel, proof):
         path=self._resolve(rel)
         if self.directory_identity(rel)!=proof:raise PermissionError(errno.EACCES,'directory replaced')

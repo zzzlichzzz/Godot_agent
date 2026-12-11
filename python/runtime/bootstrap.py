@@ -9,6 +9,7 @@
 import logging
 import os
 import sys
+from contextlib import nullcontext
 from copy import deepcopy
 
 from python.kernel import result
@@ -52,7 +53,7 @@ def _plan(registry, settings, profile):
     return activation_order(*discover(), owners(), registry, disabled or (), godot, profile)
 
 
-def default_ports(project_root, profile, state_dir=None, *, loaded=None, registry=None):
+def default_ports(project_root, profile, state_dir=None, *, loaded=None, registry=None, local_editor=False):
     """Адаптеры профиля: файловая система, журнал и ленивый клиент моста.
 
     Порт `editor` присутствует во всех профилях (ADR-0007): клиент не
@@ -83,6 +84,13 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
             "lock": FileLock(state),
             "editor": EditorClient()}
     registry = Registry() if registry is None else registry
+    if local_editor and profile == 'cli' and os.environ.get('GODOT_AGENT_MCP_EDITOR_STATE'):
+        from python.substrate.editor.local_context import LocalEditorContext
+        ports['local_editor'] = LocalEditorContext(project_root, os.environ['GODOT_AGENT_MCP_EDITOR_STATE'])
+    if profile == 'cli' and os.environ.get('GODOT_AGENT_VERIFY_HEADLESS') == '1':
+        from python.substrate.engine.script_check import GodotScriptCheck
+        ports['godot_script_check'] = GodotScriptCheck(project_root, state, AGENT_DIR,
+                                                     os.environ.get('GODOT_AGENT_GODOT_BIN', ''))
     from python.runtime.rename_bindings import complete
     ports['native_planner'].complete_bindings = complete
     ports['librarian'].file_issue = file_issue
@@ -101,13 +109,16 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
 class Agent:
     """То, что видит канал: список инструментов и вызов с типизированным ответом."""
 
-    def __init__(self, dispatcher, registry):
+    def __init__(self, dispatcher, registry, *, context_request=nullcontext):
         self._dispatcher = dispatcher
         self._registry = registry
+        self._context_request = context_request
 
     def call(self, tool, args):
         try:
-            value = self._dispatcher.call(tool, args if args is not None else {})
+            # ModuleContext.call_tool uses the dispatcher, not this channel entry.
+            with self._context_request() if tool == 'context' else nullcontext():
+                value = self._dispatcher.call(tool, args if args is not None else {})
         except AppError as exc:
             return result.fail(exc)
         return result.ok(value)
@@ -123,7 +134,7 @@ class Agent:
 
 
 def build_agent(project_root=None, profile="headless", ports=None, settings=None,
-                allow_addons=False, allow_self_edit=False, state_dir=None):
+                allow_addons=False, allow_self_edit=False, state_dir=None, *, local_editor=False):
     """Собрать агента под профиль. Профиль выбирает адаптеры, не модули."""
     if profile not in PROFILES:
         raise ValueError("неизвестный профиль: %r (есть %s)" % (profile, PROFILES))
@@ -135,7 +146,7 @@ def build_agent(project_root=None, profile="headless", ports=None, settings=None
     registry = Registry()
     loaded = _plan(registry, settings, profile)
     if ports is None:
-        ports = default_ports(root, profile, state_dir, loaded=loaded, registry=registry)
+        ports = default_ports(root, profile, state_dir, loaded=loaded, registry=registry, local_editor=local_editor)
     contexts = []
     active = []
     for item in loaded:
@@ -156,7 +167,8 @@ def build_agent(project_root=None, profile="headless", ports=None, settings=None
     for ctx in contexts:
         ctx.bind_caller(_caller(dispatcher))
     _recover(ports, active)
-    return Agent(dispatcher, registry)
+    local = ports.get('local_editor') if local_editor else None
+    return Agent(dispatcher, registry, context_request=local.direct_request if local is not None else nullcontext)
 
 
 def _recover(ports, loaded):

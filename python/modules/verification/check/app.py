@@ -12,6 +12,16 @@ from .domain import core
 from .tools import VERIFY
 
 
+def _headless(raw, ctx):
+    try:
+        checker = ctx.port('godot_script_check')
+    except AppError as exc:
+        if exc.kind != 'unavailable':
+            raise
+        return []  # Disabled: preserve the legacy static-check envelope.
+    return [('headless', checker.check(raw))]
+
+
 def call(tool, args, ctx):
     if tool != 'verify':
         raise AppError('unknown_tool', 'verification.check владеет только verify')
@@ -39,6 +49,8 @@ def call(tool, args, ctx):
         contributions = ctx.registry.contributions('verify')
         selected = core.select(ext, requested, contributions, core.builtins(json.loads))
         reports = [(c.name, c.lint(text, path, ctx)) for c in selected]
+        if ext == '.gd' and requested is not None and 'headless' in requested:
+            reports.extend(_headless(raw, ctx))
     except FileNotFoundError:
         raise AppError('not_found', 'файл не найден внутри проекта') from None
     except PermissionError:

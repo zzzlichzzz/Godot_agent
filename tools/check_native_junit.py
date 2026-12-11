@@ -29,6 +29,7 @@ DOCK = (
     case('test_addon_update_ui', 'test_real_menu_badge_opens_release_details_without_applying'),
     case('test_bundled_mcp_update', 'test_bundled_update_applies_and_rolls_back_without_running_archive'),
     case('test_bundled_mcp_update', 'test_bundled_mcp_starts_and_only_previews'),
+    case('test_bundled_mcp_update', 'test_installed_mcp_holds_lease_and_helper_waits_before_any_write'),
     case('test_update_choice_dock', 'test_update_offer_is_optional_persistent_and_manual_check_still_works'),
 )
 EXPECTED = {'dock': DOCK, 'archive': (case('test_full_addon_release',

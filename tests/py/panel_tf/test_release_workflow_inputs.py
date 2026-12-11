@@ -20,7 +20,7 @@ def test_release_sources_reach_the_unchanged_preimage_chain(path):
     original = read_source(BASE, path)
     assert before_release_workflow(path, (ROOT/path).read_bytes()) == original
     expected = original
-    for revision in reversed(SOURCE_REVISIONS[:-1]):
+    for revision in reversed(SOURCE_REVISIONS[:SOURCE_REVISIONS.index(RELEASE_WORKFLOW)]):
         expected = _before_revision(revision, path, expected)
     assert before_d128(path, (ROOT/path).read_bytes()) == expected
 

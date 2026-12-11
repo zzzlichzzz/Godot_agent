@@ -23,13 +23,15 @@ TASK_CONTINUATION = json.loads((_REVISIONS / 'task_continuation_revision.json').
 MISSING_UPDATER = json.loads((_REVISIONS / 'missing_updater_revision.json').read_bytes())
 DEVELOPMENT_MODELING = json.loads((_REVISIONS / 'development_modeling_revision.json').read_bytes())
 RELEASE_WORKFLOW = json.loads((_REVISIONS / 'release_workflow_revision.json').read_bytes())
+UPDATER = json.loads((_REVISIONS / 'updater_revision.json').read_bytes())
+INTEGRATION_0104 = json.loads((_REVISIONS / 'release_0104_integration_revision.json').read_bytes())
 # The release proof includes the exact earlier continuation transition. Keep its
 # independent tests, but reverse the shared transition only once in the chain.
 assert all(RELEASE_WORKFLOW[path][key] == spec[key] for path, spec in TASK_CONTINUATION.items()
            for key in ('before', 'after', 'reverse', 'before_commit'))
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
-    DEVELOPMENT_MODELING, RESPONSIVENESS, SERVER_LAUNCH, MISSING_UPDATER, RELEASE_WORKFLOW)
+    DEVELOPMENT_MODELING, RESPONSIVENESS, SERVER_LAUNCH, MISSING_UPDATER, RELEASE_WORKFLOW, UPDATER)
 
 
 def _before_revision(revision, path, current):
@@ -76,6 +78,10 @@ def before_task_continuation(path, current):
 
 
 def before_missing_updater(path, current):
+    # The release updater proof already returns the exact pre-guard bytes.
+    # Retain the independent development guard proof for its own endpoint.
+    if path in MISSING_UPDATER and [len(current), hashlib.sha256(current).hexdigest()] == MISSING_UPDATER[path]['before']:
+        return current
     return _before_revision(MISSING_UPDATER, path, current)
 
 
@@ -85,12 +91,25 @@ def before_development_modeling(path, current):
 
 def before_release_workflow(path, current):
     """Preserve all older acceptance inputs across continuation/property fixes."""
-    return _before_revision(RELEASE_WORKFLOW, path, current)
+    return _before_revision(RELEASE_WORKFLOW, path, before_updater(path, current))
+
+
+def before_updater(path, current):
+    """Reverse only the reviewed progress/shutdown overlay, preserving prior pins."""
+    return _before_revision(UPDATER, path, before_integration_0104(path, current))
+
+
+def before_integration_0104(path, current):
+    """Recover either pinned branch endpoint; never rewrite a historical capture."""
+    if path in INTEGRATION_0104 and [len(current), hashlib.sha256(current).hexdigest()] == INTEGRATION_0104[path]['before']:
+        return current
+    return _before_revision(INTEGRATION_0104, path, current)
 
 
 def before_d128(path, current):
+    current = before_integration_0104(path, current)
     for revision in reversed(SOURCE_REVISIONS):
-        current = _before_revision(revision, path, current)
+        current = before_missing_updater(path, current) if revision is MISSING_UPDATER else _before_revision(revision, path, current)
     return current
 
 PATH='editor/core/resource_publication_observer.gd'

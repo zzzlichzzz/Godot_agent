@@ -74,6 +74,7 @@ def main(argv=None):
     import argparse
     from python.runtime.bootstrap import build_agent,default_ports
     from python.runtime.mcp_services import modeling_bridge,graphics_bridge,animation_bridge
+    from python.runtime.installation import InstallationBusy, runtime_lease
     parser=argparse.ArgumentParser(description='Godot Agent MCP over local stdio')
     parser.add_argument('--project',required=True);parser.add_argument('--state',required=True)
     args=parser.parse_args(argv)
@@ -82,19 +83,21 @@ def main(argv=None):
     try:
         root=Path(args.project).resolve();state=Path(args.state).resolve();source=Path(__file__).parents[3].resolve()
         if any(state==owner or owner in state.parents for owner in (root,source)):raise ValueError('External profile required')
-        with redirect_stdout(sys.stderr):
-            ports=default_ports(str(root),state_dir=str(state),profile='cli')
-            agent=build_agent(str(root),ports=ports)
-            modeling=modeling_bridge(agent,ports)
-            graphics=graphics_bridge(agent,ports)
-            animation=animation_bridge(agent,ports)
+        with runtime_lease():
+            with redirect_stdout(sys.stderr):
+                ports=default_ports(str(root),state_dir=str(state),profile='cli',local_editor=True)
+                agent=build_agent(str(root),profile='cli',ports=ports,local_editor=True)
+                modeling=modeling_bridge(agent,ports)
+                graphics=graphics_bridge(agent,ports)
+                animation=animation_bridge(agent,ports)
+            try:serve_stdio(agent,modeling=modeling,graphics=graphics,animation=animation)
+            except BrokenPipeError:return 0
+            finally:
+                if modeling:modeling.close()
+                if graphics:graphics.close()
+                if animation:animation.close()
+    except InstallationBusy:parser.exit(2,'MCP startup refused: installation is in use by the updater; retry after it completes\n')
     except (OSError,ValueError):parser.exit(2,'MCP startup refused: invalid project or external profile\n')
-    try:serve_stdio(agent,modeling=modeling,graphics=graphics,animation=animation)
-    except BrokenPipeError:return 0
-    finally:
-        if modeling:modeling.close()
-        if graphics:graphics.close()
-        if animation:animation.close()
     return 0
 
 if __name__=='__main__':raise SystemExit(main())

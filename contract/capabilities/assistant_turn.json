@@ -3,7 +3,7 @@
   "module_id": "assistant.write",
   "capability_id": "assistant.write",
   "tool_name": "assistant_turn",
-  "description": "Диалог с нативным парсером; запись только после отдельного подтверждения.",
+  "description": "Диалог с нативным парсером; новый диалог требует настроенных provider/model самого агента. В standalone MCP проверьте context с sections=[\"chat\"]. Без настройки вызывайте инструменты напрямую. after продолжает уже подготовленный пакет локально. Запись только после отдельного подтверждения.",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -15,7 +15,7 @@
       "max_turns": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 32
+        "maximum": 8
       },
       "modeling": {
         "type": "object",

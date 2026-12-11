@@ -12,10 +12,17 @@ from tools import build_addon_release as builder
 def test_complete_package_is_platform_specific_and_reproducible(tmp_path, monkeypatch, platform):
     root = tmp_path / 'source'
     root.mkdir()
+    sidecar = 'editor/native/agent_entry.gd.uid'
+    shader_sidecar = 'editor/local.gdshader.uid'
     files = {
         'plugin.cfg': b'[plugin]\nversion="0.8.0"\n',
         'plugin.gd': b'@tool\nextends EditorPlugin\n',
+        'plugin.gd.uid': b'uid://d12twb6cb7bxp\n',
         'editor/native/agent_entry.gd': b'@tool\nextends EditorPlugin\n',
+        sidecar: b'uid://bat4t8vrjg8cy\n',
+        'editor/local.gdshader': b'shader_type canvas_item;\n',
+        shader_sidecar: b'uid://c2ywcw22yvhpt\n',
+        'editor/native/orphan.gd.uid': b'uid://b34cpa5tx6sjo\n',
         'python/channels/mcp/stdio.py': b'# MCP source\n',
         'requirements-mcp.txt': b'Flask==3.1.3\n',
         'python/dist/godot_agent_server.exe': b'MZwindows',
@@ -27,6 +34,7 @@ def test_complete_package_is_platform_specific_and_reproducible(tmp_path, monkey
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
+    (root / 'editor/native/orphan.gd').write_bytes(b'extends Node\n')  # Not tracked.
     (root / 'private-user-data.txt').write_text('must not ship')
     monkeypatch.setattr(builder, 'ROOT', root)
     monkeypatch.setattr(builder.subprocess, 'check_output', lambda *a, **k: '\0'.join(files).encode())
@@ -39,7 +47,11 @@ def test_complete_package_is_platform_specific_and_reproducible(tmp_path, monkey
         manifest = json.loads(archive.read('release.json'))
         assert manifest['platform'] == platform
         assert [r['path'] for r in manifest['files'] if r['path'].startswith('python/dist/')] == [expected]
-        assert all('private' not in n and not n.endswith('.uid') for n in names)
+        assert all('private' not in n for n in names)
+        assert {n for n in names if n.endswith('.uid')} == {
+            'addons/godot_agent/' + sidecar, 'addons/godot_agent/' + shader_sidecar}
+        for companion in (sidecar, shader_sidecar):
+            assert archive.read('addons/godot_agent/' + companion) == files[companion]
         for row in manifest['files']:
             data = archive.read('addons/godot_agent/' + row['path'])
             assert row['size'] == len(data) and row['sha256'] == hashlib.sha256(data).hexdigest()
@@ -48,3 +60,8 @@ def test_complete_package_is_platform_specific_and_reproducible(tmp_path, monkey
         builder.build(platform, tmp_path / 'first')
     with pytest.raises(ValueError, match='outside'):
         builder.build(platform, root / 'bad-output')
+    for companion in (sidecar, shader_sidecar):
+        contents = files.pop(companion)  # A locally generated UID that isn't tracked must not ship.
+        with pytest.raises(ValueError, match='UID sidecar for ' + companion[:-4]):
+            builder.build(platform, tmp_path / 'missing-uid')
+        files[companion] = contents

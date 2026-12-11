@@ -51,6 +51,12 @@ def receipts_of(entries, entry_id):
             and isinstance(record.get("receipt"), dict)]
 
 
+def restored_of(entries, entry_id):
+    """Paths already restored for this entry, for manual retry and recovery."""
+    return {record.get("path") for record in entries or ()
+            if record.get("state") == "RESTORED" and record.get("entry_id") == entry_id}
+
+
 def committed_entry(entries):
     """Запись `COMMITTED`: идемпотентный повтор возвращает её результат."""
     for record in reversed(list(entries or ())):

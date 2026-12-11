@@ -1,10 +1,11 @@
 """By specification: agent_bridge._check_one_path (ba0535d4), C.9 + C.13.
 
 Literal syntax/unchecked messages; registry lint -> API, no IO/engine execution.
-Headless stays unavailable. Full text <=4 MiB is the approved limit deviation.
+Headless is unavailable unless provided by an explicitly requested engine check.
 """
 import configparser
 
+from python.formats.text_syntax import json_issue, python_issue
 from python.kernel.errors import AppError
 from python.kernel.schema import validate
 from python.modules.verification.shared.check_kind import CheckKind
@@ -31,34 +32,14 @@ def extension(path):
     return '.' + suffix.lower() if dot and stem.strip('.') else ''
 
 
-def _pairs(pairs):
-    value = {}
-    for key, item in pairs:
-        if key in value:
-            raise ValueError('duplicate JSON key: %s' % key)
-        value[key] = item
-    return value
-
-
 def _python(text, path, ctx):
-    try:
-        compile(text, path, 'exec')
-    except Exception as exc:
-        detail = str(exc)
-        if isinstance(exc, SyntaxError) and exc.filename and exc.lineno is not None:
-            # SyntaxError.__str__ strips filenames using the host's separators.
-            # A Godot resource URI must identify the same file on both hosts.
-            detail = '%s (%s, line %s)' % (exc.msg, exc.filename, exc.lineno)
-        return {'problems': ['python syntax: %s' % detail], 'auto_fixable': False}
-    return {'problems': [], 'auto_fixable': False}
+    issue = python_issue(text, path)
+    return {'problems': [issue] if issue else [], 'auto_fixable': False}
 
 
 def _json(text, path, loads):
-    try:
-        loads(text, object_pairs_hook=_pairs)
-    except Exception as exc:
-        return {'problems': ['json syntax: %s' % exc], 'auto_fixable': False}
-    return {'problems': [], 'auto_fixable': False}
+    issue = json_issue(text, loads)
+    return {'problems': [issue] if issue else [], 'auto_fixable': False}
 
 
 def _cfg(text, path, ctx):
@@ -104,7 +85,7 @@ def unchecked_reason(ext, requested=None, performed=(), reasons=()):
         ext or 'без расширения', supported)
 
 
-def unavailable(ext, performed, requested):
+def unavailable(ext, performed, requested, *, engine_reported=False):
     absent = []
     text_kind = TEXT.get(ext)
     if text_kind and text_kind not in performed and (requested is None or text_kind in requested):
@@ -112,7 +93,8 @@ def unavailable(ext, performed, requested):
     if 'api' not in performed and ((requested is None and ext == '.gd') or
                                    (requested is not None and 'api' in requested)):
         absent.append({'kind': 'api', 'reason': 'no_module'})
-    if (requested is None and ext in HEADLESS) or (requested is not None and 'headless' in requested):
+    if not engine_reported and ((requested is None and ext in HEADLESS) or
+                                (requested is not None and 'headless' in requested)):
         absent.append({'kind': 'headless', 'reason': headless_reason(ext) if ext in HEADLESS else 'no_module'})
     return absent
 
@@ -120,21 +102,27 @@ def unavailable(ext, performed, requested):
 def assemble(path, ext, reports, requested):
     problems, performed, auto_fixable = [], [], False
     checked, absent, reasons = False, [], []
+    engine_reported, engine_reason = False, None
     for name, fragment in reports:
         if validate(fragment, FRAGMENT):
             raise AppError('internal', 'вклад проверки вернул неверный результат')
         problems.extend(fragment['problems'])
-        performed.append(name)
         auto_fixable = auto_fixable or (name == 'tscn' and fragment['auto_fixable'])
         fragment_checked = fragment.get('checked', True)
         checked = checked or fragment_checked
         fragment_absent = fragment.get('unavailable', [])
         absent.extend(fragment_absent)
+        if name != 'headless' or fragment_checked:
+            performed.append(name)
+        if name == 'headless':
+            engine_reported = True
+            if fragment_absent:
+                engine_reason = fragment_absent[0]['reason']
         if not fragment_checked:
             reasons.extend(item['reason'] for item in fragment_absent)
     result = {'path': path, 'problems': problems, 'checked': checked,
               'auto_fixable': auto_fixable, 'kinds': performed,
-              'unavailable': absent + unavailable(ext, performed, requested)}
+              'unavailable': absent + unavailable(ext, performed, requested, engine_reported=engine_reported)}
     if not result['checked']:
-        result['unchecked_reason'] = unchecked_reason(ext, requested, performed, reasons)
+        result['unchecked_reason'] = engine_reason or unchecked_reason(ext, requested, performed, reasons)
     return result

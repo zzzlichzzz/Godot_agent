@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "before_commit": "37cd694b4e47bc2cdd2399752998f0a4cd62142a",
+  "reference": {
+    "commit": "ba0535d4dec43c32750e601a6ca86e377abc6af3",
+    "path": "godot_agent/python/godot_tools/scene_deps.py",
+    "sha256": "dbd502afeca7fa2fe97d49a995438c551d313d1713e6591865ab2bf3b053067b",
+    "bytes": 19866
+  },
+  "capture": "tools/capture_updater_inputs.py; frozen independent native extractor",
+  "script_facts": [
+    {
+      "path": "editor/native/agent_locale.gd",
+      "bytes": 97489,
+      "sha256": "5065d6fb873a5d7c1d03c4aa4414f9153c751c67c8434c491a3034841fa7a3e2",
+      "LF": 1153,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/agent_panel_part4.gd",
+      "bytes": 59146,
+      "sha256": "ec0e29a3aab74b02d80e1169b34186eed12125ccd0b50dfb020f134600037cb8",
+      "LF": 1114,
+      "CRLF": 0,
+      "handlers": [
+        "_on_settings_pressed",
+        "_on_updater_available",
+        "_on_updater_progress",
+        "_on_updater_completed",
+        "_on_updater_error",
+        "_on_updater_check_completed",
+        "_on_update_badge_pressed",
+        "_on_check_updates_pressed",
+        "_on_update_auto_pressed",
+        "_on_update_github_pressed",
+        "_on_update_restart_pressed",
+        "_on_train_mode_toggled",
+        "_on_minilich_toggled",
+        "_on_github_fetch_pressed",
+        "_on_minilich_payload",
+        "_on_safe_rename_pressed",
+        "_on_safe_rename_browse",
+        "_on_safe_rename_preview",
+        "_on_safe_rename_apply",
+        "_on_post_move_sync_response",
+        "_on_node_rename_sync_response",
+        "_on_node_rename_apply_response",
+        "_on_safe_node_rename_pressed"
+      ],
+      "custom_signals": [],
+      "connected": {
+        "_on_settings_pressed": false,
+        "_on_updater_available": false,
+        "_on_updater_progress": false,
+        "_on_updater_completed": false,
+        "_on_updater_error": false,
+        "_on_updater_check_completed": false,
+        "_on_update_badge_pressed": false,
+        "_on_check_updates_pressed": true,
+        "_on_update_auto_pressed": true,
+        "_on_update_github_pressed": true,
+        "_on_update_restart_pressed": true,
+        "_on_train_mode_toggled": true,
+        "_on_minilich_toggled": true,
+        "_on_github_fetch_pressed": true,
+        "_on_minilich_payload": false,
+        "_on_safe_rename_pressed": false,
+        "_on_safe_rename_browse": true,
+        "_on_safe_rename_preview": false,
+        "_on_safe_rename_apply": true,
+        "_on_post_move_sync_response": false,
+        "_on_node_rename_sync_response": false,
+        "_on_node_rename_apply_response": false,
+        "_on_safe_node_rename_pressed": false
+      }
+    },
+    {
+      "path": "editor/native/agent_updater.gd",
+      "bytes": 10844,
+      "sha256": "594c32efcca7011c4aff55911544914943f3149e14d3d7bc8356cc5047233ad2",
+      "LF": 254,
+      "CRLF": 0,
+      "handlers": [
+        "_on_launch_completed"
+      ],
+      "custom_signals": [
+        "check_completed",
+        "update_available",
+        "update_completed",
+        "update_error",
+        "update_progress"
+      ],
+      "connected": {
+        "_on_launch_completed": true
+      }
+    },
+    {
+      "path": "editor/native/agent_update_launch.gd",
+      "bytes": 2723,
+      "sha256": "5dca4b68ee9c8386ef8ffcff8b8e7291515ed38976358b946cbc72fbdcc437d2",
+      "LF": 86,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [
+        "completed"
+      ],
+      "connected": {}
+    }
+  ]
+}

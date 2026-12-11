@@ -62,8 +62,11 @@ def create_app(project_root,state_dir,agent=None,native_routes=True):
     http_contract.install(app)
     return app
 def serve(project_root,state_dir,port=0):
-    from .listener import serve as listen;configure_chrome_env()
-    return listen(create_app(project_root,state_dir),project_root,state_dir,port)
+    from .listener import serve as listen
+    from python.runtime.installation import runtime_lease
+    with runtime_lease():
+        configure_chrome_env()
+        return listen(create_app(project_root,state_dir),project_root,state_dir,port)
 def main(argv=None):
     import argparse
     parser=argparse.ArgumentParser(description='Godot Agent owned local HTTP channel')

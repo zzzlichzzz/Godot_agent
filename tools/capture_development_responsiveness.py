@@ -7,7 +7,7 @@ import subprocess
 
 from tools.capture_native_semantics import extract, load_reference, REFERENCE_COMMIT, REFERENCE_PATH
 from tools.capture_responsiveness_inputs import CORPUS, identity, pinned_sources
-from tests.py.panel_tf.source_inputs import before_server_launch
+from tests.py.panel_tf.source_inputs import before_integration_0104, before_server_launch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,7 +49,10 @@ def capture(read_git, read_current):
     revisions = json.loads(read_git(RESPONSIVENESS_COMMIT, relative(REVISION_PATH)))
     facts = json.loads(read_git(RESPONSIVENESS_COMMIT, relative(MANIFEST_PATH)))
     entry_development = read_git(DEVELOPMENT_BASE, ENTRY)
-    entry_current = read_current(ENTRY)
+    try:
+        entry_current = before_integration_0104(ENTRY, read_current(ENTRY))
+    except ValueError as exc:
+        raise ValueError('Entry differs outside the reviewed integration edit') from exc
     old = b'send_btn.size_flags_vertical = Control.SIZE_SHRINK_END'
     new = b'send_btn.size_flags_vertical = Control.SIZE_FILL'
     if entry_development.count(old) != 1 or entry_current != entry_development.replace(old, new, 1):

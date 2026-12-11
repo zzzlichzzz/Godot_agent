@@ -21,12 +21,11 @@ def check_actions(source, counts):
         assert re.search(r'^\s+archive: true\s*$', upload, re.MULTILINE)
 
 
-@pytest.mark.parametrize('name,checkout_count,upload_count', [
-    ('verification.yml', 2, 2), ('linux-server.yml', 1, 2)])
-def test_workflows_use_explicit_supported_node24_actions(name, checkout_count, upload_count):
+@pytest.mark.parametrize('name,count', [('verification.yml', 2), ('linux-server.yml', 1)])
+def test_workflows_use_explicit_supported_node24_actions(name, count):
     source = (ROOT/'.github/workflows'/name).read_text('utf-8')
-    counts = Counter({'actions/checkout': checkout_count, 'actions/setup-python': checkout_count,
-                      'actions/upload-artifact': upload_count})
+    counts = Counter({'actions/checkout': count, 'actions/setup-python': count,
+                      'actions/upload-artifact': 2})
     check_actions(source, counts)
 
 
@@ -40,15 +39,31 @@ def test_workflows_use_explicit_supported_node24_actions(name, checkout_count, u
 def test_action_contract_rejects_deprecated_runtime_and_changed_artifact_format(old, new):
     source = (ROOT/'.github/workflows/verification.yml').read_text('utf-8')
     assert old in source
+    counts = Counter({'actions/checkout': 2, 'actions/setup-python': 2,
+                      'actions/upload-artifact': 2})
+    check_actions(source, counts)
     with pytest.raises(AssertionError):
-        check_actions(source.replace(old, new, 1), Counter({
-            'actions/checkout': 2, 'actions/setup-python': 2, 'actions/upload-artifact': 2}))
+        check_actions(source.replace(old, new, 1), counts)
 
 
 @pytest.mark.parametrize('override', ['FORCE_JAVASCRIPT_ACTIONS_TO_NODE24',
                                     'ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION'])
 def test_runtime_override_is_not_a_substitute_for_supported_actions(override):
     source = (ROOT/'.github/workflows/verification.yml').read_text('utf-8')
+    counts = Counter({'actions/checkout': 2, 'actions/setup-python': 2,
+                      'actions/upload-artifact': 2})
+    check_actions(source, counts)
     with pytest.raises(AssertionError):
-        check_actions(source+'\nenv:\n  '+override+': true\n', Counter({
-            'actions/checkout': 2, 'actions/setup-python': 2, 'actions/upload-artifact': 2}))
+        check_actions(source+'\nenv:\n  '+override+': true\n', counts)
+
+
+@pytest.mark.parametrize('mutation', ['missing', 'repeated'])
+def test_both_evidence_and_candidate_uploads_are_required(mutation):
+    source = (ROOT/'.github/workflows/verification.yml').read_text('utf-8')
+    counts = Counter({'actions/checkout': 2, 'actions/setup-python': 2,
+                      'actions/upload-artifact': 2})
+    check_actions(source, counts)
+    site = '      - uses: actions/upload-artifact@v7.0.2\n'
+    changed = source.replace(site, '', 1) if mutation == 'missing' else source+site
+    with pytest.raises(AssertionError):
+        check_actions(changed, counts)

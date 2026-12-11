@@ -215,7 +215,7 @@ func _request_chats(_kind: String, _extra: Dictionary, _allow_autostart: bool = 
 extends "surface_updater_base.gd"
 var launched: Array = []
 func _launch(phase: String, _force_check: bool) -> void: launched.append(phase)
-func shutdown_server() -> void: pass
+func shutdown_server() -> bool: return true
 ''', 'utf-8')
     check = project / 'addons/check'
     check.mkdir()

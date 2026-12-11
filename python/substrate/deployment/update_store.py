@@ -9,15 +9,8 @@ import stat
 import uuid
 import zipfile
 
-
-def ordinary(path):
-    path = Path(path).absolute()
-    for item in (path, *path.parents):
-        if item.exists() or item.is_symlink():
-            info = item.lstat()
-            if stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & 0x400:
-                raise ValueError('Symlink/reparse path refused')
-    return path
+from .update_paths import ordinary
+from .installation import lease, executable_available
 
 
 def sha(path):
@@ -156,7 +149,7 @@ class UpdateStore:
         atomic(target, backup.read_bytes(), before['mode'])
 
     def save(self, name, value):
-        if name not in ('plan.json', 'journal.json', 'result.json'):
+        if name not in ('plan.json', 'journal.json', 'result.json', 'progress.json'):
             raise ValueError('Unknown state record')
         if name == 'plan.json' and (self.job / name).exists():
             raise ValueError('Immutable plan exists')
@@ -170,30 +163,13 @@ class UpdateStore:
 
     @contextmanager
     def lock(self):
-        # One lock per addon, outside the game. Every helper uses this shared path.
-        import tempfile
-        key = hashlib.sha256(str(self.addon).casefold().encode('utf-8')).hexdigest()
-        path = ordinary(Path(tempfile.gettempdir()) / ('godot-agent-update-' + key + '.lock'))
-        # Kernel lock releases on crash; never unlink a locked inode/reuse a stale PID.
-        with open(path, 'a+b') as stream:
-            os.chmod(path, 0o600)
-            if os.name == 'nt':
-                import msvcrt
-                stream.seek(0, 2)
-                if not stream.tell():
-                    stream.write(b'0')
-                    stream.flush()
-                stream.seek(0)
-                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-                try:
-                    yield
-                finally:
-                    stream.seek(0)
-                    msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                try:
-                    yield
-                finally:
-                    fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+        with lease(self.addon, exclusive=True):
+            yield
+
+    def preflight(self, names):
+        for name in names:
+            if name.startswith('python/dist/'):
+                executable_available(self.path(name))
+        callback = getattr(self, 'on_exclusive', None)
+        if callback:
+            callback()

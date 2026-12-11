@@ -23,10 +23,10 @@
 1. Откройте терминал в корне Godot-проекта, рядом с `project.godot`, и скачайте аддон:
 
    ```sh
-   git clone --branch development https://github.com/zzzlichzzz/Godot_agent.git addons/godot_agent
+   git clone --branch v0.10.3 https://github.com/zzzlichzzz/Godot_agent.git addons/godot_agent
    ```
 
-   Можно вместо Git скачать ZIP этой ветки и перенести распакованную папку прямо в `addons/`. Имя папки менять не нужно: например, `res://addons/Godot_agent-development/plugin.cfg` тоже подходит. Сохраняйте структуру файлов внутри неё; в примерах ниже замените `godot_agent` на фактическое имя папки.
+   Для свежих изменений разработки используйте ветку `development`; для установки ZIP можно взять соответствующий asset из [релиза v0.10.3](https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.10.3). Имя папки аддона менять можно: например, `res://addons/Godot_agent/plugin.cfg` подходит. Сохраняйте структуру файлов внутри неё; в примерах ниже замените `godot_agent` на фактическое имя папки.
 
 2. В Godot откройте **Проект → Настройки проекта → Плагины**, включите **Godot Agent** и откройте док агента. Панель сама запускает сервер из `python/dist/` на `127.0.0.1:5000`: `godot_agent_server.exe` в Windows или `godot_agent_server` в Linux. Для общения через сайт в Windows нужен Google Chrome; для режима API браузер не требуется.
 
