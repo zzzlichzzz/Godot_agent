@@ -1406,6 +1406,41 @@
                         "new_parent"
                       ],
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "op": {
+                          "type": "string",
+                          "enum": [
+                            "instantiate_scene"
+                          ]
+                        },
+                        "parent": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "description": "Путь относительно корня сцены: \".\" или, например, \"Parent/Child\"."
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "source_scene": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "description": "Точный путь res:// к текстовой .tscn."
+                        }
+                      },
+                      "required": [
+                        "op",
+                        "parent",
+                        "name",
+                        "source_scene"
+                      ],
+                      "additionalProperties": false
                     }
                   ]
                 },
@@ -1467,9 +1502,25 @@
                   "name": "Example",
                   "type": "Node2D"
                 }
+              },
+              {
+                "action": "create_scene",
+                "scene": "res://example.tscn",
+                "operations": [
+                  {
+                    "op": "instantiate_scene",
+                    "parent": ".",
+                    "name": "Player",
+                    "source_scene": "res://player.tscn"
+                  }
+                ],
+                "root": {
+                  "name": "Example",
+                  "type": "Node2D"
+                }
               }
             ],
-            "description": "Структурный предпросмотр .tscn. Вставка экземпляра PackedScene не поддерживается."
+            "description": "Структурный предпросмотр .tscn. instantiate_scene вставляет ссылку на существующую PackedScene при отдельном действии, не внутри смешанного пакета."
           },
           {
             "type": "object",
@@ -1695,6 +1746,41 @@
                         "new_parent"
                       ],
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "op": {
+                          "type": "string",
+                          "enum": [
+                            "instantiate_scene"
+                          ]
+                        },
+                        "parent": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "description": "Путь относительно корня сцены: \".\" или, например, \"Parent/Child\"."
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "source_scene": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "description": "Точный путь res:// к текстовой .tscn."
+                        }
+                      },
+                      "required": [
+                        "op",
+                        "parent",
+                        "name",
+                        "source_scene"
+                      ],
+                      "additionalProperties": false
                     }
                   ]
                 },
@@ -1724,9 +1810,21 @@
                     "type": "Marker2D"
                   }
                 ]
+              },
+              {
+                "action": "edit_scene",
+                "scene": "res://example.tscn",
+                "operations": [
+                  {
+                    "op": "instantiate_scene",
+                    "parent": ".",
+                    "name": "Player",
+                    "source_scene": "res://player.tscn"
+                  }
+                ]
               }
             ],
-            "description": "Структурный предпросмотр .tscn. Вставка экземпляра PackedScene не поддерживается."
+            "description": "Структурный предпросмотр .tscn. instantiate_scene вставляет ссылку на существующую PackedScene при отдельном действии, не внутри смешанного пакета."
           },
           {
             "type": "object",

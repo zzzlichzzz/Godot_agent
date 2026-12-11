@@ -4,6 +4,29 @@ extends "../native/agent_scene_executor.gd"
 const POSITION_OFFSETS = ["offset_left", "offset_top", "offset_right", "offset_bottom"]
 var _position_targets: Array[Control] = []
 
+func _apply_operation(root: Node, operation: Dictionary) -> Dictionary:
+	if operation.get("op") != "instantiate_scene":
+		return super._apply_operation(root, operation)
+	if not _t1_owned_overlay():
+		return _fail("invalid_operation", "Вставка сцены доступна только в изолированном overlay")
+	var parent := _node(root, str(operation["parent"]))
+	if parent == null or not _is_local(root, parent):
+		return _fail("invalid_parent", "Родитель не принадлежит редактируемой сцене")
+	var node_name := str(operation["name"])
+	if parent.has_node(NodePath(node_name)):
+		return _fail("node_exists", "Узел уже существует: " + node_name)
+	var source := str(operation["source_scene"])
+	var packed := ResourceLoader.load(source, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	if packed == null:
+		return _fail("load_failed", "Не удалось загрузить PackedScene")
+	var instance := packed.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
+	if instance == null:
+		return _fail("instantiate_failed", "Не удалось создать экземпляр PackedScene")
+	instance.name = node_name
+	parent.add_child(instance)
+	instance.owner = root
+	return {"ok": true, "summary": "Вставлен %s → %s" % [source, _path(root, instance)]}
+
 func _set_node_property(root: Node, operation: Dictionary) -> Dictionary:
 	var node := _node(root, str(operation.get("node", "")))
 	if str(operation.get("property", "")) != "position" or not node is Control:

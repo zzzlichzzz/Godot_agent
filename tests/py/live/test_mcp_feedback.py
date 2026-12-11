@@ -13,10 +13,12 @@ SCENE_OPS = {'add_node', 'set_node_property', 'attach_script', 'connect_signal',
 
 
 @pytest.fixture
-def mcp(tmp_path, monkeypatch):
+def mcp(tmp_path, monkeypatch, request):
     if not Path(os.environ.get('GODOT_AGENT_GODOT_BIN', '')).is_file():
         pytest.skip('real Godot required')
     monkeypatch.setenv('GODOT_AGENT_CONFIG_DIR', str(tmp_path / 'config'))
+    monkeypatch.delenv('GODOT_AGENT_MCP_EDITOR_STATE', raising=False)
+    monkeypatch.setenv('GODOT_AGENT_VERIFY_HEADLESS', '1' if getattr(request, 'param', False) else '0')
     project = tmp_path / 'project'
     project.mkdir()
     (project / 'project.godot').write_bytes(b'config_version=5\n[application]\nconfig/name="MCP feedback"\n')
@@ -64,13 +66,14 @@ def test_scene_plan_schema_and_preview(mcp):
         assert operations['maxItems'] == 20
         assert operations['minItems'] == (0 if kind == 'create_scene' else 1)
         ops = {s['properties']['op']['enum'][0]: s for s in operations['items']['oneOf']}
-        assert ops.keys() == SCENE_OPS
+        assert ops.keys() == SCENE_OPS | {'instantiate_scene'}
         assert set(ops['add_node']['required']) == set(add_node)
+        assert set(ops['instantiate_scene']['required']) == {'op', 'name', 'parent', 'source_scene'}
 
-    invalid = dict(action, operations=[{'op': 'instantiate_scene'}])
+    invalid = dict(action, operations=[{'op': 'unknown_operation'}])
     denied = call(client, 'assistant_plan', action=invalid)
     assert denied['kind'] == 'invalid_input', denied
-    assert 'instantiate_scene' in denied['message'] and 'PackedScene' in denied['message']
+    assert 'instantiate_scene' in denied['message'] and 'unknown_operation' in denied['message']
     assert SCENE_OPS.issubset(denied['message'].replace(',', ' ').replace('.', ' ').split())
     mixed = call(client, 'assistant_plan', action={'action': 'plan', 'steps': [invalid]})
     assert mixed['kind'] == 'denied', mixed
@@ -92,6 +95,67 @@ def test_standalone_limits_visible_before_calls(mcp):
     assert 'no_module' in guide and 'headless' in guide
     assert 'headless' in tools['verify']['description']
     assert 'provider/model' in tools['assistant_turn']['description']
+
+
+def test_packed_scene_preview_guard_confirm_and_rollback(mcp):
+    client, project = mcp
+    base = project / 'base.tscn'
+    source = project / 'source.tscn'
+    base.write_bytes(b'[gd_scene format=3]\n\n[node name="Base" type="Node2D"]\n')
+    source.write_bytes(b'[gd_scene format=3]\n\n[node name="Source" type="Node2D"]\n\n'
+                       b'[node name="Inner" type="Marker2D" parent="."]\n')
+    before = physical(project)
+    action = dict(action='edit_scene', scene='res://base.tscn', operations=[
+        dict(op='instantiate_scene', parent='.', name='Instance', source_scene='res://source.tscn')])
+    plan = ok(client, 'assistant_plan', action=action)
+    after = plan['diffs'][0]['after']
+    assert 'path="res://source.tscn"' in after and 'type="PackedScene"' in after
+    assert 'name="Instance"' in after and 'instance=ExtResource(' in after
+    assert 'name="Inner"' not in after and physical(project) == before
+
+    source.write_bytes(source.read_bytes().replace(b'Inner', b'Changed'))
+    conflict = call(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert conflict['kind'] == 'stale_plan' and base.read_bytes() == before['base.tscn']
+    source.write_bytes(before['source.tscn'])
+    plan = ok(client, 'assistant_plan', action=action)
+    receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert receipt['state'] == 'COMMITTED' and 'instance=ExtResource(' in base.read_text(encoding='utf-8')
+    assert source.read_bytes() == before['source.tscn']
+    ok(client, 'assistant_rollback', plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    assert physical(project) == before
+
+    source.write_bytes(b'[gd_scene load_steps=2 format=3]\n\n'
+                       b'[ext_resource type="PackedScene" path="res://base.tscn" id="1"]\n\n'
+                       b'[node name="Source" instance=ExtResource("1")]\n')
+    circular = physical(project)
+    error = call(client, 'assistant_plan', action=action)
+    assert error['kind'] == 'invalid_input' and 'цикл' in error['message'].lower()
+    assert physical(project) == circular
+
+
+@pytest.mark.parametrize('mcp', [True], indirect=True)
+def test_verify_headless_checks_gd_without_running_it(mcp):
+    client, project = mcp
+    script = project / 'probe.gd'
+    marker = project.parent / 'unexpected-script-execution'
+    attempt = 'FileAccess.open(%s, FileAccess.WRITE)' % json.dumps(marker.as_posix())
+
+    def verify(source):
+        script.write_text(source, encoding='utf-8')
+        before = physical(project)
+        result = ok(client, 'verify', path='res://probe.gd', kinds=['headless'])
+        assert physical(project) == before and not marker.exists()
+        return result
+
+    valid = verify('extends Node\nfunc _init():\n\t%s\n' % attempt)
+    assert valid['checked'] and not valid['problems'] and valid['kinds'] == ['headless']
+    assert not valid['unavailable']
+    invalid = verify('extends Node\nfunc bad() -> void:\n\tvar value: int = "text"\n')
+    assert invalid['checked'] and invalid['kinds'] == ['headless'] and invalid['problems']
+    for unsafe in ('static var attempt = ' + attempt, 'const DEP = preload("res://probe.gd")'):
+        rejected = verify('extends Node\n' + unsafe + '\n')
+        assert not rejected['checked'] and not rejected['kinds']
+        assert rejected['unavailable'] == [{'kind': 'headless', 'reason': 'unsafe_for_isolated_check'}]
 
 
 def test_chat_configuration_visible_without_sending(mcp):

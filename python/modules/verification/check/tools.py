@@ -7,7 +7,8 @@ ARGS = {
     'properties': {
         'path': {'type': 'string', 'minLength': 1},
         'kinds': {'type': 'array', 'minItems': 1,
-                  'description': 'headless сообщает о недоступности, не запускает Godot.', 'items': {
+                  'description': ('headless: только явный запрос для отдельного .gd; '
+                                  'нужен GODOT_AGENT_VERIFY_HEADLESS=1 и путь к Godot.'), 'items': {
             'type': 'string', 'enum': ['gd', 'tscn', 'py', 'json', 'cfg', 'api', 'headless']}},
     },
 }
@@ -30,7 +31,7 @@ RESULT = {
 VERIFY = ToolSpec(
     name='verify',
     description=('Статические проверки одного файла проекта; смотрите checked, kinds и unavailable. '
-                 'headless недоступен: инструмент не проверяет файл самим движком, даже если Godot открыт.'),
+                 'Явный headless для автономного .gd может вызвать Godot на временной копии, если это включено локально.'),
     args=ARGS, result=RESULT, effects='read', idempotent=True,
     errors=('invalid_input', 'not_found', 'denied'), availability='*', cost='cheap',
     limits={'max_file_bytes': READ_TEXT_MAX_BYTES},

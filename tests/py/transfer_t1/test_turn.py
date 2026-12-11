@@ -88,6 +88,34 @@ def test_both_loops_use_the_same_navigation_and_snapshot(client,tool):
     assert feedback[5]['declaration'].startswith('res://hero.gd:')
 
 
+@pytest.mark.parametrize('tool', ['chat', 'assistant_turn'])
+def test_mcp_editor_context_stays_out_of_agent_model_reads(client, tmp_path, monkeypatch, tool):
+    _, project, state = client
+    exchange = tmp_path / 'editor-exchange'
+    exchange.mkdir()
+    monkeypatch.setenv('GODOT_AGENT_MCP_EDITOR_STATE', str(exchange))
+    ports = default_ports(project, 'cli', state_dir=state, local_editor=True)
+    scene = 'res://editor-only.tscn'
+    requests = []
+
+    def reply(_directory, section):
+        requests.append(section)
+        return {'current_scene': scene}
+
+    monkeypatch.setattr(ports['local_editor'], '_exchange', reply)
+    gateway = OfflineGateway([packet(dict(action='gather_context', sections=['editor'])), packet()])
+    ports['chat_gateway'] = gateway
+    agent = build_agent(project, profile='cli', ports=ports, local_editor=True)
+    direct = agent.call('context', {'sections': ['editor']})
+    assert direct['result']['sections']['editor']['current_scene'] == scene
+    answer = agent.call(tool, {'text': 'Проверь контекст.'})
+    assert answer['ok'], answer
+    feedback = json.loads(gateway.sent[1][0].split('\n', 2)[1])[0]
+    assert feedback['sections'] == {}
+    assert feedback['unavailable'] == [{'name': 'editor', 'reason': 'no_module'}]
+    assert requests == ['editor']
+
+
 def test_read_function_without_names_is_a_list(client):
     agent,gateway,_=with_packets(client,[packet(dict(action='read_function',path='res://hero.gd')),packet()])
     assert agent.call('assistant_turn',dict(text='Какие есть функции?'))['ok']

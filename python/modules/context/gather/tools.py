@@ -17,7 +17,10 @@ CONTEXT = ToolSpec(
         "которые собирают другие модули (состояние редактора, рантайм). Секции "
         "запрашиваются по имени; секция, которой нет в этом окружении, попадает в "
         "unavailable с причиной, а не валит вызов. source=fs означает файловый контекст, "
-        "не отсутствие установленного Godot. В standalone MCP editor/runtime недоступны. "
+        "не отсутствие установленного Godot. В standalone MCP editor/runtime доступны только "
+        "по явному запросу и при локальном opt-in в обеих программах. if_revision возвращает "
+        "unchanged вместо повторной выдачи неизменившейся секции. Отдельный запрос editor_metadata "
+        "проверяет один точный res://-путь в локальных метаданных, не возвращая файл. "
         'Явно запросите sections=["chat"], чтобы узнать, заданы ли провайдер и модель '
         'локального чата агента. Этот статус не проверяет авторизацию и соединение. '
         "Вызывать в начале работы, когда "
@@ -33,13 +36,20 @@ CONTEXT = ToolSpec(
                 "minItems": 1,
                 "maxItems": MAX_SECTIONS,
                 "description": ("Имена секций в порядке выдачи; по умолчанию — известные "
-                                "секции, кроме запрашиваемых явно (например, chat). "
+                                 "секции, без чтения chat или локального контекста редактора. "
                                 "Неизвестное имя отказывает весь вызов."),
             },
             "path": {
                 "type": "string",
                 "description": ("Цель для секций, которые её читают (res://-путь). "
-                                "Вне проекта — отказ denied."),
+                                "Обязателен для editor_metadata. Вне проекта — отказ denied."),
+            },
+            "if_revision": {
+                "type": "object",
+                "properties": {name: {"type": "string", "minLength": 64, "maxLength": 64}
+                               for name in ("editor", "runtime")},
+                "additionalProperties": False,
+                "description": "Ревизии из предыдущего ответа для явно запрошенных editor/runtime.",
             },
         },
         "required": [],
@@ -50,7 +60,10 @@ CONTEXT = ToolSpec(
         "properties": {
             "sections": {
                 "type": "object",
-                "description": "Собранные секции: имя → фрагмент (форма у каждого своя).",
+                "description": ("Имя → фрагмент: локальная секция editor содержит current_scene, "
+                                "open_scenes, selected_nodes и revision; runtime — running и revision. "
+                                "При совпадении ревизии — revision и unchanged. "
+                                "editor_metadata содержит только referenced."),
             },
             "available": {
                 "type": "array",
@@ -65,8 +78,8 @@ CONTEXT = ToolSpec(
                         "name": {"type": "string", "description": "Имя секции."},
                         "reason": {
                             "type": "string",
-                            "description": ("Почему секции нет: no_module, no_bridge, "
-                                            "failed."),
+                            "description": ("Почему секции нет, например no_module, no_bridge, "
+                                             "editor_state_unavailable, metadata_unavailable, failed."),
                         },
                     },
                     "required": ["name", "reason"],
@@ -76,7 +89,7 @@ CONTEXT = ToolSpec(
             },
             "cost": {
                 "type": "string",
-                "description": "Стоимость сборки: light — без живого движка.",
+                "description": "Базовая стоимость сборки; живые секции читаются по запросу.",
             },
         },
         "required": ["sections", "available", "unavailable", "cost"],

@@ -119,6 +119,16 @@ class EngineOverlay:
             raise AppError('unavailable', 'Godot structural preparation недоступна') from None
         if result.returncode != 0: raise AppError('unavailable', 'Godot structural preparation не завершена')
 
+    def _check_instance_dependencies(self, pending, target, captured):
+        seen = set()
+        while pending:
+            rel = pending.pop()
+            if os.path.normcase(rel) == os.path.normcase(target):
+                raise AppError('invalid_input', 'Вставка PackedScene создаёт цикл зависимости сцен.')
+            if rel not in seen:
+                seen.add(rel)
+                pending.update(self._references(rel, captured[rel]))
+
     def prepare(self, action):
         self.last_dependencies = {}
         rel = self._target(action); plain(self.state)
@@ -129,6 +139,8 @@ class EngineOverlay:
         before = self._capture(action,rel)
         if 'project.godot' not in before: raise AppError('invalid_input', 'project.godot отсутствует')
         if action['action'] != 'create_scene' and rel not in before: raise AppError('invalid_input', 'structural target отсутствует')
+        instances = {op['source_scene'][6:] for op in action['operations'] if op['op'] == 'instantiate_scene'}
+        self._check_instance_dependencies(instances.copy(), rel, before)
         settings = OverlaySettings.capture(before['project.godot'])
         inputs = isolated_inputs(dict(before, **{'project.godot': settings.project}), self.addon, self.script_interface)
         target = self.project / rel; plain(target)
@@ -181,6 +193,7 @@ class EngineOverlay:
             scripted = any(name.endswith('.gd') for name in before)
             if scripted:
                 after = without_surrogate_uids(after)
+            if scripted or instances:
                 self.last_dependencies = {name: raw for name, raw in before.items() if name != rel}
             if rel == 'project.godot': after = settings.restore(after)
             files = [] if before.get(rel) == after else [dict(path='res://' + rel, before_bytes=before.get(rel), after_bytes=after)]

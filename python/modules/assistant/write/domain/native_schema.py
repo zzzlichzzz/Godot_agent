@@ -46,6 +46,7 @@ SCENE_OPS = {name: dict(schema, properties={key: (
     NODE_PATH if key in ('parent', 'node', 'source', 'target', 'new_parent') else
     SCRIPT_PATH if key == 'script' else VARIANT if key == 'value' else prop)
     for key, prop in schema['properties'].items()}) for name, schema in SCENE.items()}
+SCENE_OPS['instantiate_scene'] = obj(dict(parent=NODE_PATH, name=STRING, source_scene=SCENE_PATH))
 
 DEVICE = dict(INT, minimum=-1, maximum=15)
 EVENT = choices((
@@ -123,8 +124,11 @@ def scene_action(name):
         dict(op='add_node', parent='.', name='Marker', type='Marker2D')])
     if create:
         example['root'] = dict(name='Example', type='Node2D')
-    return dict(tagged('action', name, fields, SUMMARY), examples=[example],
-                description='Структурный предпросмотр .tscn. Вставка экземпляра PackedScene не поддерживается.')
+    instance = dict(example, operations=[dict(op='instantiate_scene', parent='.', name='Player',
+                                              source_scene='res://player.tscn')])
+    return dict(tagged('action', name, fields, SUMMARY), examples=[example, instance],
+                description=('Структурный предпросмотр .tscn. instantiate_scene вставляет ссылку на существующую '
+                             'PackedScene при отдельном действии, не внутри смешанного пакета.'))
 
 
 STAGED_STEP = dict(type='object', required=['action'], properties={

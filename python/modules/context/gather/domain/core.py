@@ -5,6 +5,8 @@
 (R-11: в `domain/` нет ни `os`, ни `pathlib`, ни `json.load`).
 """
 
+import re
+
 from python.kernel.errors import AppError
 from python.kernel.paths import normalize_rel
 
@@ -13,7 +15,7 @@ BUILTIN_SECTIONS = ("project", "tools")
 #: Зарезервировано ADR-0004: эти секции придут вкладами других модулей.
 RESERVED_SECTIONS = ("editor", "runtime", "architecture")
 #: Имена, известные даже без вклада, но без чтения по умолчанию.
-EXPLICIT_SECTIONS = ("chat",)
+EXPLICIT_SECTIONS = ("chat", "editor_metadata")
 #: Предел числа секций за один вызов: бюджет ответа, а не форма запроса.
 MAX_SECTIONS = 8
 #: Стоимость ответа: без живого редактора и рантайма сборка дешёвая.
@@ -42,6 +44,8 @@ def build_request(args, policy=None, contributions=()):
     known = known_sections(contributions)
     raw = args.get("sections")
     if raw is None:
+        if "if_revision" in args:
+            raise AppError("invalid_input", "if_revision требует явного запроса editor или runtime")
         return {"sections": [name for name in known if name not in EXPLICIT_SECTIONS],
                 "path": _target(args.get("path"), policy)}
     if not isinstance(raw, (list, tuple)):
@@ -68,7 +72,21 @@ def build_request(args, policy=None, contributions=()):
         raise AppError("invalid_input", "нужна хотя бы одна секция",
                        hint="sections: 1…%d имён" % (MAX_SECTIONS,),
                        details={"reason": "empty_sections"})
-    return {"sections": names, "path": _target(args.get("path"), policy)}
+    path = _target(args.get("path"), policy)
+    if "editor_metadata" in names and (names != ["editor_metadata"] or not path
+                                      or args.get("path") != "res://" + path or ":" in path
+                                      or not path.isprintable() or len(path) > 1024):
+        raise AppError("invalid_input", "editor_metadata требует отдельный запрос с точным путём res://")
+    request = {"sections": names, "path": path}
+    if "if_revision" in args:
+        revisions = args["if_revision"]
+        if not isinstance(revisions, dict) or not revisions or any(
+                name not in names or name not in ("editor", "runtime")
+                or not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)
+                for name, value in revisions.items()):
+            raise AppError("invalid_input", "if_revision принимает ревизии запрошенных editor/runtime")
+        request["if_revision"] = revisions
+    return request
 
 
 def _target(path, policy):
