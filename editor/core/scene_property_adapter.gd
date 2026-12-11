@@ -1,8 +1,9 @@
 extends "../native/agent_scene_executor.gd"
-# ADR-0115: a native Control setter persists position through float offsets.
+# ADR-0115/0139: native position setters persist through offsets or transform.
 # ADR-0138: exported Node fields use Godot's native object/NodePath round trip.
 const POSITION_OFFSETS = ["offset_left", "offset_top", "offset_right", "offset_bottom"]
 var _position_targets: Array[Control] = []
+var _spatial_position_targets: Array[Node3D] = []
 var _extension_parent: Node
 var _extensions: Array[Node] = []
 var _node_ports: Dictionary = {}
@@ -77,6 +78,8 @@ func _set_node_property(root: Node, operation: Dictionary) -> Dictionary:
 			if str(info.get("name")) == property_name and int(info.get("type")) == TYPE_OBJECT \
 					and int(info.get("hint", 0)) == PROPERTY_HINT_NODE_TYPE:
 				return _bind_port(root, node, property_name, info, str(tagged.get("value")))
+	if property_name == "position" and node is Node3D and _t1_owned_overlay():
+		return _set_spatial_position(root, node, tagged)
 	if property_name != "position" or not node is Control:
 		var result := super._set_node_property(root, operation)
 		if bool(result.get("ok")) and _node_ports.has(node):
@@ -110,6 +113,35 @@ func _set_node_property(root: Node, operation: Dictionary) -> Dictionary:
 	if not _position_targets.has(control):
 		_position_targets.append(control)
 	return {"ok": true, "summary": "Изменено %s.position" % _path(root, control)}
+
+func _set_spatial_position(root: Node, node: Node3D, tagged: Dictionary) -> Dictionary:
+	if not super._is_local(root, node):
+		return _fail("node_not_local", "Узел не принадлежит редактируемой сцене")
+	var stored := false
+	for info in node.get_property_list():
+		if str(info.get("name", "")) == "transform":
+			var usage := int(info.get("usage", 0))
+			stored = int(info.get("type", TYPE_NIL)) == TYPE_TRANSFORM3D \
+					and (usage & PROPERTY_USAGE_STORAGE) != 0 and (usage & PROPERTY_USAGE_READ_ONLY) == 0
+			break
+	if not stored:
+		return _fail("property_missing", "Сохраняемый Transform3D не найден")
+	var decoded := _decode_variant(tagged)
+	if not bool(decoded.get("ok", false)):
+		return decoded
+	if typeof(decoded.get("value")) != TYPE_VECTOR3:
+		return _fail("property_type", "Node3D.position требует Vector3")
+	var point: Vector3 = decoded["value"]
+	if not point.is_finite():
+		return _fail("property_rejected", "Node3D.position требует конечные координаты")
+	var expected := node.transform
+	expected.origin = point
+	node.position = point
+	if not node.transform.is_equal_approx(expected):
+		return _fail("property_rejected", "Godot не изменил origin с сохранением basis")
+	if not _spatial_position_targets.has(node):
+		_spatial_position_targets.append(node)
+	return {"ok": true, "summary": "Изменено %s.position" % _path(root, node)}
 
 func _script_identity(node: Node) -> String:
 	var script := node.get_script() as Script
@@ -183,16 +215,20 @@ func _position_layout_supported(control: Control) -> bool:
 
 func _apply_operations(root: Node, operations: Array, changes: Array[String]) -> Dictionary:
 	_position_targets.clear()
+	_spatial_position_targets.clear()
 	_extensions.clear()
 	_node_ports.clear()
 	var applied := super._apply_operations(root, operations, changes)
 	var controls := _position_targets.duplicate()
+	var spatials := _spatial_position_targets.duplicate()
 	var extensions := _extensions.duplicate()
 	var ports := _node_ports.duplicate()
 	_position_targets.clear()
+	_spatial_position_targets.clear()
 	_extensions.clear()
 	_node_ports.clear()
-	if not bool(applied.get("ok", false)) or (controls.is_empty() and extensions.is_empty() and ports.is_empty()):
+	if not bool(applied.get("ok", false)) \
+			or (controls.is_empty() and spatials.is_empty() and extensions.is_empty() and ports.is_empty()):
 		return applied
 	var packed := PackedScene.new()
 	if packed.pack(root) != OK:
@@ -208,6 +244,13 @@ func _apply_operations(root: Node, operations: Array, changes: Array[String]) ->
 		if copy == null or copy.owner != restored or copy.get_class() != child.get_class():
 			restored.free()
 			return _fail("postcondition_failed", "PackedScene не сохранил локальный дочерний узел")
+	for node in spatials:
+		var copy := _node(restored, _path(root, node)) as Node3D
+		if copy == null or not super._is_local(restored, copy) \
+				or (node != root and copy.scene_file_path != node.scene_file_path) \
+				or not copy.transform.is_equal_approx(node.transform):
+			restored.free()
+			return _fail("postcondition_failed", "PackedScene не сохранил Node3D.transform")
 	var valid := true
 	for control in controls:
 		if not is_instance_valid(control):

@@ -164,3 +164,55 @@ def test_add_local_child_across_distinct_parent_and_owner_chains(mcp):
         'Front', 'Front/Cradle', 'Front/Cradle/Slot/Fitting'}
     receipt = _apply(client, project, plan, before)
     _undo(client, project, plan, receipt, before)
+
+
+@pytest.mark.parametrize('saved', [False, True], ids=['new', 'saved'])
+def test_persist_local_3d_position_in_composition(mcp, saved):
+    client, project = mcp
+    uid, source = 'uid://bc0srd1urk0p8', 'res://rover.tscn'
+    basis = '0, 2, 0, -3, 0, 0, 0, 0, 4'
+    (project / 'rover.tscn').write_text(
+        f'[gd_scene format=3 uid="{uid}"]\n[node name="Rover" type="Node3D"]\n'
+        f'transform = Transform3D({basis}, 1, 2, 3)\n'
+        '[node name="Interior" type="Marker3D" parent="."]\n', encoding='utf-8')
+    target = project / 'assembly.tscn'
+    instances = [_place('Rover', 'rover.tscn'), _place('Spare', 'rover.tscn')]
+    if saved:
+        target.write_bytes((f'[gd_scene format=3]\n'
+                            f'[ext_resource type="PackedScene" uid="{uid}" path="{source}" id="1"]\n'
+                            '[node name="Assembly" type="Node3D"]\n'
+                            '[node name="Rover" parent="." unique_id=212341 instance=ExtResource("1")]\n'
+                            f'transform = Transform3D({basis}, 5, 6, 7)\n'
+                            '[node name="Spare" parent="." instance=ExtResource("1")]\n'
+                            '[editable path="Rover"]\n').encode('utf-8'))
+        instances = []
+    else:
+        target.write_bytes(ROOT)
+    before = physical(project)
+
+    def move(node, coordinates, kind='Vector3', property_name='position'):
+        return dict(op='set_node_property', node=node, property=property_name,
+                    value=dict(type=kind, value=coordinates))
+
+    plan = _edit(client, *instances, move('Rover', [24.5, 3, -12]), move('.', [2, 3, 4]))
+    after = plan['diffs'][0]['after']
+    assert _links(after) == {name: (uid, source) for name in ('Rover', 'Spare')}
+    assert re.search(r'^\[node name="Rover"[^\n]*\]\n' +
+                     re.escape(f'transform = Transform3D({basis}, 24.5, 3, -12)'), after, re.M)
+    assert 'transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 3, 4)' in after
+    assert not re.search(r'^\[node name="Spare"[^\n]*\]\ntransform =', after, re.M)
+    assert 'name="Interior"' not in after
+    if saved:
+        assert 'unique_id=212341' in after
+    receipt = _apply(client, project, plan, before)
+    composed = physical(project)
+    for operation, code in (
+        (move('Rover/Interior', [1, 2, 3]), 'node_not_local'),
+        (move('Rover', [1, 2], 'Vector2'), 'property_type'),
+        (move('Rover', [1, 2, 3], property_name='global_position'), 'property_missing'),
+    ):
+        refusal = call(client, 'assistant_plan', action=dict(action='edit_scene', scene=SCENE,
+                                                             operations=[operation]))
+        assert refusal['kind'] == 'invalid_input' and refusal['details']['native_code'] == code
+        assert physical(project) == composed
+    _undo(client, project, plan, receipt, before)

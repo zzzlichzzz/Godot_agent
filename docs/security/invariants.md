@@ -353,9 +353,15 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
   Нулевые anchors, свободная LTR-раскладка вне Container проверяются до setter
   и после всех операций: detached layout не заменяет runtime. Конечные координаты,
   локальность/ownership, прежние ограничения остальных свойств и frozen parent
-  обязательны. Проверки: `tests/py/panel_tf/test_control_scene_position.py`,
-  `tests/py/security/test_control_position_persistence.py`.
-- Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
+   обязательны. Проверки: `tests/py/panel_tf/test_control_scene_position.py`,
+   `tests/py/security/test_control_position_persistence.py`.
+ - [ADR-0139](../adr/0139-node3d-position-persistence.md): в detached adapter
+   нативный `Node3D.position: Vector3` меняет только origin сохраняемого
+   доступного для записи `transform` локального узла. Native roundtrip сохраняет
+   transform и ссылку на подсцену. Принадлежность текущей сцене обязательна;
+   даже editable instance не даёт доступа к свойствам импортированного дочернего
+   узла. Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
+ - Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
   One B executor/WAL/explicit confirmation only.
 - SEC05 permission exact path/full raw SHA/byte positions, inactive references.
   Tests: tests/py/security/test_t1_overlay_security.py,
