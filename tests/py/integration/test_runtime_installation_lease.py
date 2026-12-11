@@ -13,6 +13,10 @@ from pathlib import Path
 @pytest.mark.parametrize('failure', [ValueError, BlockingIOError])
 def test_entry_lease_covers_startup_and_releases_after_error(monkeypatch, tmp_path, channel, failure):
     addon = policy_agent_dir(Path(__file__).resolve().parents[3])
+    project = tmp_path / 'project'
+    state = tmp_path / 'external-state'
+    project.mkdir()
+    state.mkdir()
     observed = []
 
     def startup(*_args, **_kwargs):
@@ -32,12 +36,12 @@ def test_entry_lease_covers_startup_and_releases_after_error(monkeypatch, tmp_pa
         from python.runtime import bootstrap
         monkeypatch.setattr(bootstrap, 'default_ports', startup)
         with pytest.raises(SystemExit) as error:
-            stdio.main(['--project', str(tmp_path / 'project'), '--state', str(tmp_path / 'state')])
+            stdio.main(['--project', str(project), '--state', str(state)])
         assert error.value.code == 2
     else:
         from python.channels.cli.main import main
         with pytest.raises(failure, match='test-owned'):
-            main(['--project', str(tmp_path / 'project'), 'tools', 'list'],
+            main(['--project', str(project), 'tools', 'list'],
                  agent_factory=startup, stdin=io.StringIO(), stdout=io.StringIO())
     assert observed == [channel]
     with lease(addon, exclusive=True):

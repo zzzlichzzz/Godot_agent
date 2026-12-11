@@ -36,6 +36,17 @@ candidate, installed SHA256, executable mode и сравнение байтов 
 Следующее действие — commit/push и native full точного commit; этот GREEN
 не является полной приёмкой, `patch_complete=false`, `native_complete=false`.
 
+После отправки `f7e0abc6` exact-source full run `48664879823` действительно
+дошёл до строгого acceptance на обеих ОС, но завершился fail: Windows и Linux
+получили по два отказа в `test_runtime_installation_lease.py` для MCP.
+Тестовый startup mock не доходил до `default_ports` и канал отвечал общим
+`invalid project or external profile`, тогда как HTTP/CLI и остальные
+12k+ случаев прошли. Это совместимость disposable-фасада, а не ослабление
+runtime lease. Тест теперь создаёт временные project/state каталоги перед
+вызовом MCP; локальный файл и весь integration-набор после исправления прошли
+**6 passed**. Новый exact-source full будет отправлен только после профильного
+quick; репозиторные `python/dist/` всё ещё не заменены.
+
 Сценарий владельца: панель сообщает о загрузке без видимого трафика, а работающий
 сервер может мешать замене файлов. На disposable-проекте настоящий Godot **4.6.3**
 воспроизвёл преждевременный `Downloading (0%)` до запуска helper и сохранение
