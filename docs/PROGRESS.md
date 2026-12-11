@@ -4,7 +4,7 @@
 
 ## Интеграция release/0.10.4 в development — 11 декабря 2026
 
-По запросу владельца переносится `release/0.10.4` (`2a11ab66`) в development
+По запросу владельца перенесён `release/0.10.4` (`2a11ab66`) в development
 (`93f60002`) с приоритетом релизных MCP-исправлений. Graphics/Modeling и static-raster
 rollback сохранены: 240 защищённых feature-файлов совпадают с development-базой.
 При финальной сверке источник продвинулся до `d7536fa8`: этот дополнительный commit
@@ -57,12 +57,20 @@ artifact на нём не был опубликован.
 capture-inventory/current-source-pin долги и release capture для прежнего
 `scene_property_adapter.gd`; CLI-only readiness в selfcheck также требует отдельного
 исправления. Смешанный широкий запуск остаётся FAIL и не заменяется scoped PASS.
-Следующее действие для этой интеграции: после commit полученного Linux artifact
-сверить installed/committed SHA256 через `reuse_run_id=48829338018`, не повторяя
-подтверждённые сценарии при совпадающих отпечатках. Локальная development-папка
-обновляется только после чистого checkout/ref check; её прежние байты не затираются
-при чужой правке. Main, release-ветки и их ручные проекты этой интеграцией не
-меняются; scoped patch PASS не заменяет full и не является допуском к релизу.
+Синхронизация артефактов завершена в `36863d8a`. Точная проверка committed SHA256
+через [48833149008](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48833149008)
+с `reuse_run_id=48829338018` прошла на обеих ОС: общие guards выполнены заново,
+совпадающие owner/selected tests переиспользованы только при точном совпадении
+поведения, состава проверок, окружения и бинаря; оба отчёта `patch_complete=true`.
+Локальная development-папка fast-forward обновлена до этого commit после повторных
+clean/ref/process checks. Три проверки именно установленного в ней EXE прошли без
+ошибок/пропусков: packaged Graphics, Modeling и MCP preview/reject/stale/apply/rollback
+с project-local plugin canary. Все 920 committed embedded inputs совпали с исходниками;
+игнорируемые локальные файлы сохранены и не включались в сборки.
+Main, другие ветки, их ручные проекты и чужие процессы не изменялись. Следующее
+действие — отдельно исправить перечисленные capture/tool-count/readiness долги и
+получить полный gate; scoped patch PASS не заменяет full и не является допуском
+к main или релизу. Итоговый `full` исходного integration checkpoint ещё не получен.
 
 ## Native pixel-animation workspace — 8 декабря 2026
 
