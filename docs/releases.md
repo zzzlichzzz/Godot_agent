@@ -9,6 +9,13 @@
 Пакет включает native панель, Python sources/contracts/API cache, platform
 executable HTTP + MCP, manifest и инструкции. Нужен установленный Godot 4.6+;
 для браузерных сайтов — Chrome/Chromium и его зависимости. Они не включены.
+
+Пакеты сохраняют `.gd.uid` рядом с GDScript во вложенных каталогах аддона.
+При ручном обновлении штатным ZIP сохраните `addons/godot_agent/plugin.gd.uid`,
+если Godot уже его создал: старые версии средства обновления не принимают этот
+корневой путь в архиве.
+Очищать `.godot` не нужно.
+
 Linux: x86-64, glibc >= 2.35; после ручной распаковки выполните
 `chmod +x addons/godot_agent/python/dist/godot_agent_server`.
 

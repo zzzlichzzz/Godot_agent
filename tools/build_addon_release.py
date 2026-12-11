@@ -13,6 +13,22 @@ sys.path.insert(0, str(ROOT))
 from python.formats import addon_release as release
 
 
+def _package_names(platform):
+    tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode('utf-8').split('\0')
+    wanted = 'python/dist/godot_agent_server' + ('.exe' if platform.startswith('windows') else '')
+    names = [n for n in tracked if n.split('/')[0] in release.TOP
+             and not n.endswith('.pyc') and '/__pycache__/' not in n and '/tests/' not in n
+             and (not n.startswith('python/dist/') or n == wanted)]
+    included = set(names)
+    for name in names:
+        # Older updaters do not accept plugin.gd.uid at the archive root of the addon.
+        if name.endswith('.gd') and name != 'plugin.gd' and name + '.uid' not in included:
+            raise ValueError(f'Commit UID sidecar for {name} before packaging')
+        if name.endswith('.uid') and not (name.endswith('.gd.uid') and name[:-4] in included):
+            continue
+        yield name
+
+
 def build(platform, output):
     if platform not in release.PLATFORMS:
         raise ValueError('Unsupported platform')
@@ -24,18 +40,9 @@ def build(platform, output):
     config.read(ROOT / 'plugin.cfg', encoding='utf-8')
     version = config.get('plugin', 'version').strip('"')
     release.version(version)
-    tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode('utf-8').split('\0')
     # Untracked code cannot accidentally become a release. Commit before final packaging.
     files = []
-    for name in tracked:
-        if not name or name.split('/')[0] not in release.TOP:
-            continue
-        if name.endswith(('.pyc', '.uid')) or '/__pycache__/' in name or '/tests/' in name:
-            continue
-        if name.startswith('python/dist/'):
-            wanted = 'python/dist/godot_agent_server' + ('.exe' if platform.startswith('windows') else '')
-            if name != wanted:
-                continue
+    for name in _package_names(platform):
         release.relative(name)
         path = ROOT / name
         if path.is_symlink() or not path.is_file():
