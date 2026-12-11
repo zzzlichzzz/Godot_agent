@@ -5,6 +5,7 @@ Headless stays unavailable. Full text <=4 MiB is the approved limit deviation.
 """
 import configparser
 
+from python.formats.text_syntax import json_issue, python_issue
 from python.kernel.errors import AppError
 from python.kernel.schema import validate
 from python.modules.verification.shared.check_kind import CheckKind
@@ -31,34 +32,14 @@ def extension(path):
     return '.' + suffix.lower() if dot and stem.strip('.') else ''
 
 
-def _pairs(pairs):
-    value = {}
-    for key, item in pairs:
-        if key in value:
-            raise ValueError('duplicate JSON key: %s' % key)
-        value[key] = item
-    return value
-
-
 def _python(text, path, ctx):
-    try:
-        compile(text, path, 'exec')
-    except Exception as exc:
-        detail = str(exc)
-        if isinstance(exc, SyntaxError) and exc.filename and exc.lineno is not None:
-            # SyntaxError.__str__ strips filenames using the host's separators.
-            # A Godot resource URI must identify the same file on both hosts.
-            detail = '%s (%s, line %s)' % (exc.msg, exc.filename, exc.lineno)
-        return {'problems': ['python syntax: %s' % detail], 'auto_fixable': False}
-    return {'problems': [], 'auto_fixable': False}
+    issue = python_issue(text, path)
+    return {'problems': [issue] if issue else [], 'auto_fixable': False}
 
 
 def _json(text, path, loads):
-    try:
-        loads(text, object_pairs_hook=_pairs)
-    except Exception as exc:
-        return {'problems': ['json syntax: %s' % exc], 'auto_fixable': False}
-    return {'problems': [], 'auto_fixable': False}
+    issue = json_issue(text, loads)
+    return {'problems': [issue] if issue else [], 'auto_fixable': False}
 
 
 def _cfg(text, path, ctx):

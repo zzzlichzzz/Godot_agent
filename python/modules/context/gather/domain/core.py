@@ -12,6 +12,8 @@ from python.kernel.paths import normalize_rel
 BUILTIN_SECTIONS = ("project", "tools")
 #: Зарезервировано ADR-0004: эти секции придут вкладами других модулей.
 RESERVED_SECTIONS = ("editor", "runtime", "architecture")
+#: Имена, известные даже без вклада, но без чтения по умолчанию.
+EXPLICIT_SECTIONS = ("chat",)
 #: Предел числа секций за один вызов: бюджет ответа, а не форма запроса.
 MAX_SECTIONS = 8
 #: Стоимость ответа: без живого редактора и рантайма сборка дешёвая.
@@ -22,7 +24,7 @@ NO_MODULE = "no_module"
 
 def known_sections(contributions=()):
     """Что владелец умеет отдавать: встроенные + зарезервированные + имена вкладов."""
-    names = list(BUILTIN_SECTIONS) + list(RESERVED_SECTIONS)
+    names = list(BUILTIN_SECTIONS + RESERVED_SECTIONS + EXPLICIT_SECTIONS)
     for contribution in contributions or ():
         name = str(getattr(contribution, "name", "") or "")
         if name and name not in names:
@@ -40,7 +42,8 @@ def build_request(args, policy=None, contributions=()):
     known = known_sections(contributions)
     raw = args.get("sections")
     if raw is None:
-        return {"sections": list(known), "path": _target(args.get("path"), policy)}
+        return {"sections": [name for name in known if name not in EXPLICIT_SECTIONS],
+                "path": _target(args.get("path"), policy)}
     if not isinstance(raw, (list, tuple)):
         raise AppError("invalid_input", "sections должен быть массивом имён",
                        hint="пример: [\"project\", \"tools\"]",
@@ -120,4 +123,3 @@ def assemble(fragments, missing=(), cost=COST):
     absent.sort(key=lambda item: (item["name"], item["reason"]))
     return {"sections": sections, "available": sorted(sections),
             "unavailable": absent, "cost": cost}
-

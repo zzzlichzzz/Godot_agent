@@ -4,4 +4,5 @@ from . import app
 
 MODULE = ModuleSpec(id='assistant.chat', provides_tools=('chat',),
     capabilities=('assistant.chat',), requires_ports=('chat_gateway',),
+    contributes_to=('context',),
     corpus='corpus', entrypoints={'call': app.call, 'setup': app.setup})

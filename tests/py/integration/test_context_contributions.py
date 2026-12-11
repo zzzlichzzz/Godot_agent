@@ -75,6 +75,13 @@ def test_editor_without_contribution_is_no_module():
     assert answer["unavailable"] == [{"name": "editor", "reason": "no_module"}]
 
 
+def test_chat_without_contribution_is_no_module():
+    ctx, _ = _ctx(None)
+    answer = gather_app.call("context", {"sections": ["chat"]}, ctx)
+    assert answer["available"] == []
+    assert answer["unavailable"] == [{"name": "chat", "reason": "no_module"}]
+
+
 def test_context_does_not_change_files():
     """Чтение контекста не пишет: состав и содержимое проекта те же (R-12)."""
     ctx, fs = _ctx(ContextSection("editor", lambda target: {"ok": True}))

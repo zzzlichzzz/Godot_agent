@@ -36,7 +36,9 @@ GUIDE = (
     "Never bypass the client's tool permissions. Use assistant_rollback to undo. "
     "Use these tools directly; chat, assistant_turn and judge are optional orchestration, "
     "not prerequisites for working with the project. chat and a new assistant_turn require the agent's own "
-    "chat provider/model, not the MCP client's model. assistant_turn.after can advance an existing staged plan locally."
+    "chat provider/model, not the MCP client's model. Check context with sections=[\"chat\"] before starting one; "
+    "configured means the profile has a selection, not that credentials or connection work. "
+    "assistant_turn.after can advance an existing staged plan locally."
 )
 
 

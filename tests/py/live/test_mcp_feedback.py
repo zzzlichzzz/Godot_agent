@@ -94,6 +94,62 @@ def test_standalone_limits_visible_before_calls(mcp):
     assert 'provider/model' in tools['assistant_turn']['description']
 
 
+def test_chat_configuration_visible_without_sending(mcp):
+    client, project = mcp
+    state = project.parent / 'state' / 'cli'
+    config = state / 'api_config' / 'api_keys.json'
+
+    def chat_configuration():
+        return ok(client, 'context', sections=['chat'])['sections']['chat']
+
+    assert 'chat' not in ok(client, 'context')['sections']
+    assert chat_configuration() == {'configuration': 'missing_provider'}
+    assert not config.parent.exists()
+    config.parent.mkdir(parents=True)
+
+    def write_config(data):
+        config.write_text(json.dumps(data), encoding='utf-8')
+
+    write_config({'defaults': {'provider': 'ollama'}})
+    assert chat_configuration() == {'configuration': 'missing_model'}
+    write_config({'defaults': {'provider': 'ollama'}, 'providers': {
+        'ollama': {'model': 'synthetic-model', 'keys': ['not-a-real-key']}}})
+    before = physical(state)
+    assert chat_configuration() == {'configuration': 'configured'}
+    assert physical(state) == before and not (state / 'assistant_chat').exists()
+    config.write_text('{', encoding='utf-8')
+    assert chat_configuration() == {'configuration': 'unavailable'}
+
+
+@pytest.mark.parametrize(('path', 'before_text', 'invalid', 'valid', 'kind'), [
+    ('settings.json', None, '{"enabled": }\n', '{"enabled": true}\n', 'json'),
+    ('fixture.py', 'value = 1\n', 'value =\n', 'raise RuntimeError("must not run")\n', 'py'),
+])
+def test_text_plan_checks_final_syntax(mcp, path, before_text, invalid, valid, kind):
+    client, project = mcp
+    uri = 'res://' + path
+    if before_text is not None:
+        (project / path).write_bytes(before_text.encode('utf-8'))
+    before = physical(project)
+    broken = ({'create_file': {'path': uri, 'content': invalid}} if before_text is None
+              else {'patch_file': {'path': uri, 'search': before_text, 'replace': invalid}})
+    rejected = call(client, 'assistant_plan', operations=[broken])
+    assert not rejected['ok'] and rejected['kind'] == 'invalid_input', rejected
+    assert uri in rejected['message'] and 'syntax:' in rejected['message']
+    assert physical(project) == before
+
+    fix = {'patch_file': {'path': uri, 'search': invalid, 'replace': valid}}
+    plan = ok(client, 'assistant_plan', operations=[broken, fix])
+    assert plan['state'] == 'PREPARED' and plan['diffs'][0]['after'] == valid
+    assert physical(project) == before
+    receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert receipt['state'] == 'COMMITTED'
+    result = ok(client, 'verify', path=uri, kinds=[kind])
+    assert result['checked'] and not result['problems']
+    ok(client, 'assistant_rollback', plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    assert physical(project) == before
+
+
 def test_rollback_blocks_before_deleting_files_when_uid_appeared(mcp):
     client, project = mcp
     before = physical(project)
