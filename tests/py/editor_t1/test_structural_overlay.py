@@ -75,7 +75,11 @@ def test_relative_and_transitive_dependencies_only(setup):
     (assets/'palette.tres').write_bytes(b'[gd_resource type="Resource" format=3]\n[ext_resource type="Texture2D" path="res://icon.png" id="1"]\n')
     (project/'icon.png').write_bytes(b'png')
     request=dict(action='edit_scene',scene='res://assets/object.tscn',operations=[])
-    assert set(adapter._capture(request,'assets/object.tscn'))=={'project.godot','assets/object.tscn','assets/palette.tres','icon.png'}
+    captured, loaded, graph, interfaces, saved = adapter._capture(request, 'assets/object.tscn', set())
+    assert set(captured) == loaded == {'project.godot', 'assets/object.tscn', 'assets/palette.tres', 'icon.png'}
+    assert graph == {'project.godot': set(), 'assets/object.tscn': {'assets/palette.tres'},
+                     'assets/palette.tres': {'icon.png'}, 'icon.png': set()}
+    assert interfaces == saved == {}
 
 def test_native_harness_uses_actual_prepare_expected_hash_and_fingerprints():
     harness = ROOT / 'editor/core/structural_overlay.gd'

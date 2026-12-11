@@ -37,10 +37,61 @@ layers/limits/contract/security — `ok` (прежнее предупрежде�
 evidence — `ga-0110-offline-collection-20261211-v2.txt` в том же внешнем каталоге.
 Production runtime этой серией не менялся; версия поставки — `0.11.0`.
 
-**Следующее действие:** запустить `Verification/profile=full` на точном source
-commit `release/0.11.0`, установить проверенные Windows/Linux binaries и пройти
-`release` для committed bytes. Тяжёлый локальный full не повторяется. До успешных
-обязательных gate тег, GitHub Release и перенос в `main` не выполняются.
+**Полный gate пока не пройден:**
+[`48828761759`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48828761759)
+для точного source `17b84597dbcc7117ee5f04497923356b2259eaa4` завершился отказом.
+Windows: **9 failed / 12844 passed / 1 deselected** offline и **13 failed /
+155 passed** native; Linux: **5 failed / 16 passed** в раннем launch/dock/browser
+наборе, до полного Linux gate дело не дошло. Эти binaries не приняты для выпуска.
+Диагностика сохранена во внешнем `ga-0110-full-failure-48828761759-1e38a4c898a94db9a4e2f881fae16df8`.
+
+Общая причина resource/panel/MCP отказов воспроизведена локально: scene-only
+анализ ссылок получал списковый `target` ресурсной операции. Исправление у владельца
+`overlay_links.reference_sources` ограничивает этот анализ действиями сцен;
+проверки зависимостей, изоляции и устаревших планов сохранены. Исторический
+`_capture`-тест переведён на действующий интерфейс с проверкой точного графа;
+input-hint mutation проверяет свой промежуточный endpoint, не более поздний MCP
+слой. Пины, эталоны и отдельные MCP-мутации не менялись.
+
+Дополнительный отказ selfcheck `context.local_editor` воспроизведён отдельно:
+CLI-only модуль ошибочно собирался с профилем `test`. Проверка использует
+объявленное окружение и настоящий lazy opt-in порт с временным внешним mailbox,
+не меняя пользовательское окружение или правила активации.
+
+Для Linux установлен порядок cleanup: endpoint удаляется до закрытия gateway
+и освобождения runtime lease. Детерминированная регрессия подтверждает, что
+исчезновение endpoint само по себе не даёт права обновлять установку. Native-тест
+теперь ограниченно ждёт PID фактического сервера, отсутствие endpoint и реальную
+доступность exclusive lease, сохраняя проверку отказа во время работы сервера.
+Production shutdown/locking не менялись; результат этого ожидания на Linux ещё
+предстоит получить, исходный CI-таймлайн не объявляется доказанным.
+
+Целевой stabilization `quick` — **196 pytest / 51 owner-unit / 4 corpus**, без
+ошибок и пропусков, общие guards `ok` (прежнее предупреждение размера editing).
+Отчёт — `ga-0110-stabilization-quick-20261211.json` во внешнем каталоге opencode.
+Дополнительный tooling `quick` — **715 passed**, без ошибок и пропусков;
+проверены все `tests/py/tools` и интеграционные потребители resource selfcheck,
+guards `ok`. Отчёт — `ga-0110-stabilization-tooling-quick-20261211.json`.
+Свежий Windows EXE собран отдельно от поставляемых `python/dist/`; профильные
+native-проверки исходного и собранного путей прошли на временных проектах:
+**14 passed**, без ошибок и пропусков. Проверены материалы, три варианта имени
+addon, source/installed MCP, structural scope, шесть replayed-site матриц и
+panel/standalone запуск с наблюдением фактического PID и освобождения lease.
+Это не проверка настоящих провайдеров и не Linux-допуск. JUnit —
+`ga-0110-stabilization-native-20261211.xml`. SHA256 свежего test EXE —
+`221bfd940bff759fa4eaea53d71246891497c35eb77b76a4361e0311d39324e3`.
+
+Реальный public updater probe всё ещё даёт intermittent timeout на metadata
+или до archive headers; эксперимент `read1` получил metadata, но не завершил
+product download. Успешная CLI-загрузка опубликованного `0.10.3` не подменяет
+этот результат. Production network adapter и его security pin не менялись.
+
+**Следующее действие:** зафиксировать исправления и свежий test ZIP, затем
+повторить exact-source Windows/Linux full
+в CI. После его успеха установить проверенные binaries и пройти `release` для
+committed bytes и финальную архивную приёмку. Тяжёлый локальный full не
+повторяется. До успешных обязательных gate тег, GitHub Release и перенос в
+`main` не выполняются.
 
 ## Выпуск 0.10.3 — 11 декабря 2026
 

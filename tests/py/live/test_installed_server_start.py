@@ -14,6 +14,7 @@ from urllib.request import Request, build_opener, ProxyHandler
 import pytest
 
 from python.substrate.deployment.installation import lease
+from python.channels.http.listener import _pid_alive
 
 ROOT = Path(__file__).resolve().parents[3]
 PROBE = '''extends SceneTree
@@ -33,6 +34,37 @@ func run():
     var result: Dictionary = link._server_launch_result
     quit(0 if int(result.get("pid", 0)) > 0 else 5)
 '''
+
+
+def _process_exited(pid):
+    # Observe only; a PID is never permission to unlock or terminate a process.
+    if os.name == 'nt':
+        return not _pid_alive(pid)
+    try:
+        status = Path(f'/proc/{pid}/status').read_text('utf-8')
+    except FileNotFoundError:
+        return True
+    state, = [line.split()[1] for line in status.splitlines() if line.startswith('State:')]
+    return state in ('Z', 'X')  # An exited orphan may await its parent's reap.
+
+
+def _wait_for_shutdown(addon, endpoint, pid, timeout=15):
+    started = time.monotonic()
+    while True:
+        exited = _process_exited(pid)
+        remaining = endpoint.exists()
+        busy = True
+        try:
+            with lease(addon, exclusive=True):
+                busy = False
+        except BlockingIOError:
+            pass
+        evidence = dict(pid=pid, process_exited=exited, endpoint_present=remaining,
+                        lease_busy=busy, seconds=round(time.monotonic() - started, 3))
+        if exited and not remaining and not busy:
+            return evidence
+        assert time.monotonic() - started < timeout, f'Installed server shutdown incomplete: {evidence}'
+        time.sleep(.05)
 
 
 @pytest.mark.needs_live
@@ -91,6 +123,8 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
                     time.sleep(.1)
                 if not endpoint.exists():
                     log.seek(0); pytest.fail(f'{source} did not start: '+log.read().decode('utf-8','replace')[-2000:])
+                server_pid = json.loads(endpoint.read_text('utf-8'))['pid']
+                assert type(server_pid) is int and server_pid > 0 and not _process_exited(server_pid)
                 assert request('/health')['ok']
                 with pytest.raises(BlockingIOError):
                     with lease(addon, exclusive=True):
@@ -142,8 +176,8 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
                 if endpoint.exists(): request('/server/shutdown', {})
                 try: proc.wait(timeout=15)
                 except subprocess.TimeoutExpired: proc.kill(); proc.wait()
-            deadline = time.monotonic() + 10
-            while endpoint.exists() and time.monotonic() < deadline: time.sleep(.1)
+            stopped = _wait_for_shutdown(addon, endpoint, server_pid)
+            print(json.dumps(dict(source=source, launcher_pid=proc.pid, shutdown=stopped), sort_keys=True))
             assert proc.returncode == 0 and not endpoint.exists()
             with lease(addon, exclusive=True):
                 pass

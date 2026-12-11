@@ -50,6 +50,8 @@ def _touches(instance, nodes, ports):
 
 
 def reference_sources(action):
+    if action['action'] not in ('create_scene', 'edit_scene'):
+        return set()  # Resource targets are property-component lists, not node paths.
     operations = action['operations']
     if any(op['op'] == 'reparent_node' for op in operations):
         return set()  # Later paths can refer to a moved instance.

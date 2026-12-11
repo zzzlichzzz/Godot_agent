@@ -16,9 +16,11 @@ def test_input_hint_preimage_and_drift_refusal(path):
     previous = before_input_hint(path, current)
     assert previous != current
     assert [len(previous), hashlib.sha256(previous).hexdigest()] == INPUT_HINT[path]['before']
-    for raw in [current + b'\n', current[:-1], current.replace(b'\t', b' ', 1)]:
+    # Exercise INPUT_HINT's own exact input, not the later MCP endpoint proof.
+    intermediate = before_permanent_live_input(path, current)
+    for raw in [intermediate + b'\n', intermediate[:-1], intermediate.replace(b'\t', b' ', 1)]:
         with pytest.raises(ValueError, match='Unexpected source input'):
-            before_input_hint(path, raw)
+            _before_revision(INPUT_HINT, path, raw)
     broken = {path: dict(INPUT_HINT[path], before=[0, '0' * 64])}
     with pytest.raises(ValueError, match='Unexpected source preimage'):
-        _before_revision(broken, path, before_permanent_live_input(path, current))
+        _before_revision(broken, path, intermediate)
