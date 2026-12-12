@@ -3,6 +3,7 @@ from importlib import import_module
 import json
 import pytest
 from .observations import CORPUS,ROOT,cases,observe
+from tools.patch_diagnostic_reference import current_expected
 
 def test_verbatim_judge_pin():
     raw=(ROOT/'python/substrate/assistant/answer_judge.py').read_bytes()
@@ -20,7 +21,7 @@ def test_native_double_integrity():
 @pytest.mark.parametrize('case',cases(),ids=lambda x:x['id'])
 def test_public_native_parity(case,tmp_path):
     expected=json.loads((CORPUS/'native'/(case['id']+'.json')).read_text('utf-8'))
-    assert observe(case,tmp_path/'public')==expected
+    assert observe(case,tmp_path/'public')==current_expected(case,expected)
 
 @pytest.mark.parametrize('args',[{}, {'full_text':False},{'full_text':7},{'full_text':'x','extra':1},{'full_text':'\x00'},{'full_text':'x'*200001}])
 def test_public_invalid_input(args,tmp_path):

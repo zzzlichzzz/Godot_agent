@@ -19,6 +19,29 @@ def _refactor_judgment(result, root, policy):
     return dict(result,acceptable=True,blocking=[],score=88,evidence=['Project refactor prepared without applying changes'])
 
 
+def _patch_judgment(result, root, policy):
+    """Enrich only the unchanged native exact-patch refusal, using its owner."""
+    issues = result.get('blocking', [])
+    candidates = [issue for issue in issues if issue.get('category') == 'transaction'
+                  and issue.get('message', '').startswith('patch_file должен иметь одно точное совпадение:')]
+    if len(candidates) != 1: return result
+    action = result.get('action') or {}
+    from python.substrate.editing import transaction_actions
+    try:
+        if action.get('action') == 'project_command':
+            from .high_level_actions import compile_action
+            action = compile_action(root, action, **policy)
+        if action.get('action') != 'transaction': return result
+        transaction_actions.prepare(root, action, **policy)
+    except transaction_actions.TransactionError as error:
+        if str(error) == candidates[0]['message'] and 'match_count' in error.details:
+            enriched = dict(candidates[0], hint=error.hint, details=error.details)
+            return dict(result, blocking=[enriched if issue is candidates[0] else issue for issue in issues])
+    except (ValueError, KeyError, TypeError, OSError):
+        pass  # A changed input must not replace the native refusal with a new judgment.
+    return result
+
+
 class JudgeRead(LibrarianRead):
     def _public_value(self, value, root):
         if isinstance(value, str):
@@ -79,7 +102,7 @@ class JudgeRead(LibrarianRead):
                             action,message=invalid
                             return dict(result,action=action,acceptable=False,vote_eligible=False,score=0,
                                         blocking=[dict(severity='blocking',category='schema',message=message)])
-                        return _refactor_judgment(result,root,policy)
+                        return _patch_judgment(_refactor_judgment(result,root,policy),root,policy)
                     if multiple:
                         all_results=[(k,evaluate(t)) for k,t in value]
                         index,(key,best)=max(enumerate(all_results),key=lambda row:row[1][1]['score'])

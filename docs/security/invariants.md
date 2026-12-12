@@ -391,11 +391,29 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
      byte-guarded, preview/отказ без эффектов, WAL и точный откат сохранены.
      Проверки: `tests/py/security/test_saved_resource_link_isolation.py`,
      `tests/py/live/test_mcp_saved_resource_links.py` (source/installed EXE).
+  - [ADR-0142](../adr/0142-inert-resource-export-defaults.md): plain typed native
+     non-Script Resource exports допускают отсутствие initializer, `null` или
+     один канонический `.tres` preload. Доверенный ClassDB подтверждает тип,
+     корень default — совместимый scriptless native Resource. Во временный
+     проект попадают фиксированная декларация и пустой Resource по прежнему
+     пути/UID; исходный default и его транзитивные зависимости остаются
+     reference-only и byte-guarded. Уже необходимые strict loaded inputs
+     не подменяются. Отсутствие override, явный `null` и сохранённые значения
+     должны пережить roundtrip. Вычисляемые defaults, проектные Resource-типы,
+     `@tool`, accessor и inheritance не получают исключения. Диагностика
+     публикует только безопасный `res://` контекст и закрытую причину.
+     Проверки: `tests/py/security/test_resource_export_defaults.py`,
+     `tests/py/live/test_mcp_resource_export_defaults.py` (source/installed EXE).
   - Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
   One B executor/WAL/explicit confirmation only.
 - SEC05 permission exact path/full raw SHA/byte positions, inactive references.
   Tests: tests/py/security/test_t1_overlay_security.py,
    tests/py/editor_t1/test_structural_overlay.py and test_native_gd_security.py.
+- Exact text patches retain exactly-one matching after CRLF normalization;
+  zero/multiple matches publish only bounded count, project-relative path and
+  closed hint, never the search text. Historical exception class/message stay
+  unchanged; no fuzzy matching or write on refusal. Checks:
+  `tests/py/security/test_exact_patch_diagnostics.py`.
 
 ## SEC-TF — подтверждение и состояние HTTP-панели
 

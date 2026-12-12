@@ -5,6 +5,7 @@ import re
 
 from python.kernel.errors import AppError
 from .declarations import parse
+from .overlay_exports import NativeExport, default_resource, inherits as _inherits, native_export, refused, render_native
 from .parent import script_parent
 from .tokens import tokenize
 
@@ -16,13 +17,6 @@ DEFAULT = {'bool': 'false', 'int': '0', 'float': '0.0', 'String': '""', 'StringN
            'Color': 'Color(0, 0, 0, 1)'}
 ANNOTATIONS = {'export', 'export_range', 'export_enum', 'export_flags', 'export_storage'}
 _PRELOAD_PATH = re.compile(r'"res://([^"\\\r\n]+\.gd)"\Z')
-
-
-def refused():
-    raise AppError('denied', 'Скрипт требует неподдерживаемый интерфейс изоляции. '
-                   'Допустимы прямой native extends, простые scalar/vector exports, ссылки на Node без default '
-                   'или с null (в том числе через прямой preload-алиас) и обычные _on_* обработчики. '
-                   'Accessor, @tool и script inheritance не поддерживаются.')
 
 
 def literal(source):
@@ -125,13 +119,13 @@ def _tokenized(raw):
 
 def _direct_base(text, tokens):
     parent, base = script_parent(text, '')
-    if parent or not base or not IDENT.fullmatch(base): refused()
+    if parent or not base or not IDENT.fullmatch(base): refused('native_base')
     # An extends inside a literal/inner class cannot select the native base.
     headers = [index for index, token in enumerate(tokens)
                if token['value'] == 'extends' and token['column'] == 1]
-    if len(headers) != 1: refused()
+    if len(headers) != 1: refused('native_base')
     header = tokens[headers[0]+1:]
-    if not header or header[0]['value'] != base or (len(header)>1 and header[1]['kind'] != 'newline'): refused()
+    if not header or header[0]['value'] != base or (len(header)>1 and header[1]['kind'] != 'newline'): refused('native_base')
     return base
 
 
@@ -161,14 +155,17 @@ class _Interface:
     def __init__(self, raw):
         text, tokens = _tokenized(raw)
         facts = parse(text)
-        if facts['parse_status'] != 'ok': refused()
+        if facts['parse_status'] != 'ok': refused('syntax')
         self.base = _direct_base(text, tokens)
         for index, token in enumerate(tokens[:-1]):
             if token['value'] != '@': continue
             annotation = tokens[index+1]['value']
-            if annotation == 'tool' or (annotation.startswith('export') and annotation not in ANNOTATIONS): refused()
+            if annotation == 'tool': refused('tool', line=token['line'])
+            if annotation.startswith('export') and annotation not in ANNOTATIONS: refused('annotation', line=token['line'])
         positions = {token['end']: index+1 for index, token in enumerate(tokens)}
-        self.members = []  # Canonical source lines or (name, declared Node type), never retained tokens.
+        self.members = []  # Canonical lines or typed native declarations, never retained expressions.
+        declarations = [item for item in facts['declarations'] if item['owner'] == 'script']
+        self.names = {item['name'] for item in declarations}
         constants, used = [], set()
         for declaration in facts['declarations']:
             if declaration['owner'] != 'script': continue
@@ -177,13 +174,23 @@ class _Interface:
             start = positions[declaration['end']]
             if kind == 'variable' and declaration.get('is_export'):
                 tail = _tail(tokens, start)
-                node = _node_type(tail) if declaration['export_annotation'] == 'export' else None
-                if node and node not in DEFAULT:
-                    self.members.append((name, node))
-                    used.add(node)
-                else:
-                    export_type, value = exported(tail)
-                    self.members.append('@export var '+name+': '+export_type+' = '+value)
+                try:
+                    if sum(item['name'] == name for item in declarations) != 1: refused('declaration')
+                    typed = len(tail) >= 2 and tail[0]['value'] == ':' and tail[1]['kind'] == 'identifier'
+                    if typed and tail[1]['value'] not in DEFAULT:
+                        prefix = start-3
+                        while prefix >= 0 and tokens[prefix]['kind'] == 'newline': prefix -= 1
+                        if (declaration['export_annotation'] != 'export' or prefix < 1
+                                or tokens[prefix]['value'] != 'export' or tokens[prefix-1]['value'] != '@'
+                                or tokens[prefix-1]['column'] != 1): refused('export')
+                        member = native_export(tail, declaration)
+                        self.members.append(member)
+                        if member.path is None: used.add(member.kind)
+                    else:
+                        export_type, value = exported(tail)
+                        self.members.append('@export var '+name+': '+export_type+' = '+value)
+                except AppError as error:
+                    refused(error.details.get('isolation_reason', 'export'), name, declaration['line'])
             elif kind == 'constant':
                 constants.append((name, start))
             elif kind == 'signal':
@@ -192,14 +199,20 @@ class _Interface:
                 self.members.append('func '+name+'('+parameters(tokens, start)+'):\n\tpass')
         self.aliases = _preload_aliases(tokens, constants, used)
         self.type_dependencies = frozenset(self.aliases.values())
+        self.resource_dependencies = frozenset(member.path for member in self.members
+                                                if isinstance(member, NativeExport) and member.path is not None)
 
     @property
     def node_port_aliases(self):
-        return {name: 'res://' + self.aliases[kind] for name, kind in
-                (member for member in self.members if isinstance(member, tuple)) if kind in self.aliases}
+        return {member.name: 'res://' + self.aliases[member.kind] for member in self.members
+                if isinstance(member, NativeExport) and member.kind in self.aliases}
+
+    def resource_inputs(self, native_classes, snapshot):
+        return {member.path: default_resource(member, snapshot[member.path], native_classes)
+                for member in self.members if isinstance(member, NativeExport) and member.path is not None}
 
     def render(self, native_classes, snapshot, type_bases):
-        if self.base not in native_classes: refused()
+        if self.base not in native_classes or self.base in self.names: refused('native_base')
         # Resolve exact, guarded type sources once. Only native class names are emitted.
         for path in self.type_dependencies:
             if path not in type_bases:
@@ -209,26 +222,18 @@ class _Interface:
             if isinstance(member, str):
                 output.append(member)
             else:
-                name, kind = member
+                kind = member.kind
+                if kind in self.names and kind not in self.aliases: refused('declaration', member.name, member.line)
                 base = type_bases[self.aliases[kind]] if kind in self.aliases else kind
-                if not _is_node(base, native_classes): refused()
-                output.append('@export var '+name+': '+base+' = null')
+                if kind in self.aliases and not _is_node(base, native_classes):
+                    refused('export_type', member.name, member.line)
+                output.append(render_native(member, base, native_classes))
         return ('\n'.join(output)+'\n').encode('utf-8')
 
 
 def project_interface(raw):
     """Expose exact type-only inputs before rendering, without doing any IO."""
     return _Interface(raw)
-
-
-def _inherits(kind, base, classes):
-    seen = set()
-    while isinstance(kind, str) and kind in classes and kind not in seen:
-        if kind == base: return True
-        seen.add(kind)
-        record = classes[kind]
-        kind = record.get('inherits') if isinstance(record, dict) else None
-    return False
 
 
 def _resource_slots(raw, root_type, slots, native_classes):

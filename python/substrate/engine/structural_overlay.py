@@ -134,8 +134,12 @@ class EngineOverlay:
         loaded = set(captured)
         if interfaces is None:
             interfaces = inspect_scripts(captured, self.script_interface)
-        types = {path for interface in interfaces.values() for path in interface.type_dependencies}
-        walk((sources | types | {link.path for link in saved.values()}) - loaded, reference_only=True)
+        dependencies = set()
+        for name, interface in interfaces.items():
+            required = interface.type_dependencies | interface.resource_dependencies
+            dependencies.update(required)
+            graph[name].update(required)
+        walk((sources | dependencies | {link.path for link in saved.values()}) - loaded, reference_only=True)
         return captured, loaded, graph, interfaces, saved
 
     def _run(self, argv, env):

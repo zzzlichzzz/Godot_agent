@@ -27,7 +27,21 @@ def inspect_scripts(captured, project_interface):
     scripts = {name: raw for name, raw in captured.items() if name.endswith('.gd')}
     if scripts and project_interface is None:
         raise AppError('unavailable', 'Не подключён безопасный анализатор интерфейса GDScript.')
-    return {name: project_interface(raw) for name, raw in scripts.items()}
+    interfaces = {}
+    for name, raw in scripts.items():
+        try: interfaces[name] = project_interface(raw)
+        except AppError as error: raise script_error(error, name) from None
+    return interfaces
+
+
+def script_error(error, name):
+    if error.kind != 'denied': return error
+    uri = 'res://' + name
+    details = dict(error.details, script=uri)
+    location = uri
+    if 'line' in details: location += ':' + str(details['line'])
+    if 'declaration' in details: location += ' (' + details['declaration'] + ')'
+    return AppError(error.kind, error.message + ' Скрипт: ' + location, error.hint, details)
 
 
 def native_classes(addon):
@@ -47,7 +61,18 @@ def inputs(loaded, addon, interfaces, snapshot):
     if not interfaces: return loaded
     classes = native_classes(addon)
     type_bases = {}
-    return {**loaded, **{name: interface.render(classes, snapshot, type_bases) for name, interface in interfaces.items()}}
+    output = dict(loaded)
+    identities = {name.casefold() for name in loaded}
+    for name, interface in interfaces.items():
+        try:
+            output[name] = interface.render(classes, snapshot, type_bases)
+            for path, raw in interface.resource_inputs(classes, snapshot).items():
+                if path.casefold() in identities: continue  # The strict loaded path keeps its original bytes.
+                if path in output and output[path] != raw:
+                    raise AppError('denied', 'Неоднозначный инертный Resource default.')
+                output[path] = raw
+        except AppError as error: raise script_error(error, name) from None
+    return output
 
 
 def resource_interface(analyzer, raw, root_type, slots, addon):

@@ -24,7 +24,73 @@ Python runtime; Windows EXE пересобран и установлен, Linux 
 `C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-version-20261212-ic95ruih/quick-version-final.json`.
 Это проверка метаданных и документации, не новый native/patch/full/release gate.
 
-### Сохранённый материал WorldEnvironmentRig
+### TerrainEdits: Resource default и диагностика exact patch
+
+**Воспроизведение:** текущий `playground_generated_world.gd` содержит корректный
+`@export var foundation_material: ShaderMaterial = preload("res://…tres")`.
+Прежний инертный интерфейс не поддерживал Resource defaults и блокировал даже
+постороннюю HUD-правку; общий отказ ошибочно ссылался на accessor/`@tool`.
+Добавление TerrainEdits и его порта воспроизведено RED через stdio MCP.
+Отдельные RED-тесты показали потерю числа совпадений `patch_file` и отсутствие
+контекста объявления в isolation-ошибке. Архитектура игры не изменялась ради
+ограничения инструмента.
+
+[ADR-0142](adr/0142-inert-resource-export-defaults.md): загружаемый интерфейс
+допускает plain typed native non-Script Resource без initializer, с `null` или
+каноническим `.tres` preload. В scratch создаётся пустой native Resource по
+прежнему пути/UID; оригинальный материал, shader/includes остаются reference-only
+под policy/guards. Уже загруженные strict inputs не подменяются. Live-тест
+сохраняет различие между отсутствующим default override, явным `null` и
+локальным материалом, проверяет canary, отказ, stale `.tres`/include,
+target-only confirm, повторный HUD и точный rollback — **ok на 4.6.3 и 4.8**.
+Source isolation-набор с прежними строгими случаями — **99 passed** до двух
+дополнительных boundary-тестов; финальный scoped quick включает и их.
+
+Новый replay **112 файлов текущей игры** на обеих версиях добавляет
+`GeneratedWorld/TerrainEdits`, прикрепляет настоящий C18 edit-store и связывает
+порт; сохраняет sky material/link и отсутствие material override, затем меняет
+существующий HUD и выполняет два точных rollback. Оригинал сверён и не изменён.
+Evidence — `C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-terrain-edits-replay-o_h4n9pf/evidence.json`.
+
+Exact patch всё ещё требует ровно одного совпадения после нормализации CRLF.
+Исторические класс/текст ошибки сохранены; безопасные `hint/details` различают
+0/несколько совпадений без выдачи search. NativePlanner, transaction judge и
+подсказка модели используют эти данные. Source-proof и public-J1 extension
+принимают только точно рассмотренное изменение, не меняя старые pins/JSON,
+native judge, bootstrap или editor. **41 compatibility/security tests passed**;
+обычный assistant.judge corpus — **74/74** при явном Godot 4.8. Первый запуск
+этого corpus без Godot был отказом среды, не успешной проверкой.
+
+**Финальный scoped quick:** `assistant.write` и `assistant.judge`, новые и прежние
+isolation/security cases, overlay/reference, точные source/public-envelope proofs
+и явный source MCP case — **ok**: static guards, оба selfcheck, **57 unit**, **78
+corpus**, **172 выбранных pytest**, без ошибок/пропусков. Отчёт —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-resource-defaults-quick-20261212.json`.
+Четыре in-memory мутации обнаружены: исходный скрипт в scratch, подмена preload
+на null, допуск непроверенного default Resource и потеря count metadata. Исходные
+байты не менялись; evidence — `ga-0111-resource-defaults-mutation-evidence.json`
+в том же внешнем каталоге.
+
+Свежий Windows-кандидат собран на Python 3.11.18 с CI-пинами/PyInstaller 6.21.0
+во внешнем `ga-0111-resource-defaults-win-build-20261212`. Candidate MCP + реальный
+запуск панели/standalone HTTP на 4.8 — **2 passed**, без ошибок/пропусков,
+включая shutdown/lease cleanup. JUnit —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-resource-defaults-candidate-smoke-20261212.xml`.
+Проверенные bytes установлены в `python/dist/godot_agent_server.exe`, SHA256
+совпал с candidate:
+`f9fa14f61874220a3161f97c8caeadd3e692ee4cec0731f27d0f57722d85acf2`.
+Уже **установленный** EXE повторил replay 112 файлов на **4.6.3 и 4.8**:
+TerrainEdits/порт, absent default, sky material/link, preview/отказ,
+target-only confirm, посторонняя HUD-правка и два побайтовых rollback — **ok**.
+Оригинальные 112 файлов игры сверены и не изменились. Evidence —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-terrain-edits-replay-snoswiuf/evidence.json`.
+
+Windows test-кандидат подготовлен для нового Desktop ZIP; прежний архив ниже
+содержит только ADR-0141. **Следующее действие:** ручное продолжение в копии
+проекта с новым аддоном/MCP, включая F6 playground и работу edit-store.
+F6/игровая логика, Linux и patch/full/release этими проверками не подтверждаются.
+
+### Сохранённый материал WorldEnvironmentRig (предыдущая серия)
 
 **Воспроизведение:** MCP `assistant_plan` → `edit_scene` для
 `flat_destruction_playground.tscn` отказывал на существующем

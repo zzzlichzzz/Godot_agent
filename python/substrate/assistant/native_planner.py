@@ -94,5 +94,6 @@ class NativePlanner(LibrarianRead):
             except Exception as error:
                 # Native domain error classes do not share a base ValueError.
                 if type(error).__module__.startswith(('python.substrate.','node_refactor','transaction_actions')):
-                    raise AppError('invalid_input',str(error)) from None
+                    raise AppError('invalid_input',str(error),getattr(error,'hint',''),
+                                   getattr(error,'details',None)) from None
                 raise
