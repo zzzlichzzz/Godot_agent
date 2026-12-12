@@ -413,7 +413,7 @@
                                     "string",
                                     "array"
                                   ],
-                                  "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath → путь от корня. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
+                                  "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath для экспортного Node-порта → цель от корня (node=GeneratedWorld, value=GeneratedWorld/TerrainEdits); для обычного NodePath → значение свойства без преобразования. Node не является tagged типом. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
                                 }
                               },
                               "required": [
@@ -1284,7 +1284,7 @@
                                 "string",
                                 "array"
                               ],
-                              "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath → путь от корня. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
+                              "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath для экспортного Node-порта → цель от корня (node=GeneratedWorld, value=GeneratedWorld/TerrainEdits); для обычного NodePath → значение свойства без преобразования. Node не является tagged типом. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
                             }
                           },
                           "required": [
@@ -1624,7 +1624,7 @@
                                 "string",
                                 "array"
                               ],
-                              "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath → путь от корня. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
+                              "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath для экспортного Node-порта → цель от корня (node=GeneratedWorld, value=GeneratedWorld/TerrainEdits); для обычного NodePath → значение свойства без преобразования. Node не является tagged типом. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
                             }
                           },
                           "required": [
@@ -1901,7 +1901,7 @@
                                     "string",
                                     "array"
                                   ],
-                                  "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath → путь от корня. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
+                                  "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath для экспортного Node-порта → цель от корня (node=GeneratedWorld, value=GeneratedWorld/TerrainEdits); для обычного NodePath → значение свойства без преобразования. Node не является tagged типом. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
                                 }
                               },
                               "required": [
@@ -2088,7 +2088,7 @@
                                           "string",
                                           "array"
                                         ],
-                                        "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath → путь от корня. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
+                                        "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath для экспортного Node-порта → цель от корня (node=GeneratedWorld, value=GeneratedWorld/TerrainEdits); для обычного NodePath → значение свойства без преобразования. Node не является tagged типом. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
                                       }
                                     },
                                     "required": [
@@ -2336,7 +2336,7 @@
                                     "string",
                                     "array"
                                   ],
-                                  "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath → путь от корня. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
+                                  "description": "Nil → null; bool/int/float → соответствующий тип JSON; String/StringName → строка; NodePath для экспортного Node-порта → цель от корня (node=GeneratedWorld, value=GeneratedWorld/TerrainEdits); для обычного NodePath → значение свойства без преобразования. Node не является tagged типом. Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно."
                                 }
                               },
                               "required": [

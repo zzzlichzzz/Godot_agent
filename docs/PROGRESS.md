@@ -24,7 +24,82 @@ Python runtime; Windows EXE пересобран и установлен, Linux 
 `C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-version-20261212-ic95ruih/quick-version-final.json`.
 Это проверка метаданных и документации, не новый native/patch/full/release gate.
 
-### TerrainEdits: Resource default и диагностика exact patch
+### TerrainEdits: Node-порт, NodePath и диагностика цели
+
+Установленный EXE `b1b97118` на Godot **4.6.3 и 4.8** воспроизвёл отказ
+`invalid_target` для Node-порта `GeneratedWorld.edit_store_node`, когда входной
+tagged NodePath равен `TerrainEdits`. Полный `GeneratedWorld/TerrainEdits`
+проходит, сохраняется owner-relative как `NodePath("TerrainEdits")` и откатывается
+побайтово. Нативная привязка соответствует ADR-0138; дефекты — общий текст про
+пропавшее поле, неполная подсказка пути и отказ корректного `@export_node_path`.
+Evidence — `C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-node-port-repro-1_y_kpt5/evidence.json`.
+
+[ADR-0143](adr/0143-nodepath-exports-and-port-guidance.md) сохраняет контракт:
+Node-порт получает цель от корня, обычный NodePath — буквальное значение, tagged
+`Node` не вводится. Closed local NodePath exports и native фильтры
+`@export_node_path` получают фиксированный инертный интерфейс; прежние строгие
+отказы, script guards, consent/WAL и rollback сохранены. Scene `invalid_target`
+теперь указывает на цель ссылки и правильный путь; resource-смысл не меняется.
+Схема, MCP initialize и панельная подсказка различают оба значения NodePath.
+
+RED→GREEN: **124 security/guidance cases**, включая прежние isolation/Resource
+сценарии, и по **3 source MCP cases** на **4.6.3 и 4.8** — ok. Дополнительный
+приёмочный сценарий создаёт прямого ребёнка и назначает точное поле
+`edit_store_node` (Node, plain/annotated NodePath) в одном плане, затем повторяет
+HUD-правку и два rollback; все три варианта включены в финальный scoped quick.
+Отдельный RED для orphaned `@export_node_path` закрыт: каждая такая аннотация
+обязана соответствовать однозначно разобранному экспортному полю, иначе отказ.
+
+**Финальный scoped quick:** `assistant.write`, новые и прежние isolation/security,
+guidance, overlay/reference, неизменённый bootstrap proof и семь явных source
+MCP cases — **ok**: static guards, selfcheck, **49 unit**, **4 corpus**, **179
+выбранных pytest**, без ошибок/пропусков. Отчёт —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-nodepaths-quick-20261212.json`.
+Четыре in-memory мутации обнаружены: исходный код в scratch, недоверенный фильтр,
+traversal default и прежняя вводящая в заблуждение диагностика. Исходные bytes
+сверены и не менялись; evidence — `ga-0111-nodepaths-mutation-evidence.json`.
+
+Replay **112 текущих файлов игры** на **4.6.3 и 4.8** — **ok**. Поскольку игра
+уже убрала исторический export, ровно `@export var edit_store_node: Node`
+восстановлен только во временных копиях. Проверены ошибочная/правильная цель,
+owner-relative save, sky/default, preview/отказ, target-only confirm, посторонний
+HUD edit и два побайтовых rollback. Оригинальные inputs сверены и не изменились.
+Evidence —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-node-port-game-replay-hkcf0h89/evidence.json`.
+
+`Get-Command godot4,godot` проверял только PATH. В конфигурации игры задан
+существующий `GODOT_AGENT_GODOT_BIN` (Godot 4.6); это не подтверждение отсутствия
+Godot. Статический `verify(kinds=["gd"])`, bridge `no_module` и успешная
+сериализация не доказывают render/F6. Текущая игра уже заменяет исторический
+export ручным child lookup; оригинал не менялся в этой работе.
+
+Свежий Windows-кандидат собран на Python 3.11.18 с CI-пинами/PyInstaller 6.21.0
+во внешнем `ga-0111-nodepaths-win-build-20261212`. Шесть явных installed-exe
+MCP cases и реальный запуск панели/standalone HTTP на 4.8 — **7 passed**, без
+ошибок/пропусков, включая shutdown/lease cleanup. JUnit —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-nodepaths-candidate-smoke-20261212.xml`.
+Проверенные bytes установлены в `python/dist/godot_agent_server.exe`, SHA256
+совпал с candidate:
+`a73fbd388c467aedb3b10f6f516c235db67937d85d2b0ff94706998c66d65255`.
+Replay установленным EXE на **4.6.3 и 4.8** — **ok**, включая полную сверку
+**112 исходных файлов** после прогона. Проверены точное поле `edit_store_node`,
+ошибочная/правильная цель, owner-relative save, sky/default, preview/отказ,
+target-only confirm, повторная HUD-правка и два побайтовых rollback. Evidence —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-node-port-game-replay-bu__3ixq/evidence.json`.
+
+Предыдущий installed replay `ga-0111-node-port-game-replay-w80mg7zx` **не принят**:
+оба сценария на копиях прошли, но финальная сверка обнаружила изменение пяти
+исходных игровых скриптов за время прогона. Эти изменения не восстанавливались;
+новый прогон захватил актуальные inputs и подтвердил их неизменность. Исходная
+игра этим harness не записывается; failed evidence сохранён отдельно в
+`failed-original-consistency.json` внутри каталога непринятого прогона.
+
+**Следующее действие:** установить свежий Windows test ZIP в копию проекта,
+перезапустить Godot/MCP и вручную проверить F6/render/edit-store. Архив содержит
+только аддон и не возвращает удалённый игрой исторический export. Linux и
+patch/full/release этими scoped-проверками не подтверждены.
+
+### TerrainEdits: Resource default и диагностика exact patch (предыдущая серия)
 
 **Воспроизведение:** текущий `playground_generated_world.gd` содержит корректный
 `@export var foundation_material: ShaderMaterial = preload("res://…tres")`.
@@ -85,9 +160,9 @@ target-only confirm, посторонняя HUD-правка и два поба�
 Оригинальные 112 файлов игры сверены и не изменились. Evidence —
 `C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-terrain-edits-replay-snoswiuf/evidence.json`.
 
-Windows test-кандидат подготовлен для нового Desktop ZIP; прежний архив ниже
-содержит только ADR-0141. **Следующее действие:** ручное продолжение в копии
-проекта с новым аддоном/MCP, включая F6 playground и работу edit-store.
+Windows test-кандидат `b1b97118` доставлен на Desktop; архив предшествующей серии
+`9fe9f73a` содержит только ADR-0141. **Следующее действие этой серии:** ручное
+продолжение в копии проекта с новым аддоном/MCP, включая F6 playground и edit-store.
 F6/игровая логика, Linux и patch/full/release этими проверками не подтверждаются.
 
 ### Сохранённый материал WorldEnvironmentRig (предыдущая серия)

@@ -40,7 +40,9 @@ VARIANT = obj(dict(type=options('Nil', 'bool', 'int', 'float', 'String', 'String
                                 'Vector2', 'Vector2i', 'Vector3', 'Vector3i', 'Color'),
                    value={'type': ['null', 'boolean', 'number', 'string', 'array'],
                           'description': ('Nil → null; bool/int/float → соответствующий тип JSON; '
-                                          'String/StringName → строка; NodePath → путь от корня. '
+                                           'String/StringName → строка; NodePath для экспортного Node-порта → цель от корня '
+                                           '(node=GeneratedWorld, value=GeneratedWorld/TerrainEdits); '
+                                           'для обычного NodePath → значение свойства без преобразования. Node не является tagged типом. '
                                           'Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно.')}))
 SCENE_OPS = {name: dict(schema, properties={key: (
     NODE_PATH if key in ('parent', 'node', 'source', 'target', 'new_parent') else

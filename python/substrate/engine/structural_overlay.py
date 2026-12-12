@@ -13,7 +13,7 @@ from python.kernel.paths import PathPolicy, normalize_rel
 from .overlay_links import (check_reference_asset, check_saved_links, placeholder,
                             reference_sources, relative_node_port_lines, restore_link_uids, saved_links)
 from .overlay_plugins import OverlaySettings
-from .native_refusals import explanation
+from .native_refusals import explanation, hint as refusal_hint
 from .overlay_scripts import check_scene, inputs as isolated_inputs, inspect_scripts, without_surrogate_uids
 from .overlay_scripts import resource_interface
 from .overlay_resources import local_resources
@@ -254,7 +254,8 @@ class EngineOverlay:
             if preview.get('ok') is not True or result.get('ok') is not True:
                 failure = preview if preview.get('ok') is not True else result
                 code, message = explanation(action['action'],failure.get('code'))
-                raise AppError('invalid_input', message, details={'native_code': code,'structural_action':action['action']})
+                raise AppError('invalid_input', message, hint=refusal_hint(action['action'], code),
+                               details={'native_code': code,'structural_action':action['action']})
             output = project / rel; plain(output)
             if not output.is_file() or output.stat().st_size > MAX_BYTES: raise AppError('unavailable', 'нет ограниченного native target')
             after = output.read_bytes(); digest = hashlib.sha256(after).hexdigest()

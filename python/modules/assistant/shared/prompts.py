@@ -115,11 +115,16 @@ Node paths are relative to the scene root: "." for root, "Player/Camera" for chi
 Property values are typed: {"type":"Vector2","value":[20,30]}, {"type":"float","value":320.0},
 {"type":"String","value":"Start"}; supported scalars also include bool, int, StringName,
 NodePath, Nil, plus Vector2i, Vector3, Vector3i and Color (four components).
+For an exported Node port on node=GeneratedWorld, use {"type":"NodePath","value":"GeneratedWorld/TerrainEdits"}
+to bind its TerrainEdits child. The destination is scene-root-relative, even when Godot saves
+NodePath("TerrainEdits") relative to the owner. An ordinary NodePath property keeps its literal
+value instead; type=Node is not supported. Do not change gameplay ownership to work around a wrong path.
 create_scene.root.script is optional; script paths must exist when their stage is
 prepared, either from the existing project or an earlier committed package stage.
 Preview never executes original game scripts. It validates scene structure using inert
 interfaces with direct native extends (Node2D, CharacterBody2D, Control, etc.), simple
-scalar/vector exports with literal defaults, signals and _on_* handlers. Use that
+scalar/vector exports with literal defaults, closed local NodePath exports (including
+@export_node_path with native Node filters), signals and _on_* handlers. Use that
 form for scripts to be attached. @tool, script/global-class inheritance, complex
 exports/accessors and scripted .tres are unsupported and explicitly refused.
 Scene operations do not import child scenes or create collision-shape subresources;

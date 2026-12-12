@@ -404,6 +404,18 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
      публикует только безопасный `res://` контекст и закрытую причину.
      Проверки: `tests/py/security/test_resource_export_defaults.py`,
      `tests/py/live/test_mcp_resource_export_defaults.py` (source/installed EXE).
+  - [ADR-0143](../adr/0143-nodepath-exports-and-port-guidance.md): Node-порт
+     принимает цель только от корня сцены; не выполняется fallback к owner-relative
+     пути, `Node` не добавлен в tagged Variant. Обычный NodePath остаётся значением
+     свойства. Его plain export или `@export_node_path` получает заново построенную
+     декларацию только из закрытого локального literal; фильтры — доверенные native
+     Node-классы без project shadowing. Вычисления, accessors, `@tool`, inheritance,
+     traversal/absolute/URI/subnames в default не получают исключения. Preview,
+     отказ, dependency guards, WAL и точный rollback прежние. Scene `invalid_target`
+     получает закрытую диагностику без engine output, resource-отказы не меняются.
+     Проверки: `tests/py/security/test_nodepath_export_isolation.py`,
+     `tests/py/live/test_mcp_nodepath_exports.py` (source/installed EXE),
+     `tests/py/channels_t1/test_node_port_guidance.py`.
   - Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
   One B executor/WAL/explicit confirmation only.
 - SEC05 permission exact path/full raw SHA/byte positions, inactive references.

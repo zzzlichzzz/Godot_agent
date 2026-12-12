@@ -23,4 +23,14 @@ KNOWN = {code: message for names,message in _GROUPS for code in names.split()}
 
 def explanation(action, code):
     if not isinstance(code,str) or code not in KNOWN: code='native_refusal'
-    return code, f'Godot отклонил {action} ({code}). {KNOWN[code]} Файлы проекта не изменены.'
+    message = KNOWN[code]
+    if code == 'invalid_target' and action in ('create_scene', 'edit_scene'):
+        message = ('Узел назначения Node-порта не найден в редактируемой сцене. '
+                   'Укажите путь от корня сцены, например GeneratedWorld/TerrainEdits, а не TerrainEdits.')
+    return code, f'Godot отклонил {action} ({code}). {message} Файлы проекта не изменены.'
+
+
+def hint(action, code):
+    if code == 'invalid_target' and action in ('create_scene', 'edit_scene'):
+        return 'Для экспортного Node-поля NodePath задаёт цель от корня сцены; обычный NodePath остаётся значением свойства.'
+    return ''

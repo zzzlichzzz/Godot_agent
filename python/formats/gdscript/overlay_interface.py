@@ -6,6 +6,7 @@ import re
 from python.kernel.errors import AppError
 from .declarations import parse
 from .overlay_exports import NativeExport, default_resource, inherits as _inherits, native_export, refused, render_native
+from . import overlay_nodepaths
 from .parent import script_parent
 from .tokens import tokenize
 
@@ -15,7 +16,7 @@ ARITY = {'Vector2': 2, 'Vector2i': 2, 'Vector3': 3, 'Vector3i': 3, 'Color': 4}
 DEFAULT = {'bool': 'false', 'int': '0', 'float': '0.0', 'String': '""', 'StringName': '&""',
            **{key: key+'('+', '.join(['0']*size)+')' for key, size in ARITY.items()},
            'Color': 'Color(0, 0, 0, 1)'}
-ANNOTATIONS = {'export', 'export_range', 'export_enum', 'export_flags', 'export_storage'}
+ANNOTATIONS = {'export', 'export_range', 'export_enum', 'export_flags', 'export_storage', 'export_node_path'}
 _PRELOAD_PATH = re.compile(r'"res://([^"\\\r\n]+\.gd)"\Z')
 
 
@@ -157,11 +158,13 @@ class _Interface:
         facts = parse(text)
         if facts['parse_status'] != 'ok': refused('syntax')
         self.base = _direct_base(text, tokens)
+        nodepath_annotations = 0
         for index, token in enumerate(tokens[:-1]):
             if token['value'] != '@': continue
             annotation = tokens[index+1]['value']
             if annotation == 'tool': refused('tool', line=token['line'])
             if annotation.startswith('export') and annotation not in ANNOTATIONS: refused('annotation', line=token['line'])
+            if annotation == 'export_node_path': nodepath_annotations += 1
         positions = {token['end']: index+1 for index, token in enumerate(tokens)}
         self.members = []  # Canonical lines or typed native declarations, never retained expressions.
         declarations = [item for item in facts['declarations'] if item['owner'] == 'script']
@@ -177,7 +180,9 @@ class _Interface:
                 try:
                     if sum(item['name'] == name for item in declarations) != 1: refused('declaration')
                     typed = len(tail) >= 2 and tail[0]['value'] == ':' and tail[1]['kind'] == 'identifier'
-                    if typed and tail[1]['value'] not in DEFAULT:
+                    if overlay_nodepaths.matches(tail, declaration['export_annotation']):
+                        self.members.append(overlay_nodepaths.parse_export(tokens, start, tail, declaration))
+                    elif typed and tail[1]['value'] not in DEFAULT:
                         prefix = start-3
                         while prefix >= 0 and tokens[prefix]['kind'] == 'newline': prefix -= 1
                         if (declaration['export_annotation'] != 'export' or prefix < 1
@@ -197,6 +202,8 @@ class _Interface:
                 self.members.append('signal '+name+'('+parameters(tokens, start)+')')
             elif kind == 'function' and name.startswith('_on_') and not declaration.get('static'):
                 self.members.append('func '+name+'('+parameters(tokens, start)+'):\n\tpass')
+        if nodepath_annotations != sum(isinstance(member, overlay_nodepaths.NodePathExport) and bool(member.filters)
+                                       for member in self.members): refused('annotation')
         self.aliases = _preload_aliases(tokens, constants, used)
         self.type_dependencies = frozenset(self.aliases.values())
         self.resource_dependencies = frozenset(member.path for member in self.members
@@ -221,6 +228,8 @@ class _Interface:
         for member in self.members:
             if isinstance(member, str):
                 output.append(member)
+            elif isinstance(member, overlay_nodepaths.NodePathExport):
+                output.append(overlay_nodepaths.render(member, native_classes, self.names))
             else:
                 kind = member.kind
                 if kind in self.names and kind not in self.aliases: refused('declaration', member.name, member.line)
