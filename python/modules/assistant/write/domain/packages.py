@@ -114,7 +114,8 @@ def split(action,policy):
             for operation in item['operations']:
                 op=operation.get('op') if isinstance(operation,dict) else None
                 if not isinstance(op,str) or op not in allowed:
-                    raise AppError('denied','Смешанный пакет: неизвестная или неподдерживаемая структурная операция.')
+                    raise AppError('denied', 'Смешанный пакет: неизвестная или неподдерживаемая структурная операция.',
+                                   hint='Допустимые операции для этого шага: ' + ', '.join(allowed) + '.')
                 checked(operation,dict(allowed[op],properties=dict(allowed[op]['properties'],op={'enum':[op]}),
                                        required=allowed[op]['required']+['op']))
             stages.append(item)

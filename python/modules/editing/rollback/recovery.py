@@ -15,9 +15,7 @@
 import time
 
 from python.kernel.errors import AppError
-from python.modules.editing.shared import funnel, plan_log, script_edits
-
-from .domain import core
+from python.modules.editing.shared import funnel, plan_log
 
 
 def recover(ports, logger=None):
@@ -58,7 +56,7 @@ def _rollback_applying(journal, writer, backups, lock, plan_id, entries, plan, s
         entries = journal.read(plan_id)
         plan = plan_log.plan_of(entries)
         state = plan_log.state_of(entries)
-        done = core.restored_of(entries, entry_id)
+        done = plan_log.restored_of(entries, entry_id)
         if state == "APPLYING":
             journal.append(plan_id, {"state": "ROLLING_BACK", "entry_id": entry_id,
                                      "reason": "recovery"})
@@ -86,7 +84,3 @@ def _rollback_applying(journal, writer, backups, lock, plan_id, entries, plan, s
         return {"plan_id": plan_id, "action": "rolled_back"}
     finally:
         lock.release()
-
-
-def rel_of(target):
-    return script_edits.rel_of(target)

@@ -169,10 +169,21 @@ def check_module(module_id, here):
         return status, detail
     if not FIXTURE_PROJECT.is_dir():
         return "not_implemented", "нет %s" % rel(FIXTURE_PROJECT)
-    from python.runtime.bootstrap import build_agent
+    from python.runtime.bootstrap import build_agent, default_ports
 
-    profile = "editor" if spec.environment == "editor" else "test"
-    agent = build_agent(project_root=str(FIXTURE_PROJECT), profile=profile)
+    profile = "test" if spec.environment == "*" else spec.environment
+    if "local_editor" in spec.requires_ports:
+        # Exercise the real opt-in port without altering the user's environment
+        # or borrowing an editor mailbox. Registry inspection performs no exchange.
+        from tempfile import TemporaryDirectory
+        from python.substrate.editor.local_context import LocalEditorContext
+        with TemporaryDirectory(prefix="godot-agent-selfcheck-") as state:
+            ports = default_ports(str(FIXTURE_PROJECT), profile, state_dir=state)
+            ports["local_editor"] = LocalEditorContext(FIXTURE_PROJECT, state)
+            agent = build_agent(project_root=str(FIXTURE_PROJECT), profile=profile,
+                                ports=ports, state_dir=state, local_editor=True)
+    else:
+        agent = build_agent(project_root=str(FIXTURE_PROJECT), profile=profile)
     disabled = agent.disabled()
     if module_id in disabled:
         return "fail", "модуль отключён: %s" % disabled[module_id]

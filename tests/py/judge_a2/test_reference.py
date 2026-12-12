@@ -10,10 +10,12 @@ from .observations import CORPUS, ROOT, TARGETS, cases, observe
 from .action_path_capture import PATH_SUFFIXES, transport_action_metadata
 from .refactor_path_capture import FILES as REFACTOR_FILES, transport_refactor_metadata
 from .case_identity_capture import ALIASES, captured_case_identity, transport_case_metadata
+from tests.py.mcp_release_revision import before_mcp_release
+from .mcp_diagnostic_revision import CASE as MCP_DIAGNOSTIC_CASE, transport_diagnostic
 
 
 def pin(path):
-    raw = path.read_bytes()
+    raw = before_mcp_release(path.relative_to(ROOT).as_posix(), path.read_bytes())
     return {'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest(),
             'LF': raw.count(b'\n'), 'CRLF': raw.count(b'\r\n')}
 
@@ -65,4 +67,8 @@ def test_native_parity(case, tmp_path):
         native = actual
         actual = transport_case_metadata(case, native, source_separator=os.sep, target_separator='\\')
         assert transport_case_metadata(case, actual, source_separator='\\', target_separator=os.sep) == native
+    elif case['id'] == MCP_DIAGNOSTIC_CASE['id']:
+        current = actual
+        actual = transport_diagnostic(case, current, source='current', target='historical')
+        assert transport_diagnostic(case, actual, source='historical', target='current') == current
     assert actual == expected

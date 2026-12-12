@@ -91,6 +91,30 @@ def test_external_or_encoded_engine_reference_never_imported(tmp_path, payload):
     assert caught.value.kind == 'denied' and not calls
 
 
+@pytest.mark.parametrize(('field', 'body', 'kind'), [
+    (b'status', b'status = NodePath("../Notice")\n', 'unavailable'),
+    (b'status', b'status = NodePath("..")\n', 'unavailable'),
+    (b'status', b'status = NodePath("../../Notice")\n', 'denied'),
+    (b'status', b'status = NodePath("../Notice/..")\n', 'denied'),
+    (b'status', b'status = NodePath("/root/Notice")\n', 'denied'),
+    (b'status', b'status = "../Notice"\n', 'denied'),
+    (b'other', b'status = NodePath("../Notice")\n', 'denied'),
+    (b'status', b'text = "first\nstatus = NodePath("../Notice")\nlast"\n', 'denied'),
+])
+def test_parent_steps_only_in_marked_in_scene_node_ports(tmp_path, field, body, kind):
+    adapter, project, calls = fixture(tmp_path)
+    scene = project/'level.tscn'
+    with scene.open('ab') as stream:
+        stream.write(b'[node name="Notice" type="Label" parent="."]\n'
+                     b'[node name="Coordinator" type="Node" parent="." node_paths=PackedStringArray("'
+                     + field + b'")]\n' + body)
+    original = scene.read_bytes()
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(action())
+    assert caught.value.kind == kind and len(calls) == (1 if kind == 'unavailable' else 0)
+    assert scene.read_bytes() == original
+
+
 @pytest.mark.parametrize('reference', [
     '../owned-plugin/plugin.cfg', '..\\owned-plugin\\plugin.cfg', './../owned-plugin/plugin.cfg', '..',
     'res://editor/../owned-plugin/plugin.cfg', 'res://editor/./owned-plugin/plugin.cfg',

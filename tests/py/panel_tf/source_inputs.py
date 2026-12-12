@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+from tests.py.mcp_release_revision import REVISIONS as MCP_RELEASE, before_mcp_release
 
 
 _REVISIONS = Path(__file__).resolve().parents[3] / 'fixtures/corpus/scene_model'
@@ -23,7 +24,7 @@ RELEASE_WORKFLOW = json.loads((_REVISIONS / 'release_workflow_revision.json').re
 UPDATER = json.loads((_REVISIONS / 'updater_revision.json').read_bytes())
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
-    RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER)
+    RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER, MCP_RELEASE)
 
 
 def _before_revision(revision, path, current):
@@ -71,7 +72,7 @@ def before_release_workflow(path, current):
 
 def before_updater(path, current):
     """Reverse only the reviewed progress/shutdown overlay, preserving prior pins."""
-    return _before_revision(UPDATER, path, current)
+    return _before_revision(UPDATER, path, before_mcp_release(path, current))
 
 
 def before_d128(path, current):

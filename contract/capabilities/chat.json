@@ -3,7 +3,7 @@
   "module_id": "assistant.chat",
   "capability_id": "assistant.chat",
   "tool_name": "chat",
-  "description": "Диалог read-only агента: модель, чтение проекта, native judge и ограниченные ходы.",
+  "description": "Диалог read-only агента: модель, чтение проекта, native judge и ограниченные ходы. Перед вызовом проверьте настройку через context с sections=[\"chat\"].",
   "input_schema": {
     "type": "object",
     "properties": {

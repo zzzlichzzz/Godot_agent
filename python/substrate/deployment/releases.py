@@ -1,6 +1,7 @@
 """Fixed-origin GitHub release adapter. No credentials or arbitrary URLs."""
 import json
 import hashlib
+import http.client
 import os
 import platform
 import time
@@ -9,6 +10,20 @@ import uuid
 from .update_store import ordinary
 
 API = 'https://api.github.com/repos/zzzlichzzz/Godot_agent/releases/latest'
+
+
+class ReleaseHTTPSConnection(http.client.HTTPSConnection):
+    def putheader(self, header, *values):
+        # Some HTTPS intermediaries stall release responses on forced close.
+        # urllib still closes each one-shot connection in do_open/response.close.
+        if header.lower() == 'connection' and values == ('close',):
+            return
+        return super().putheader(header, *values)
+
+
+class ReleaseHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(ReleaseHTTPSConnection, request, context=self._context)
 
 
 class ReleaseRedirect(urllib.request.HTTPRedirectHandler):
@@ -22,7 +37,7 @@ class ReleaseRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def open_release(request, timeout):
-    return urllib.request.build_opener(ReleaseRedirect()).open(request, timeout=timeout)
+    return urllib.request.build_opener(ReleaseHTTPSHandler(), ReleaseRedirect()).open(request, timeout=timeout)
 
 
 def current_platform():

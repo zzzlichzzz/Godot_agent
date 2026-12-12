@@ -5,6 +5,18 @@ from ..shared.read_actions import available, execute_read as read_action
 from .domain.core import run_turn, MAX_TURNS, MAX_TEXT
 
 
+class ChatConfiguration:
+    """Explicit context section; never sends a turn or returns profile values."""
+    name = 'chat'
+    cost = 'light'
+
+    def bind(self, ctx):
+        self.ctx = ctx
+
+    def fragment(self, _target):
+        return {'configuration': self.ctx.port('chat_gateway').configuration_status()}
+
+
 def setup(ctx):
     """No import-time activation or persistent writes."""
 

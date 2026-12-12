@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "before_commit": "55523866711fffe2280c139554e46fe717792108",
+  "reference": {
+    "commit": "ba0535d4dec43c32750e601a6ca86e377abc6af3",
+    "path": "godot_agent/python/godot_tools/scene_deps.py",
+    "sha256": "dbd502afeca7fa2fe97d49a995438c551d313d1713e6591865ab2bf3b053067b",
+    "bytes": 19866
+  },
+  "capture": "tools/capture_mcp_release_inputs.py; frozen independent native extractor",
+  "script_facts": [
+    {
+      "path": "editor/native/agent_entry.gd",
+      "bytes": 25541,
+      "sha256": "c8f69061955881d07ff1cc13de3c73f79f493877db1bf7f28763ff7377c0e313",
+      "LF": 532,
+      "CRLF": 511,
+      "handlers": [
+        "_on_menu_id",
+        "_on_fs_files_moved",
+        "_on_fs_folder_moved"
+      ],
+      "custom_signals": [],
+      "connected": {
+        "_on_menu_id": true,
+        "_on_fs_files_moved": true,
+        "_on_fs_folder_moved": true
+      }
+    },
+    {
+      "path": "editor/core/scene_property_adapter.gd",
+      "bytes": 17266,
+      "sha256": "5ebc3239f7029ed78f3f6acc26608681defcc090b4b71f1eb477ed8c9af0401e",
+      "LF": 352,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/agent_mcp_context.gd",
+      "bytes": 4149,
+      "sha256": "daa0de14e35c43d138c5abc3a79ec80d43fc00f876d79aff5815a1e37000bf9a",
+      "LF": 120,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    }
+  ]
+}

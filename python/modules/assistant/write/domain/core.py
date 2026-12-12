@@ -3,7 +3,9 @@ import base64
 import hashlib
 import re
 from datetime import datetime
+from python.formats.text_syntax import json_issue, python_issue
 from python.kernel.errors import AppError
+from python.kernel.limits import READ_TEXT_MAX_BYTES
 from python.kernel.paths import normalize_rel
 from python.kernel.write_plan import Step, WritePlan, canonical_json
 
@@ -42,6 +44,21 @@ def validate_targets(value):
                 if ':' in target:raise AppError('denied','Windows ADS/drive path запрещён')
             validate_targets(item)
 
+def _validate_final_text(path, data):
+    lower = path.lower()
+    if data is None or not lower.endswith(('.py', '.json')):
+        return
+    if len(data) > READ_TEXT_MAX_BYTES:
+        raise AppError('invalid_input', 'Файл превышает лимит проверки текста: ' + path)
+    try:
+        text = data.decode('utf-8-sig')
+    except UnicodeDecodeError:
+        raise AppError('invalid_input', 'Файл не является UTF-8: ' + path) from None
+    issue = python_issue(text, path) if lower.endswith('.py') else json_issue(text)
+    if issue:
+        raise AppError('invalid_input', '%s: %s' % (path, issue[:500]))
+
+
 def compile_plan(files, action, policy, plan_id, parents=(), package=None):
     if not isinstance(files,list) or len(files)>MAX_FILES:
         raise AppError('invalid_input','слишком много файлов в плане')
@@ -65,6 +82,7 @@ def compile_plan(files, action, policy, plan_id, parents=(), package=None):
             if item.get('guard_only'):
                 expected[path]='' if before is None else hashlib.sha256(before).hexdigest()
             continue
+        _validate_final_text(path, after)
         old='' if before is None else hashlib.sha256(before).hexdigest()
         expected[path]=old
         if path in moved_dest:step=None

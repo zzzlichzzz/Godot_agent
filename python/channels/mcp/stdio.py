@@ -46,7 +46,7 @@ def _serve(agent,source,target):
 
 def main(argv=None):
     import argparse
-    from python.runtime.bootstrap import build_agent,default_ports
+    from python.runtime.bootstrap import build_agent
     from python.runtime.installation import InstallationBusy, runtime_lease
     parser=argparse.ArgumentParser(description='Godot Agent MCP over local stdio')
     parser.add_argument('--project',required=True);parser.add_argument('--state',required=True)
@@ -58,7 +58,7 @@ def main(argv=None):
         if any(state==owner or owner in state.parents for owner in (root,source)):raise ValueError('External profile required')
         with runtime_lease():
             with redirect_stdout(sys.stderr):
-                agent=build_agent(str(root),ports=default_ports(str(root),state_dir=str(state),profile='cli'))
+                agent=build_agent(str(root),profile='cli',state_dir=str(state),local_editor=True)
             try:serve_stdio(agent)
             except BrokenPipeError:return 0
     except InstallationBusy:parser.exit(2,'MCP startup refused: installation is in use by the updater; retry after it completes\n')

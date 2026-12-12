@@ -32,6 +32,7 @@ var _dock: Control = null
 var _debugger: EditorDebuggerPlugin = null
 var _entered: bool = false
 var _menu_added: bool = false
+var _local_mcp_context: Timer = null
 
 # Подписки на сигналы редактора живут в отдельном модуле: у него одна
 # причина существования, и в точке входа ему не место.
@@ -91,6 +92,12 @@ func _enter_tree() -> void:
 	_build_context_menus()
 	_build_debugger()
 	_build_dock()
+	if not OS.get_environment("GODOT_AGENT_MCP_EDITOR_STATE").is_empty():
+		var context_path := _addon_path().path_join("agent_mcp_context.gd")
+		var context_script := load(context_path)
+		if context_script != null:
+			_local_mcp_context = context_script.new()
+			add_child(_local_mcp_context)
 	_ensure_fs_dock_connected()
 	call_deferred("_promote_dock_tab")
 	call_deferred("_report_entry_ready")
@@ -132,6 +139,10 @@ func _exit_tree() -> void:
 	if not _entered:
 		return
 	_entered = false
+	if is_instance_valid(_local_mcp_context):
+		_local_mcp_context.stop()
+		_local_mcp_context.queue_free()
+		_local_mcp_context = null
 	if Engine.has_meta(_ENTRY_META) and Engine.get_meta(_ENTRY_META) == self:
 		Engine.remove_meta(_ENTRY_META)
 	if _signals_integration != null:

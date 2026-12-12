@@ -291,6 +291,28 @@ def restore_expected(plan, target):
     return step["expected_hash"] if step.get("op") in ("move", "replace_raw") else expected_of(plan, target)
 
 
+def preflight_rollback_directories(ctx, plan, receipts):
+    """A newly started rollback must not strand foreign children of owned directories."""
+    steps = {step['target']: step for step in plan['steps']}
+    effects = (steps[r['step_id']] for r in receipts)
+    removed = [(s['payload']['dest'] if s['op'] == 'move' else s['target']).rpartition('/')
+               for s in effects if s['op'] in ('mkdir', 'create', 'move')]
+    writer = ctx.port('writer')
+    directories = {r['step_id']: r for r in receipts if steps[r['step_id']]['op'] == 'mkdir'}
+    for target, receipt in directories.items():
+        rel = guard_path(ctx, script_edits.rel_of(target))
+        names = {name for parent, _, name in removed if parent == target}
+        proof = receipt['applied_hash']
+        try:
+            if proof and proof == receipt['undo_token'] and writer.directory_contains_only(rel, proof, names):
+                continue
+        except OSError:
+            pass
+        raise AppError('conflict', 'Каталог изменился после применения: ' + target,
+                       details={'path': target, 'reason': 'directory_changed'},
+                       hint='Откат не начат. Проверьте каталог на подмену и посторонние файлы (например, .gd.uid).')
+
+
 def _conflict(target, reason="post_state_mismatch"):
     raise AppError("conflict", "состояние восстановления изменено: %s" % target,
                    details={"reason": reason, "path": target})

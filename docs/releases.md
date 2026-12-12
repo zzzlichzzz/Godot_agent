@@ -1,7 +1,16 @@
 # Полные релизы и обновления
 
-Текущий полный релиз — [v0.10.3](release-notes-v0.10.3.md).
-Публикация относится только к точным platform ZIP и их SHA256.
+Текущий полный выпуск — [v0.11.0](https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.11.0),
+описание улучшений — [здесь](release-notes-v0.11.0.md).
+Остальные опубликованные версии доступны в [GitHub Releases](https://github.com/zzzlichzzz/Godot_agent/releases).
+Публикация относится только к точным platform ZIP и их SHA256; наличие ветки
+или инструкции для версии само по себе не означает, что её выпуск опубликован.
+
+Тег `v0.11.0` закрепляет проверенный `d44948d97c7e9ffa75ed3b2343ef8e9126181f7c`.
+Исходники сопровождаются в `release/0.11.0` (прежняя `release/0.10.4`);
+последующие статусные записи не меняют bytes опубликованных архивов или тега.
+Статус обязательных проверок и публикации — в [PROGRESS.md](PROGRESS.md).
+Описание предыдущего полного выпуска — [v0.10.3](release-notes-v0.10.3.md).
 
 Скачивайте **godot-agent-vVERSION-windows-x86_64.zip** или
 **godot-agent-vVERSION-linux-x86_64.zip**, не GitHub Source code ZIP.
@@ -9,6 +18,14 @@
 Пакет включает native панель, Python sources/contracts/API cache, platform
 executable HTTP + MCP, manifest и инструкции. Нужен установленный Godot 4.6+;
 для браузерных сайтов — Chrome/Chromium и его зависимости. Они не включены.
+
+Пакеты сохраняют отслеживаемые `.uid` рядом с поставляемыми ресурсами во вложенных каталогах аддона.
+Для GDScript и шейдеров сборка требует соответствующие `.gd.uid` и `.gdshader.uid` в Git.
+При ручном обновлении штатным ZIP сохраните `addons/godot_agent/plugin.gd.uid`,
+если Godot уже его создал: старые версии средства обновления не принимают этот
+корневой путь в архиве.
+Очищать `.godot` не нужно.
+
 Linux: x86-64, glibc >= 2.35; после ручной распаковки выполните
 `chmod +x addons/godot_agent/python/dist/godot_agent_server`.
 

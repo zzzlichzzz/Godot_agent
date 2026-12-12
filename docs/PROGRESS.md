@@ -2,6 +2,351 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
+## Подготовка 0.11.0 — 11 декабря 2026
+
+Владелец разрешил подготовку и выпуск `0.11.0`, переименование
+`release/0.10.4` в `release/0.11.0` и подготовку к переносу в `main`.
+Сам перенос в `main` и учёт исправлений в `development` остаются у владельца.
+Зафиксированный функциональный кандидат — `d7536fa865df7e45fa4fe0da78feccef448ade65`
+поверх опубликованного `v0.10.3`. [Описание 0.11.0](release-notes-v0.11.0.md)
+содержит только полученные улучшения, без журнала подготовки.
+
+Кандидат прошёл целевой `quick`: **103 pytest**, **49 owner-unit** и **4 corpus**,
+без пропусков. Свежий Windows test ZIP `d7536fa8` проверен на реальном Godot
+4.6.3: создание, повторная правка и локальные переопределения связанных сцен,
+типизированные Node-ссылки, конфликты зависимостей и побайтовый откат на копиях
+37 файлов игры. Браузерный/API-путь панели проверен с подставленными ответами
+модели, без сайтов и настоящих ключей. Это не полный native/release допуск.
+
+**Устранённый блокер:** push-run
+[`48820677262`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48820677262)
+дал **10 failed / 3567 passed**: старые source-proof/capture слои не
+учитывали согласованные MCP-изменения `bootstrap.py`, `scene_actions.py`,
+`agent_entry.gd` и `scene_property_adapter.gd`. Те же 10 отказов воспроизведены
+локально. Добавлены отдельный точный обратимый внешний слой, независимые факты
+трёх текущих GDScript-исходников и fail-closed мутационные проверки; прежние
+эталоны, пины и ограничения сохранены. Единственное намеренное A2-расхождение —
+список допустимых операций в диагностике неизвестной операции — проверяется
+точно и обратимо, без изменения других полей или эффектов. Исторические
+proof-слои по-прежнему принимают только свои точные промежуточные bytes.
+
+Расширенный source-proof `quick` — **821 passed**, без ошибок и пропусков;
+layers/limits/contract/security — `ok` (прежнее предупреждение размера editing).
+Отчёт: `C:/Users/Lich/AppData/Local/Temp/opencode/ga-0110-source-proof-quick-20261211-v2.json`.
+Сбор полного offline-набора после восстановления checkout fixtures проходит;
+evidence — `ga-0110-offline-collection-20261211-v2.txt` в том же внешнем каталоге.
+Production runtime этой серией не менялся; версия поставки — `0.11.0`.
+
+**История первого неуспешного полного gate:**
+[`48828761759`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48828761759)
+для точного source `17b84597dbcc7117ee5f04497923356b2259eaa4` завершился отказом.
+Windows: **9 failed / 12844 passed / 1 deselected** offline и **13 failed /
+155 passed** native; Linux: **5 failed / 16 passed** в раннем launch/dock/browser
+наборе, до полного Linux gate дело не дошло. Эти binaries не приняты для выпуска.
+Диагностика сохранена во внешнем `ga-0110-full-failure-48828761759-1e38a4c898a94db9a4e2f881fae16df8`.
+
+Общая причина resource/panel/MCP отказов воспроизведена локально: scene-only
+анализ ссылок получал списковый `target` ресурсной операции. Исправление у владельца
+`overlay_links.reference_sources` ограничивает этот анализ действиями сцен;
+проверки зависимостей, изоляции и устаревших планов сохранены. Исторический
+`_capture`-тест переведён на действующий интерфейс с проверкой точного графа;
+input-hint mutation проверяет свой промежуточный endpoint, не более поздний MCP
+слой. Пины, эталоны и отдельные MCP-мутации не менялись.
+
+Дополнительный отказ selfcheck `context.local_editor` воспроизведён отдельно:
+CLI-only модуль ошибочно собирался с профилем `test`. Проверка использует
+объявленное окружение и настоящий lazy opt-in порт с временным внешним mailbox,
+не меняя пользовательское окружение или правила активации.
+
+Для Linux установлен порядок cleanup: endpoint удаляется до закрытия gateway
+и освобождения runtime lease. Детерминированная регрессия подтверждает, что
+исчезновение endpoint само по себе не даёт права обновлять установку. Native-тест
+теперь ограниченно ждёт PID фактического сервера, отсутствие endpoint и реальную
+доступность exclusive lease, сохраняя проверку отказа во время работы сервера.
+Production shutdown/locking не менялись; ожидание затем прошло на настоящем
+Linux в full `48852842919`. Это не восстанавливает исходный CI-таймлайн и не
+объявляет его причину доказанной.
+
+Целевой stabilization `quick` — **196 pytest / 51 owner-unit / 4 corpus**, без
+ошибок и пропусков, общие guards `ok` (прежнее предупреждение размера editing).
+Отчёт — `ga-0110-stabilization-quick-20261211.json` во внешнем каталоге opencode.
+Дополнительный tooling `quick` — **715 passed**, без ошибок и пропусков;
+проверены все `tests/py/tools` и интеграционные потребители resource selfcheck,
+guards `ok`. Отчёт — `ga-0110-stabilization-tooling-quick-20261211.json`.
+Свежий Windows EXE собран отдельно от поставляемых `python/dist/`; профильные
+native-проверки исходного и собранного путей прошли на временных проектах:
+**14 passed**, без ошибок и пропусков. Проверены материалы, три варианта имени
+addon, source/installed MCP, structural scope, шесть replayed-site матриц и
+panel/standalone запуск с наблюдением фактического PID и освобождения lease.
+Это не проверка настоящих провайдеров и не Linux-допуск. JUnit —
+`ga-0110-stabilization-native-20261211.xml`. SHA256 свежего test EXE —
+`221bfd940bff759fa4eaea53d71246891497c35eb77b76a4361e0311d39324e3`.
+
+Стабилизация зафиксирована и отправлена как `de5477d31dfe1f7b91c674984f843e4c24528d9f`.
+Свежий test ZIP `godot-agent-v0.11.0-windows-x86_64-test-de5477d3.zip` сохранён
+на Desktop без замены старых архивов; SHA256 —
+`f2dba5b7ff8db9d688936102b2d465dad400a9f77101bff0686abe36bbed9ba6`.
+Для этого точного source был запущен full
+[`48847739595`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48847739595).
+Он отменён следующим dispatch: оба native job имеют `conclusion=cancelled`,
+Strict отказал из-за отменённых зависимостей. Это не новый подтверждённый отказ
+тестов и не допуск последующего исправления transport ниже.
+
+Установленный test ZIP проходит импорт и настоящий plugin readiness на путях с
+пробелами/кириллицей, re-edit с четырьмя точными откатами и восемь packaged
+scene-port/position/override регрессий. Старый dynamic authoring smoke **не прошёл**:
+текущая сохранённая сцена игры содержит override, требующий загрузки `@tool`
+скрипта с accessor. ADR-0113 требует отказа до Godot; на идентичных 37 файлах
+старый `d7536fa8` и новый EXE возвращают тот же отказ без эффектов. Отдельный
+положительный сценарий на неизменённых копиях assets проходит создание и
+повторную правку поддерживаемой композиции, typed bindings/local overrides,
+отказ без согласия и два точных обратных отката. Это не успешное редактирование
+неподдерживаемой сохранённой сцены. Evidence — `runtime-smoke/followup-receipt.json`
+в `ga-0110-stabilization-package-de5477d3-10d075fb71c84fc6a0e534fb6862a8b6`.
+
+### Исправление public updater transport
+
+Исторический timeout воспроизведён настоящим product adapter: metadata проходит,
+DNS/TCP/TLS и передача archive request завершаются, но headers от `github.com`
+не приходят за 20 секунд. Независимые однофакторные curl-контроли получают `302`
+без `Connection: close`, а с ним — timeout; изменение Accept/Accept-Encoding
+само по себе симптом не устраняет. Эксперимент с опущенным forced-close проходит
+штатную redirect-policy и проверяет все **32 661 883 bytes** опубликованного
+`0.10.3`, SHA256 `614eba9794af52aba114714538b8735c5e70fb7dc47889662a08d478062fccfb`.
+
+Исправление остаётся в `substrate/deployment/releases.py`: стандартные urllib
+TLS, redirect validation и одноразовый cleanup сохранены; убран только
+принудительный header. Пулы, новые origin, увеличенные timeout или ослабление
+size/length/SHA256/atomic publication не добавлены. Новая wire-регрессия дала
+RED на прежнем запросе и GREEN после исправления; восстановление forced-close
+в памяти процесса снова обнаруживается. Проверены запрещённые redirects,
+закрытие соединений/потоков, сохранение прежнего архива при hash/idle отказах
+и SSLContext без удалённого в Python 3.12 private hostname-switch. Exact-byte
+security approval добавлен только для reviewed adapter SHA256
+`61972f01d5eb5148112383715032b6c214b0a808be8098c0f436f836d7b1583f`;
+исторические approvals и запрет drift/sibling сохранены.
+
+Product adapter без experimental override уже загрузил и проверил настоящий
+публичный `0.10.3`, не оставив partial files; evidence —
+`ga-0110-fixed-updater-product-ttt4fk4d/receipt.json`. Целевой `quick` после
+последней runtime-правки — **26 pytest / 2 owner-unit / 6 corpus**, без ошибок
+и пропусков, guards `ok`; отчёт — `ga-0110-updater-transport-final-quick-20261211.json`.
+После финального review дополнительно проходят **36 pytest / 2 owner-unit / 6 corpus**,
+включая security-audit и документационные guards; отчёт —
+`ga-0110-updater-transport-final-reviewed-quick-20261211.json`.
+Свежая Windows-сборка последнего runtime —
+`ga-0110-transport-final-build-a156933978c349cf910755b19f995608/dist/godot_agent_server.exe`,
+SHA256 `628ff7563b090295fccff1df57bf583587c984b32959b5eef76068fce881fd56`.
+Настоящий frozen helper без monkeypatch прошёл public check/download/prepare,
+отказ apply без согласия, approved apply **921 files** и точный rollback на
+disposable-установке с пробелами/кириллицей; пользовательские bytes/root UID
+сохранены. Evidence — `ga-0110-frozen-updater-e0a821ff39f64a4cb218b54fa97128da/receipt.json`.
+Здесь использована явно синтетическая prior-version `0.10.2`: это доказательство
+публичного frozen transport и installation guards, не upgrade настоящего `0.10.3`
+в ещё не опубликованный `0.11.0`. Отдельные **4 packaged live tests** проходят
+helper/MCP/lease и настоящий panel/standalone запуск с освобождением установки;
+JUnit — `ga-0110-transport-final-native-20261211.xml`. Ошибок и пропусков нет.
+
+Transport-fix отправлен как `d1909c090ad62cc58d76257e66363978a86d96c6`.
+Новый Desktop test ZIP `godot-agent-v0.11.0-windows-x86_64-test-d1909c09.zip`
+сохранён рядом с прежними; SHA256 —
+`3776f2ea2e2a372586101dce6bc52ffa616d914ae0054822ed8e10905f17af07`.
+Установленный test ZIP проходит настоящий plugin startup в переименованной
+папке на путях с пробелами/кириллицей, copied-game re-edit, поддерживаемые
+создание/повторную правку и все восемь packaged регрессий с точными откатами.
+Неподдерживаемая сохранённая сцена остаётся отдельным отказом без эффектов,
+старый dynamic smoke не переименован в успешный. Evidence —
+`ga-0110-transport-package-d1909c09-e3e0ce4e25324e03adb912ffb1c486a5/runtime-smoke/receipt.json`.
+
+### Успешный full и установка проверенных binaries
+
+Exact-source full
+[`48852842919`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48852842919)
+для `d1909c090ad62cc58d76257e66363978a86d96c6` прошёл: Windows, Linux и общий
+Strict verification — `success`. Windows — **12 890 offline / 168 native live**,
+Linux — **12 876 offline / 167 native live**, без ошибок и пропусков. Linux
+также прошёл **21 dock-case**, установку/откат полного архива и native Mint-helper.
+
+Внешний collector сверил dispatch/ref/SHA, все job, digest четырёх GitHub artifacts,
+оба `full/all/ok` отчёта с `native_complete=true`, каждый check `ok`, prepared
+local source/behavior fingerprints, PE/ELF, Linux tar checksum/member/mode и
+точные JUnit identities. Receipt —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0110-full-48852842919-sj2906h3/receipt.json`.
+Source SHA256 — `8837fc004366df13a871ccbbb1bd8961be1d35706a7621b1d79a3a7cb2462457`,
+behavior SHA256 — `317c4418ac49c8bf0ad6d57a7204d264fc42e030ec8122ca8549db0fc535fa99`.
+
+Именно скачанные проверенные bytes установлены в `python/dist/`, без пересборки:
+
+- Windows: **30 854 519 bytes**, SHA256
+  `fa5855a3d72e98a873ce473ba2e0ac8c13192d91d978064a389e79645b7a5330`.
+- Linux: **41 201 664 bytes**, SHA256
+  `336192f789754562fe39eaa4385525cf1298b93afb6189f4ae4e70f094ffd304`;
+  Git mode остаётся `100755`.
+
+Прежние поставляемые binaries сохранены только как внешний backup; их SHA256
+и точные новые identities записаны в `installation-receipt.json` рядом с full
+receipt. Локальный тяжёлый full не запускался. После установки scoped `quick`
+прошёл **43 pytest / 2 owner-unit / 6 corpus**, без ошибок/пропусков, guards `ok`;
+отчёт — `ga-0110-ci-installed-quick-20261211.json`. Установленный CI EXE прошёл
+**4 packaged live tests**, без ошибок/пропусков: panel/standalone запуск,
+реальное завершение PID и освобождение lease, MCP, helper/apply/rollback и
+исключение updater во время MCP. JUnit — `ga-0110-ci-installed-20261211.xml`.
+
+Именно этот EXE без experimental override прошёл настоящий public
+check/download/prepare `0.10.3`, отказ apply без согласия, approved apply
+**921 files** и точный rollback, сохранив пользовательские bytes/root UID.
+Receipt — `ga-0110-ci-frozen-updater-76ebf71aa9434ca3bc5787d8c6a2effc/receipt.json`.
+Как и прежний transport-стенд, это synthetic prior-version `0.10.2`, не
+подмена финальной проверки настоящего upgrade `0.10.3 → 0.11.0`.
+После обновления инструкций поставки docs/packaging/workflow `quick` прошёл
+**30 pytest**, без ошибок/пропусков, guards `ok`; отчёт —
+`ga-0110-shipping-docs-quick-20261211.json`. Behavior fingerprint после только
+binary/prose-правок совпадает с успешным full; исходники runtime не менялись.
+
+### Техническая приёмка и первоначальная передача владельцу — 12 декабря 2026
+
+Проверенные binaries и инструкции поставки зафиксированы и отправлены как
+[`d44948d97c7e9ffa75ed3b2343ef8e9126181f7c`](https://github.com/zzzlichzzz/Godot_agent/commit/d44948d97c7e9ffa75ed3b2343ef8e9126181f7c).
+Это **замороженный источник финальных архивов** и тега `v0.11.0`, а не автоматически
+любой более поздний HEAD с записями о приёмке. Runtime и binaries после него
+не менялись; последующие записи этого журнала не входят задним числом в архивы.
+
+Committed-binary `release`
+[`48869472715`](https://github.com/zzzlichzzz/Godot_agent/actions/runs/48869472715)
+для этого точного commit прошёл: Windows, Linux и Strict — `success`.
+Windows — **12 890 offline / 168 native live**, Linux — **12 876 offline /
+167 native live**, без ошибок и пропусков; Linux дополнительно подтвердил
+**21 dock-case**, полную архивную установку/откат и Mint-helper. Binaries
+не пересобирались: проверены именно committed bytes с SHA256 из записи выше.
+
+Collector независимо проверил dispatch/ref/SHA, все обязательные jobs,
+digest трёх скачанных artifacts, оба `release/all/ok` отчёта и каждый check,
+prepared source/behavior identities, committed PE/ELF, Linux tar/checksum/mode
+`755` и точные JUnit identities. Receipt —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0110-release-48869472715-3xs1ptxm/receipt.json`.
+Release source SHA256 —
+`4ae8d4d6aa94fb8ea45ad2eaf0239e263c050dd90730203b2da58ebea5e5ad6e`;
+behavior остался `317c4418ac49c8bf0ad6d57a7204d264fc42e030ec8122ca8549db0fc535fa99`.
+
+**Финальные ZIP** из `d44948d9` собраны каждый дважды с одинаковыми хешами:
+
+| Платформа | Bytes | SHA256 |
+|---|---:|---|
+| Windows x86_64 | 32 837 712 | `3a210c16deaae130d2322839082fcca6e504ddea4041fae4d77fb8611617e0ae` |
+| Linux x86_64 | 43 179 281 | `d17b2839d9b2b25b922f0e4462f2ce8591bca889b317a0befaf24c552bd9c0ad` |
+
+В каждом проверены все **1060** payload files против tracked source, manifest,
+размеры/режимы/SHA256, platform binary, UID-пары и checksum sidecar. Windows
+прошёл чистую установку и настоящий plugin readiness, обновление **реально
+опубликованного `0.10.3`** в кандидат (**189 differing files**), prepare/отказ
+без эффектов, approved apply, повторный импорт/запуск, сохранение user bytes и
+root UID, точный rollback. Искусственная последующая foreign edit блокирует
+весь rollback с `recovery_required`, ничего не затирая. После удаления только
+тестовой foreign edit исходные bytes восстановлены точно. Copied-game re-edit,
+поддерживаемые authoring/re-edit, typed bindings/local overrides и все восемь
+packaged регрессий проходят. Прежний неподдерживаемый saved-scene отказ остаётся
+отдельным negative case, не переименован в успешный dynamic smoke.
+Архивный receipt —
+`ga-0110-final-archives-d44948d9-fe1bc46f0a2b49be97a5cd62614f5b93/receipt.json`
+во внешнем каталоге opencode. Это локальная Windows archive acceptance;
+Linux выполнение подтверждено его native gate, не запуском на Windows.
+
+Дополнительно проверены все **57** поставляемых `.md`/`.txt` по пяти существующим
+secret-patterns, без совпадений и без вывода значений; это не обещание исчерпывающего
+secret detection. Receipt — `ga-0110-packaged-prose-scan-uti25hq3/receipt.json`.
+Prepublication preflight повторно сверил только identities источника, gate,
+архивов и четырёх будущих assets, без сети, записи в игру или публикации:
+`ga-0110-prepublication-preflight-631d841adaa944c98d0285f00a0864e0/receipt.json`.
+Для этих read-only проверок сохранён отдельный чистый detached snapshot
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0110-frozen-source-d44948d9`;
+основная рабочая копия остаётся на `release/0.11.0`.
+
+**Комплект для владельца** сохранён отдельно от временных логов:
+`C:/Users/Lich/Desktop/Godot-Agent-0.11.0-ready-d44948d9`.
+В нём — точные четыре release assets, improvement-only notes, копии gate/archive
+receipts и native JSON/JUnit, исходный ZIP `0.10.3`, отдельный `ManualProject`,
+инструкция и шаблон результата с `not-performed`. Настоящие импорт и plugin
+readiness этой установленной копии прошли; запуск/ответ реального провайдера
+этим не заявляется. `Open-Manual-Test.cmd` открывает только этот проект;
+личные профили, токены и возраст в комплект не копировались. PowerShell-парсинг
+и hash-verifier прошли; launcher с инертным собственным stand-in подтвердил
+изоляцию environment, выбор проекта и отказ при занятых `9222`/`5000`, не закрывая
+процессы и не меняя системную execution policy. Повторный offline preflight
+проверил уже Desktop-копии assets/receipts. Их exact hashes не изменились.
+Для этой записи ledger профильный docs/package quick — **30 passed**, без
+ошибок/пропусков, все guards `ok`, существующий limits warning сохранён:
+`ga-0110-final-ledger-reviewed-quick-20261212.json` во внешнем каталоге opencode.
+
+**История непройденной автоматизированной живой проверки:** настоящий установленный CI EXE открыл Qwen
+в новом изолированном профиле, но `/chat` вернул `503 unavailable` до ответа
+модели и preview; синтетический проект и source не изменились. После выбора
+только необходимых cookies на сайте наблюдается обязательный диалог подтверждения
+возраста. Его не обходили, год рождения не выбирали; один лишь прежний generic
+send-error не объявляется доказательством дефекта planner или лимита prompt.
+Receipt/снимок — `ga-0110-qwen-essential-cookie-check-022871877a614b91b44ffdcbba98b5b4`.
+Владелец тогда перенёс живой тест на свою следующую проверку и поручил закончить
+техническую часть. Эти автоматизированные попытки остаются FAIL, не преобразованы
+в PASS последующей ручной приёмкой. Replayed-site матрицы не заменяют реальный сайт.
+
+### Ручная приёмка владельца и публикация 0.11.0 — 12 декабря 2026
+
+После разрешения «в целом можно делать релиз и в мэйн» владелец отдельно ответил
+**«Проверил, всё прошло»** на вопрос о точном кандидате `d44948d9`: настоящий Qwen,
+предпросмотр, отсутствие записи при отказе, подтверждённые создание/редактирование
+сцены и правка материала, точные откаты с сохранением UID. Это **owner-reported
+manual PASS**, не новый автоматизированный browser receipt; личные данные,
+cookies/профиль или дата рождения не запрашивались и не сохранялись.
+
+По этому явному разрешению опубликован
+[`v0.11.0`](https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.11.0)
+как Latest, release ID `479461370`, время `2026-12-12T12:40:17Z`.
+Аннотированный tag object `0120642f1765e9a6ae817c5bfb13c9fc476ef319` указывает
+только на принятый `d44948d97c7e9ffa75ed3b2343ef8e9126181f7c`. Загружены ровно
+два ранее проверенных platform ZIP и два checksum sidecar; их размеры/digest
+сверены до снятия draft. Description дословно взят из improvement-only notes,
+без generated notes, журнала проверок и новых функций из `development`.
+Проверенные архивы не перепаковывались; прежние релизы и test ZIP сохранены.
+Receipt — `ga-0110-publication-52f94ocq/receipt.json` во внешнем каталоге opencode.
+
+**Post-upload acceptance — PASS:** read-only-to-GitHub стенд из чистого frozen
+snapshot `d44948d9` сверил public annotated tag, release и все четыре uploaded
+assets, скачал и повторно проверил payload/manifest/SHA256 обеих платформ.
+Затем проверенный **установленный helper `0.11.0`** выполнил настоящий public
+latest check/download/prepare, отказал apply без согласия (exit `2`), обновил
+**реальную опубликованную установку `0.10.3 → 0.11.0`** после явного согласия
+(**189 differing files**), подтвердил plugin readiness и точный approved rollback.
+Пользовательские bytes и существующий root UID сохранены. Все пять операций
+имеют ожидаемый exit code; transport не подменялся экспериментом.
+Receipt — `ga-0110-post-publication-c93398e02d6b4b019ae9b0755e2300e9/receipt.json`
+во внешнем каталоге opencode. Это не заявление о старом legacy helper; Linux
+runtime подтверждён native release gate, а не исполнением Linux на Windows.
+
+Неизменившиеся full/release/native/архивные проверки вручную повторно не запускались;
+новые статусные/prose-only commit не подменяют source принятого gate и тега.
+README/инструкция поставки приведены к факту публикации. В Desktop-комплекте
+исторические receipts сохраняются; новый статус отдельно ссылается на owner PASS,
+publication и post-upload evidence без перезаписи прежних результатов.
+
+**Подготовка `main`:** для владельца готовится PR `release/0.11.0 → main`;
+автоматическое слияние, прямой push в `main` и изменение protection не выполняются.
+При проверке remote `main` остаётся `55523866711fffe2280c139554e46fe717792108`,
+`development` — `9b9e290edfcec8e4bcd5dd27f6887eee7dc11ac3`. Функциональная база
+`d7536fa8` уже есть в истории `development`, но последующие проверенные исправления
+`de5477d3` (resource preview/selfcheck/shutdown acceptance) и `d1909c09` (updater
+transport) там ещё не учтены: соответствующие новые guards/adapter отсутствуют.
+Их адресный перенос и связанные source-proof tests из `17b84597` выполняет
+владелец отдельно, не обратным merge всего `development` в кандидат.
+
+Для этой статусной серии docs/package/artifact-profile `quick` прошёл **30 tests**,
+без ошибок/пропусков, все guards `ok`, существующий limits warning сохранён.
+Отчёт — `ga-0110-published-docs-reviewed-quick-20261212.json` во внешнем каталоге
+opencode; runtime, binary hashes и behavior fingerprint не изменились.
+
+**Следующее действие владельца:** review и слияние PR `release/0.11.0 → main`.
+Штатные PR-проверки не отключать; автоматическое слияние не включать.
+Опубликованные tag/assets остаются на точном `d44948d9`. Итоговое слияние/учёт
+исправлений в `development` остаются у владельца.
+
 ## Выпуск 0.10.3 — 11 декабря 2026
 
 Владелец проверил тестовый ZIP на своём проекте, сообщил, что поломок не заметил,

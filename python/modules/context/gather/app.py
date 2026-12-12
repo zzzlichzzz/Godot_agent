@@ -1,9 +1,6 @@
-"""modules/context/gather/app.py - сценарий `context`: запрос → секции → ответ.
+"""Собирает `context` из своих секций и вкладов реестра (ADR-0004).
 
-Владелец собирает только то, что знает сам (`project`, `tools`); остальные секции
-приходят вкладами через реестр (ADR-0004). Отказ вклада — не ошибка вызова: он
-попадает в `unavailable` с причиной, потому что «в этом окружении секции нет» —
-это факт окружения, а не сбой запроса.
+Недоступный вклад возвращается в `unavailable`, не обрывая вызов.
 """
 
 from python.kernel.errors import AppError
@@ -25,10 +22,13 @@ def call(tool, args, ctx):
                        "context.gather: чужой инструмент %r" % (tool,),
                        hint="владелец `context` отвечает только за %r" % (TOOL,))
     contributions = _contributions(ctx)
+    if args.get("sections") is None:
+        contributions = tuple(c for c in contributions if not getattr(c, "explicit_only", False))
     request = core.build_request(args, ctx.path_policy, contributions)
+    target = {key: request[key] for key in ("path", "if_revision") if key in request}
     fragments, absent = {}, []
     for name in request["sections"]:
-        fragment = _fragment(name, ctx, contributions, request["path"])
+        fragment = _fragment(name, ctx, contributions, target)
         if is_unavailable(fragment):
             absent.append({"name": name, "reason": reason_of(fragment)})
         else:
@@ -55,7 +55,7 @@ def _fragment(name, ctx, contributions, target):
             return project_brief(ctx)
         return unavailable(core.NO_MODULE)
     try:
-        fragment = contribution.fragment({"path": target})
+        fragment = contribution.fragment(target)
     except AppError:
         raise
     except Exception:  # вклад — чужой код: его сбой не валит весь вызов

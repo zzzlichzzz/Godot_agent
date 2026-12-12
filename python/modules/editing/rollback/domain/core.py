@@ -1,8 +1,4 @@
-"""modules/editing/rollback/domain/core.py - правила отката (ADR-0005, §6.6).
-
-Чистый домен: порядок квитанций, что уже восстановлено, можно ли начинать.
-Записи WAL читает `editing/shared/plan_log.py` — тот же разбор, что и у apply.
-"""
+"""Pure admission and receipt ordering for rollback (ADR-0005 §6.6)."""
 
 from python.kernel.errors import AppError
 from python.modules.editing.shared import plan_log
@@ -21,13 +17,6 @@ def validate_request(args):
         raise AppError("invalid_input", "entry_id должен быть '<plan_id>#<n>'",
                        hint="Формат фиксирован ADR-0005: plan_id#1")
     return {"entry_id": value, "plan_id": plan_id, "index": int(index)}
-
-
-def restored_of(entries, entry_id):
-    """Пути, уже восстановленные этим откатом (повтор его продолжает)."""
-    return {record.get("path") for record in entries or ()
-            if record.get("state") == "RESTORED"
-            and record.get("entry_id") == entry_id}
 
 
 def order(entries, entry_id):
@@ -52,7 +41,4 @@ def check_can_rollback(entries, entry_id):
     if state not in ("COMMITTED", "ROLLING_BACK", "APPLYING"):
         raise AppError("conflict", "откат невозможен в состоянии %s" % (state or "?"),
                        details={"reason": "plan_state:%s" % state})
-    if not plan_log.receipts_of(entries, entry_id):
-        raise AppError("conflict", "у записи нет квитанций",
-                       details={"reason": "no_receipts", "entry_id": entry_id})
-    return state
+    return state, order(entries, entry_id)
