@@ -15,6 +15,8 @@ from .overlay_links import (check_reference_asset, check_saved_links, placeholde
 from .overlay_plugins import OverlaySettings
 from .native_refusals import explanation
 from .overlay_scripts import check_scene, inputs as isolated_inputs, inspect_scripts, without_surrogate_uids
+from .overlay_scripts import resource_interface
+from .overlay_resources import local_resources
 
 SKIP = {'.godot', '.git', 'addons', '.agent_history', 'node_modules', '__pycache__', '_t1_overlay'}
 CODES = ('.gd', '.gdc', '.cs', '.res', '.scn', '.gdextension', '.pck')
@@ -174,9 +176,25 @@ class EngineOverlay:
         inputs = isolated_inputs(inputs, self.addon, interfaces, before)
         loaded_identities = {os.path.normcase(name) for name in loaded}
         original_uids = {}; retained = []; linked_scripts = {}
+        resources = local_resources(before.get(rel, b''))
         for name in sources | saved_by_path.keys():
             if os.path.normcase(name) not in loaded_identities:
-                inputs[name], uid, script = placeholder(name, before[name])
+                saved_link = saved_by_path.get(name)
+                slots = {}
+                for _, _, fields in saved_link.overrides if saved_link else ():
+                    for field, key in fields:
+                        field = field.decode('ascii')
+                        kind = resources[key].kind.decode('ascii')
+                        if field in slots and slots[field] != kind:
+                            raise AppError('denied', 'Неоднозначный тип локального Resource.')
+                        slots[field] = kind
+                inputs[name], uid, script, root_type = placeholder(name, before[name], scripted=bool(slots))
+                if slots:
+                    script_rel = script[6:]
+                    stub = resource_interface(self.script_interface, before[script_rel], root_type, slots, self.addon)
+                    if os.path.normcase(script_rel) in loaded_identities or (script_rel in inputs and inputs[script_rel] != stub):
+                        raise AppError('denied', 'Resource-слот требует другого загруженного интерфейса.')
+                    inputs[script_rel] = stub
                 if (saved_link := saved_by_path.get(name)) and saved_link.nodes:
                     if saved_link.uid and saved_link.uid != uid:
                         raise AppError('conflict', 'UID сохранённого PackedScene не совпадает с источником: res://' + name)
@@ -244,7 +262,7 @@ class EngineOverlay:
             if original_uids:
                 after = restore_link_uids(after, original_uids)
             if retained:
-                check_saved_links(after, retained)
+                check_saved_links(after, retained, before[rel])
             # A saved instance can require strict loading even without any scripts
             # or new/deferred links. Guard the sources that proved its overrides.
             linked_scenes = native['action'] == 'edit_scene' and any(

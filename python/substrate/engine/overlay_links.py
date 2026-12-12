@@ -5,6 +5,7 @@ from typing import NamedTuple
 
 from python.kernel.errors import AppError
 from .overlay_scripts import ASSIGN
+from .overlay_resources import OVERRIDE, check_resources, local_resources
 
 
 _EXT = re.compile(rb'[ \t]*\[ext_resource[ \t]+type="(?P<type>[A-Za-z_][A-Za-z0-9_]*)"'
@@ -35,6 +36,7 @@ class SavedLink(NamedTuple):
     path: str
     uid: bytes
     nodes: frozenset[tuple[bytes, bytes, bytes | None]]
+    overrides: tuple = ()
 
 
 def _operation_paths(operations):
@@ -112,6 +114,7 @@ def _scan_saved_links(raw, *, check_uses=True):
     resources, uses, bare, required_names = {}, Counter(), [], set()
     root_only_paths, ports = Counter(), set()
     link = None
+    fields, overrides = [], {}
     if check_uses and b'\\' in raw:
         return None  # the loaded-scene guard will reject encoded text
     for _, line, section, quoted in _scene_lines(raw):
@@ -120,7 +123,10 @@ def _scan_saved_links(raw, *, check_uses=True):
         if section:
             if link:
                 bare.append(link)
+                if fields:
+                    overrides[(link['name'], link['parent'], link['id'])] = tuple(fields)
             link = _BARE_LINK.fullmatch(line)
+            fields = []
             ports = set()
             if section == b'ext_resource':
                 ref = _EXT.fullmatch(line)
@@ -137,7 +143,11 @@ def _scan_saved_links(raw, *, check_uses=True):
                 for value in _STRINGS.findall(line):
                     required_names.update(value.split(b'/'))
         else:
-            link = None  # a property body may depend on the source's real defaults
+            field = OVERRIDE.fullmatch(line) if not quoted else None
+            if link and field and field[1] not in {name for name, _ in fields}:
+                fields.append((field[1], field[2]))
+            else:
+                link = None  # unproved properties still require the source's real defaults
             if check_uses:
                 if not quoted and ports and (match := _PORT_VALUE.fullmatch(line)) and match[1] in ports:
                     root_only_paths[match[2]] += 1
@@ -160,7 +170,9 @@ def _scan_saved_links(raw, *, check_uses=True):
             required_names.update(segments)
     if link:
         bare.append(link)
-    return resources, uses, bare, required_names
+        if fields:
+            overrides[(link['name'], link['parent'], link['id'])] = tuple(fields)
+    return resources, uses, bare, required_names, overrides
 
 
 def saved_links(action, raw):
@@ -170,27 +182,32 @@ def saved_links(action, raw):
         return {}
     if (scan := _scan_saved_links(raw)) is None:
         return {}
-    resources, uses, bare, required_names = scan
+    resources, uses, bare, required_names, overrides = scan
+    local = local_resources(raw) if overrides else {}
     paths, ports = _operation_paths(operations)
     declarations = Counter(ref['path'] for _, ref in resources.values())
     nodes = {}
     for row in bare:
         name, parent = row['name'], row['parent']
         path = name if parent == b'.' else parent + b'/' + name
-        if name not in required_names and not _touches(path.decode('utf-8'), paths, ports):
+        fields = overrides.get((name, parent, row['id']), ())
+        if (name not in required_names and not _touches(path.decode('utf-8'), paths, ports)
+                and all(key in local for _, key in fields)):
             nodes.setdefault(row['id'], set()).add((name, parent, row['unique_id']))
-    return {line: SavedLink(ref['path'][6:].decode('utf-8'), ref['uid_value'] or b'', frozenset(nodes.get(key, ())))
+    return {line: SavedLink(ref['path'][6:].decode('utf-8'), ref['uid_value'] or b'', frozenset(nodes.get(key, ())),
+                           tuple((name, parent, fields) for (name, parent, resource), fields in overrides.items()
+                                 if resource == key))
             for key, (line, ref) in resources.items()
             if ref['type'] == b'PackedScene' and ref['path'].startswith(b'res://') and ref['path'].lower().endswith(b'.tscn')
             and declarations[ref['path']] == 1 and len(nodes.get(key, ())) == uses[key]}
 
 
-def check_saved_links(raw, originals):
+def check_saved_links(raw, originals, original_raw=b''):
     """The engine must retain each original bare node and its exact link identity."""
     scan = _scan_saved_links(raw, check_uses=False)
     if scan is None:
         raise AppError('conflict', 'Godot изменил формат сохранённых PackedScene-ссылок')
-    resources, _, bare, _ = scan
+    resources, _, bare, _, overrides = scan
     actual = {(row['name'], row['parent'], ref['path'], ref['uid_value'] or b''): row['unique_id']
               for row in bare if row['id'] in resources
               for _, ref in (resources[row['id']],) if ref['type'] == b'PackedScene'}
@@ -200,6 +217,10 @@ def check_saved_links(raw, originals):
             expected = (name, parent, uri, original.uid)
             if expected not in actual or (unique_id is not None and actual[expected] != unique_id):
                 raise AppError('conflict', 'Godot не сохранил исходную PackedScene-ссылку: ' + uri.decode('utf-8'))
+        if original.overrides:
+            saved = {(name, parent): fields for (name, parent, key), fields in overrides.items()
+                     if key in resources and resources[key][1]['path'] == uri}
+            check_resources(original_raw, raw, {(name, parent): fields for name, parent, fields in original.overrides}, saved)
 
 
 def check_reference_asset(rel, raw):
@@ -235,7 +256,7 @@ def _root_slot(raw):
     return head, root_line, refs, scripts
 
 
-def placeholder(rel, raw):
+def placeholder(rel, raw, *, scripted=False):
     """Project the native root. Return an optional script identity as data, not code."""
     head, root_line, refs, scripts = _root_slot(raw)
     root = _ROOT.fullmatch(root_line)
@@ -253,7 +274,13 @@ def placeholder(rel, raw):
     if node_type and len(scripts) == 1 and (slot := ASSIGN.fullmatch(scripts[0])) and (ref := refs.get(slot[1])):
         if ref['type'] in (b'Script', b'GDScript') and ref['path'].startswith(b'res://') and ref['path'].endswith(b'.gd'):
             script_path = ref['path'].decode('utf-8')
-    return scene, uid, script_path
+    if scripted:
+        if not script_path:
+            raise AppError('denied', 'Не подтверждён скриптовый слот локального Resource: res://' + rel)
+        scene = (b'[gd_scene format=3' + _uid_field(uid) + b']\n\n'
+                 b'[ext_resource type="Script" path="' + script_path.encode('utf-8') + b'" id="slot"]\n\n'
+                 b'[node name="Reference" type="' + kind + b'"]\nscript = ExtResource("slot")\n')
+    return scene, uid, script_path, kind.decode('ascii')
 
 
 def restore_link_uids(raw, original_uids):

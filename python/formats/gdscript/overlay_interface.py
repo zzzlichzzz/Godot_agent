@@ -219,3 +219,50 @@ class _Interface:
 def project_interface(raw):
     """Expose exact type-only inputs before rendering, without doing any IO."""
     return _Interface(raw)
+
+
+def _inherits(kind, base, classes):
+    seen = set()
+    while isinstance(kind, str) and kind in classes and kind not in seen:
+        if kind == base: return True
+        seen.add(kind)
+        record = classes[kind]
+        kind = record.get('inherits') if isinstance(record, dict) else None
+    return False
+
+
+def _resource_slots(raw, root_type, slots, native_classes):
+    """Only named saved native Resource slots, never the tool script's full interface."""
+    text, tokens = _tokenized(raw)
+    facts = parse(text)
+    if facts['parse_status'] != 'ok': refused()
+    base = _direct_base(text, tokens)
+    if not _inherits(root_type, base, native_classes) or not _inherits(base, 'Node', native_classes): refused()
+    positions = {token['end']: index+1 for index, token in enumerate(tokens)}
+    declarations = [item for item in facts['declarations'] if item['owner'] == 'script']
+    rendered = ['extends ' + base]
+    for name, resource_type in sorted(slots.items()):
+        matches = [item for item in declarations if item['name'] == name]
+        if not IDENT.fullmatch(name) or len(matches) != 1: refused()
+        declaration = matches[0]
+        if (declaration['kind'] != 'variable' or not declaration.get('is_export')
+                or declaration['export_annotation'] != 'export'): refused()
+        start = positions[declaration['end']]
+        tail = _tail(tokens, start)
+        if len(tail) != 2 or tail[0]['value'] != ':' or tail[1]['kind'] != 'identifier': refused()
+        kind = tail[1]['value']
+        # The annotation itself must be a top-level plain @export, not a token
+        # following a statement, inner class or a project type shadowing ClassDB.
+        prefix = start-3
+        while prefix >= 0 and tokens[prefix]['kind'] == 'newline': prefix -= 1
+        if (prefix < 1 or tokens[prefix]['value'] != 'export' or tokens[prefix-1]['value'] != '@'
+                or tokens[prefix-1]['column'] != 1): refused()
+        if any(item['name'] in (base, kind, resource_type) for item in declarations): refused()
+        if (not _inherits(kind, 'Resource', native_classes) or _inherits(kind, 'Script', native_classes)
+                or not _inherits(resource_type, kind, native_classes)
+                or _inherits(resource_type, 'Script', native_classes)): refused()
+        rendered.append('@export var ' + name + ': ' + kind + ' = null')
+    return ('\n'.join(rendered) + '\n').encode('utf-8')
+
+
+project_interface.resource_slots = _resource_slots

@@ -10,10 +10,11 @@
 Исходные release/development-worktree и `main` не изменялись. По отдельному
 запросу владельца рабочая версия в `plugin.cfg` обновлена до `0.11.1`.
 База — готовая опубликованная `0.11.0`; её перенос в `main` пока не выполнен.
-Эта правка меняет только номер версии и текущий статус в документации:
-runtime и оба поставляемых binaries сохранены без изменений от `0.11.0`,
-поэтому их пересборка не требуется. Новые сборки, архивы и выпуск `0.11.1`
-пока не готовились; смена номера не является релизным допуском.
+Первоначальная правка меняла только номер версии и документацию, без runtime
+и binaries. Последующее исправление сохранённого Resource ниже меняет общий
+Python runtime; Windows EXE пересобран и установлен, Linux остаётся прежним.
+Смена номера и scoped-проверки сами по
+себе не являются релизным допуском.
 
 Проверка смены версии: `tools/verify.py quick` с
 `tests/py/final_t1/test_final_package_docs.py` и
@@ -22,6 +23,62 @@ runtime и оба поставляемых binaries сохранены без и
 прежним предупреждением. Отчёт —
 `C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-version-20261212-ic95ruih/quick-version-final.json`.
 Это проверка метаданных и документации, не новый native/patch/full/release gate.
+
+### Сохранённый материал WorldEnvironmentRig
+
+**Воспроизведение:** MCP `assistant_plan` → `edit_scene` для
+`flat_destruction_playground.tscn` отказывал на существующем
+`sky_material = SubResource("ShaderMaterial_g22g8")`: загружаемый путь требовал
+интерфейс исходного `@tool` с accessor. Новый live-тест воспроизвёл этот RED
+до исправления; пустая заглушка без экспортного поля теряла материал при save.
+
+[ADR-0141](adr/0141-saved-instance-resource-overrides.md) разрешает только
+нетронутую ссылку с проверенным локальным native Resource и простым export-полем.
+Godot получает инертный слот с прежним путём скрипта, не его код. После save
+проверяются link path/UID/node unique_id и все исходные свойства материала.
+Строгая изоляция загружаемого/изменяемого экземпляра, scalar overrides,
+согласие, guards, WAL и откат не ослаблены.
+
+На Godot **4.6.3 и 4.8** source stdio-регрессия проходит материал/canary,
+preview/отказ без эффектов, stale dependency, подтверждение, повторную правку
+и точный откат. Security-набор вместе с прежними strict-isolation тестами —
+**70 passed**, без ошибок/пропусков. Отдельный replay **107 файлов** реальной
+игры на обеих версиях добавляет GeneratedTerrain, collision-enabled
+TerrainFoundation и скриптовый GeneratedWorld с портами; сохраняет ссылку
+WorldEnvironmentRig и все исходные shader parameters, меняет только сцену
+и откатывает её побайтово. Оригинальные файлы игры сверены и не изменились.
+Evidence — `C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-playground-replay-9sxa1dpp/evidence.json`.
+Godot 4.6.3 перенумеровывает локальный material ID, 4.8 сохраняет его;
+это не потеря содержимого. Игровая логика/F5/F6 этим replay не проверяется.
+
+**Scoped quick:** `assistant.write`, новые/прежние isolation-тесты,
+overlay/reference и явный source MCP case — **ok**: static guards, selfcheck,
+49 unit, 4 corpus, 94 выбранных pytest, без ошибок/пропусков. Отчёт —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-saved-resource-quick-20261212.json`.
+Две in-memory мутации (отключение post-save retention и перенос исходного кода
+вместо инертных слотов) обнаружены тестами, исходные байты не менялись;
+`ga-0111-resource-mutation-evidence.json` — в том же внешнем каталоге.
+
+Свежий Windows-кандидат собран из текущих production-исходников на Python 3.11.18
+с CI-пинами и PyInstaller 6.21.0; проверенные байты установлены в
+`python/dist/godot_agent_server.exe`, SHA256:
+`670618adcf4289b408dbe0bb41999164fa9eff29a943a0137ea9b4c2bbbb0150`.
+Candidate MCP + настоящий запуск панели/standalone HTTP на 4.8 — **2 passed**,
+без ошибок/пропусков, включая shutdown/lease cleanup. JUnit —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-candidate-smoke-20261212.xml`.
+Уже **установленный** EXE повторил replay 107 файлов игры на **4.6.3 и 4.8**:
+материал/ссылка, terrain/collision/ports, preview, target-only confirm,
+повторная правка/отказ и точный rollback — **ok**. Оригинал игры не изменился.
+Evidence — `C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-playground-replay-0kvnoocj/evidence.json`.
+
+Исходники и установленный Windows EXE готовы для Desktop **test ZIP**.
+**Следующее действие:** ручное продолжение в Godot, включая F6 playground,
+игровую логику и оставшиеся ошибки; структурный replay их не доказывает.
+Linux ещё не пересобран/не проверен; patch/full/release не запускались.
+Отдельно остаются строгие отказы для
+inherited-root сцен `surface_live_world.tscn`, `surface_stream_candidates.tscn`,
+`mipmap_ab_benchmark.tscn` и scalar `animate = false` в `rebuild_comparison.tscn`
+и `section_comparison.tscn`; это наблюдения, не исправления этой серии.
 
 **Воспроизведение:** явный MCP `context` с `sections: ["project", "editor", "runtime"]`
 вернул файловый проект, `engine: null` и `no_module` для editor/runtime.

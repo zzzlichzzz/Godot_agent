@@ -30,8 +30,7 @@ def inspect_scripts(captured, project_interface):
     return {name: project_interface(raw) for name, raw in scripts.items()}
 
 
-def inputs(loaded, addon, interfaces, snapshot):
-    if not interfaces: return loaded
+def native_classes(addon):
     # Only the shipped ClassDB snapshot, never a project's global-class or
     # editable per-project API cache, can authorize a native class identifier.
     try:
@@ -41,8 +40,21 @@ def inputs(loaded, addon, interfaces, snapshot):
         if not isinstance(classes, dict): raise ValueError()
     except (OSError, ValueError, KeyError, TypeError):
         raise AppError('unavailable', 'Нет доверенного native ClassDB для изоляции скриптов.') from None
+    return classes
+
+
+def inputs(loaded, addon, interfaces, snapshot):
+    if not interfaces: return loaded
+    classes = native_classes(addon)
     type_bases = {}
     return {**loaded, **{name: interface.render(classes, snapshot, type_bases) for name, interface in interfaces.items()}}
+
+
+def resource_interface(analyzer, raw, root_type, slots, addon):
+    render = getattr(analyzer, 'resource_slots', None)
+    if render is None:
+        raise AppError('unavailable', 'Не подключён безопасный анализатор Resource-слотов.')
+    return render(raw, root_type, slots, native_classes(addon))
 
 
 def without_surrogate_uids(raw):

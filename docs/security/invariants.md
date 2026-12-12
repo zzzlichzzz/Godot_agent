@@ -378,7 +378,20 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
     их изменение до confirm блокирует запись. Проверки:
     `tests/py/live/test_mcp_instance_property_overrides.py`,
     `tests/py/security/test_scene_script_isolation.py`.
- - Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
+  - [ADR-0141](../adr/0141-saved-instance-resource-overrides.md): для нетронутой
+     сохранённой ссылки допускаются только канонические локальные SubResource
+     в однозначных простых export-полях native Resource/non-Script. Прямой
+     native корень и типы подтверждаются доверенным ClassDB; renderer выпускает
+     только `extends` и нужные поля с `null`, не исходный `@tool`/accessor-код.
+     Уже загруженному скрипту узкая заглушка не подставляется. Вложенные ресурсы,
+     scalar overrides, доступ внутрь экземпляра и непроверенные объявления
+     не расширяют изоляцию. После save обязательны прежняя link identity,
+     набор переопределений и все исходные свойства материала независимо от
+     перенумерации SubResource. Потеря/подмена — conflict до preview; зависимости
+     byte-guarded, preview/отказ без эффектов, WAL и точный откат сохранены.
+     Проверки: `tests/py/security/test_saved_resource_link_isolation.py`,
+     `tests/py/live/test_mcp_saved_resource_links.py` (source/installed EXE).
+  - Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
   One B executor/WAL/explicit confirmation only.
 - SEC05 permission exact path/full raw SHA/byte positions, inactive references.
   Tests: tests/py/security/test_t1_overlay_security.py,
