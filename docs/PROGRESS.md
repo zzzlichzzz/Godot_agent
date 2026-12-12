@@ -7,8 +7,21 @@
 По запросу владельца создана отдельная `release/0.11.1` от актуальной
 `release/0.11.0`, база — `d44948d97c7e9ffa75ed3b2343ef8e9126181f7c`.
 Рабочая папка — `C:/Users/Lich/AppData/Local/Temp/opencode/godot-agent-release-0.11.1`.
-Исходные release/development-worktree не изменялись. Версия поставки остаётся
-0.11.0; новые binaries, архивы и выпуск 0.11.1 пока не готовились.
+Исходные release/development-worktree и `main` не изменялись. По отдельному
+запросу владельца рабочая версия в `plugin.cfg` обновлена до `0.11.1`.
+База — готовая опубликованная `0.11.0`; её перенос в `main` пока не выполнен.
+Эта правка меняет только номер версии и текущий статус в документации:
+runtime и оба поставляемых binaries сохранены без изменений от `0.11.0`,
+поэтому их пересборка не требуется. Новые сборки, архивы и выпуск `0.11.1`
+пока не готовились; смена номера не является релизным допуском.
+
+Проверка смены версии: `tools/verify.py quick` с
+`tests/py/final_t1/test_final_package_docs.py` и
+`tests/py/security/test_addon_release_packaging.py` — **ok**, 9 тестов без
+ошибок и пропусков; layers/contract/security — ok, limits — ok с одним
+прежним предупреждением. Отчёт —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-version-20261212-ic95ruih/quick-version-final.json`.
+Это проверка метаданных и документации, не новый native/patch/full/release gate.
 
 **Воспроизведение:** явный MCP `context` с `sections: ["project", "editor", "runtime"]`
 вернул файловый проект, `engine: null` и `no_module` для editor/runtime.
