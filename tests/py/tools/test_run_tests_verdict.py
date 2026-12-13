@@ -2,6 +2,7 @@
 
 import importlib.util
 import io
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -69,6 +70,39 @@ def test_real_pytest_process_obeys_coverage_verdict(tmp_path, monkeypatch, body,
     monkeypatch.setenv('PYTEST_DISABLE_PLUGIN_AUTOLOAD', '1')
     monkeypatch.setenv('PYTEST_ADDOPTS', '-k nothing_selected')
     assert gate.run_suite([path])[0] == status
+
+
+def test_disposable_offline_profile_is_child_local_and_keeps_native_tools(tmp_path, monkeypatch):
+    gate = load_gate()
+    monkeypatch.setattr(gate, 'ROOT', tmp_path)
+    monkeypatch.setenv('PYTEST_DISABLE_PLUGIN_AUTOLOAD', '1')
+    monkeypatch.setenv('GODOT_AGENT_GODOT_BIN', 'pinned-editor')
+    monkeypatch.setenv('GODOT_AGENT_TEST_SERVER_EXE', 'pinned-server')
+    monkeypatch.setenv('GODOT_AGENT_STATE_DIR', 'shared-state')
+    monkeypatch.setenv('GODOT_AGENT_CONFIG_DIR', 'shared-config')
+    monkeypatch.setenv('GODOT_AGENT_MCP_EDITOR_STATE', 'shared-bridge')
+    parent = os.environ.copy()
+    path = tmp_path / 'test_profile.py'
+    path.write_text('''import os, tempfile
+from pathlib import Path
+
+def test_profile(tmp_path):
+    work = tmp_path.parent.parent
+    assert Path.home().is_relative_to(work)
+    assert Path(tempfile.gettempdir()).is_relative_to(work)
+    for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR",
+                 "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_STATE_HOME", "DOTNET_CLI_HOME"):
+        value = Path(os.environ[name])
+        assert value.is_dir() and value.is_relative_to(work)
+    assert all(k not in os.environ for k in ("GODOT_AGENT_STATE_DIR", "GODOT_AGENT_CONFIG_DIR",
+                                            "GODOT_AGENT_MCP_EDITOR_STATE"))
+    assert os.environ["GODOT_AGENT_GODOT_BIN"] == "pinned-editor"
+    assert os.environ["GODOT_AGENT_TEST_SERVER_EXE"] == "pinned-server"
+    Path("profile.txt").write_text(str(work), encoding="utf-8")
+''', encoding='utf-8')
+    assert gate.run_suite([path], isolated_profile=True)[0] == 'ok'
+    assert not Path((tmp_path / 'profile.txt').read_text('utf-8')).exists()
+    assert os.environ.copy() == parent
 
 
 @pytest.mark.parametrize('returncode,child,expected', [
