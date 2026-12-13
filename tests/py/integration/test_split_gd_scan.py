@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 
 import pytest
 
@@ -63,9 +64,12 @@ def test_manifest_owned_fs_only():
     assert isinstance(DiskFileSystem(ROOT), FileSystem)
 
 
-def test_addon_access_uses_existing_policy(tmp_path):
-    project = ROOT.parents[1]
-    fixture = ROOT / 'fixtures/projects/corpus/editing/split_gd/mixed'
+def test_addon_access_uses_existing_policy(tmp_path, monkeypatch):
+    from python.runtime import bootstrap
+    project = tmp_path / 'project'
+    fixture = project / 'addons/godot_agent'
+    shutil.copytree(ROOT / 'fixtures/projects/corpus/editing/split_gd/mixed', fixture)
+    monkeypatch.setattr(bootstrap, 'AGENT_DIR', str(fixture))
     before = tree(fixture)
     args = {'path': 'res://' + (fixture / 'donor.gd').relative_to(project).as_posix()}
     state = tmp_path / 'absent-state'

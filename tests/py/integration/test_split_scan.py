@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import shutil
 
 import pytest
 
@@ -67,9 +68,12 @@ def test_module_and_existing_fs():
     assert isinstance(DiskFileSystem(ROOT),FileSystem)
 
 
-def test_real_agent_policy(tmp_path):
-    fixture = ROOT/'fixtures/projects/corpus/editing/split_py/hard_soft_overlap'
-    project = ROOT.parents[1]
+def test_real_agent_policy(tmp_path, monkeypatch):
+    from python.runtime import bootstrap
+    project = tmp_path/'project'
+    fixture = project/'addons/godot_agent'
+    shutil.copytree(ROOT/'fixtures/projects/corpus/editing/split_py/hard_soft_overlap', fixture)
+    monkeypatch.setattr(bootstrap, 'AGENT_DIR', str(fixture))
     args = {'path':'res://'+(fixture/'donor.py').relative_to(project).as_posix()}
     before = tree(fixture)
     state = tmp_path/'absent-state'

@@ -89,10 +89,111 @@ panel/standalone launch, shutdown и освобождение lease. Desktop а�
 не принят: collector не захватил относительный preload. Ошибка внешнего harness
 исправлена, прежний failed evidence сохранён; игра не исправлялась ради теста.
 
-**Следующее действие:** отправить проверенное исправление в release-ветку и
-повторить cross-platform full на новом точном SHA;
-отдельно классифицировать локальные Godot 4.8 failures. Linux archive/dock/Mint
-и full acceptance пока не подтверждены. Существующие Desktop ZIP не заменялись.
+Этот failed-прогон не заменяется последующими успехами. Исправленная подсказка
+отправлена в `78e9a3b2`; результат повторного full и классификация локальных
+сбоев — ниже. Существующие Desktop ZIP не перезаписывались.
+
+### Повторный cross-platform full 78e9a3b2 и изоляция тестов — 13 декабря 2026
+
+По прежнему разрешению владельца выполнен `full` точного
+`78e9a3b230eaccef4f97ba650a9324375b36dba2`:
+[run 49046546786](https://github.com/zzzlichzzz/Godot_agent/actions/runs/49046546786)
+— **success**. Windows, Linux и `Strict verification` завершились успешно.
+Обе платформы использовали Godot 4.6.3, свежесобранные и установленные в CI
+native-кандидаты; scope `full/all` без выбранного поднабора. Static guards,
+discovery, все реализованные module/corpus проверки — **ok**; прежнее одно
+предупреждение limits сохранено.
+
+| Платформа | Полный offline | Полный native live |
+|---|---:|---:|
+| Windows | 13030, без ошибок/пропусков | 184, без ошибок/пропусков |
+| Linux | 13016, без ошибок/пропусков | 183, без ошибок/пропусков |
+
+Дополнительно приняты Linux dock/browser JUnit (**21 case**), установка полного
+архива и точный rollback (**1 case**), pinned Mint Docker package gate. Это не
+означает, что 13 явно planned scaffold-модулей реализованы или проверены как
+реализованные возможности. Фиксированные platform exclusions не расширялись.
+
+Внешняя квитанция —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-full-78e9a3b2-20261213/ci-evidence/receipt.json`.
+Проверены точные workflow/ref/SHA, четыре artifact digests и безопасная распаковка,
+совпадение source/behavior fingerprint, native SHA256, обязательные Linux JUnit
+и job steps. Source SHA256:
+`624624133d3b9bea32258bb2792813613b58e69550284486df9af862d3047c07`;
+behavior SHA256:
+`cb8f86c34ff4871f11855752040e17f1c847e6189546b25f16e1c64c9f2eab88`.
+Все четыре ожидаемых артефакта сохранены: Windows/Linux verification evidence
+и оба native server candidates. Windows candidate SHA256:
+`4d5531fd728d392e3ade3dd0efd6653ce2873d0ed7c4a35e8a64434246e7243d`;
+Linux ELF SHA256:
+`8710c6bfc1b9acf5ebfdc096b2051908af97053787018a1d958b27929e6b59f6`, mode `100755`.
+Скачанные native candidates не устанавливались и не исполнялись на этом ПК.
+
+**Граница приёмки:** cross-platform automated full принят именно для указанных
+source/CI-кандидатов. Committed/установленный Windows EXE имеет другой SHA256
+`90eb0856c99ee9e0bd198a48e03771b48db3f09f1fffbc31ce83e7bd2254abc6`;
+его scoped installed smoke выше не превращается в full-проверку этих bytes.
+Committed Linux остаётся прежним. Новый Desktop test ZIP
+`C:/Users/Lich/Desktop/godot-agent-v0.11.1-windows-x86_64-test-78e9a3b2.zip`
+содержит этот committed Windows EXE, ZIP SHA256
+`2a1a8a086a8d1b17b38f2874b13bb3323b62491f0d9eb591c28813583231e3b7`.
+Manifest/current/committed bytes сверены; старые архивы сохранены. Merge, tag,
+публикация и release/patch допуск поставленных committed bytes не выполнялись.
+Реальные provider-site и применимые субъективные проверки остаются отдельными.
+
+Локальные 4.8 отказы разобраны без изменения production/editor/bootstrap:
+
+- Split-policy тесты ошибочно брали общий Windows Temp как проект. Неизменные
+  assertions проходят в отдельном `project/addons/godot_agent`; production policy
+  и ошибки IO не ослаблены. Тесты теперь копируют frozen donor под `tmp_path`
+  и связывают только test deployment через `bootstrap.AGENT_DIR`.
+- Arena trace показал `busy=true`, `pending=api_export` при idle link: ранний
+  запрос нового чата не дошёл до HTTP. Все **18** прежних dock failures проходят
+  после ожидания idle panel HTTP и кэширования только постороннего optional
+  updater в source-only fixture без EXE. ClassDB refresh не отключён; принудительные
+  updater missing-helper/cancel/apply/disposal assertions сохранены.
+- Два modular bridge теста больше не принимают первоначальную пустую сцену:
+  readiness требует ровно одну активную сцену с ожидаемым `SCENE_RES`.
+  Новые проверки ловят blank/wrong/inactive/multiple state и сохраняют timeout.
+- Четыре launcher теста проходят при сравнении с нормализованным Windows path;
+  в ожиданиях используется `str(Path(editor))`, identity validation не изменена.
+  **10** неизменных busy-image apply/rollback повторов прошли; исходный WinError 5
+  остаётся сохранённым непринятым full-сбоем, причина транзиента не установлена.
+- Необъяснённый `ONLY.IMPORT.tmp` и локальный symlink `WinError 1314` также
+  сохранены; успешный CI не превращает прежний локальный full в PASS.
+
+Изменения сначала проверены в отдельной копии из **6771** tracked nonbinary
+inputs. Изменены только десять test setup/readiness файлов и добавлен
+`tests/py/tools/test_native_fixture_readiness.py`; live/split behavioral assert
+AST, goldens, policy, rollback и platform exclusions сохранены. Offline —
+**127 passed**, native selection — по **32 passed на 4.8 и 4.6.3**, без
+ошибок/пропусков; named startup-cache/ClassDB/forced-updater/bridge cases сверены.
+Три in-memory мутации преждевременной bridge readiness обнаружены, source hashes
+не менялись. Static guards копии — **ok**. Evidence —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-native-fixtures-20261213/`:
+`fixture-evidence.json`, `native-fixture-review-receipt.json`,
+`native-fixture463-review-receipt.json`. Первый concurrent запуск test-copy не
+принят: exclusive materialization checkout fixture завершилась `FileExistsError`
+до сбора live tests. Live повторён отдельно после подготовки; hash/link/conflict
+стражи не ослаблялись. После завершения exact-SHA CI collection рассмотренные
+test-only изменения перенесены в согласованный release-worktree.
+
+Перенесённый test-набор проверен в согласованном worktree на Godot 4.8:
+`tools/verify.py quick` — **ok**, общие стражи и **159 pytest**, без ошибок и
+пропусков. Один Linux-only case исключён штатным Windows scope, новых исключений
+нет. Отчёт — `worktree-quick.json`, квитанция — `worktree-quick-receipt.json`
+в указанном внешнем evidence-каталоге. Сверены hashes всех десяти перенесённых
+файлов и нового readiness-теста, прежние live/split assertions и неизменённый
+EXE. Behavior SHA256 этого выбора:
+`f10996e59aeeb2818be4037d553233e7d1cbddbff61c6e6e0ce946eedc99aae2`.
+Это scoped evidence нового test fingerprint, не ещё один full. Пересборка
+бинарных файлов для test-only правки не выполнялась и не требуется.
+
+**Следующее действие:** зафиксировать и отправить проверенную test-only серию,
+затем запустить и собрать cross-platform `full` её точного commit. Full выше
+относится к `78e9a3b2`, а не автоматически к новому test fingerprint. Для переноса
+в `main`/выпуска отдельно нужны актуальные committed native bytes и применимая
+ручная приёмка; публикация не разрешена. Рабочая игра и development не изменялись.
 
 ### TerrainEdits: Node-порт, NodePath и диагностика цели (scoped evidence)
 

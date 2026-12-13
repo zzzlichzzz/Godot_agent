@@ -1,4 +1,6 @@
 """Drive the real dock through a failed read continuation and a late reply during ＋."""
+import configparser
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -75,6 +77,12 @@ def dock_http(isolated_native_project, monkeypatch):
     state = Path(env['APPDATA' if os.name=='nt' else 'XDG_DATA_HOME'])/'bug-register-probe'
     state.mkdir(exist_ok=True, parents=True)
     (state/'godot_agent_token.txt').write_text('SYNTHETIC-QWEN-PANEL-FIXTURE', 'utf-8')
+    # This source-only fixture has no updater EXE; test updater IO separately.
+    config = configparser.ConfigParser()
+    config.read(project/'addons/godot_agent/plugin.cfg', encoding='utf-8')
+    (state/'godot_agent_update_check.json').write_text(json.dumps(dict(
+        current_version=config['plugin']['version'].strip('"'), checked_at=int(time.time()),
+        has_update=False)), 'utf-8')
     app = create_app(project, state); refs = app.extensions['native_references']
     driver = SimpleNamespace(current_url='about:blank', current_window_handle='test', execute_script=lambda *a: True)
     monkeypatch.setattr(refs.state, 'wait_driver', lambda *a, **kw: driver)

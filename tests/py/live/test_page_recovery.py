@@ -81,7 +81,7 @@ func has_notice(panel, key: String) -> bool:
     return false
 func run():
     var p = Engine.get_meta("_godot_agent_entry_owner")._dock
-    if not await until(func(): return p._link and p._start_screen and not p._link.is_inflight()):
+    if not await until(func(): return p._link and p._start_screen and not p._link.is_inflight() and not p._is_network_busy):
         get_tree().quit(2);return
     var host = p.get_parent()
     while host and not host is EditorDock: host = host.get_parent()
