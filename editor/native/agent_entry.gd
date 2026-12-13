@@ -36,6 +36,7 @@ var _modeling: Control = null
 var _workbench: Control = null
 var _graphics: Control = null
 var _local_mcp_context: Timer = null
+var _mcp_diagnostics: EditorDebuggerPlugin = null
 
 # Подписки на сигналы редактора живут в отдельном модуле: у него одна
 # причина существования, и в точке входа ему не место.
@@ -94,20 +95,36 @@ func _enter_tree() -> void:
 	_build_menu()
 	_build_context_menus()
 	_build_debugger()
-	_build_dock()
-	_build_modeling()
 	if not OS.get_environment("GODOT_AGENT_MCP_EDITOR_STATE").is_empty():
 		var context_path := _addon_path().path_join("agent_mcp_context.gd")
 		var context_script := load(context_path)
 		if context_script != null:
 			_local_mcp_context = context_script.new()
+			_local_mcp_context.ready.connect(_start_mcp_diagnostics, CONNECT_ONE_SHOT)
 			add_child(_local_mcp_context)
+	_build_dock()
+	_build_modeling()
 	_ensure_fs_dock_connected()
 	call_deferred("_promote_dock_tab")
 	call_deferred("_report_entry_ready")
 	# Подтверждение загрузки печатается не здесь, а в _report_entry_ready:
 	# в _enter_tree панель ещё не успела собрать UI, и «загрузился» там означало бы
 	# меньше, чем на самом деле.
+
+
+func _start_mcp_diagnostics() -> void:
+	# The Timer validates its external mailbox in _ready, after this plugin enters.
+	if not _entered or not is_instance_valid(_local_mcp_context) or _mcp_diagnostics != null:
+		return
+	if OS.get_environment("GODOT_AGENT_MCP_DIAGNOSTICS") != "1" or not ClassDB.class_exists("Logger") \
+			or str(_local_mcp_context.get("_mailbox")).is_empty():
+		return
+	var script := load(_addon_path().path_join("agent_diagnostics_debugger.gd"))
+	if script != null:
+		_mcp_diagnostics = script.new()
+		_mcp_diagnostics.call("start_logger")
+		add_debugger_plugin(_mcp_diagnostics)
+		_local_mcp_context.set("diagnostics", _mcp_diagnostics)
 
 
 ## Подтверждение, что точка входа действительно отработала (ЗАДАЧА 5).
@@ -147,6 +164,10 @@ func _exit_tree() -> void:
 	_workbench = null
 	_modeling = null
 	_graphics = null
+	if _mcp_diagnostics != null:
+		_mcp_diagnostics.call("close")
+		remove_debugger_plugin(_mcp_diagnostics)
+		_mcp_diagnostics = null
 	if is_instance_valid(_local_mcp_context):
 		_local_mcp_context.stop()
 		_local_mcp_context.queue_free()
@@ -170,6 +191,12 @@ func _exit_tree() -> void:
 		remove_control_from_docks(_dock)
 		_dock.queue_free()
 		_dock = null
+
+
+func _run_scene(scene: String, args: PackedStringArray) -> PackedStringArray:
+	if _mcp_diagnostics != null:
+		return _mcp_diagnostics.call("launch_args", scene, args)
+	return args
 
 
 ## Панель — единственное место, где собирается весь UI плагина.

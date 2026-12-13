@@ -9,6 +9,7 @@ const MAX_PATH := 1024
 const MAX_REPLY := 128 * 1024
 
 var _mailbox := ""
+var diagnostics: EditorDebuggerPlugin = null
 
 
 func _ready() -> void:
@@ -83,6 +84,7 @@ func _answer(path: String) -> void:
 		"editor": data = _editor_snapshot()
 		"runtime": data = {"running": EditorInterface.is_playing_scene()}
 		"editor_metadata": data = {"ready": true}
+		"diagnostics": data = _diagnostics_snapshot()
 		_: return
 	var bytes := JSON.stringify(data).to_utf8_buffer()
 	if bytes.size() > MAX_REPLY or Time.get_unix_time_from_system() > expires:
@@ -95,6 +97,16 @@ func _answer(path: String) -> void:
 	file.close()
 	if not written or DirAccess.rename_absolute(temp, reply) != OK:
 		DirAccess.remove_absolute(temp)
+
+
+func _diagnostics_snapshot() -> Dictionary:
+	if OS.get_environment("GODOT_AGENT_MCP_DIAGNOSTICS") != "1":
+		return {"status": "diagnostics_disabled"}
+	if not ClassDB.class_exists("Logger"):
+		return {"status": "unsupported_engine"}
+	if diagnostics == null:
+		return {"status": "no_bridge"}
+	return diagnostics.call("snapshot", EditorInterface.is_playing_scene())
 
 
 func _editor_snapshot() -> Dictionary:

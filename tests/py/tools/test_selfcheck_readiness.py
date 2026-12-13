@@ -68,6 +68,16 @@ def test_tool_module_without_corpus_stays_ok_but_says_so():
     assert "корпуса нет" in detail
 
 
+def test_local_editor_checks_cli_contribution_without_user_mailbox(tmp_path, monkeypatch):
+    state = tmp_path / 'user-mailbox'
+    state.mkdir()
+    monkeypatch.setenv('GODOT_AGENT_MCP_EDITOR_STATE', str(state))
+    module = ROOT / 'python/modules/context/local_editor'
+    status, detail = selfcheck.check_module('context.local_editor', module)
+    assert status == 'ok', detail
+    assert not list(state.iterdir())
+
+
 def test_editor_context_is_never_fail():
     """Живой вклад до реализации: заготовка или ok, но не провал."""
     module = ROOT / "python" / "modules" / "context" / "editor_context"

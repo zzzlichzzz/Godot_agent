@@ -10,6 +10,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from python.kernel.errors import AppError
+from python.kernel.paths import PathPolicy
+from python.substrate.editor.dotnet_issues import issues
 from python.substrate.engine.structural_overlay import plain
 from python.substrate.fs.godot_io import GodotFiles
 
@@ -17,7 +19,7 @@ _WAIT_SECONDS = 1.5
 _REPLY_BYTES = 128 * 1024
 _METADATA_FILE = '.godot/editor/project_metadata.cfg'
 _METADATA_BYTES = 256 * 1024
-_SECTIONS = frozenset(('editor', 'runtime', 'editor_metadata'))
+_SECTIONS = frozenset(('editor', 'runtime', 'editor_metadata', 'diagnostics'))
 
 
 def _unavailable(reason):
@@ -25,8 +27,9 @@ def _unavailable(reason):
 
 
 class LocalEditorContext:
-    def __init__(self, project, state):
+    def __init__(self, project, state, *, path_policy=None):
         self.project = Path(os.path.abspath(project))
+        self._policy = path_policy or PathPolicy(self.project)
         self.state = Path(state)
         self._metadata = GodotFiles(str(self.project), max_bytes=_METADATA_BYTES)
         self._direct = ContextVar('local_editor_direct_request', default=False)
@@ -65,10 +68,18 @@ class LocalEditorContext:
         self._require_direct()
         if section not in _SECTIONS:
             raise ValueError('Unknown editor context section')
+        if section == 'diagnostics' and os.environ.get('GODOT_AGENT_MCP_DIAGNOSTICS') != '1':
+            raise _unavailable('diagnostics_disabled')
         try:
             mailbox = self._mailbox()
             with TemporaryDirectory(prefix='req-', dir=mailbox, ignore_cleanup_errors=True) as directory:
-                return self._exchange(Path(directory), section)
+                data = self._exchange(Path(directory), section)
+                if section == 'diagnostics':
+                    data.pop('build', None)
+                    metadata = data.pop('dotnet', None)
+                    if data.get('status') == 'ok' and isinstance(metadata, dict) and metadata.get('assembly'):
+                        data['build'] = issues(self.project, metadata, self._policy)
+                return data
         except (OSError, AppError) as exc:
             if isinstance(exc, AppError) and exc.kind == 'unavailable':
                 raise

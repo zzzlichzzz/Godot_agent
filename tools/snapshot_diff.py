@@ -144,6 +144,7 @@ def _context_inventory_expected(expect):
     added = {"ask": "read", "assistant_confirm": "write", "assistant_plan": "write",
              "assistant_rollback": "write", "assistant_turn": "write", "chat": "read",
              "judge": "read", "tree": "read", "graphics_ai": "write",
+             "graphics_animation": "write", "graphics_animation_ai": "write",
              "graphics_skill": "read", "graphics_workspace": "write",
              "modeling_ai": "write", "modeling_skill": "read",
              "modeling_workspace": "write"}

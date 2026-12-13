@@ -58,6 +58,17 @@ def test_existing_structural_comparison_still_rejects_extra_fields(tmp_path):
     assert result == (1, 0, ["extra: extra: лишнее поле"])
 
 
+def test_development_inventory_keeps_pinned_snapshot_and_animation_effects():
+    fixture = snapshot.CORPUS_ROOT / 'context/gather/001-all-sections.json'
+    original = json.loads(fixture.read_bytes())['expect']
+    projected = snapshot._context_inventory_expected(original)['result']['sections']['tools']
+    assert original['result']['sections']['tools']['count'] == 27
+    for name in ('graphics_animation', 'graphics_animation_ai'):
+        assert projected['names'].count(name) == 1
+        assert projected['effects'][name] == 'write'
+    assert projected['count'] == len(projected['names']) == len(projected['effects'])
+
+
 def test_existing_structural_comparison_distinguishes_bool_from_integer(tmp_path):
     result, _calls = replay(tmp_path, record("bool", True, 1))
     assert result[0:2] == (1, 0)
