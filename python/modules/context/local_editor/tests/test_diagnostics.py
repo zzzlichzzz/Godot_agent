@@ -24,19 +24,42 @@ def test_diagnostics_revision_replay():
     assert with_revision(project([]), None)["revision"] != revision
 
 
+def test_diagnostics_revision_distinguishes_identical_runtime_errors_from_new_runs():
+    def snapshot(run_id):
+        return fields(dict(engine_version="4.8.stable.official", running=True,
+                           runtime=dict(status="paused", run_id=run_id, items=[entry()])), PathPolicy())
+
+    first = snapshot("a" * 32)
+    repeated = snapshot("b" * 32)
+    assert first["items"] == repeated["items"]
+    assert first["runtime"] == dict(running=True, status="paused", run_id="a" * 32)
+    first_revision = with_revision(first, None)["revision"]
+    repeated_revision = with_revision(repeated, None)["revision"]
+    assert repeated_revision != first_revision
+    assert with_revision(repeated, first_revision)["revision"] == repeated_revision
+
+
 def test_build_issues_survive_runtime_overflow_and_share_public_filtering():
     issue = dict(type=0, sequence=1, file='res://Game.cs', line=5, message='CS0117: token=hidden')
     denied = dict(issue, file='res://addons/Game.cs', message='private')
-    build = dict(status='report', items=[issue, denied])
+    build = dict(status='report', revision='a' * 64, items=[issue, denied])
     data = project([entry()] * 32, build=build)
     assert data['dotnet_build'] == 'report' and len(data['items']) == 32 and data['dropped'] == 1
+    assert data['dotnet_build_revision'] == 'a' * 64
     assert data['items'][-1] == dict(id=1, kind='error', source='editor', message='CS0117: [redacted]',
         location=dict(path='res://Game.cs', line=5, function=''), stack=[])
     assert 'private' not in str(data)
     build['status'] = 'unknown'
     missing = project([], build=build)
-    assert missing['dotnet_build'] == 'unavailable' and not missing['items']
+    assert missing['dotnet_build'] == 'unavailable' and 'dotnet_build_revision' not in missing and not missing['items']
     assert 'dotnet_build' not in project([])
+
+
+def test_dotnet_report_revision_accepts_only_opaque_hex_token():
+    for revision in ('../private', 'A' * 64, 'a' * 63, 7):
+        data = project([], build=dict(status='report', revision=revision, items=[]))
+        assert data['dotnet_build'] == 'report'
+        assert 'dotnet_build_revision' not in data
 
 
 def test_diagnostics_severity_location_and_untrusted_allowlist():
@@ -92,4 +115,7 @@ def test_diagnostics_limits_and_rejects_raw_fields():
     result = fields(dict(engine_version="C:/private", runtime=dict(status="arbitrary")), PathPolicy())
     assert result["engine_version"] is None
     assert result["runtime"] == dict(running=False, status="debugger_unavailable")
+    for run_id in ("../private", "A" * 32, "a" * 31, 7):
+        result = fields(dict(runtime=dict(status="stopped", run_id=run_id)), PathPolicy())
+        assert "run_id" not in result["runtime"]
     assert fields({"runtime": {"status": []}}, PathPolicy())["runtime"]["status"] == "debugger_unavailable"

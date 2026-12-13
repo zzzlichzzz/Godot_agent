@@ -101,21 +101,73 @@ def test_managed_exception_and_latest_editor_build(tmp_path, monkeypatch):
         issue, = [i for i in failed['items'] if 'CS0117' in i['message']]
         assert issue['source'] == 'editor' and issue['kind'] == 'error' and 'MissingCsMethodProbe' in issue['message']
         assert issue['location']['path'] == 'res://Probe.cs' and issue['location']['line'] == 4
+        # A different MCP profile may see the editor but must not read its report.
+        with monkeypatch.context() as alternate:
+            for key in ('HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME'):
+                alternate.setenv(key, str(tmp_path / 'alternate-home'))
+            other = Stdio(project, tmp_path / 'alternate-state', tmp_path / 'alternate.log',
+                          executable=os.environ.get('GODOT_AGENT_TEST_SERVER_EXE'))
+            try:
+                foreign = ok(other, 'context', sections=['diagnostics'])['sections']['diagnostics']
+                assert foreign['runtime'] == runtime['runtime']
+                assert foreign['dotnet_build'] == 'unavailable' and 'dotnet_build_revision' not in foreign
+                assert 'CS0117' not in str(foreign) and 'alternate-home' not in str(foreign)
+            finally:
+                other.close()
+        report, = [f for f in home.rglob('msbuild_issues.csv') if 'CS0117' in text(f)]
+        written = report.stat().st_mtime_ns
+        assert ok(client, 'context', sections=['diagnostics'], if_revision={'diagnostics': failed['revision']})[
+            'sections']['diagnostics'] == dict(revision=failed['revision'], unchanged=True)
+        action.write_text('again')
+        _wait(lambda: text(log).count('An EditorPlugin build callback failed') == 2 and 'CS0117' in text(report)
+              and report.stat().st_mtime_ns > written, editor, log, 'No second failed Debug build')
+        repeated = ok(client, 'context', sections=['diagnostics'], if_revision={'diagnostics': failed['revision']})[
+            'sections']['diagnostics']
+        assert not repeated.get('unchanged'), 'Identical errors from a rewritten report need fresh provenance'
+        assert repeated['dotnet_build'] == 'report'
+        assert repeated['dotnet_build_revision'] != failed['dotnet_build_revision']
+        assert repeated['runtime'] == failed['runtime'] == runtime['runtime']
+        assert [i for i in repeated['items'] if 'CS0117' in i['message']] == [issue]
+        assert repeated['revision'] != failed['revision'], 'Identical errors from a rewritten report need fresh provenance'
         action.write_text('idle')
         _wait(lambda: 'DIAGNOSTICS_ACTION idle' in text(log), editor, log, 'Editor did not settle')
-        corrected = b'#warning CS_FIXED_WARNING\nusing Godot;\npublic partial class Probe : Node {}\n'
-        script.write_bytes(corrected)
+        path = issue['location']['path']
+        before = script.read_bytes()
+        source = ok(client, 'read', path=path)['content']
+        assert 'GD.MissingCsMethodProbe' in source.splitlines()[issue['location']['line'] - 1]
+        assert 'InvalidOperationException' in source.splitlines()[exc['location']['line'] - 1]
+        assert path in ok(client, 'read', path='res://main.tscn')['content']
+        # Fix both fixture failures via the actual MCP preview/confirmation boundary.
+        original = source[source.index('        GD.MissingCsMethodProbe'):source.index('    }\n}')]
+        replacement = '#warning CS_FIXED_WARNING\n        GD.Print("CS_FIXED_RUN");\n'
+        corrected = source.replace(original, replacement).encode()
+        plan = ok(client, 'assistant_plan', operations=[dict(patch_file=dict(
+            path=path, search=original, replace=replacement))])
+        diff, = plan['diffs']
+        assert plan['state'] == 'PREPARED' and diff['path'] == path and diff['after'].encode() == corrected
+        assert script.read_bytes() == before
+        receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+        assert receipt['state'] == 'COMMITTED' and script.read_bytes() == corrected
+        stale = snapshot()
+        assert stale['dotnet_build'] == 'unavailable' and 'dotnet_build_revision' not in stale
+        assert stale['runtime'] == repeated['runtime'] and 'CS0117' not in str(stale)
         action.write_text('main')
         # Editor build callbacks can block the mailbox longer than its 1.5 s deadline.
         _wait(lambda: text(log).count('DIAGNOSTICS_LAUNCH') == 2, editor, log, 'Rebuild failed')
         _wait(lambda: snapshot()['runtime']['status'] == 'capturing', editor, log, 'Corrected scene did not start')
         fixed = snapshot()
         assert fixed['dotnet_build'] == 'report' and fixed['revision'] != failed['revision']
+        assert fixed['dotnet_build_revision'] != repeated['dotnet_build_revision']
+        assert fixed['runtime']['run_id'] != runtime['runtime']['run_id']
+        _wait(lambda: 'CS_FIXED_RUN' in text(game), editor, log, 'Corrected code did not execute')
+        assert 'CS_FIXED_RUN' not in str(fixed)
         assert 'CS0117' not in str(fixed) and 'CS_EXCEPTION' not in str(fixed)
         assert any(i['kind'] == 'warning' and 'CS1030' in i['message'] for i in fixed['items'])
         assert script.read_bytes() == corrected
         action.write_text('stop')
         _wait(lambda: snapshot()['runtime']['status'] == 'stopped', editor, log, 'Second run did not stop')
+        undone = ok(client, 'assistant_rollback', plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+        assert undone['state'] == 'ROLLED_BACK' and script.read_bytes() == before
     finally:
         action.write_text('quit')
         try:

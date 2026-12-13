@@ -65,12 +65,13 @@ func _test_action() -> void:
 	if action == _action: return
 	_action = action
 	print("DIAGNOSTICS_ACTION ", action)
-	if action == "main": EditorInterface.play_main_scene()
+	if action in ["main", "again"]: EditorInterface.play_main_scene()
 	elif action == "current": EditorInterface.play_custom_scene("res://second.tscn")
 	elif action == "parse": EditorInterface.play_custom_scene("res://parse.tscn")
 	elif action == "isolation":
 		var session: int = _mcp_diagnostics.get("_session_id")
 		var run: String = _mcp_diagnostics.get("_run_id")
+		if run.is_empty() or _mcp_diagnostics.call("snapshot", true).runtime.run_id == run: return
 		var payload := {"protocol": 1, "run_id": run, "sequence": 999,
 			"items": [{"type": 1, "message": "foreign-snapshot"}]}
 		_mcp_diagnostics.call("_capture", "godot_agent_diagnostics:snapshot", [payload], session + 1)
@@ -152,6 +153,39 @@ def _before(project):
             if p.is_file() and '.godot' not in p.relative_to(project).parts}
 
 
+@pytest.mark.parametrize('reason', ['no_module', 'diagnostics_disabled', 'editor_state_unavailable', 'no_bridge'])
+def test_standalone_diagnostics_setup_is_actionable_without_exposing_local_state(tmp_path, monkeypatch, reason):
+    project, exchange = tmp_path / 'Private project', tmp_path / 'Private exchange'
+    project.mkdir()
+    exchange.mkdir()
+    (project / 'project.godot').write_bytes(b'config_version=5\n')
+    monkeypatch.setenv('GODOT_AGENT_CONFIG_DIR', str(tmp_path / 'config'))
+    monkeypatch.setenv('GODOT_AGENT_MCP_DIAGNOSTICS', '1')
+    monkeypatch.setenv('GODOT_AGENT_MCP_EDITOR_STATE', str(exchange))
+    if reason == 'no_module':
+        monkeypatch.delenv('GODOT_AGENT_MCP_EDITOR_STATE')
+    elif reason == 'diagnostics_disabled':
+        monkeypatch.delenv('GODOT_AGENT_MCP_DIAGNOSTICS')
+    elif reason == 'editor_state_unavailable':
+        monkeypatch.setenv('GODOT_AGENT_MCP_EDITOR_STATE', str(project))
+    client = Stdio(project, tmp_path / 'state', tmp_path / 'mcp.log')
+    try:
+        guide = client.rpc('initialize')['instructions']
+        tools = client.rpc('tools/list')['tools']
+        context, = [tool for tool in tools if tool['name'] == 'context']
+        assert not list(exchange.iterdir())
+        data = ok(client, 'context', sections=['diagnostics'])
+        assert data['sections'] == {} and data['unavailable'] == [dict(name='diagnostics', reason=reason)]
+        if reason != 'no_bridge':
+            assert not list(exchange.iterdir())
+        assert not list(exchange.rglob('*.json')) and not list(project.glob('mcp-*'))
+        assert 'Private project' not in str(data) and 'Private exchange' not in str(data)
+        assert str(tmp_path) not in str(data) + guide + str(context)
+        assert reason in context['description']
+    finally:
+        client.close()
+
+
 @pytest.mark.parametrize('enabled', [False, True], ids=['default-off', 'opt-in'])
 def test_real_editor_game_diagnostics_are_explicit_bounded_and_run_bound(tmp_path, monkeypatch, enabled):
     godot = Path(os.environ.get('GODOT_AGENT_GODOT_BIN', ''))
@@ -198,7 +232,8 @@ def test_real_editor_game_diagnostics_are_explicit_bounded_and_run_bound(tmp_pat
         _wait(lambda: has_text('editor-diagnostic-canary'), editor, log, 'Editor warning missing')
         action.write_text('main', encoding='utf-8')
         first = _wait(lambda: has_text('removed_legacy_api_canary'), editor, log, 'Runtime error missing')
-        assert first['runtime'] == dict(running=True, status='paused')
+        assert first['runtime'] == dict(running=True, status='paused', run_id=first['runtime']['run_id'])
+        assert len(first['runtime']['run_id']) == 32
         runtime = [i for i in first['items'] if i['source'] == 'runtime']
         assert any(i['kind'] == 'warning' and i['message'] == 'runtime-warning-canary' for i in runtime)
         assert any(i['kind'] == 'script_error' and 'removed_legacy_api_canary' in i['message'] for i in runtime)
@@ -222,11 +257,32 @@ def test_real_editor_game_diagnostics_are_explicit_bounded_and_run_bound(tmp_pat
         assert replay['sections']['diagnostics'] == dict(revision=first['revision'], unchanged=True)
         action.write_text('stop', encoding='utf-8')
         stopped = _wait(lambda: (d if (d := get()['sections'].get('diagnostics', {})).get('runtime') ==
-                                 dict(running=False, status='stopped') else None), editor, log, 'Stop state missing')
+                                 dict(running=False, status='stopped', run_id=first['runtime']['run_id']) else None),
+                        editor, log, 'Stop state missing')
         assert 'removed_legacy_api_canary' in json.dumps(stopped)
+        action.write_text('again', encoding='utf-8')
+        _wait(lambda: log.read_text(encoding='utf-8').count('DIAGNOSTICS_LAUNCH') == 2,
+              editor, log, 'Repeated F5 scene did not launch')
+        repeated = _wait(lambda: has_text('removed_legacy_api_canary'), editor, log,
+                         'Repeated runtime error missing')
+        repeated_runtime = [item for item in repeated['items'] if item['source'] == 'runtime']
+        assert repeated_runtime == runtime
+        assert repeated['runtime']['running'] is True and repeated['runtime']['status'] == 'paused'
+        assert repeated['runtime']['run_id'] != first['runtime']['run_id']
+        assert repeated['revision'] != first['revision'], 'Identical errors from a new run need fresh provenance'
+        stale_revision = ok(client, 'context', sections=['diagnostics'],
+                            if_revision={'diagnostics': first['revision']})['sections']['diagnostics']
+        assert stale_revision['runtime'] == repeated['runtime'] and not stale_revision.get('unchanged')
+        action.write_text('stop', encoding='utf-8')
+        _wait(lambda: (d if (d := get()['sections'].get('diagnostics', {})).get('runtime') ==
+                       dict(running=False, status='stopped', run_id=repeated['runtime']['run_id']) else None), editor, log,
+              'Repeated scene did not stop')
         action.write_text('current', encoding='utf-8')
-        second = _wait(lambda: has_text('second-warning-79'), editor, log, 'Second F6 scene missing')
-        assert second['runtime'] == dict(running=True, status='capturing')
+        second = _wait(lambda: (d if 'second-warning-79' in json.dumps(d := get()['sections'].get('diagnostics', {}))
+                                and d['runtime']['status'] == 'capturing' else None),
+                       editor, log, 'Second F6 scene missing')
+        assert second['runtime']['running'] is True and second['runtime']['status'] == 'capturing'
+        assert second['runtime']['run_id'] != repeated['runtime']['run_id']
         assert len(second['items']) == 32 and second['dropped'] >= 48
         assert 'removed_legacy_api_canary' not in json.dumps(second)
         assert 'runtime-warning-canary' not in json.dumps(second)
@@ -234,7 +290,8 @@ def test_real_editor_game_diagnostics_are_explicit_bounded_and_run_bound(tmp_pat
         _wait(lambda: has_text('stopped'), editor, log, 'Second scene did not stop')
         action.write_text('parse', encoding='utf-8')
         parsed = _wait(lambda: has_text('Parser Error:'), editor, log, 'Runtime parse error missing')
-        assert parsed['runtime'] == dict(running=True, status='paused')
+        assert parsed['runtime']['running'] is True and parsed['runtime']['status'] == 'paused'
+        assert parsed['runtime']['run_id'] != second['runtime']['run_id']
         assert any(i['source'] == 'runtime' and i['kind'] == 'script_error' and 'Parser Error:' in i['message']
                    and i['location'] == dict(path='res://broken.gd', line=2, function='') for i in parsed['items']), parsed
         assert 'second-warning' not in json.dumps(parsed)

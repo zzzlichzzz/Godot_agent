@@ -33,6 +33,7 @@ class LocalEditorContext:
         self.state = Path(state)
         self._metadata = GodotFiles(str(self.project), max_bytes=_METADATA_BYTES)
         self._direct = ContextVar('local_editor_direct_request', default=False)
+        self._diagnostic_provenance_key = os.urandom(32)
 
     @contextmanager
     def direct_request(self):
@@ -78,7 +79,8 @@ class LocalEditorContext:
                     data.pop('build', None)
                     metadata = data.pop('dotnet', None)
                     if data.get('status') == 'ok' and isinstance(metadata, dict) and metadata.get('assembly'):
-                        data['build'] = issues(self.project, metadata, self._policy)
+                        data['build'] = issues(self.project, metadata, self._policy,
+                                               self._diagnostic_provenance_key)
                 return data
         except (OSError, AppError) as exc:
             if isinstance(exc, AppError) and exc.kind == 'unavailable':

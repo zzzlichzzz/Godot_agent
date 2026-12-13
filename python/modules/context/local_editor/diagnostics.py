@@ -7,6 +7,8 @@ MAX_ITEMS = 32
 MAX_STACK = 6
 MAX_MESSAGE = 1024
 _KINDS = {0: "error", 1: "warning", 2: "script_error", 3: "shader_error"}
+_RUN_ID = re.compile(r"[0-9a-f]{32}")
+_REPORT_REVISION = re.compile(r"[0-9a-f]{64}")
 _REASONS = {"not_running", "awaiting_runtime", "capturing", "paused", "stopped", "custom_launch",
             "custom_main_loop", "debugger_unavailable"}
 _SECRET = re.compile(
@@ -80,6 +82,9 @@ def fields(data, policy):
     status = runtime.get("status") if isinstance(runtime, dict) else None
     if isinstance(status, str) and status in _REASONS:
         result["runtime"]["status"] = status
+    run_id = runtime.get("run_id") if isinstance(runtime, dict) else None
+    if isinstance(run_id, str) and _RUN_ID.fullmatch(run_id):
+        result["runtime"]["run_id"] = run_id
     # A failed build can prevent a new launch. Give its current errors priority
     # over a full queue of diagnostics retained from a stopped game.
     for source in ("editor", "runtime", "build"):
@@ -92,6 +97,9 @@ def fields(data, policy):
             result["dotnet_build"] = "report" if part.get("status") == "report" else "unavailable"
             if result["dotnet_build"] != "report":
                 continue
+            report_revision = part.get("revision")
+            if isinstance(report_revision, str) and _REPORT_REVISION.fullmatch(report_revision):
+                result["dotnet_build_revision"] = report_revision
         items = part.get("items", [])
         if not isinstance(items, list):
             continue

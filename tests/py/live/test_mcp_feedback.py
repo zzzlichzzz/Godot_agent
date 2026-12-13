@@ -101,6 +101,13 @@ def test_standalone_limits_visible_before_calls(mcp):
     (project / 'example.gd').write_bytes(b'extends Node\n# search_marker\n')
     protected = call(client, 'read', path='res://addons/godot_agent/implementation.gd')
     assert protected['kind'] == 'denied' and 'scene_deps' in protected['hint'] and 'search_marker' not in str(protected)
+    (project / 'Main.tscn').write_bytes(
+        b'[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://example.gd" id="1"]\n'
+        b'[node name="Main" type="Node"]\nscript = ExtResource("1")\n')
+    assert 'res://example.gd' in ok(client, 'scene', path='res://Main.tscn')['text']
+    assert ok(client, 'scene_deps', path='res://Main.tscn')['added'] == []
+    assert 'scene for scripts, instances and resources' in guide and 'scene_deps for unconnected _on_' in guide
+    assert 'через scene,' in protected['hint'] and '_on_' in protected['hint']
     hidden_search = ok(client, 'search', query='search_marker', include_rel_prefixes=['addons/godot_agent'])
     assert not hidden_search['matches']
     assert {row['path'] for row in ok(client, 'search', query='search_marker')['matches']} == {'res://example.gd'}

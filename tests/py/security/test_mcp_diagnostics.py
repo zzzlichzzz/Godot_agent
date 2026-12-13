@@ -88,14 +88,33 @@ def build(tmp_path, monkeypatch):
 
 
 def test_only_current_project_report_is_read_on_request(build):
+    # Use deterministic past timestamps, even on fast or coarse filesystems.
+    start = int(time.time()) - 10
+    for path in (build.source, build.project / 'Game.csproj'):
+        os.utime(path, (start, start))
     build.write(count=34)
+    os.utime(build.report, (start + 1, start + 1))
     data = build.snapshot()
     assert 'dotnet' not in data and data['build']['status'] == 'report'
+    first_revision = data['build']['revision']
+    assert len(first_revision) == 64 and all(c in '0123456789abcdef' for c in first_revision)
     assert data['build']['dropped'] == 2 and len(data['build']['items']) == 32
+    assert str(build.report) not in str(data) and str(build.report.stat().st_mtime_ns) not in str(data)
     assert data['build']['items'][-1] == dict(type=0, file='res://Game.cs', line=34, sequence=34,
                                              message='CS0117: Нет метода, "Test"')
+    build.reply['build']['revision'] = 'b' * 64
+    build.metadata['since'] -= 1
+    assert build.snapshot()['build'] == data['build']
+    build.write(count=34)
+    os.utime(build.report, (start + 2, start + 2))
+    repeated = build.snapshot()['build']
+    assert repeated['items'] == data['build']['items'] and repeated['dropped'] == data['build']['dropped']
+    assert repeated['revision'] != first_revision
     build.write(count=0)
-    assert build.snapshot()['build'] == dict(items=[], dropped=0, status='report')
+    os.utime(build.report, (start + 3, start + 3))
+    empty = build.snapshot()['build']
+    assert empty['revision'] != repeated['revision']
+    assert empty == dict(items=[], dropped=0, status='report', revision=empty['revision'])
     build.report.unlink()
     assert build.snapshot()['build'] == {'status': 'unavailable'}
 

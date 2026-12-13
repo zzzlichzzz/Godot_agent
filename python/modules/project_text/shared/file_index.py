@@ -43,7 +43,8 @@ class ProjectTextFileSystem:
             raise AppError("denied", "Доступ к служебной папке истории запрещён.")
         if not can_read_project_path(rel, policy, self._agent(policy)):
             hint = ("Исходники аддонов закрыты. Не повторяйте чтение или поиск по этому каталогу. "
-                    "Смотрите публичную схему инструмента; зависимости игровых сцен показывает scene_deps."
+                    "Смотрите публичную схему инструмента. Скрипты и ресурсы сцены смотрите через scene, "
+                    "неподключённые обработчики _on_* — через scene_deps."
                     if not tree and policy.is_addon(rel) else "")
             raise AppError("denied", "Путь отклонён политикой доступа (read): " + path, hint=hint)
         return rel

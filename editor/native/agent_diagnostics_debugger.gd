@@ -9,6 +9,7 @@ const MAX_PAYLOAD := 50 * 1024
 var _sink: Logger = null
 var _session_id := -1
 var _run_id := ""
+var _run_provenance_id := ""
 var _runtime := {"items": [], "dropped": 0, "status": "not_running"}
 var _launch_status := "awaiting_runtime"
 var _expect_session := false
@@ -36,6 +37,7 @@ func close() -> void:
 	_runtime = {"items": [], "dropped": 0, "status": "not_running"}
 	_session_id = -1
 	_run_id = ""
+	_run_provenance_id = ""
 
 
 func launch_args(scene: String, args: PackedStringArray) -> PackedStringArray:
@@ -44,6 +46,7 @@ func launch_args(scene: String, args: PackedStringArray) -> PackedStringArray:
 	_launch_status = "awaiting_runtime"
 	_runtime = {"items": [], "dropped": 0, "status": _launch_status}
 	_run_id = ""
+	_run_provenance_id = ""
 	_session_id = -1
 	if str(ProjectSettings.get_setting("application/run/main_loop_type", "SceneTree")) != "SceneTree":
 		_launch_status = "custom_main_loop"
@@ -125,7 +128,9 @@ func _started(session_id: int) -> void:
 	_clear_run()
 	_session_id = session_id
 	_run_id = Crypto.new().generate_random_bytes(16).hex_encode()
-	_runtime = {"items": [], "dropped": 0, "sequence": -1, "status": _launch_status}
+	_run_provenance_id = Crypto.new().generate_random_bytes(16).hex_encode()
+	_runtime = {"items": [], "dropped": 0, "sequence": -1, "status": _launch_status,
+		"run_id": _run_provenance_id}
 	_bind(session_id)
 
 
@@ -243,5 +248,5 @@ func _capture(message: String, data: Array, session_id: int) -> bool:
 		return true
 	if not payload.get("dropped", 0) is int: return true
 	_runtime = {"items": payload["items"].duplicate(true), "dropped": payload.get("dropped", 0),
-		"sequence": payload["sequence"], "status": "capturing"}
+		"sequence": payload["sequence"], "status": "capturing", "run_id": _run_provenance_id}
 	return true
