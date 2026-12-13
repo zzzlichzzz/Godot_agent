@@ -54,6 +54,8 @@ GUIDE = (
     "Change: use assistant_plan.operations for text or assistant_plan.action for supported native changes "
     "such as create_scene and edit_scene (instantiate_scene inserts a link to a PackedScene). "
     "A link-only preview does not load or run the linked scene; editing a new instance may require an isolatable scene. "
+    "If isolation fails, report the blocking dependency and location from details; do not remove scripts or overrides to force a preview. "
+    "If Godot fails during import or prepare, report the phase and reason; no plan is ready to confirm. "
     "For an exported Node port, set_node_property uses type=NodePath with a scene-root-relative destination: "
     "node=GeneratedWorld, property=edit_store_node, value={type:NodePath,value:GeneratedWorld/TerrainEdits}. "
     "Godot may serialize that port as NodePath(TerrainEdits) relative to its owner; do not feed that shortened path back. "

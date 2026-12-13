@@ -15,11 +15,16 @@ def check_scene(rel, raw):
     lines = raw.splitlines()
     valid = rel.endswith('.tscn') and re.match(rb'^\s*\[gd_scene\b', raw) and re.search(rb'(?m)^\[node\b', raw)
     scripts = {match[2] for line in lines if (match := EXT.fullmatch(line))} if valid else set()
-    for line in lines:
+    for number, line in enumerate(lines, 1):
         if valid and EXT.fullmatch(line): continue
         assignment = ASSIGN.fullmatch(line)
         if valid and assignment and assignment[1] in scripts: continue
         if CODE.search(line):
+            if rel.lower().endswith('.tres') and (EXT.fullmatch(line) or assignment or
+                    re.match(rb'^\s*\[gd_resource\b[^\]]*\sscript_class\s*=', line)):
+                raise AppError('denied', 'Для предпросмотра нужна загрузка .tres со скриптом.',
+                               hint='Проверьте ресурс в Godot. Изолированный предпросмотр не исполняет его скрипт.',
+                               details=dict(isolation_reason='scripted_resource', source='res://' + rel, line=number))
             raise AppError('denied', 'Скриптовая или экранированная ссылка не изолирована: res://'+rel)
 
 
@@ -75,11 +80,14 @@ def inputs(loaded, addon, interfaces, snapshot):
     return output
 
 
-def resource_interface(analyzer, raw, root_type, slots, addon):
-    render = getattr(analyzer, 'resource_slots', None)
+def saved_interface(analyzer, snapshot, script, root_type, slots, addon):
+    render = getattr(analyzer, 'saved_slots', None)
     if render is None:
-        raise AppError('unavailable', 'Не подключён безопасный анализатор Resource-слотов.')
-    return render(raw, root_type, slots, native_classes(addon))
+        raise AppError('unavailable', 'Не подключён безопасный анализатор сохранённых полей.')
+    try:
+        return render(snapshot[script], root_type, slots, native_classes(addon))
+    except AppError as error:
+        raise script_error(error, script) from None
 
 
 def without_surrogate_uids(raw):

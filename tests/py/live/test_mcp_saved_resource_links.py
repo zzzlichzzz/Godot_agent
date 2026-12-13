@@ -46,7 +46,9 @@ def _sky(project):
     (project / 'sky.tscn').write_text(
         f'[gd_scene format=3 uid="{UID}"]\n'
         '[ext_resource type="Script" path="res://sky.gd" id="1"]\n'
+        '[sub_resource type="ShaderMaterial" id="Sky_base"]\n'
         '[node name="Sky" type="Node3D"]\nscript = ExtResource("1")\n'
+        'sky_material = SubResource("Sky_base")\n'
         '[node name="Interior" type="Node" parent="."]\n', encoding='utf-8')
     (project / 'assembly.tscn').write_text(
         '[gd_scene format=3 uid="uid://rhja88xwqw23"]\n'

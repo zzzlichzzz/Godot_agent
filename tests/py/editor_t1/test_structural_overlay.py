@@ -49,6 +49,38 @@ def test_owned_editor_import_precedes_configured_harness(setup):
         assert scratch.is_relative_to(state) and not scratch.is_relative_to(project)
 
 
+@pytest.mark.parametrize('phase', ['import', 'prepare'])
+@pytest.mark.parametrize('reason', ['timeout', 'start_failed', 'nonzero_exit'])
+def test_failed_editor_phase_never_authorizes_a_written_response(setup, phase, reason):
+    import subprocess
+
+    adapter, project, state, calls = setup
+    original = adapter.runner
+
+    def interrupted(argv, **options):
+        result = original(argv, **options)  # even a complete response must be discarded after a crash
+        if ('--import' in argv) == (phase == 'import'):
+            if reason == 'timeout':
+                raise subprocess.TimeoutExpired(argv, 120, output=b'PRIVATE_COMMAND')
+            if reason == 'start_failed':
+                raise OSError('PRIVATE_COMMAND')
+            result.returncode, result.stdout = 0xc0000005, b'PRIVATE_COMMAND'
+        return result
+
+    adapter.runner = interrupted
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(action())
+    error = caught.value
+    assert error.kind == 'unavailable' and error.hint
+    details = dict(phase=phase, reason=reason)
+    if reason == 'nonzero_exit':
+        details['exit_code'] = 0xc0000005
+    assert error.details == details
+    assert 'PRIVATE_COMMAND' not in str(error.payload()) and str(state) not in str(error.payload())
+    assert len(calls) == (1 if phase == 'import' else 2) and not list(state.iterdir())
+    assert adapter.last_report is None and (project / 'material.tres').read_bytes() == BASE
+
+
 def test_overlay_preserves_trusted_observer_relative_dependency(setup):
     adapter, _, _, _ = setup
     original = adapter.runner
