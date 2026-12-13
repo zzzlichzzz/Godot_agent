@@ -15,6 +15,40 @@ ROOT = Path(__file__).resolve().parents[3]
 PROJECT = ROOT / 'fixtures/corpus/assistant/write/cases/editor_plugins_project.godot'
 
 
+@pytest.mark.needs_live
+def test_overlay_editor_releases_its_tree_after_preview(tmp_path):
+    from python.substrate.engine.structural_overlay import EngineOverlay
+
+    godot = Path(os.environ.get('GODOT_AGENT_GODOT_BIN', ''))
+    if not godot.is_file():
+        pytest.skip('real Godot required; skip is not acceptance')
+    project, profile = tmp_path / 'project', tmp_path / 'profile'
+    project.mkdir()
+    profile.mkdir()
+    (project / 'project.godot').write_bytes(b'config_version=5\n')
+    before = physical(project)
+    phases = []
+
+    def observe(argv, **options):
+        options['env'].update(dict.fromkeys(('HOME', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME',
+                                             'XDG_DATA_HOME', 'XDG_CACHE_HOME'), str(profile)))
+        # Capture only in this test: the client must never receive the process log.
+        result = subprocess.run([argv[0], '--verbose', *argv[1:]], **options)
+        phases.append((result.returncode, result.stdout))
+        return result
+
+    overlay = EngineOverlay(project, tmp_path / 'state', ROOT, godot_bin=godot, runner=observe)
+    changes, _ = overlay.prepare(dict(action='create_scene', scene='res://result.tscn',
+                                      root=dict(name='Probe', type='Node'), operations=[]))
+    assert b'name="Probe"' in changes[0]['after_bytes'] and physical(project) == before
+    assert overlay.last_report['editor_hint'] and overlay.last_report['editor_interface']
+    assert len(phases) == 2
+    for code, log in phases:
+        assert code == 0 and b'Godot Engine v' in log
+        assert b'Leaked instance: SceneTree:' not in log and b'Leaked instance: Window:' not in log
+        assert b'RID allocations' not in log and b'ObjectDB instances' not in log
+
+
 class Stdio:
     def __init__(self, project, state, log, executable=None):
         self.log = log.open('w', encoding='utf-8')
@@ -152,6 +186,13 @@ def test_scene_resource_and_settings_with_project_local_editor_plugins(tmp_path,
             if path == 'res://project.godot':
                 plugins = before['project.godot'].split(b'[editor_plugins]', 1)[1].split(b'[rendering]', 1)[0]
                 assert b'[editor_plugins]' + plugins in after['project.godot']
+                assert after['project.godot'].count(b'[editor_plugins]') == 1
+                assert b'_t1_overlay' not in after['project.godot']
+                # Repeating the same setting does not call ProjectSettings.save().
+                # The temporary registration must not become a proposed change.
+                repeat = ok('assistant_plan', action=action)
+                assert repeat['state'] == 'ALREADY_SATISFIED' and repeat['steps_count'] == 0
+                assert repeat['diffs'] == [] and physical(project) == after
             rollback(plan, applied, with_scene)
         rollback(created, receipt, before)
     finally:

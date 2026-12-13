@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from tests.py.frozen_capture_sources import read_source
-from tests.py.mcp_release_revision import before_mcp_release
-from .source_inputs import RELEASE_WORKFLOW, SOURCE_REVISIONS, _before_revision, before_d128, before_release_workflow
+from .source_inputs import (RELEASE_WORKFLOW, SOURCE_REVISIONS, _before_revision, before_d128,
+                            before_release_workflow, before_updater)
 from tools import capture_release_workflow_inputs as capture_tool
 
 
@@ -29,7 +29,7 @@ def test_release_sources_reach_the_unchanged_preimage_chain(path):
 @pytest.mark.parametrize('path', PATHS)
 @pytest.mark.parametrize('mutation', ['extra', 'newline', 'hunk', 'preimage'])
 def test_outer_revision_rejects_any_unproved_bytes(path, mutation):
-    raw = (ROOT/path).read_bytes()
+    raw = before_updater(path, (ROOT/path).read_bytes())
     spec = copy.deepcopy(RELEASE_WORKFLOW)
     if mutation == 'extra':
         raw += b'# unrelated\n'
@@ -44,7 +44,7 @@ def test_outer_revision_rejects_any_unproved_bytes(path, mutation):
 
 
 def test_capture_is_reproducible_from_the_pinned_independent_reference():
-    revisions, manifest = capture_tool.capture(read_source, lambda path: before_mcp_release(path, (ROOT/path).read_bytes()))
+    revisions, manifest = capture_tool.capture(read_source, lambda path: before_updater(path, (ROOT/path).read_bytes()))
     assert revisions == RELEASE_WORKFLOW
     assert manifest == json.loads((ROOT/'fixtures/corpus/scene_model/release_workflow_script_facts/manifest.json').read_bytes())
     assert {f['path'] for f in manifest['script_facts']} == {*PATHS, capture_tool.ADDED}
@@ -56,4 +56,4 @@ def test_capture_rejects_a_different_preimage_or_reference(which):
         raw = read_source(commit, path)
         return raw+b'\n' if (commit == BASE) == (which == 'baseline') else raw
     with pytest.raises(ValueError):
-        capture_tool.capture(read_git, lambda path: (ROOT/path).read_bytes())
+        capture_tool.capture(read_git, lambda path: before_updater(path, (ROOT/path).read_bytes()))

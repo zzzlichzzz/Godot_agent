@@ -10,6 +10,8 @@ _ENABLED = re.compile(rb'enabled[ \t]*=[ \t]*PackedStringArray\((.*?)\)[ \t]*(?:
 # validated only to remove/preserve the section, never to read or import them.
 _PATH = rb'"res://(?:[^"\\:\x00-\x1f]+/)?plugin\.cfg"'
 _PATHS = re.compile(rb'\s*(?:' + _PATH + rb'(?:\s*,\s*' + _PATH + rb')*)?\s*')
+HARNESS_CONFIG = b'[plugin]\nname="Overlay"\nscript="harness.gd"\n'
+_REGISTRATION = b'\n[editor_plugins]\nenabled=PackedStringArray("res://_t1_overlay/plugin.cfg")\n'
 
 
 @dataclass(frozen=True)
@@ -20,6 +22,8 @@ class OverlaySettings:
 
     @classmethod
     def capture(cls, raw):
+        if b'res://_t1_overlay/' in raw.lower():
+            raise AppError('denied', 'Временный каталог предпросмотра зарезервирован.')
         section = None
         for header in _SECTION.finditer(raw):
             if header[1] != b'editor_plugins': continue
@@ -40,11 +44,15 @@ class OverlaySettings:
             section = cls(raw[:header.start()] + raw[end:], block, following[1] if following else b'')
         return section or cls(raw)
 
+    def registered(self):
+        """Only for the second editor process, never for import or publication."""
+        return self.project + _REGISTRATION
+
     def restore(self, output):
-        if not self.plugins: return output
         headers = list(_SECTION.finditer(output))
-        if any(h[1] == b'editor_plugins' for h in headers):
+        if b'res://_t1_overlay/' in output.lower() or any(h[1] == b'editor_plugins' for h in headers):
             raise AppError('conflict', 'Непредвиденное изменение editor_plugins во временном проекте.')
+        if not self.plugins: return output
         pos = next((h.start() for h in headers if h[1] == self.next_section), len(output))
         before, after = output[:pos], output[pos:]
         return (before + (b'\n' if before and not before.endswith(b'\n') else b'') + self.plugins +

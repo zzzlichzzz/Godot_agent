@@ -159,3 +159,67 @@ def test_relative_executable_resource_reference_is_checked_before_engine(tmp_pat
     (project/'level.tscn').write_text('[gd_scene format=3]\n[ext_resource type="Resource" path="../outside/owned.'+extension+'" id="1"]\n[node name="Root" type="Node"]\n',encoding='utf-8')
     with pytest.raises(AppError) as caught: adapter.prepare(action())
     assert caught.value.kind=='denied' and not calls
+
+
+@pytest.mark.parametrize('changed', ['project.godot', '_t1_overlay/harness.gd',
+                                     '_t1_overlay/native/agent_scene_executor.gd', '_t1_overlay/plugin.cfg'])
+def test_overlay_import_drift_blocks_plugin_activation(tmp_path, changed):
+    adapter, project, calls = fixture(tmp_path)
+    original = (project / 'level.tscn').read_bytes()
+
+    def tamper(argv, **options):
+        calls.append(argv)
+        scratch = Path(argv[argv.index('--path') + 1])
+        if '--import' in argv:
+            (scratch / changed).write_bytes(b'unexpected bytes')
+        return type('Result', (), dict(returncode=0))()
+
+    adapter.runner = tamper
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(action())
+    assert caught.value.kind == 'conflict' and len(calls) == 1
+    assert (project / 'level.tscn').read_bytes() == original and not list(adapter.state.iterdir())
+
+
+@pytest.mark.parametrize('changed', [False, True])
+def test_only_owned_harness_enabled_during_second_phase_and_no_settings_delta(tmp_path, changed):
+    import hashlib
+
+    adapter, project, calls = fixture(tmp_path)
+    settings = project / 'project.godot'
+    original = (b'config_version=5\r\n[editor_plugins]\r\nenabled=PackedStringArray("res://outside/plugin.cfg")\r\n'
+                b'[application]\r\nconfig/name="Test"\r\n')
+    settings.write_bytes(original)
+
+    def inspect(argv, **options):
+        calls.append(argv)
+        scratch = Path(argv[argv.index('--path') + 1])
+        raw = (scratch / 'project.godot').read_bytes()
+        assert b'outside' not in raw and not (scratch / 'outside').exists()
+        if '--import' in argv:
+            assert b'editor_plugins' not in raw and not list(scratch.rglob('plugin.cfg'))
+        else:
+            config = scratch / '_t1_overlay/plugin.cfg'
+            assert list(scratch.rglob('plugin.cfg')) == [config]
+            assert config.read_bytes() == b'[plugin]\nname="Overlay"\nscript="harness.gd"\n'
+            assert (config.parent / 'harness.gd').read_bytes() == (ROOT / 'editor/core/structural_overlay.gd').read_bytes()
+            assert raw.count(b'[editor_plugins]') == 1
+            assert raw.endswith(b'enabled=PackedStringArray("res://_t1_overlay/plugin.cfg")\n')
+            if changed:
+                raw += b'; unexpected change despite already_satisfied\n'
+                (scratch / 'project.godot').write_bytes(raw)
+            result = dict(ok=True, already_satisfied=True, project_hash=hashlib.sha256(raw).hexdigest())
+            Path(argv[-1]).write_text(json.dumps(dict(preview=dict(ok=True), result=result)), encoding='utf8')
+        return type('Result', (), dict(returncode=0))()
+
+    adapter.runner = inspect
+    request = dict(action='edit_project_settings', operations=[])
+    if changed:
+        with pytest.raises(AppError) as caught:
+            adapter.prepare(request)
+        assert caught.value.kind == 'conflict'
+    else:
+        files, _ = adapter.prepare(request)
+        assert not files
+    assert len(calls) == 2 and settings.read_bytes() == original
+    assert not list(adapter.state.iterdir())

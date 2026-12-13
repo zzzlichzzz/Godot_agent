@@ -12,7 +12,7 @@ from python.kernel.errors import AppError
 from python.kernel.paths import PathPolicy, normalize_rel
 from .overlay_links import (check_reference_asset, check_saved_links,
                             reference_sources, relative_node_port_lines, restore_link_uids, saved_links)
-from .overlay_plugins import OverlaySettings
+from .overlay_plugins import HARNESS_CONFIG, OverlaySettings
 from .native_refusals import explanation, hint as refusal_hint
 from .overlay_scripts import (check_scene, inputs as isolated_inputs, inspect_scripts,
                               saved_interface, without_surrogate_uids)
@@ -25,6 +25,16 @@ ASSETS = {'.godot', '.tscn', '.tres', '.png', '.jpg', '.jpeg', '.webp', '.svg', 
 TIMEOUT = 120
 MAX_BYTES = 32 * 1024 * 1024
 
+# Keep the trusted observers' core -> native relative references intact.
+SDK_FILES = {
+    'native/agent_scene_executor.gd': 'native/agent_scene_executor.gd',
+    'native/agent_resource_executor.gd': 'native/agent_resource_executor.gd',
+    'agent_project_settings_executor.gd': 'native/agent_project_settings_executor.gd',
+    'harness.gd': 'core/structural_overlay.gd',
+    'core/resource_observer.gd': 'core/resource_publication_observer.gd',
+    'core/scene_properties.gd': 'core/scene_property_adapter.gd',
+}
+
 def plain(path):
     for current in (path, *path.parents):
         if not current.exists() and not current.is_symlink(): continue
@@ -35,6 +45,16 @@ def plain(path):
 def contains(root, path):
     try: path.relative_to(root); return True
     except ValueError: return False
+
+
+def check_inputs(project, expected, *, except_target=None):
+    for name, raw in expected.items():
+        if name == except_target: continue
+        path = project / name
+        plain(path)
+        if not path.is_file() or path.stat().st_size != len(raw) or path.read_bytes() != raw:
+            raise AppError('conflict', 'неожиданный structural asset effect')
+
 
 def walk_values(value, reference_only=()):
     if isinstance(value, dict):
@@ -244,34 +264,38 @@ class EngineOverlay:
         self.state.mkdir(parents=True, exist_ok=True); plain(self.state); self.last_report = None
         with tempfile.TemporaryDirectory(prefix='structural-', dir=self.state) as folder:
             scratch = Path(folder); project = scratch / 'project'; project.mkdir()
-            for name, raw in inputs.items():
+            staged = dict(inputs)
+            for destination, source in SDK_FILES.items():
+                staged['_t1_overlay/' + destination] = (self.addon / 'editor' / source).read_bytes()
+            for name, raw in staged.items():
                 copied = project / name; copied.parent.mkdir(parents=True, exist_ok=True); copied.write_bytes(raw)
-            internal = project / '_t1_overlay'; internal.mkdir()
-            # Preserve the trusted witness's core -> native relative dependency;
-            # never copy the working project's add-ons into the overlay.
-            (internal / 'core').mkdir()
-            sdk = internal / 'native'; sdk.mkdir()
-            for name in ('agent_scene_executor.gd', 'agent_resource_executor.gd'):
-                (sdk/name).write_bytes((self.addon/'editor/native'/name).read_bytes())
-            settings_executor = 'agent_project_settings_executor.gd'
-            (internal/settings_executor).write_bytes((self.addon/'editor/native'/settings_executor).read_bytes())
-            for name, destination in (('structural_overlay.gd', 'harness.gd'), ('resource_publication_observer.gd', 'core/resource_observer.gd'),
-                                      ('scene_property_adapter.gd', 'core/scene_properties.gd')):
-                (internal / destination).write_bytes((self.addon / 'editor/core' / name).read_bytes())
             request, response = scratch / 'action.json', scratch / 'response.json'; native = dict(action)
             if native['action'] == 'create_scene': native['_create_action_id'] = uuid.uuid4().hex
             if native['action'] in ('create_scene', 'edit_scene'):
                 native['_linked_root_scripts'] = linked_scripts
                 native['_node_port_aliases'] = {'res://' + name: aliases for name, interface in interfaces.items()
                                                 if (aliases := interface.node_port_aliases)}
-            request.write_text(json.dumps(native, ensure_ascii=False, allow_nan=False), encoding='utf-8')
             env = dict(os.environ, GODOT_AGENT_OVERLAY_ROOT=str(project))
             self._run(['--headless', '--editor', '--import', '--path', project], env)
-            self._run(['--headless', '--editor', '--path', project, '--script', 'res://_t1_overlay/harness.gd', '--', request, response], env)
+            # --editor --script would replace the editor's main loop with a second SceneTree.
+            check_inputs(project, staged)
+            config = '_t1_overlay/plugin.cfg'
+            for path in (project / config, request, response):
+                plain(path)
+                if path.exists(): raise AppError('conflict', 'Посторонний файл при подготовке предпросмотра.')
+            staged[config] = HARNESS_CONFIG
+            staged['project.godot'] = settings.registered()
+            with (project / config).open('xb') as stream: stream.write(HARNESS_CONFIG)
+            (project / 'project.godot').write_bytes(staged['project.godot'])
+            with request.open('x', encoding='utf-8') as stream:
+                json.dump(native, stream, ensure_ascii=False, allow_nan=False)
+            self._run(['--headless', '--editor', '--path', project, '--max-fps', '60', '--quit-after', '1200',
+                       '--', request, response], env)
             # Recheck the original guarded type paths. A changed declaration is
             # already a byte conflict and does not need to be analyzed again.
             if self._capture(action, rel, sources, interfaces=interfaces, scalars=scalars)[0] != before or (exists() and rel not in before):
                 raise AppError('conflict', 'проект изменился во время structural prepare')
+            plain(response)
             if not response.is_file() or response.stat().st_size > MAX_BYTES: raise AppError('unavailable', 'нет ограниченного structural response')
             try: report = json.loads(response.read_bytes())
             except (ValueError, UnicodeError): raise AppError('unavailable', 'некорректный structural response') from None
@@ -279,9 +303,7 @@ class EngineOverlay:
             if not isinstance(report, dict) or not isinstance(report.get('preview'), dict) or not isinstance(report.get('result'), dict):
                 raise AppError('unavailable', 'некорректная structural envelope')
             preview, result = report['preview'], report['result']
-            for name, raw in inputs.items():
-                if name != rel and (not (project / name).is_file() or (project / name).read_bytes() != raw):
-                    raise AppError('conflict', 'неожиданный structural asset effect')
+            check_inputs(project, staged, except_target=rel)
             if preview.get('ok') is not True or result.get('ok') is not True:
                 failure = preview if preview.get('ok') is not True else result
                 code, message = explanation(action['action'],failure.get('code'))
@@ -307,7 +329,12 @@ class EngineOverlay:
                 name != rel and name.lower().endswith('.tscn') for name in loaded)
             if scripted or instances or saved or linked_scenes:
                 self.last_dependencies = {name: raw for name, raw in before.items() if name != rel}
-            if rel == 'project.godot': after = settings.restore(after)
+            if rel == 'project.godot':
+                if result.get('already_satisfied') is True:
+                    if after != staged[rel]: raise AppError('conflict', 'Настройки изменились без операции сохранения.')
+                    after = before[rel]
+                else:
+                    after = settings.restore(after)
             files = [] if before.get(rel) == after else [dict(path='res://' + rel, before_bytes=before.get(rel), after_bytes=after)]
             warnings = ['Структура и ссылки проверены без исполнения исходных скриптов; игровая логика не проверялась.'] if scripted else []
             if original_uids:

@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from python.formats import gdscript,tscn
 from tests.py.panel_tf.native_semantics import historical_source
-from tests.py.panel_tf.source_inputs import CLASSDB, _before_revision
-from tests.py.mcp_release_revision import before_diagnostics, before_mcp_release
+from tests.py.panel_tf.source_inputs import CLASSDB, OVERLAY_TREE, _before_revision, before_updater
+from tests.py.mcp_release_revision import before_diagnostics
 
 ROOT=Path(__file__).resolve().parents[3]
 MANIFEST=json.loads((ROOT/'fixtures/corpus/scene_model/scene_deps/manifest.json').read_bytes())
@@ -39,11 +39,16 @@ def test_handlers_and_code_facts_differential_all_gd(fact):
     assert {m:gdscript.method_connected(source,m) for m in fact['connected']}==fact['connected']
 
 
-@pytest.mark.parametrize('path', ['editor/core/project_file_io.gd', 'editor/native/agent_api_export.gd'])
-def test_classdb_revision_preserves_script_facts_and_rejects_drift(path):
-    fact = next(f for f in MANIFEST['script_facts'] if f['path'] == path)
+@pytest.mark.parametrize('path', ['editor/core/project_file_io.gd', 'editor/native/agent_api_export.gd',
+                                  'editor/core/structural_overlay.gd'])
+def test_outer_revision_preserves_script_facts_and_rejects_drift(path):
+    if path == 'editor/core/structural_overlay.gd':
+        revision, facts = OVERLAY_TREE, RELEASE_WORKFLOW_FACTS
+    else:
+        revision, facts = CLASSDB, MANIFEST['script_facts']
+    fact = next(f for f in facts if f['path'] == path)
     raw = (ROOT / path).read_bytes()
-    before = _before_revision(CLASSDB, path, raw)
+    before = _before_revision(revision, path, raw)
     assert [len(before), hashlib.sha256(before).hexdigest()] == [fact['bytes'], fact['sha256']]
     assert b'\r' not in raw
     source = raw.decode('utf-8')
@@ -52,14 +57,14 @@ def test_classdb_revision_preserves_script_facts_and_rejects_drift(path):
     assert {m: gdscript.method_connected(source, m) for m in fact['connected']} == fact['connected']
     for changed in (raw.replace(b'\n', b'\r\n'), b'!' + raw[1:]):
         with pytest.raises(ValueError, match='source input'):
-            _before_revision(CLASSDB, path, changed)
+            _before_revision(revision, path, changed)
     with pytest.raises(ValueError, match='source preimage'):
-        _before_revision({path: dict(CLASSDB[path], reverse=[])}, path, raw)
+        _before_revision({path: dict(revision[path], reverse=[])}, path, raw)
 
 
 @pytest.mark.parametrize('fact',RELEASE_WORKFLOW_FACTS,ids=lambda c:c['path'])
 def test_current_release_workflow_has_independent_extraction_acceptance(fact):
-    raw=before_mcp_release(fact['path'],(ROOT/fact['path']).read_bytes())
+    raw=before_updater(fact['path'],(ROOT/fact['path']).read_bytes())
     assert len(raw)==fact['bytes'] and hashlib.sha256(raw).hexdigest()==fact['sha256']
     assert raw.count(b'\n')==fact['LF'] and raw.count(b'\r\n')==fact['CRLF']
     source=raw.decode('utf-8',errors='replace').replace('\r\n','\n').replace('\r','\n')

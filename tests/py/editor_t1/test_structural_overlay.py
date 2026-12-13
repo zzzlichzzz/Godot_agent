@@ -41,7 +41,8 @@ def test_overlay_returns_raw_target_delta_without_project_effects(setup):
 def test_owned_editor_import_precedes_configured_harness(setup):
     adapter, project, state, calls = setup
     adapter.prepare(action())
-    assert '--import' in calls[0][0] and '--script' in calls[1][0]
+    assert '--import' in calls[0][0] and '--import' not in calls[1][0]
+    assert '--script' not in calls[1][0] and '--quit-after' in calls[1][0]
     for argv, options in calls:
         assert '--headless' in argv and '--editor' in argv
         assert options['shell'] is False and options['timeout'] <= 120
@@ -117,7 +118,7 @@ def test_native_harness_uses_actual_prepare_expected_hash_and_fingerprints():
     harness = ROOT / 'editor/core/structural_overlay.gd'
     assert harness.is_file(), 'missing production primitive harness'
     text = harness.read_text(encoding='utf-8')
-    assert 'executor.configure(plugin)' in text
+    assert 'extends EditorPlugin' in text and 'executor.configure(self)' in text
     assert 'executor.prepare(action, expected)' in text and 'executor.execute(action, expected)' in text
     assert 'preview.get("semantic_hash"' in text and 'preview.get("dependency_fingerprint"' in text
     assert 'get_buffer' in text and 'HashingContext.HASH_SHA256' in text

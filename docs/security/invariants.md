@@ -316,9 +316,14 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
 - No untrusted code in overlay: autoloads/binary resources fail closed.
   Enabled editor plugins with canonical `res://.../plugin.cfg` paths are removed
   before import regardless of their directory (including outside `addons/`).
-  No plugin configuration or source is read/copied; project settings changes
-  restore the original section bytes. External/traversing/escaped paths remain
-  refused. Regression: `tests/py/editor_t1/test_overlay_plugins.py`,
+  No project plugin configuration or source is read/copied. After import, the
+  adapter rechecks staged inputs and SDK bytes before enabling its fixed temporary
+  `EditorPlugin` on the editor's own tree ([ADR-0147](../adr/0147-overlay-editor-tree.md)).
+  The plugin requires the owned root and exact request/response paths. It clears
+  its registration before saving settings. A changed settings file must pass
+  the native hash check and contain no temporary registration or foreign plugin
+  section before restoration of the original section bytes. External/traversing/
+  escaped paths remain refused. Regression: `tests/py/editor_t1/test_overlay_plugins.py`,
   `tests/py/security/test_t1_overlay_security.py`,
   `tests/py/live/test_scene_plan_plugins.py` (source and installed MCP/EXE).
   [ADR-0113](../adr/0113-isolated-scene-script-references.md) разрешает только

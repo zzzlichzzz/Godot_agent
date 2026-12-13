@@ -36,8 +36,11 @@ def test_canonical_project_plugin_paths_do_not_require_an_addons_prefix(path):
     assert settings.restore(settings.project) == raw
 
 
-def test_native_output_cannot_introduce_a_plugin_section():
-    settings = OverlaySettings.capture(PROJECT.read_bytes())
+@pytest.mark.parametrize('source', [PROJECT.read_bytes(), b'config_version=5\n'])
+@pytest.mark.parametrize('unexpected', [b'\n[editor_plugins]\nenabled=PackedStringArray()\n',
+                                        b'\n[application]\nconfig/name="res://_t1_overlay/plugin.cfg"\n'])
+def test_native_output_cannot_introduce_a_plugin_section(source, unexpected):
+    settings = OverlaySettings.capture(source)
     with pytest.raises(AppError) as caught:
-        settings.restore(settings.project + b'\n[editor_plugins]\nenabled=PackedStringArray()\n')
+        settings.restore(settings.project + unexpected)
     assert caught.value.kind == 'conflict'
