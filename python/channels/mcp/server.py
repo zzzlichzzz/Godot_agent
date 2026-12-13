@@ -49,6 +49,8 @@ GUIDE = (
     "different or incomplete API snapshot is not proof of a project error; verify against the selected Godot. "
     "Explicit headless checks for self-contained .gd require local GODOT_AGENT_VERIFY_HEADLESS=1 and a Godot binary. "
     "The configured executable is GODOT_AGENT_GODOT_BIN; a failed PATH lookup alone does not mean Godot is missing. "
+    "For unresolved_in_isolation, check spelling, class_name and autoloads in the project. For this or "
+    "unsafe_for_isolated_check, verify in the editor before proposing a fix. Other checks can still set checked=true. "
     "Change: use assistant_plan.operations for text or assistant_plan.action for supported native changes "
     "such as create_scene and edit_scene (instantiate_scene inserts a link to a PackedScene). "
     "A link-only preview does not load or run the linked scene; editing a new instance may require an isolatable scene. "

@@ -33,7 +33,9 @@ VERIFY = ToolSpec(
     name='verify',
     description=('Статические проверки одного файла проекта; смотрите checked, kinds и unavailable. '
                  'Для api сверяйте cache_version с версией редактора. '
-                 'Явный headless для автономного .gd может вызвать Godot на временной копии, если это включено локально.'),
+                 'Явный headless для автономного .gd может вызвать Godot на временной копии, если это включено локально. '
+                 'При unresolved_in_isolation проверьте имя, class_name и автозагрузки в проекте: '
+                 'изолированный компилятор не отличает недоступное имя от опечатки.'),
     args=ARGS, result=RESULT, effects='read', idempotent=True,
     errors=('invalid_input', 'not_found', 'denied'), availability='*', cost='cheap',
     limits={'max_file_bytes': READ_TEXT_MAX_BYTES},

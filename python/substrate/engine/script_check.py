@@ -15,6 +15,12 @@ _LOAD_OR_INIT = re.compile(
     r'\b(?:preload|_static_init)\b|\bstatic\b(?![ \t]+func[ \t])'
     r'|\bextends\b(?![ \t]+[A-Za-z_][A-Za-z_0-9]*(?=[:. \t#\r\n]|$))', re.ASCII)
 _PARSE_ERROR = re.compile(r'^SCRIPT ERROR: (Parse Error:[^\r\n]+)', re.MULTILINE)
+# The temporary project has neither the global class registry nor autoloads.
+# The compiler emits exactly the same diagnostics for an actual misspelling.
+_UNRESOLVED = re.compile(
+    r'Parse Error: (?:Could not find base class "[^"\r\n]+"|'
+    r'Could not find type "[^"\r\n]+" in the current scope|'
+    r'Identifier "[^"\r\n]+" not declared in the current scope)\.')
 _LINE = re.compile(r'res://probe\.gd:(\d+)')
 _PROJECT = b'config_version=5\n[application]\nconfig/name="Godot Agent script check"\n'
 MAX_REPORT_BYTES = 64 * 1024
@@ -29,6 +35,8 @@ def _unavailable(reason):
 def _report(code, log):
     error = _PARSE_ERROR.search(log)
     if error:
+        if _UNRESOLVED.fullmatch(error[1]):
+            return _unavailable('unresolved_in_isolation')
         line = _LINE.search(log, error.end())
         # Keep only the first compiler diagnostic, not process logs or paths.
         message = ''.join(c for c in error[1][:512] if c.isprintable())

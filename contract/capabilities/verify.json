@@ -3,7 +3,7 @@
   "module_id": "verification.check",
   "capability_id": "verification.check",
   "tool_name": "verify",
-  "description": "Статические проверки одного файла проекта; смотрите checked, kinds и unavailable. Для api сверяйте cache_version с версией редактора. Явный headless для автономного .gd может вызвать Godot на временной копии, если это включено локально.",
+  "description": "Статические проверки одного файла проекта; смотрите checked, kinds и unavailable. Для api сверяйте cache_version с версией редактора. Явный headless для автономного .gd может вызвать Godot на временной копии, если это включено локально. При unresolved_in_isolation проверьте имя, class_name и автозагрузки в проекте: изолированный компилятор не отличает недоступное имя от опечатки.",
   "input_schema": {
     "type": "object",
     "required": [
