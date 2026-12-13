@@ -24,6 +24,21 @@ def test_diagnostics_revision_replay():
     assert with_revision(project([]), None)["revision"] != revision
 
 
+def test_build_issues_survive_runtime_overflow_and_share_public_filtering():
+    issue = dict(type=0, sequence=1, file='res://Game.cs', line=5, message='CS0117: token=hidden')
+    denied = dict(issue, file='res://addons/Game.cs', message='private')
+    build = dict(status='report', items=[issue, denied])
+    data = project([entry()] * 32, build=build)
+    assert data['dotnet_build'] == 'report' and len(data['items']) == 32 and data['dropped'] == 1
+    assert data['items'][-1] == dict(id=1, kind='error', source='editor', message='CS0117: [redacted]',
+        location=dict(path='res://Game.cs', line=5, function=''), stack=[])
+    assert 'private' not in str(data)
+    build['status'] = 'unknown'
+    missing = project([], build=build)
+    assert missing['dotnet_build'] == 'unavailable' and not missing['items']
+    assert 'dotnet_build' not in project([])
+
+
 def test_diagnostics_severity_location_and_untrusted_allowlist():
     values = [dict(entry(), type=kind, variables={"password": "never-expose"}) for kind in range(4)]
     result = project(values)

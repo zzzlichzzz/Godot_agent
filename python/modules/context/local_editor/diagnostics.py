@@ -80,16 +80,24 @@ def fields(data, policy):
     status = runtime.get("status") if isinstance(runtime, dict) else None
     if isinstance(status, str) and status in _REASONS:
         result["runtime"]["status"] = status
-    for source in ("editor", "runtime"):
+    # A failed build can prevent a new launch. Give its current errors priority
+    # over a full queue of diagnostics retained from a stopped game.
+    for source in ("editor", "runtime", "build"):
         part = data.get(source, {})
         if not isinstance(part, dict):
             continue
+        if source == "build":
+            if "build" not in data:
+                continue
+            result["dotnet_build"] = "report" if part.get("status") == "report" else "unavailable"
+            if result["dotnet_build"] != "report":
+                continue
         items = part.get("items", [])
         if not isinstance(items, list):
             continue
         result["dropped"] += _integer(part.get("dropped")) + max(0, len(items) - MAX_ITEMS)
         for raw in items[-MAX_ITEMS:]:
-            item = _item(raw, source, policy)
+            item = _item(raw, "editor" if source == "build" else source, policy)
             if item is not None:
                 result["items"].append(item)
     result["dropped"] += max(0, len(result["items"]) - MAX_ITEMS)

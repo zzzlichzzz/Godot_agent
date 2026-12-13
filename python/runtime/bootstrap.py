@@ -53,7 +53,8 @@ def _plan(registry, settings, profile):
     return activation_order(*discover(), owners(), registry, disabled or (), godot, profile)
 
 
-def default_ports(project_root, profile, state_dir=None, *, loaded=None, registry=None, local_editor=False):
+def default_ports(project_root, profile, state_dir=None, *, loaded=None, registry=None, local_editor=False,
+                  path_policy=None):
     """Адаптеры профиля: файловая система, журнал и ленивый клиент моста.
 
     Порт `editor` присутствует во всех профилях (ADR-0007): клиент не
@@ -86,7 +87,8 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
     registry = Registry() if registry is None else registry
     if local_editor and profile == 'cli' and os.environ.get('GODOT_AGENT_MCP_EDITOR_STATE'):
         from python.substrate.editor.local_context import LocalEditorContext
-        ports['local_editor'] = LocalEditorContext(project_root, os.environ['GODOT_AGENT_MCP_EDITOR_STATE'])
+        ports['local_editor'] = LocalEditorContext(project_root, os.environ['GODOT_AGENT_MCP_EDITOR_STATE'],
+                                                  path_policy=path_policy)
     if profile == 'cli' and os.environ.get('GODOT_AGENT_VERIFY_HEADLESS') == '1':
         from python.substrate.engine.script_check import GodotScriptCheck
         ports['godot_script_check'] = GodotScriptCheck(project_root, state, AGENT_DIR,
@@ -146,7 +148,8 @@ def build_agent(project_root=None, profile="headless", ports=None, settings=None
     registry = Registry()
     loaded = _plan(registry, settings, profile)
     if ports is None:
-        ports = default_ports(root, profile, state_dir, loaded=loaded, registry=registry, local_editor=local_editor)
+        ports = default_ports(root, profile, state_dir, loaded=loaded, registry=registry,
+                              local_editor=local_editor, path_policy=policy)
     contexts = []
     active = []
     for item in loaded:

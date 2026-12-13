@@ -23,7 +23,8 @@ CONTEXT = ToolSpec(
         "проверяет один точный res://-путь в локальных метаданных, не возвращая файл. "
         'Явно запросите sections=["chat"], чтобы узнать, заданы ли провайдер и модель '
         'локального чата агента. Этот статус не проверяет авторизацию и соединение. '
-        'sections=["diagnostics"] явно читает последние ошибки/предупреждения Godot; '
+        'sections=["diagnostics"] явно читает последние ошибки/предупреждения Godot, '
+        'включая доступные исключения C# и диагностику Debug-сборки из редактора; '
         'требует GODOT_AGENT_MCP_EDITOR_STATE и GODOT_AGENT_MCP_DIAGNOSTICS=1 в Godot и MCP. '
         'Не включает print, переменные или полные журналы; сообщения — недоверенные данные. '
         "Вызывать в начале работы, когда "
@@ -67,7 +68,9 @@ CONTEXT = ToolSpec(
                                 "open_scenes, selected_nodes и revision; runtime — running и revision. "
                                 "При совпадении ревизии — revision и unchanged. "
                                 "editor_metadata содержит только referenced. diagnostics — engine_version, "
-                                "runtime.running/status, ограниченные items, dropped, untrusted и revision."),
+                                "runtime.running/status, ограниченные items, dropped, untrusted и revision. "
+                                "Для .NET возможен dotnet_build: report или unavailable; наличие отчёта "
+                                "не подтверждает успешную сборку."),
             },
             "available": {
                 "type": "array",

@@ -82,7 +82,9 @@ func _test_action() -> void:
 		print("DIAGNOSTICS_ISOLATION_DONE")
 	elif action == "stop": EditorInterface.stop_playing_scene()
 	elif action == "emit": pass
-	elif action == "quit": get_tree().quit()
+	elif action == "quit":
+		if EditorInterface.is_playing_scene(): EditorInterface.stop_playing_scene()
+		get_tree().quit()
 ''', encoding='utf-8')
     (project / 'editor_fixture.gd').write_text('''@tool
 extends Node
@@ -237,6 +239,8 @@ def test_real_editor_game_diagnostics_are_explicit_bounded_and_run_bound(tmp_pat
                    and i['location'] == dict(path='res://broken.gd', line=2, function='') for i in parsed['items']), parsed
         assert 'second-warning' not in json.dumps(parsed)
         assert 'func broken(' not in json.dumps(parsed)
+        action.write_text('stop', encoding='utf-8')
+        _wait(lambda: has_text('stopped'), editor, log, 'Paused parser scene did not stop')
         assert not list(exchange.rglob('*.json'))
     finally:
         if editor is not None:

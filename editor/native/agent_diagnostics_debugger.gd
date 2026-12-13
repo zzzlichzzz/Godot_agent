@@ -15,6 +15,9 @@ var _expect_session := false
 var _launch_time := 0
 var _parse_reason := ""
 var _parse_error := {}
+var _managed: Array = []
+var _managed_count := 0
+var _since := Time.get_unix_time_from_system()
 
 
 func start_logger() -> void:
@@ -26,7 +29,7 @@ func start_logger() -> void:
 
 func close() -> void:
 	_expect_session = false
-	_clear_parse()
+	_clear_run()
 	if _sink != null:
 		OS.remove_logger(_sink)
 		_sink = null
@@ -36,7 +39,7 @@ func close() -> void:
 
 
 func launch_args(scene: String, args: PackedStringArray) -> PackedStringArray:
-	_clear_parse()
+	_clear_run()
 	_expect_session = false
 	_launch_status = "awaiting_runtime"
 	_runtime = {"items": [], "dropped": 0, "status": _launch_status}
@@ -70,8 +73,14 @@ func launch_args(scene: String, args: PackedStringArray) -> PackedStringArray:
 
 func snapshot(running: bool) -> Dictionary:
 	var runtime := _runtime.duplicate(true)
+	runtime["items"].append_array(_managed)
+	runtime["dropped"] += _managed_count - _managed.size()
 	if not _parse_error.is_empty():
 		runtime["items"].append(_parse_error)
+	while runtime["items"].size() > 32 or JSON.stringify(runtime).to_utf8_buffer().size() > MAX_PAYLOAD:
+		if runtime["items"].is_empty(): break
+		runtime["items"].pop_front()
+		runtime["dropped"] += 1
 	var session := get_session(_session_id) if _session_id >= 0 else null
 	if running and session != null and session.is_active() and session.is_breaked():
 		runtime["status"] = "paused"
@@ -83,8 +92,14 @@ func snapshot(running: bool) -> Dictionary:
 		runtime["status"] = "stopped"
 	if running and _launch_status in ["custom_launch", "custom_main_loop"]:
 		runtime["status"] = _launch_status
-	return {"status": "ok", "engine_version": Engine.get_version_info()["string"], "running": running,
+	var result := {"status": "ok", "engine_version": Engine.get_version_info()["string"], "running": running,
 		"editor": _sink.call("snapshot") if _sink != null else {}, "runtime": runtime}
+	if ClassDB.class_exists("CSharpScript"):
+		var profile := EditorInterface.get_editor_paths().get_data_dir().replace("\\", "/")
+		result["dotnet"] = {"since": _since, "profile": profile.sha256_text(),
+			"assembly": ProjectSettings.get_setting("dotnet/project/assembly_name", ""),
+			"directory": ProjectSettings.get_setting("dotnet/project/solution_directory", "")}
+	return result
 
 
 func _has_capture(capture: String) -> bool:
@@ -98,7 +113,7 @@ func _setup_session(session_id: int) -> void:
 	session.started.connect(_started.bind(session_id))
 	session.stopped.connect(_stopped.bind(session_id))
 	session.breaked.connect(_breaked.bind(session_id))
-	_watch_parser(session, session_id)
+	_watch_metadata(session, session_id)
 	if session.is_active():
 		_started(session_id)
 
@@ -107,11 +122,17 @@ func _started(session_id: int) -> void:
 	if not _expect_session:
 		return
 	_expect_session = false
-	_clear_parse()
+	_clear_run()
 	_session_id = session_id
 	_run_id = Crypto.new().generate_random_bytes(16).hex_encode()
 	_runtime = {"items": [], "dropped": 0, "sequence": -1, "status": _launch_status}
 	_bind(session_id)
+
+
+func _clear_run() -> void:
+	_managed.clear()
+	_managed_count = 0
+	_clear_parse()
 
 
 func _clear_parse() -> void:
@@ -119,20 +140,49 @@ func _clear_parse() -> void:
 	_parse_error = {}
 
 
-func _watch_parser(session: EditorDebuggerSession, session_id: int) -> void:
+func _watch_metadata(session: EditorDebuggerSession, session_id: int) -> void:
 	# Godot 4.8 pauses before Logger sees parser errors. The public session
-	# forwards only can_debug. Observe the same sender's two metadata signals
+	# forwards only can_debug. Observe the same sender's metadata signals
 	# if present; never scrape the editor UI or request variables/continuation.
 	for connection in session.get_incoming_connections():
 		var sig: Signal = connection["signal"]
 		if sig.get_name() != &"breaked":
 			continue
 		var sender := sig.get_object()
-		if sender == null or not sender.has_signal("stack_dump"):
+		if sender == null:
 			continue
-		sig.connect(_on_reason.bind(session_id))
-		sender.connect("stack_dump", _on_frames.bind(session_id))
+		if sender.has_signal("stack_dump"):
+			sig.connect(_on_reason.bind(session_id))
+			sender.connect("stack_dump", _on_frames.bind(session_id))
+		if ClassDB.class_exists("CSharpScript") and sender.has_signal("debug_data"):
+			sender.connect("debug_data", _on_debug_data.bind(session_id))
 		return
+
+
+func _on_debug_data(msg: String, data: Array, session_id: int) -> void:
+	# DebuggerMarshalls::OutputError. Managed exceptions bypass Logger; regular
+	# GD.PushError/Warning have an empty description and already go through it.
+	if msg != "error" or session_id != _session_id or _run_id.is_empty(): return
+	if data.size() < 14 or data.size() > 203 or not data[10] is int \
+			or data[10] != data.size() - 11 or data[10] % 3 != 0: return
+	if not data[9] is bool or data[9] or not data[7] is String or not data[8] is String \
+			or data[7].is_empty() or data[7].length() > 256 or not data[8].begins_with(data[7] + ":"): return
+	if not data[4] is String or not data[4].ends_with(".cs") or not data[6] is int: return
+	var frames: Array = []
+	var root := ProjectSettings.globalize_path("res://").replace("\\", "/").trim_suffix("/") + "/"
+	for i in range(11, data.size(), 3):
+		if not data[i] is String or not data[i+1] is String or not data[i+2] is int: return
+		var path: String = data[i].replace("\\", "/")
+		if path.begins_with(root): path = "res://" + path.trim_prefix(root)
+		if not path.begins_with("res://") or path.begins_with("res://.godot/mono/temp/obj/"): continue
+		if path.length() > 1024: return
+		frames.append({"file": path, "line": data[i+2], "function": data[i+1].left(96)})
+		if frames.size() == 6: break
+	if frames.is_empty() or frames[0].file != data[4]: return
+	_managed_count += 1
+	_managed.append({"sequence": 1000000000 + _managed_count, "type": 2, "file": data[4],
+		"line": data[6], "message": data[8].left(2048), "stack": frames})
+	if _managed.size() > 32: _managed.pop_front()
 
 
 func _on_reason(paused: bool, _can_debug: bool, reason: String, _has_stack: bool, session_id: int) -> void:
@@ -191,6 +241,7 @@ func _capture(message: String, data: Array, session_id: int) -> bool:
 			or payload["sequence"] <= _runtime.get("sequence", -1) \
 			or JSON.stringify(payload).to_utf8_buffer().size() > MAX_PAYLOAD:
 		return true
+	if not payload.get("dropped", 0) is int: return true
 	_runtime = {"items": payload["items"].duplicate(true), "dropped": payload.get("dropped", 0),
 		"sequence": payload["sequence"], "status": "capturing"}
 	return true
