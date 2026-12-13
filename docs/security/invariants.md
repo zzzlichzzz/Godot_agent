@@ -294,6 +294,13 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
 - SEC-T1-LOCAL-04: Own loopback listener only (panel: port 5000; explicit project/state: allocated port by default); endpoint cleanup proves
   identity and complete raw bytes; finally closes only the session gateway's owned
   facade, never a global foreign browser. No native unowned-orphan killing.
+  Explicit navigation may await the owned Chrome child's normal exit within its
+  remaining navigation deadline. Dead Selenium/CDP alone never proves exit:
+  replacement requires exited owned process or positively observed absence of
+  pages, and receives only the remaining budget after cleanup. No kill, foreign
+  adoption, launch flags or profile permissions are added. Regression:
+  `tests/py/security/test_owned_browser_shutdown_recovery.py` and native
+  `tests/py/live/test_owned_browser_delayed_exit.py` (delayed positive exit proof).
 - SEC-T1-LOCAL-05: MCP finite depth64/newline1,000,000; malformed record cannot
   kill next frame. External profile outside project/source before adapters/recovery.
 - SEC-T1-LOCAL-06: Two native caps require exact path/full SHA; EOL/sibling changes

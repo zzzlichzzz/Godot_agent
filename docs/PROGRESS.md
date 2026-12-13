@@ -282,6 +282,43 @@ development не изменялись. Эта запись меняет толь
 общие стражи **ok**, **7 passed**, без ошибок/пропусков; отчёт —
 `documentation-quick.json` в evidence root выше. Это не новый full/release gate.
 
+### Подготовка выпуска: завершение собственного Chrome — 13 декабря 2026
+
+Владелец отдельно поручил подготовить релиз и перенос в `main`. Ранее принятый
+CI не подменяет failed проверку других поставляемых bytes; публикация ожидает
+закрытия блокеров и проверки точных Windows/Linux артефактов.
+
+Регрессия добавлена до исправления: новый real-Chrome test с задержкой только
+положительного process-exit proof воспроизвёл тот же третий `/chats/new` **503**.
+Исходный `test_owned_tab_recovery.py` не менялся. Новый детерминированный набор
+проверяет задержку процесса, исчерпание времени, живые страницы, отказ CDP и
+отсутствие полномочия на replacement по мёртвому transport.
+
+Исправление в `chat_navigation` / `InteractiveGateway` использует оставшийся
+monotonic deadline уже запрошенной навигации вместо отдельного двухсекундного
+grace. После положительного доказательства выхода/отсутствия страниц cleanup
+и replacement не получают новый полный timeout. Принудительное завершение,
+новые flags/профили, foreign adoption, ownership и provider parsers не менялись.
+Новые unit/ownership/seam/autodetect — **51 passed**; исходный и delayed-proof
+live — **2 passed**, без ошибок/пропусков. Это ещё не новый full/release gate.
+Evidence — `C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-browser-recovery-20261213`.
+
+Финальный `quick` для `assistant.chat` и `assistant.write` — **ok**: общие стражи,
+**78 owner-unit**, **14 corpus**, **101 выбранный pytest**, без ошибок/пропусков.
+Отчёт — `quick.json` в том же evidence root. Три in-memory мутации обнаружены:
+возврат прежнего двухсекундного grace, replacement без положительного proof и
+новый полный timeout после recovery. Source SHA256 не менялись; квитанция —
+`mutation/evidence.json`. Native/editor/bootstrap, browser flags и provider
+parsers не менялись; текущие committed binaries ещё не содержат это исправление.
+Подготовлены release notes `0.11.1`; проверка связанных инструкций/упаковки —
+общие стражи **ok**, **9 passed**, без ошибок/пропусков (`docs-quick.json`).
+
+**Следующее действие:** точные свежие Windows/Linux candidate builds и оба full
+gate, затем committed-byte release проверка и финальные platform
+ZIP/install/update/rollback. Владелец разрешил подготовку выпуска и перенос в
+`main`; до принятия обязательных gate эти действия не выполняются. Старые failed
+попытки выше сохранены, development переносит сам владелец.
+
 ### TerrainEdits: Node-порт, NodePath и диагностика цели (scoped evidence)
 
 Установленный EXE `b1b97118` на Godot **4.6.3 и 4.8** воспроизвёл отказ
