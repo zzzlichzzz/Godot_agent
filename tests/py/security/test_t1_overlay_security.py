@@ -1,6 +1,8 @@
 """SEC-T1-OVERLAY: all refused before process invocation or project effects."""
 import json
+import os
 from pathlib import Path
+import subprocess
 import pytest
 from python.kernel.errors import AppError
 
@@ -75,6 +77,61 @@ def test_absent_executable_has_no_implicit_discovery(tmp_path, monkeypatch):
     adapter.godot_bin = ''
     with pytest.raises(AppError) as caught: adapter.prepare(action())
     assert caught.value.kind == 'unavailable' and not calls
+
+
+@pytest.mark.parametrize('marker', ['._sc_', '_sc_'])
+def test_self_contained_editor_cannot_write_its_installation(tmp_path, marker):
+    adapter, _, calls = fixture(tmp_path)
+    flag = tmp_path / marker
+    flag.touch()
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(action())
+    assert not calls and caught.value.kind == 'unavailable'
+    assert caught.value.details == {'reason': 'self_contained_editor'}
+    assert 'GODOT_AGENT_GODOT_BIN' in caught.value.hint and str(tmp_path) not in str(caught.value.payload())
+    assert flag.is_file() and not (tmp_path / 'editor_data').exists()
+
+
+def test_each_editor_launch_uses_a_clean_private_profile(tmp_path, monkeypatch):
+    adapter, project, calls = fixture(tmp_path)
+    parent = tmp_path / 'shared'
+    parent.mkdir()
+    cache = parent / 'editor_doc_cache-4.8.res'
+    cache.write_bytes(b'OTHER_BUILD')
+    keys = ('HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'TMP', 'TEMP', 'TMPDIR',
+            'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'DOTNET_CLI_HOME')
+    for key in keys:
+        monkeypatch.setenv(key, str(parent))
+    monkeypatch.setenv('GODOT_AGENT_MCP_EDITOR_STATE', 'PARENT_MAILBOX')
+    monkeypatch.setenv('GODOT_AGENT_MCP_DIAGNOSTICS', '1')
+    monkeypatch.setenv('UNRELATED_SETTING', 'PARENT_ONLY')
+    monkeypatch.setenv('DOTNET_ROOT', str(tmp_path / 'sdk'))
+    profiles = []
+
+    def inspect(argv, **options):
+        calls.append(argv)
+        scratch = Path(argv[argv.index('--path') + 1])
+        env = options['env']
+        profile = Path(env['HOME'])
+        assert profile.is_relative_to(adapter.state) and not profile.is_relative_to(scratch)
+        assert profile not in profiles and profile.is_dir() and not list(profile.iterdir())
+        assert all(Path(env[key]).is_relative_to(profile) for key in keys)
+        assert env['GODOT_AGENT_OVERLAY_ROOT'] == str(scratch)
+        assert not {'GODOT_AGENT_MCP_EDITOR_STATE', 'GODOT_AGENT_MCP_DIAGNOSTICS', 'UNRELATED_SETTING'} & env.keys()
+        assert env.get('PATH') == os.environ.get('PATH') and env['DOTNET_ROOT'] == os.environ['DOTNET_ROOT']
+        assert env['DOTNET_CLI_TELEMETRY_OPTOUT'] == '1'
+        assert options['stdin'] == subprocess.DEVNULL and Path(options['cwd']) == scratch
+        profiles.append(profile)
+        (profile / cache.name).write_bytes(b'PREVIEW')
+        return subprocess.CompletedProcess(argv, 0 if '--import' in argv else 7)
+
+    adapter.runner = inspect
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(action())
+    assert caught.value.details == dict(phase='prepare', reason='nonzero_exit', exit_code=7)
+    assert len(calls) == len(profiles) == 2 and not list(adapter.state.iterdir())
+    assert cache.read_bytes() == b'OTHER_BUILD' and os.environ['HOME'] == str(parent)
+    assert not (project / cache.name).exists()
 
 @pytest.mark.parametrize('payload', [
     b'[ext_resource type="Resource" path="res://../outside/secret.tres" id="1"]\n',

@@ -13,6 +13,7 @@ from python.kernel.paths import PathPolicy, normalize_rel
 from .overlay_links import (check_reference_asset, check_saved_links,
                             reference_sources, relative_node_port_lines, restore_link_uids, saved_links)
 from .overlay_plugins import HARNESS_CONFIG, OverlaySettings
+from .overlay_profile import editor_environment
 from .native_refusals import explanation, hint as refusal_hint
 from .overlay_scripts import (check_scene, inputs as isolated_inputs, inspect_scripts,
                               saved_interface, without_surrogate_uids)
@@ -175,11 +176,13 @@ class EngineOverlay:
         walk((sources | dependencies | {link.path for link in saved.values()}) - loaded, reference_only=True)
         return captured, loaded, graph, interfaces, saved
 
-    def _run(self, argv, env):
+    def _run(self, argv, project):
         phase = 'import' if '--import' in argv else 'prepare'
         try:
+            env = editor_environment(self.godot_bin, project)
             result = self.runner([str(self.godot_bin), *map(str, argv)], shell=False, timeout=TIMEOUT,
-                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
+                                 cwd=project, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, env=env)
         except subprocess.TimeoutExpired:
             raise AppError('unavailable', 'Истекло время ожидания Godot при подготовке предпросмотра.',
                            hint='Проверьте, завершается ли импорт или подготовка в выбранном редакторе.',
@@ -275,8 +278,7 @@ class EngineOverlay:
                 native['_linked_root_scripts'] = linked_scripts
                 native['_node_port_aliases'] = {'res://' + name: aliases for name, interface in interfaces.items()
                                                 if (aliases := interface.node_port_aliases)}
-            env = dict(os.environ, GODOT_AGENT_OVERLAY_ROOT=str(project))
-            self._run(['--headless', '--editor', '--import', '--path', project], env)
+            self._run(['--headless', '--editor', '--import', '--path', project], project)
             # --editor --script would replace the editor's main loop with a second SceneTree.
             check_inputs(project, staged)
             config = '_t1_overlay/plugin.cfg'
@@ -290,7 +292,7 @@ class EngineOverlay:
             with request.open('x', encoding='utf-8') as stream:
                 json.dump(native, stream, ensure_ascii=False, allow_nan=False)
             self._run(['--headless', '--editor', '--path', project, '--max-fps', '60', '--quit-after', '1200',
-                       '--', request, response], env)
+                       '--', request, response], project)
             # Recheck the original guarded type paths. A changed declaration is
             # already a byte conflict and does not need to be analyzed again.
             if self._capture(action, rel, sources, interfaces=interfaces, scalars=scalars)[0] != before or (exists() and rel not in before):

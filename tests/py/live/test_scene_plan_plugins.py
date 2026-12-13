@@ -16,7 +16,7 @@ PROJECT = ROOT / 'fixtures/corpus/assistant/write/cases/editor_plugins_project.g
 
 
 @pytest.mark.needs_live
-def test_overlay_editor_releases_its_tree_after_preview(tmp_path):
+def test_overlay_editor_releases_its_tree_after_preview(tmp_path, monkeypatch):
     from python.substrate.engine.structural_overlay import EngineOverlay
 
     godot = Path(os.environ.get('GODOT_AGENT_GODOT_BIN', ''))
@@ -25,16 +25,22 @@ def test_overlay_editor_releases_its_tree_after_preview(tmp_path):
     project, profile = tmp_path / 'project', tmp_path / 'profile'
     project.mkdir()
     profile.mkdir()
+    # Give the parent a disposable editor profile. The adapter, not the test
+    # runner, must prevent either child from using it.
+    for key in ('HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME',
+                'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'DOTNET_CLI_HOME'):
+        monkeypatch.setenv(key, str(profile))
     (project / 'project.godot').write_bytes(b'config_version=5\n')
     before = physical(project)
     phases = []
+    caches = []
 
     def observe(argv, **options):
-        options['env'].update(dict.fromkeys(('HOME', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME',
-                                             'XDG_DATA_HOME', 'XDG_CACHE_HOME'), str(profile)))
         # Capture only in this test: the client must never receive the process log.
         result = subprocess.run([argv[0], '--verbose', *argv[1:]], **options)
         phases.append((result.returncode, result.stdout))
+        home = Path(options['env']['HOME'])
+        caches.extend(path for path in home.rglob('editor_doc_cache-*.res') if path.stat().st_size)
         return result
 
     overlay = EngineOverlay(project, tmp_path / 'state', ROOT, godot_bin=godot, runner=observe)
@@ -43,10 +49,14 @@ def test_overlay_editor_releases_its_tree_after_preview(tmp_path):
     assert b'name="Probe"' in changes[0]['after_bytes'] and physical(project) == before
     assert overlay.last_report['editor_hint'] and overlay.last_report['editor_interface']
     assert len(phases) == 2
+    assert not physical(profile), 'Preview wrote to the parent editor profile'
+    assert len(caches) == 2 and caches[0] != caches[1]
+    assert all(cache.is_relative_to(overlay.state) and not cache.exists() for cache in caches)
     for code, log in phases:
         assert code == 0 and b'Godot Engine v' in log
         assert b'Leaked instance: SceneTree:' not in log and b'Leaked instance: Window:' not in log
         assert b'RID allocations' not in log and b'ObjectDB instances' not in log
+        assert b'Parameter "singleton" is null' not in log and b'A Thread object is being destroyed' not in log
 
 
 class Stdio:

@@ -313,6 +313,12 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
   actions cannot choose an executable or become command strings.
 - Exclusive external state-owned scratch; no project/source state, reparse
   traversal, foreign adoption/cleanup. Policy before reads/copies.
+- Each editor launch gets a fresh OS profile outside the staged project, inside
+  the operation's scratch ([ADR-0148](../adr/0148-overlay-editor-profile.md)).
+  Import and preparation never share the parent editor's settings or documentation
+  cache. Only system/SDK lookup variables, owned directories, overlay root and
+  fixed .NET flags are passed; stdin is closed. Refuse self-contained installations
+  that ignore the profile. Never repair a user cache or retry against it.
 - No untrusted code in overlay: autoloads/binary resources fail closed.
   Enabled editor plugins with canonical `res://.../plugin.cfg` paths are removed
   before import regardless of their directory (including outside `addons/`).
