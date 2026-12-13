@@ -3,7 +3,7 @@ from python.kernel.module_spec import ModuleSpec
 
 MODULE = ModuleSpec(
     id="context.local_editor",
-    description="Локальные секции editor, runtime, editor_metadata по запросу.",
+    description="Локальные editor, runtime, editor_metadata и opt-in diagnostics по запросу.",
     environment="cli",
     contributes_to=("context",),
     requires_ports=("local_editor",),

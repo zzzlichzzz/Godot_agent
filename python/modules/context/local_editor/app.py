@@ -2,7 +2,7 @@
 from python.kernel.errors import AppError
 from python.modules.context.shared.context_section import ContextSection, unavailable
 
-from . import projection
+from . import diagnostics, projection
 
 
 class LocalSection(ContextSection):
@@ -29,7 +29,12 @@ class LocalSection(ContextSection):
                 return {"referenced": False}
             except (OSError, AppError, ValueError):
                 return unavailable("metadata_unavailable")
-        if self.name == "runtime":
+        if self.name == "diagnostics":
+            if data.get("status") != "ok":
+                reason = data.get("status")
+                return unavailable(reason if reason in ("diagnostics_disabled", "unsupported_engine") else "no_bridge")
+            fields = diagnostics.fields(data, self._ctx.path_policy)
+        elif self.name == "runtime":
             if type(data.get("running")) is not bool:
                 return unavailable("no_bridge")
             fields = {"running": data["running"]}

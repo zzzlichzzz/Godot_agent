@@ -15,7 +15,7 @@ BUILTIN_SECTIONS = ("project", "tools")
 #: Зарезервировано ADR-0004: эти секции придут вкладами других модулей.
 RESERVED_SECTIONS = ("editor", "runtime", "architecture")
 #: Имена, известные даже без вклада, но без чтения по умолчанию.
-EXPLICIT_SECTIONS = ("chat", "editor_metadata")
+EXPLICIT_SECTIONS = ("chat", "editor_metadata", "diagnostics")
 #: Предел числа секций за один вызов: бюджет ответа, а не форма запроса.
 MAX_SECTIONS = 8
 #: Стоимость ответа: без живого редактора и рантайма сборка дешёвая.
@@ -45,7 +45,7 @@ def build_request(args, policy=None, contributions=()):
     raw = args.get("sections")
     if raw is None:
         if "if_revision" in args:
-            raise AppError("invalid_input", "if_revision требует явного запроса editor или runtime")
+            raise AppError("invalid_input", "if_revision требует явного запроса editor, runtime или diagnostics")
         return {"sections": [name for name in known if name not in EXPLICIT_SECTIONS],
                 "path": _target(args.get("path"), policy)}
     if not isinstance(raw, (list, tuple)):
@@ -81,10 +81,10 @@ def build_request(args, policy=None, contributions=()):
     if "if_revision" in args:
         revisions = args["if_revision"]
         if not isinstance(revisions, dict) or not revisions or any(
-                name not in names or name not in ("editor", "runtime")
+                name not in names or name not in ("editor", "runtime", "diagnostics")
                 or not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value)
                 for name, value in revisions.items()):
-            raise AppError("invalid_input", "if_revision принимает ревизии запрошенных editor/runtime")
+            raise AppError("invalid_input", "if_revision принимает ревизии запрошенных editor/runtime/diagnostics")
         request["if_revision"] = revisions
     return request
 

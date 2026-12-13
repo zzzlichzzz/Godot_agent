@@ -17,7 +17,7 @@ _WAIT_SECONDS = 1.5
 _REPLY_BYTES = 128 * 1024
 _METADATA_FILE = '.godot/editor/project_metadata.cfg'
 _METADATA_BYTES = 256 * 1024
-_SECTIONS = frozenset(('editor', 'runtime', 'editor_metadata'))
+_SECTIONS = frozenset(('editor', 'runtime', 'editor_metadata', 'diagnostics'))
 
 
 def _unavailable(reason):
@@ -65,6 +65,8 @@ class LocalEditorContext:
         self._require_direct()
         if section not in _SECTIONS:
             raise ValueError('Unknown editor context section')
+        if section == 'diagnostics' and os.environ.get('GODOT_AGENT_MCP_DIAGNOSTICS') != '1':
+            raise _unavailable('diagnostics_disabled')
         try:
             mailbox = self._mailbox()
             with TemporaryDirectory(prefix='req-', dir=mailbox, ignore_cleanup_errors=True) as directory:
