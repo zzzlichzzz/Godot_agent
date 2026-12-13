@@ -189,11 +189,98 @@ EXE. Behavior SHA256 этого выбора:
 Это scoped evidence нового test fingerprint, не ещё один full. Пересборка
 бинарных файлов для test-only правки не выполнялась и не требуется.
 
-**Следующее действие:** зафиксировать и отправить проверенную test-only серию,
-затем запустить и собрать cross-platform `full` её точного commit. Full выше
-относится к `78e9a3b2`, а не автоматически к новому test fingerprint. Для переноса
-в `main`/выпуска отдельно нужны актуальные committed native bytes и применимая
-ручная приёмка; публикация не разрешена. Рабочая игра и development не изменялись.
+Проверенная test-only серия отправлена в
+`dd1735eca277a36b8ddd8f9c026f2ab1115a4215`; её отдельный full и оставшийся
+локальный отказ описаны ниже. Full выше относится к `78e9a3b2`, а не
+автоматически к новому test fingerprint.
+
+### Full test-only dd1735ec и оставшийся локальный отказ — 13 декабря 2026
+
+Точный `dd1735eca277a36b8ddd8f9c026f2ab1115a4215`, `release/0.11.1`,
+[run 49055061246, attempt 2](https://github.com/zzzlichzzz/Godot_agent/actions/runs/49055061246/attempts/2)
+— **success**. Приняты Windows, Linux и агрегат `Strict verification`.
+Обе native-платформы проверены на Godot 4.6.3 со свежими CI-кандидатами;
+`full/all`, без выбранного поднабора, все module/corpus и общие стражи — **ok**.
+
+| Платформа | Полный offline | Полный native live |
+|---|---:|---:|
+| Windows | 13038, без ошибок/пропусков | 184, без ошибок/пропусков |
+| Linux | 13024, без ошибок/пропусков | 183, без ошибок/пропусков |
+
+Linux dock/browser (**21 case**), установка/rollback полного архива (**1 case**)
+и pinned Mint Docker package gate также приняты. Существующие platform exclusions
+не расширялись, обязательные skip/xfail не засчитывались.
+
+Evidence root —
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-full-fixtures-dd1735ec-20261213`.
+Строгая квитанция — `windows-rerun-attempt2/ci-evidence/receipt.json`:
+`cross_platform_full_accepted=true`, оба `native_complete=true`. Проверены точные
+workflow/ref/SHA, четыре artifact digests, безопасная распаковка, source/behavior
+fingerprint, native SHA256 и mandatory Linux JUnit/steps. Source SHA256:
+`482d4fb9f6c50ed526019e82ce8cd85446aef826b42354c53fc102894c335bd4`;
+behavior SHA256:
+`f10996e59aeeb2818be4037d553233e7d1cbddbff61c6e6e0ce946eedc99aae2`.
+Windows CI candidate SHA256:
+`0735cee4f27d068280a88c116a6555e3c7ff194cd4afb9e669b0ba8bbbb43cec`;
+Linux ELF SHA256:
+`e6ad6c6e9a3cc4cf55fe8f0096cf0fe512acd95db1ac04ee215dbbdfb4159e68`, mode `100755`.
+Скачанные candidates не устанавливались и не исполнялись на этом ПК.
+
+Первая попытка сохранена непринятой: Windows прошёл offline, но был прерван
+в native live внешним 90-минутным job budget. GitHub annotation прямо сообщает
+`The job has exceeded the maximum execution time of 1h30m0s`;
+`cancelled-attempt-logs/` сохраняет log/check/annotations. Повторён только
+Windows job с зависимым агрегатом, без изменения workflow/test limits и source.
+Успешный Linux не пересчитывался: GitHub перенёс его в attempt 2 с новым job ID.
+`windows-rerun-attempt2/linux-carried-forward-provenance.json` сверяет исходные
+время исполнения, шаги, runner fields и неизменные Linux artifact IDs/digests.
+Первый watcher ошибочно требовал прежний job ID и остановился до collection;
+этот сбой внешнего harness сохранён. Exact metadata восстановлены read-only,
+затем выполнена прежняя строгая artifact/report проверка; результаты CI не
+переписывались и дополнительные jobs ради восстановления metadata не запускались.
+
+**Проверка поставленных Windows bytes — отдельно.** Локальный `full/all` на
+Godot 4.8 с committed/установленным EXE
+`90eb0856c99ee9e0bd198a48e03771b48db3f09f1fffbc31ce83e7bd2254abc6`
+завершён **fail**, `native_complete=false`: static/module/corpus — **ok**,
+offline — **13035 passed, 3 skipped**, native live — **183 passed, 1 failed**.
+Три symlink cases не выполнены из-за `WinError 1314`, права ОС не менялись.
+Полный source/native identity до и после совпал. Отчёт и лог сохранены в
+`local-win48-delivered/`; CI-кандидат с иным SHA256 этот failed result не заменяет.
+
+Единственный live-отказ —
+`test_owned_tab_recovery.py::test_new_chat_after_closing_monitored_tab_then_last_window`:
+третий `/chats/new` после закрытия последнего своего окна Chrome получил **503**
+«Потеряно соединение с браузером агента». Это synthetic Arena document,
+не проверка настоящего провайдера. Первые **5** неизменных изолированных повторов
+прошли, но observer был привязан к модулю до test-generation isolation и не
+получил вызовов (`liveness=[]`); они не объясняют исходный отказ.
+
+Observer перенесён после isolation только во внешнем harness. Во всех **10**
+наблюдаемых повторах отказ воспроизведён: WebDriver/CDP уже недоступны, собственный
+Chrome ещё жив при истечении двухсекундного grace в `chat_navigation.prepare_window`,
+затем штатно завершается с кодом 0 в пределах следующих пяти секунд. Observer
+не меняет решение; дополнительное ожидание происходит только после отказа.
+Source/test SHA256 не менялись. Evidence —
+`owned-tab-recovery-instrumented/evidence.json`, отдельные JUnit и retained copies;
+первый набор повторов — `owned-tab-recovery-diagnostic/evidence.json`.
+Задержка завершения подтверждена, но её внешний источник не установлен;
+производственное исправление и новый GREEN не заявляются. Браузерные flags,
+ownership/личные профили, policy, assertions и timeout-стражи не ослаблялись.
+
+**Следующее действие:** добавить регрессию для уже недоступных WebDriver/CDP
+и собственного процесса, который завершается после grace; исправлять recovery
+у владельца, не перезапуская браузер без доказательства завершения/отсутствия
+страниц и не трогая чужие процессы. Затем проверить тот же live-сценарий,
+ownership guards и затронутые native bytes. До этого локальный delivered-byte
+full остаётся непринятым. Для `main`/выпуска дополнительно нужны актуальные
+committed native bytes (Linux всё ещё прежний) и применимая ручная приёмка;
+публикация не разрешена. Desktop ZIP `78e9a3b2` не заменён, рабочая игра и
+development не изменялись. Эта запись меняет только документацию и не требует
+пересборки или нового полного прогона неизменного поведения. Проверка записи —
+`tools/verify.py quick --test tests/py/final_t1/test_final_package_docs.py`:
+общие стражи **ok**, **7 passed**, без ошибок/пропусков; отчёт —
+`documentation-quick.json` в evidence root выше. Это не новый full/release gate.
 
 ### TerrainEdits: Node-порт, NodePath и диагностика цели (scoped evidence)
 
