@@ -24,7 +24,77 @@ Python runtime; Windows EXE пересобран и установлен, Linux 
 `C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-version-20261212-ic95ruih/quick-version-final.json`.
 Это проверка метаданных и документации, не новый native/patch/full/release gate.
 
-### TerrainEdits: Node-порт, NodePath и диагностика цели
+### Полная unattended-проверка 8cf03df4 — 13 декабря 2026
+
+По разрешению владельца запущены полный локальный Windows gate с Godot 4.8
+и cross-platform CI `full` точного `8cf03df41f2d36ec6efa0f2a4a4b8dde167f7ace`:
+[run 49036375323](https://github.com/zzzlichzzz/Godot_agent/actions/runs/49036375323).
+Оба результата — **fail**, не релизный допуск. Источники и установленный EXE
+не менялись до окончания локального прогона; merge/tag/publication не выполнялись.
+Полные логи/отчёты сохранены во внешнем
+`C:/Users/Lich/AppData/Local/Temp/opencode/ga-0111-full-8cf03df4-20261213`.
+
+В Windows CI static/module/corpus прошли, offline — **13023 passed, 1 failed**,
+native live — **184 passed**. Linux остановился до сборки на той же ошибке
+`test_feedback_then_new_proposal_still_needs_consent`: counted zero-match hint
+сообщал число, но потерял правило «ровно один раз». Сохранённый исходный тест
+воспроизведён RED локально; исправлена подсказка у владельца `proposal.py`,
+а не ослаблен тест. Для обоих counted-путей добавлено неизменное правило exact
+match; count bounds, no-content-leak, consent и отсутствие fuzzy patch сохранены.
+Панельный feedback и counted security после исправления — **37 passed**.
+Профиль `quick --module assistant.write` — **ok**: общие стражи, **49 unit**,
+**4 corpus**, те же **37 выбранных pytest**, без ошибок/пропусков. Шесть
+in-memory мутаций (0/2/max count × standalone/transaction) подтвердили, что
+потеря правила роняет новые assertions; bytes исходника не менялись.
+CI receipt/digests/logs сохранены в `ci-evidence/receipt.json` и `ci-job-logs/`;
+скачанные артефакты не устанавливались и не исполнялись. CI Windows candidate
+отличается от поставленных bytes, поэтому его live-успех не приписан Desktop EXE.
+
+Локальный `full` с установленным EXE и 4.8: offline — **13013 passed, 8 failed,
+3 skipped**, native live — **164 passed, 20 failed**. Помимо общей подсказки,
+отдельно расследуются addon-wide scan, path-string bootstrap assertions,
+Windows update rollback и dock/bridge сценарии. Недоступные symlink privileges
+(`WinError 1314`) — открытое ограничение среды, не PASS. В corpus file-refactor
+сохранён неожиданный `FileNotFoundError` на `new/ONLY.IMPORT.tmp` при точной
+сверке inverse. Изолированный normal corpus затем прошёл **52 cases + 30 повторов**
+проблемного случая; это не отменяет failed full. Фильтры tmp, ослабление rollback,
+замена pins/корпуса и новые platform exclusions не добавлялись.
+
+Точечная диагностика сохранила underlying `FileNotFoundError(errno=2)` при
+обходе постороннего GUID-каталога: эти два policy-теста вычисляют проект как
+`ROOT.parents[1]`, что для данного plain worktree означает общий Windows Temp,
+а не изолированный Godot-проект. Неуспех не скрыт; общий обход не ослаблялся.
+Bootstrap с нормализованным Windows engine path и повтор update-image rollback
+прошли; исходные path-string/WinError 5 full failures сохранены. Dock fixture
+не содержит bundled updater: авто-проверка попадает на отсутствующий EXE.
+Кэширование только этой посторонней проверки убирает engine error и проводит
+Qwen turn, но Arena startup всё ещё не готов; это не объявлено исправлением 4.8.
+
+Для исправленной подсказки собран новый external Windows candidate на прежнем
+Python 3.11.18/CI-пинах. Реальные panel/standalone и direct-child Node-port MCP —
+**2 passed**, без ошибок/пропусков. Проверенные bytes установлены в `python/dist/`,
+candidate/installed SHA256 совпал:
+`90eb0856c99ee9e0bd198a48e03771b48db3f09f1fffbc31ce83e7bd2254abc6`.
+Отдельный smoke установленного файла — **1 passed**, без ошибок/пропусков:
+panel/standalone launch, shutdown и освобождение lease. Desktop архив
+`8cf03df4` остаётся прежним и содержит предыдущую подсказку; его не перезаписывали.
+
+Реальное windowed rendering/gameplay проверено на **4.6.3 и 4.8** в отдельных
+копиях игры с изолированным user data: edit-store **31 checks**, playground
+**95 checks**, main gameplay **169 terrain rays**, без ошибок. Для каждого
+прогона сверены **188 исходных inputs**, изменений нет. По четыре viewport capture
+и engine reports находятся в `game48-complete-copy/` и `game463-complete-copy/`.
+Это functional render/terrain-edit/persistence/readiness evidence, не FPS benchmark
+и не все субъективные/manual/provider-site проверки. Первый `game48/` import
+не принят: collector не захватил относительный preload. Ошибка внешнего harness
+исправлена, прежний failed evidence сохранён; игра не исправлялась ради теста.
+
+**Следующее действие:** отправить проверенное исправление в release-ветку и
+повторить cross-platform full на новом точном SHA;
+отдельно классифицировать локальные Godot 4.8 failures. Linux archive/dock/Mint
+и full acceptance пока не подтверждены. Существующие Desktop ZIP не заменялись.
+
+### TerrainEdits: Node-порт, NodePath и диагностика цели (scoped evidence)
 
 Установленный EXE `b1b97118` на Godot **4.6.3 и 4.8** воспроизвёл отказ
 `invalid_target` для Node-порта `GeneratedWorld.edit_store_node`, когда входной

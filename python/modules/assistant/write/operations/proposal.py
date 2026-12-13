@@ -59,8 +59,9 @@ def validation_reason(message,details=None):
     if message.startswith('patch_file должен иметь одно точное совпадение:') and isinstance(details,dict):
         count=details.get('match_count')
     if type(count) is int and 0<=count<=2147483647 and count!=1:
-        return ('Текст search не найден (0 совпадений). Прочитай актуальный файл и составь точный патч.' if count==0
-                else f'Найдено несколько совпадений search ({count}). Добавь уникальный контекст; требуется ровно одно совпадение.')
+        counted=('Текст search не найден (0 совпадений). Прочитай актуальный файл и составь точный патч.' if count==0
+                 else f'Найдено несколько совпадений search ({count}). Добавь уникальный контекст.')
+        return counted+' '+PATCH
     for starts,hint in REASONS:
         if message.startswith(starts): return hint
     field=re.match(r'^(transaction|операция [1-9][0-9]?|проверка [1-9][0-9]?) содержит неизвестные поля:',message)

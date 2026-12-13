@@ -50,6 +50,17 @@ def test_unique_exact_patch_still_requires_confirm_and_rolls_back(client):
 def test_counted_judge_error_has_specific_safe_model_hint(count):
     hint = validation_reason(f'patch search occurs {count} times, expected exactly 1')
     assert hint and ('не найден' if count == 0 else 'несколько') in hint.lower()
+    assert 'ровно один раз' in hint
+
+
+@pytest.mark.parametrize('count', [0, 2, 2147483647])
+@pytest.mark.parametrize('transaction', [False, True])
+def test_counted_correction_keeps_exact_match_rule_and_no_untrusted_text(count, transaction):
+    message = ('patch_file должен иметь одно точное совпадение: res://PRIVATE_CANARY.txt' if transaction
+               else f'patch search occurs {count} times, expected exactly 1')
+    details = {'match_count': count, 'path': 'res://PRIVATE_CANARY.txt'} if transaction else None
+    hint = validation_reason(message, details)
+    assert str(count) in hint and 'ровно один раз' in hint and 'PRIVATE_CANARY' not in hint
 
 
 @pytest.mark.parametrize('count', [0, 2])
