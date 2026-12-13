@@ -48,20 +48,23 @@ def find_matching_paren(text, open_idx):
     return -1
 
 
-def count_top_level_args(masked_text, open_idx, close_idx):
+def count_top_level_args(masked_text, open_idx, close_idx, comments_only=None):
     inner = masked_text[open_idx + 1:close_idx]
-    if not inner.strip():
-        return 0
+    # Count separators in the structural mask, but test the final argument
+    # with literals intact: an empty string counts, a trailing comma does not.
+    tail = open_idx + 1
     depth = 0
-    count = 1
-    for c in inner:
+    count = 0
+    for i, c in enumerate(inner, start=tail):
         if c in "([{":
             depth += 1
         elif c in ")]}":
             depth -= 1
         elif c == "," and depth == 0:
             count += 1
-    return count
+            tail = i + 1
+    source = masked_text if comments_only is None else comments_only
+    return count + bool(source[tail:close_idx].strip())
 
 
 def check(text, classes, members):
@@ -95,10 +98,13 @@ def check(text, classes, members):
                 open_idx = mm.end() - 1
                 close_idx = find_matching_paren(masked_full, open_idx)
                 if close_idx != -1:
-                    argc = count_top_level_args(masked_full, open_idx, close_idx)
+                    argc = count_top_level_args(masked_full, open_idx, close_idx, masked_comments)
                     min_a, max_a = methods[name]
-                    if argc < min_a or argc > max_a:
-                        rng = str(min_a) if min_a == max_a else "%d-%d" % (min_a, max_a)
+                    if argc < min_a or (max_a != -1 and argc > max_a):
+                        if max_a == -1:
+                            rng = 'не менее %d' % min_a
+                        else:
+                            rng = str(min_a) if min_a == max_a else "%d-%d" % (min_a, max_a)
                         add("строка %d: %s.%s(...) вызван с %d аргумент(ами), а у %s.%s их должно быть %s"
                             % (line_no, scope, name, argc, base, name, rng))
             continue

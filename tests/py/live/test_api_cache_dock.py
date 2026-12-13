@@ -53,7 +53,7 @@ def test_full_api_cache_missing_same_changed_and_failed(dock_http, monkeypatch):
     from python.runtime.panel_services import PanelServices
     app, _, state, _, run = dock_http
     original = PanelServices.cache
-    saved, statuses, exchanges = [], [], []
+    saved, statuses, exchanges, exports = [], [], [], []
 
     def cache(self, classes=None, version=''):
         mode_path = state / 'api-test-mode'
@@ -63,6 +63,7 @@ def test_full_api_cache_missing_same_changed_and_failed(dock_http, monkeypatch):
                 (state / 'api-failed').touch()
                 raise AppError('unavailable', 'Synthetic cache staging failure')
             result = original(self, classes, version)
+            exports.append(classes['Object'])
             saved.append((len(classes), len(json.dumps(classes).encode()), version))
             mode_path.write_text('stored', 'utf-8')
             (state / f'api-saved-{len(saved)}').touch()
@@ -86,6 +87,11 @@ def test_full_api_cache_missing_same_changed_and_failed(dock_http, monkeypatch):
 
     run(PROBE)
     assert len(saved) == 3 and len(statuses) == 5
+    for obj in exports:
+        assert '...' in obj['signatures']['call_deferred']
+        minimum, maximum = obj['methods']['call_deferred']
+        assert minimum == 1 and maximum > 2  # legacy readers still compare argc <= maximum
+        assert obj['methods']['get_class'] == [0, 0]
     assert all(count > 500 and size > 1_000_000 and version for count, size, version in saved)
     updates = [(size, code) for path, size, code in exchanges if path.endswith('update_api_cache')]
     assert [code for _, code in updates] == [200, 200, 503, 200]

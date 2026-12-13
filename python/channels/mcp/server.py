@@ -45,6 +45,8 @@ GUIDE = (
     "assistant_turn or another recipient. With editor-state opt-in, request editor_metadata "
     "separately with one exact res:// path for a boolean match, not raw .godot metadata. "
     "Verify: use verify for static checks by default. Read checked, kinds and unavailable. "
+    "Compare cache_version from api, api_check or verify with the editor version. A missing member in a "
+    "different or incomplete API snapshot is not proof of a project error; verify against the selected Godot. "
     "Explicit headless checks for self-contained .gd require local GODOT_AGENT_VERIFY_HEADLESS=1 and a Godot binary. "
     "The configured executable is GODOT_AGENT_GODOT_BIN; a failed PATH lookup alone does not mean Godot is missing. "
     "Change: use assistant_plan.operations for text or assistant_plan.action for supported native changes "

@@ -1,0 +1,12 @@
+{
+  "editor/core/project_file_io.gd": {
+    "before": [3245, "687d669d917c53ff402214cce6a42a10b13d8b5118f9c95d6b77dcb4729606a5"],
+    "after": [3790, "9b6f5986b420bd61b441728910bc044ef05abfca238ccf80783427e724c154a8"],
+    "reverse": [[36, 44, ""]]
+  },
+  "editor/native/agent_api_export.gd": {
+    "before": [3691, "5754c8ff27c82b726e814ec2ae0d750435fe4af158ce856d19016453e1b52bf3"],
+    "after": [3899, "c8e38622d66b094b152623287644acc73bf66099ab6fadd2c18c821bd4bc4a62"],
+    "reverse": [[41, 43, ""], [59, 61, "\t\t\tvar max_a: int = margs.size()\n"]]
+  }
+}

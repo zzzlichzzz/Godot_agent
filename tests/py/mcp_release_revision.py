@@ -6,12 +6,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REVISIONS = json.loads((ROOT / 'fixtures/corpus/runtime/mcp_release_revision.json').read_bytes())
+DIAGNOSTICS = json.loads((ROOT / 'fixtures/corpus/runtime/mcp_diagnostics_revision.json').read_bytes())
 
 
 def before_mcp_release(path, raw):
-    if path not in REVISIONS:
+    return _reverse(REVISIONS, path, before_diagnostics(path, raw))
+
+
+def before_diagnostics(path, raw):
+    return _reverse(DIAGNOSTICS, path, raw)
+
+
+def _reverse(revisions, path, raw):
+    if path not in revisions:
         return raw
-    spec = REVISIONS[path]
+    spec = revisions[path]
     if [len(raw), hashlib.sha256(raw).hexdigest()] != spec['after']:
         raise ValueError('Unreviewed MCP source endpoint: ' + path)
     lines = raw.decode('utf-8').splitlines(keepends=True)

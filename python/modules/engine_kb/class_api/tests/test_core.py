@@ -51,6 +51,24 @@ def test_nearest_member_and_signature_independently_win():
     assert inheritance.collect_signatures(classes, ['A', 'B']) == {'foo': ''}
 
 
+def test_legacy_vararg_is_bound_to_the_declaring_class_and_original_arity():
+    classes = {
+        'Object': {'methods': {'call': [1, 1], 'emit_signal': [1, 1], 'call_deferred': [2, 2]},
+                   'signatures': {'call': 'call(method: StringName) -> Variant'}},
+        'Child': {'inherits': 'Object', 'methods': {'emit_signal': [1, 1], 'custom': [2, 2147483647]},
+                  'signatures': {'custom': 'custom(x, y, ...) -> void'}},
+        'CSharpScript': {'methods': {'new': [0, 0]}, 'signatures': {'new': 'new() -> Variant'}},
+    }
+    before = copy.deepcopy(classes)
+    methods = {row['name']: row for row in core.assemble('Child', classes, '4.6')['methods']}
+    assert methods['call'] == dict(name='call', min_args=1, max_args=-1, signature='call(method: StringName, ...) -> Variant')
+    assert methods['emit_signal']['max_args'] == 1 and methods['call_deferred']['max_args'] == 2
+    assert methods['custom'] == dict(name='custom', min_args=2, max_args=-1, signature='custom(x, y, ...) -> void')
+    assert core.assemble('CSharpScript', classes, '4.8')['methods'] == [
+        dict(name='new', min_args=0, max_args=-1, signature='new(...) -> Variant')]
+    assert classes == before
+
+
 def test_signatures_only_str_to_str_pairs():
     assert inheritance.collect_signatures({'C': {'signatures': {1: 'bad', 'bad': 1, 'ok': 'exact'}}}, ['C']) == {'ok': 'exact'}
 

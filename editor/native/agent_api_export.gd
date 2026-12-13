@@ -39,6 +39,8 @@ static func _method_signature(m: Dictionary) -> String:
 		if i >= first_default and i - first_default < defaults.size():
 			piece += " = " + var_to_str(defaults[i - first_default])
 		parts.append(piece)
+	if int(m.get("flags", 0)) & METHOD_FLAG_VARARG:
+		parts.append("...")
 	var ret = m.get("return", {})
 	var rtype := _type_name(ret, "void") if ret is Dictionary else "void"
 	return "%s(%s) -> %s" % [String(m.get("name", "")), ", ".join(PackedStringArray(parts)), rtype]
@@ -55,7 +57,8 @@ static func export_classes() -> Dictionary:
 			var margs = m.get("args", [])
 			var defaults = m.get("default_args", [])
 			var min_a: int = max(0, margs.size() - defaults.size())
-			var max_a: int = margs.size()
+			# Older readers compare argc <= max_a, including for variadic methods.
+			var max_a: int = 2147483647 if int(m.get("flags", 0)) & METHOD_FLAG_VARARG else margs.size()
 			var mname := String(m.get("name", ""))
 			if mname != "":
 				methods[mname] = [min_a, max_a]

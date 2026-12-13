@@ -24,6 +24,7 @@ FRAGMENT = {
                                       'reason': {'type': 'string', 'minLength': 1}},
                    }}},
 }
+API_FRAGMENT = dict(FRAGMENT, properties={**FRAGMENT['properties'], 'cache_version': {'type': 'string'}})
 
 
 def extension(path):
@@ -103,9 +104,12 @@ def assemble(path, ext, reports, requested):
     problems, performed, auto_fixable = [], [], False
     checked, absent, reasons = False, [], []
     engine_reported, engine_reason = False, None
+    cache_version = None
     for name, fragment in reports:
-        if validate(fragment, FRAGMENT):
+        if validate(fragment, API_FRAGMENT if name == 'api' else FRAGMENT):
             raise AppError('internal', 'вклад проверки вернул неверный результат')
+        if name == 'api':
+            cache_version = fragment.get('cache_version')
         problems.extend(fragment['problems'])
         auto_fixable = auto_fixable or (name == 'tscn' and fragment['auto_fixable'])
         fragment_checked = fragment.get('checked', True)
@@ -123,6 +127,8 @@ def assemble(path, ext, reports, requested):
     result = {'path': path, 'problems': problems, 'checked': checked,
               'auto_fixable': auto_fixable, 'kinds': performed,
               'unavailable': absent + unavailable(ext, performed, requested, engine_reported=engine_reported)}
+    if cache_version is not None:
+        result['cache_version'] = cache_version
     if not result['checked']:
         result['unchecked_reason'] = engine_reason or unchecked_reason(ext, requested, performed, reasons)
     return result

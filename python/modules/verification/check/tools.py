@@ -26,11 +26,13 @@ RESULT = {
             'properties': {'kind': {'type': 'string', 'minLength': 1},
                            'reason': {'type': 'string', 'minLength': 1}}}},
         'unchecked_reason': {'type': 'string', 'minLength': 1},
+        'cache_version': {'type': 'string', 'description': 'Версия справочника при поиске базового класса в проверке api.'},
     },
 }
 VERIFY = ToolSpec(
     name='verify',
     description=('Статические проверки одного файла проекта; смотрите checked, kinds и unavailable. '
+                 'Для api сверяйте cache_version с версией редактора. '
                  'Явный headless для автономного .gd может вызвать Godot на временной копии, если это включено локально.'),
     args=ARGS, result=RESULT, effects='read', idempotent=True,
     errors=('invalid_input', 'not_found', 'denied'), availability='*', cost='cheap',

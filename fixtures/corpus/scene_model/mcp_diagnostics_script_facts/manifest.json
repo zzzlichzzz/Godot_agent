@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "source": "ac13a5d792b0217f7f3c35591518b98256e77f09",
+  "capture": "tools.capture_native_semantics.extract, frozen ba0535d4 scene_deps.py",
+  "script_facts": [
+    {
+      "path": "editor/native/agent_entry.gd", "bytes": 26616, "sha256": "bedc3ecbc1d343546c3946cc66f706aef97b6aa84a75f7eb6f399b24e73174e3", "LF": 559, "CRLF": 510,
+      "handlers": ["_on_menu_id", "_on_fs_files_moved", "_on_fs_folder_moved"], "custom_signals": [],
+      "connected": {"_on_menu_id": true, "_on_fs_files_moved": true, "_on_fs_folder_moved": true}
+    },
+    {
+      "path": "editor/native/agent_mcp_context.gd", "bytes": 4607, "sha256": "7913b029cf6eebf4b4a4e90e8b622ccb173f4c7f856476b4db7f8466f191cff4", "LF": 132, "CRLF": 0,
+      "handlers": [], "custom_signals": [], "connected": {}
+    },
+    {
+      "path": "editor/native/agent_diagnostic_logger.gd", "bytes": 1847, "sha256": "c4b4f439c5a0c98e42f018e25fea8e2a178aea25117980bdbf85fa5aa6d73474", "LF": 52, "CRLF": 0,
+      "handlers": [], "custom_signals": [], "connected": {}
+    },
+    {
+      "path": "editor/native/agent_diagnostics_debugger.gd", "bytes": 9994, "sha256": "ca2e67a9869355096ac389b89da8a8208c99dbb0f5d49d830eb2fd6b5addcdce", "LF": 252, "CRLF": 0,
+      "handlers": ["_on_debug_data", "_on_reason", "_on_frames"], "custom_signals": [],
+      "connected": {"_on_debug_data": true, "_on_reason": true, "_on_frames": true}
+    },
+    {
+      "path": "editor/native/agent_diagnostics_tree.gd", "bytes": 1885, "sha256": "5f3bde7c639823304485f81ddbe132030456b775848b5cb0b64ea2ec034d2d00", "LF": 61, "CRLF": 0,
+      "handlers": [], "custom_signals": [], "connected": {}
+    }
+  ]
+}

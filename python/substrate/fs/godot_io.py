@@ -71,6 +71,12 @@ class GodotFiles:
                 raise PermissionError(errno.EACCES,'linked project path')
         return request(self.project_root,op,rel,**fields)
 
+    def classdb(self):
+        try:
+            return self._op('classdb')
+        except (AppError, OSError):
+            return {}  # Optional primitive: preserve the on-disk API fallback.
+
     def read_raw(self, rel): return b64decode(self._op('read',rel,limit=self.max_bytes), validate=True)
     def read_text(self, rel): return self.read_raw(rel).decode('utf-8-sig','replace').replace('\r\n','\n').replace('\r','\n')
     def exists(self, rel): return bool(self._op('stat',rel))
