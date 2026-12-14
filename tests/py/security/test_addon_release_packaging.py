@@ -73,6 +73,19 @@ def test_complete_package_is_platform_specific_and_reproducible(tmp_path, monkey
             path=uid, size=len(files[uid]), mode=0o644, sha256=hashlib.sha256(files[uid]).hexdigest())]
         with pytest.raises(ValueError, match='Unsafe'):
             builder.release.manifest(full, platform)  # Never feed the manual package to the updater.
+    # Godot caches scripts by path + mtime. Compare actual DOS timestamps after
+    # ZIP rounding, including a replacement where only the sidecar changed.
+    def script_stamp(package):
+        with zipfile.ZipFile(package) as archive:
+            return archive.getinfo('addons/godot_agent/' + sidecar[:-4]).date_time
+
+    original = script_stamp(manual)
+    assert original != (2026, 1, 1, 0, 0, 0)  # older TEST and RC packages
+    (root / sidecar).write_bytes(b'uid://cyv7bxjosjeps\n')
+    replaced = script_stamp(builder.build(platform, tmp_path / 'sidecar-only', manual=True))
+    assert replaced != original
+    (root / sidecar[:-4]).write_bytes(b'@tool\nextends EditorPlugin\n# new panel\n')
+    assert script_stamp(builder.build(platform, tmp_path / 'new-script', manual=True)) != replaced
     files.pop(uid)
     with pytest.raises(ValueError, match='UID sidecar for plugin.gd'):
         builder.build(platform, tmp_path / 'missing-root-uid', manual=True)

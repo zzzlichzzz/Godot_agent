@@ -1,6 +1,7 @@
 """Deterministic complete platform package. Never publishes or downloads binaries."""
 import argparse
 import configparser
+from datetime import datetime, timedelta
 import hashlib
 import json
 from pathlib import Path
@@ -27,6 +28,16 @@ def _package_names(platform, *, manual=False):
         if name.endswith('.uid') and (name[:-4] not in included or name.endswith('.uid.uid')):
             continue
         yield name
+
+
+def _zip_timestamp(manifest):
+    # Godot can reuse loaded scripts when an extractor restores the old mtime.
+    # Include the whole manifest so a UID-only change refreshes its resource too.
+    # Use a fixed range after the legacy 2026-01-01 stamp, in two-second ZIP ticks.
+    start = datetime(2026, 1, 2)
+    tick = timedelta(seconds=2)
+    slots = (datetime(2026, 12, 1) - start) // tick
+    return (start + tick * (int(release.digest(manifest), 16) % slots)).timetuple()[:6]
 
 
 def build(platform, output, *, manual=False):
@@ -58,9 +69,10 @@ def build(platform, output, *, manual=False):
     target = output / f'godot-agent-v{version}-{platform}{suffix}.zip'
     if target.exists():
         raise ValueError('Refusing to overwrite a prepared release')
+    timestamp = _zip_timestamp(manifest)
     with zipfile.ZipFile(target, 'x', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for name, data, mode in [('release.json', release.canonical(manifest), 0o644)] + files:
-            entry = zipfile.ZipInfo(name if name == 'release.json' else release.PREFIX + name, (2026, 1, 1, 0, 0, 0))
+            entry = zipfile.ZipInfo(name if name == 'release.json' else release.PREFIX + name, timestamp)
             entry.create_system = 3
             entry.external_attr = (0o100000 | mode) << 16
             entry.compress_type = zipfile.ZIP_DEFLATED
