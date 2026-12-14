@@ -34,6 +34,7 @@ extends SceneTree
 
 func _init() -> void:
 \tvar scenes := [
+\t\t"res://addons/godot_agent/editor/native/AgentStatusBar.tscn",
 \t\t"res://addons/godot_agent/editor/native/UserMessageCard.tscn",
 \t\t"res://addons/godot_agent/editor/native/AgentMessageCard.tscn",
 \t\t"res://addons/godot_agent/editor/native/DiffPreviewCard.tscn",

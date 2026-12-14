@@ -26,7 +26,7 @@
    git clone --branch v0.12.0 https://github.com/zzzlichzzz/Godot_agent.git addons/godot_agent
    ```
 
-   Для установки из ZIP выберите архив своей платформы на [GitHub Releases](https://github.com/zzzlichzzz/Godot_agent/releases) и скопируйте папку `addons/godot_agent` в проект. Для ручной проверки [кандидата v0.12.0](docs/release-notes-v0.12.0.md) используйте выданный тестовый ZIP и копию проекта. Сама релизная ветка не означает публикацию. Для свежих изменений разработки используйте ветку `development`. Имя папки аддона менять можно: например, `res://addons/Godot_agent/plugin.cfg` подходит. Сохраняйте структуру файлов внутри неё; в примерах ниже замените `godot_agent` на фактическое имя папки.
+   Для установки из ZIP версии 0.12.0 выберите архив своей платформы с окончанием `-manual.zip` на [GitHub Releases](https://github.com/zzzlichzzz/Godot_agent/releases) и скопируйте папку `addons/godot_agent` в проект. При замене [сохраните имеющийся `plugin.gd.uid`](docs/releases.md). Для ручной проверки [кандидата v0.12.0](docs/release-notes-v0.12.0.md) используйте выданный тестовый ZIP и копию проекта. Сама релизная ветка не означает публикацию. Для свежих изменений разработки используйте ветку `development`. Имя папки аддона менять можно: например, `res://addons/Godot_agent/plugin.cfg` подходит. Сохраняйте структуру файлов внутри неё; в примерах ниже замените `godot_agent` на фактическое имя папки.
 
 2. В Godot откройте **Проект → Настройки проекта → Плагины**, включите **Godot Agent** и откройте док агента. Панель сама запускает сервер из `python/dist/` на `127.0.0.1:5000`: `godot_agent_server.exe` в Windows или `godot_agent_server` в Linux. Для общения через сайт в Windows нужен Google Chrome; для режима API браузер не требуется.
 

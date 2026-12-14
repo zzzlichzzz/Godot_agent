@@ -42,6 +42,31 @@ def ok(client, name, **arguments):
     return payload['result']
 
 
+def test_code_mode_read_series_and_project_root(mcp):
+    client, project = mcp
+    (project / 'main.gd').write_bytes(b'# c18_gameplay_smoke.gd\nfunc demo(): pass\n')
+    (project / 'empty.gd').write_bytes(b'extends Node\n')
+    before = physical(project)
+    path = 'res://main.gd'
+    for i in range(8):
+        data = ok(client, 'functions', path=path if i else 'res://empty.gd')
+        assert data['names'] == (['demo'] if i else []) and 'functions' not in data
+    assert ok(client, 'functions', path=path, names=[])['names'] == ['demo']
+    body = ok(client, 'functions', path=path, names=['demo', 'absent'])
+    assert [r['name'] for r in body['functions']] == ['demo'] and body['missing'] == ['absent']
+    rows = ok(client, 'search', query='c18_gameplay_smoke.gd', include_rel_prefixes=['.'],
+              context_lines=0, max_results=100)['matches']
+    assert [row['path'] for row in rows] == [path]
+    missing = call(client, 'read', path='res://missing.gd', start_line=1, end_line=55)
+    assert missing['kind'] == 'not_found' and not missing['details']['retryable'] and 'result' not in missing
+    assert ok(client, 'read', path=rows[0]['path'], start_line=2, end_line=55)['content'] == 'func demo(): pass\n'
+    guide = client.rpc('initialize')['instructions']
+    tools = {t['name']: t['description'] for t in client.rpc('tools/list')['tools']}
+    for tool, key in [('functions', 'result.names'), ('functions', 'result.functions'), ('read', 'result.content')]:
+        assert key in guide and key in tools[tool]
+    assert physical(project) == before
+
+
 def test_scene_plan_schema_and_preview(mcp):
     client, project = mcp
     (project / 'base.tscn').write_bytes(b'[gd_scene format=3]\n\n[node name="Base" type="Node2D"]\n')

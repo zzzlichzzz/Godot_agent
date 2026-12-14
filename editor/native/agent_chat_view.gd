@@ -51,12 +51,7 @@ func _icon(icon_name: String) -> Texture2D:
 func _load_card_scene(file_name: String) -> PackedScene:
 	if _card_scene_cache.has(file_name):
 		return _card_scene_cache[file_name]
-	var sc := get_script() as Script
-	var packed: PackedScene = null
-	if sc:
-		var path := sc.resource_path.get_base_dir() + "/" + file_name
-		if FileAccess.file_exists(path):
-			packed = load(path) as PackedScene
+	var packed := preload("agent_card_scene.gd").load_scene(get_script(), file_name)
 	if packed == null:
 		push_warning("AgentChatView: не удалось загрузить сцену карточки " + file_name)
 	_card_scene_cache[file_name] = packed
@@ -168,7 +163,8 @@ func setup(vbox: VBoxContainer) -> void:
 		_scroll.name = "ChatScroll"
 		_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		# Don't propagate the previous width of wrapped bubbles to the dock's minimum.
+		_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 		var cards_vbox := VBoxContainer.new()
 		cards_vbox.name = "Cards"
 		cards_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -974,8 +970,8 @@ func add_confirmation_card(description: String, confirm_callback: Callable, reje
 	label.add_theme_color_override("font_color", _color("text"))
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
+	var hbox := HFlowContainer.new()
+	hbox.add_theme_constant_override("h_separation", 10)
 
 	var confirm_btn := Button.new()
 	confirm_btn.text = _t("allow")
@@ -1103,6 +1099,7 @@ func add_question_card(key: String, title: String, description: String,
 		icon_rect.visible = false
 	var title_label := Label.new()
 	title_label.text = title
+	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_label.add_theme_color_override("font_color", title_color)
 	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(icon_rect)
@@ -1116,8 +1113,8 @@ func add_question_card(key: String, title: String, description: String,
 	# Пустое описание не должно оставлять пустую строку в карточке.
 	label.visible = description != ""
 
-	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 10)
+	var hbox := HFlowContainer.new()
+	hbox.add_theme_constant_override("h_separation", 10)
 
 	var yes_btn := Button.new()
 	yes_btn.text = yes_label

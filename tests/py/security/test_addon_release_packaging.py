@@ -60,6 +60,22 @@ def test_complete_package_is_platform_specific_and_reproducible(tmp_path, monkey
         builder.build(platform, tmp_path / 'first')
     with pytest.raises(ValueError, match='outside'):
         builder.build(platform, root / 'bad-output')
+    manual = builder.build(platform, tmp_path / 'first', manual=True)
+    assert manual.name == f'godot-agent-v0.8.0-{platform}-manual.zip'
+    assert manual.read_bytes() == builder.build(platform, tmp_path / 'second', manual=True).read_bytes()
+    with zipfile.ZipFile(manual) as archive:
+        uid = 'plugin.gd.uid'
+        assert set(archive.namelist()) == names | {'addons/godot_agent/' + uid}
+        assert archive.read('addons/godot_agent/' + uid) == files[uid]
+        full = json.loads(archive.read('release.json'))
+        assert [row for row in full['files'] if row['path'] != uid] == manifest['files']
+        assert [row for row in full['files'] if row['path'] == uid] == [dict(
+            path=uid, size=len(files[uid]), mode=0o644, sha256=hashlib.sha256(files[uid]).hexdigest())]
+        with pytest.raises(ValueError, match='Unsafe'):
+            builder.release.manifest(full, platform)  # Never feed the manual package to the updater.
+    files.pop(uid)
+    with pytest.raises(ValueError, match='UID sidecar for plugin.gd'):
+        builder.build(platform, tmp_path / 'missing-root-uid', manual=True)
     for companion in (sidecar, shader_sidecar):
         contents = files.pop(companion)  # A locally generated UID that isn't tracked must not ship.
         with pytest.raises(ValueError, match='UID sidecar for ' + companion[:-4]):

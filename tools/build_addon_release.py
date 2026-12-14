@@ -13,23 +13,23 @@ sys.path.insert(0, str(ROOT))
 from python.formats import addon_release as release
 
 
-def _package_names(platform):
+def _package_names(platform, *, manual=False):
     tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode('utf-8').split('\0')
     wanted = 'python/dist/godot_agent_server' + ('.exe' if platform.startswith('windows') else '')
-    names = [n for n in tracked if n.split('/')[0] in release.TOP
+    names = [n for n in tracked if (n.split('/')[0] in release.TOP or (manual and n == release.ROOT_UID))
              and not n.endswith('.pyc') and '/__pycache__/' not in n and '/tests/' not in n
              and (not n.startswith('python/dist/') or n == wanted)]
     included = set(names)
     for name in names:
         # Older updaters do not accept plugin.gd.uid at the archive root of the addon.
-        if name.endswith(('.gd', '.gdshader')) and name != 'plugin.gd' and name + '.uid' not in included:
+        if name.endswith(('.gd', '.gdshader')) and (manual or name != 'plugin.gd') and name + '.uid' not in included:
             raise ValueError(f'Commit UID sidecar for {name} before packaging')
         if name.endswith('.uid') and (name[:-4] not in included or name.endswith('.uid.uid')):
             continue
         yield name
 
 
-def build(platform, output):
+def build(platform, output, *, manual=False):
     if platform not in release.PLATFORMS:
         raise ValueError('Unsupported platform')
     output = Path(output).resolve()
@@ -42,8 +42,8 @@ def build(platform, output):
     release.version(version)
     # Untracked code cannot accidentally become a release. Commit before final packaging.
     files = []
-    for name in _package_names(platform):
-        release.relative(name)
+    for name in _package_names(platform, manual=manual):
+        release.relative(name, manual=manual)
         path = ROOT / name
         if path.is_symlink() or not path.is_file():
             raise ValueError('Only regular tracked files may ship')
@@ -53,8 +53,9 @@ def build(platform, output):
     manifest = {'schema': 1, 'version': version, 'platform': platform,
                 'files': [{'path': n, 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest(), 'mode': m}
                           for n, b, m in files]}
-    release.manifest(manifest, platform)
-    target = output / f'godot-agent-v{version}-{platform}.zip'
+    release.manifest(manifest, platform, manual=manual)
+    suffix = '-manual' if manual else ''
+    target = output / f'godot-agent-v{version}-{platform}{suffix}.zip'
     if target.exists():
         raise ValueError('Refusing to overwrite a prepared release')
     with zipfile.ZipFile(target, 'x', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
@@ -74,5 +75,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--platform', required=True, choices=release.PLATFORMS)
     parser.add_argument('--output', required=True)
+    parser.add_argument('--manual', action='store_true', help='Manual installation with root UID, not for auto-update')
     args = parser.parse_args()
-    build(args.platform, args.output)
+    build(args.platform, args.output, manual=args.manual)

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from python.formats import gdscript,tscn
 from tests.py.panel_tf.native_semantics import historical_source
-from tests.py.panel_tf.source_inputs import CLASSDB, OVERLAY_TREE, _before_revision, before_updater
+from tests.py.panel_tf.source_inputs import CHAT_DOCK, CLASSDB, OVERLAY_TREE, _before_revision, before_updater
 from tests.py.mcp_release_revision import before_diagnostics
 
 ROOT=Path(__file__).resolve().parents[3]
@@ -27,6 +27,18 @@ MCP_RELEASE_FACTS=json.loads((ROOT/
     'fixtures/corpus/scene_model/mcp_release_script_facts/manifest.json').read_bytes())['script_facts']
 DIAGNOSTIC_FACTS=json.loads((ROOT/
     'fixtures/corpus/scene_model/mcp_diagnostics_script_facts/manifest.json').read_bytes())['script_facts']
+CHAT_DOCK_FACTS=json.loads((ROOT/
+    'fixtures/corpus/scene_model/chat_dock_script_facts/manifest.json').read_bytes())['script_facts']
+
+
+@pytest.mark.parametrize('path', CHAT_DOCK)
+def test_chat_dock_revision_rejects_drift(path):
+    raw = (ROOT / path).read_bytes()
+    assert _before_revision(CHAT_DOCK, path, raw) != raw
+    with pytest.raises(ValueError, match='source input'):
+        _before_revision(CHAT_DOCK, path, raw + b' ')
+    with pytest.raises(ValueError, match='source preimage'):
+        _before_revision({path: dict(CHAT_DOCK[path], reverse=[])}, path, raw)
 
 
 @pytest.mark.parametrize('fact',MANIFEST['script_facts'],ids=lambda c:c['path'])
@@ -73,7 +85,7 @@ def test_current_release_workflow_has_independent_extraction_acceptance(fact):
     assert {m:gdscript.method_connected(source,m) for m in fact['connected']}==fact['connected']
 
 
-@pytest.mark.parametrize('fact',UPDATER_FACTS,ids=lambda c:c['path'])
+@pytest.mark.parametrize('fact',UPDATER_FACTS + CHAT_DOCK_FACTS,ids=lambda c:c['path'])
 def test_current_updater_has_independent_extraction_acceptance(fact):
     raw=(ROOT/fact['path']).read_bytes()
     assert len(raw)==fact['bytes'] and hashlib.sha256(raw).hexdigest()==fact['sha256']
@@ -120,5 +132,5 @@ def test_capture_covers_every_current_required_gd():
            (ROOT/'editor',ROOT/'fixtures/projects',ROOT/'fixtures/corpus/scene_model/connections',
             ROOT/'fixtures/corpus/scene_model/scene_deps') for p in base.rglob('*.gd') if p.is_file() and not p.relative_to(ROOT).as_posix().startswith('fixtures/projects/corpus/editing/paths_preview/')}
     captured={f['path'] for f in (*MANIFEST['script_facts'],*SERVER_LAUNCH_FACTS,*RELEASE_WORKFLOW_FACTS,
-                                  *UPDATER_FACTS,*MCP_RELEASE_FACTS,*DIAGNOSTIC_FACTS)}
+                                  *UPDATER_FACTS,*MCP_RELEASE_FACTS,*DIAGNOSTIC_FACTS,*CHAT_DOCK_FACTS)}
     assert paths==captured

@@ -24,9 +24,10 @@ RELEASE_WORKFLOW = json.loads((_REVISIONS / 'release_workflow_revision.json').re
 UPDATER = json.loads((_REVISIONS / 'updater_revision.json').read_bytes())
 CLASSDB = json.loads((_REVISIONS / 'classdb_revision.json').read_bytes())
 OVERLAY_TREE = json.loads((_REVISIONS / 'overlay_tree_revision.json').read_bytes())
+CHAT_DOCK = json.loads((_REVISIONS / 'chat_dock_revision.json').read_bytes())
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
-    RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER, MCP_RELEASE, DIAGNOSTICS, CLASSDB, OVERLAY_TREE)
+    RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER, MCP_RELEASE, DIAGNOSTICS, CLASSDB, OVERLAY_TREE, CHAT_DOCK)
 
 
 def _before_revision(revision, path, current):
@@ -74,6 +75,7 @@ def before_release_workflow(path, current):
 
 def before_updater(path, current):
     """Reverse only the reviewed progress/shutdown overlay, preserving prior pins."""
+    current = _before_revision(CHAT_DOCK, path, current)
     current = _before_revision(OVERLAY_TREE, path, current)
     return _before_revision(UPDATER, path, before_mcp_release(path, _before_revision(CLASSDB, path, current)))
 

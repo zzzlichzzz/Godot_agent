@@ -13,6 +13,10 @@ INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
 GUIDE = (
+    "For each call check ok before using result. Raw MCP content[0].text contains JSON; Code Mode can return "
+    "the parsed object directly and reject errors. Use Promise.allSettled for batches, handle rejected calls "
+    "separately and only map arrays. read returns result.content (string); functions without names or with [] "
+    "returns result.names (string array), only nonempty names return result.functions and result.missing. "
     "Start with tree for project layout or search for exact text before reading a path you did not receive from the user. "
     "Use read only for an exact existing res:// file path established by the request, tree, or search; "
     "do not guess filenames or probe similar paths. If read returns not_found, do not retry that path or try variants: "

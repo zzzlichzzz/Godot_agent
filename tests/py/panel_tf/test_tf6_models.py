@@ -91,8 +91,15 @@ def test_keyed_requests_reach_only_the_keyed_provider(cold_tf6, monkeypatch, pat
 
 
 def test_scene_script_reference_omits_invalid_optional_uid():
-    scene = (ROOT / 'editor/native/AgentStatusBar.tscn').read_text('utf-8')
+    # The original workaround omitted the UID. Keep that check on its exact input;
+    # the dock now registers the existing sidecar before the first scene load.
+    from tests.py.panel_tf.source_inputs import CHAT_DOCK, _before_revision
+    path = 'editor/native/AgentStatusBar.tscn'
+    current = (ROOT / path).read_bytes()
+    scene = _before_revision(CHAT_DOCK, path, current).decode('utf-8')
     match = re.search(r'(?m)^\[ext_resource type="Script"[^\n]+\]$', scene)
     assert match and 'path="AgentStatusBar.gd"' in match.group(0)
     assert ' uid=' not in match.group(0)
-    assert (ROOT / 'editor/native/AgentStatusBar.gd.uid').read_text('utf-8').strip()
+    uid = (ROOT / 'editor/native/AgentStatusBar.gd.uid').read_text('utf-8').strip()
+    assert uid == 'uid://cyv7bxjosjeps'
+    assert current.decode('utf-8') == scene.replace('path="AgentStatusBar.gd"', f'uid="{uid}" path="AgentStatusBar.gd"')

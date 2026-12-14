@@ -4,6 +4,7 @@ import json
 import re
 
 PREFIX = 'addons/godot_agent/'
+ROOT_UID = 'plugin.gd.uid'
 TOP = {'editor', 'python', 'contract', 'agent_api_cache', 'icons', 'docs',
        'plugin.cfg', 'plugin.gd', 'README.md', 'requirements-mcp.txt'}
 RESERVED = {'CON', 'PRN', 'AUX', 'NUL'} | {f'{p}{n}' for p in ('COM', 'LPT') for n in range(1, 10)}
@@ -16,7 +17,9 @@ def version(value):
     return tuple(map(int, value.lstrip('v').split('.')))
 
 
-def relative(value):
+def relative(value, *, manual=False):
+    if manual and value == ROOT_UID:
+        return value
     if not isinstance(value, str) or not value or len(value) > 240:
         raise ValueError('Invalid release path')
     parts = value.split('/')
@@ -46,7 +49,7 @@ def unique(pairs):
     return result
 
 
-def manifest(value, platform):
+def manifest(value, platform, *, manual=False):
     if platform not in PLATFORMS or value.get('schema') != 1 or value.get('platform') != platform:
         raise ValueError('Release platform/schema mismatch')
     version(value.get('version'))
@@ -55,7 +58,7 @@ def manifest(value, platform):
         raise ValueError('Invalid file manifest')
     names, total = set(), 0
     for row in rows:
-        name = relative(row['path'])
+        name = relative(row['path'], manual=manual)
         if name.casefold() in names:
             raise ValueError('Duplicate/case-colliding path')
         names.add(name.casefold())
@@ -67,6 +70,8 @@ def manifest(value, platform):
     required = {'plugin.cfg', 'plugin.gd', 'editor/native/agent_entry.gd',
                 'python/channels/mcp/stdio.py', 'requirements-mcp.txt',
                 'python/dist/godot_agent_server' + ('.exe' if platform.startswith('windows') else '')}
+    if manual:
+        required.add(ROOT_UID)
     if total > 800_000_000 or not required <= names:
         raise ValueError('Incomplete/oversized release')
     return value

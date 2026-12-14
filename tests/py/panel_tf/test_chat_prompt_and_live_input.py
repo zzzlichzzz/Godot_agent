@@ -12,7 +12,7 @@ from tests.py.transfer_t1.test_write import client, physical
 
 ROOT = Path(__file__).resolve().parents[3]
 SCENE_NAMES = (
-    'UserMessageCard.tscn', 'AgentMessageCard.tscn', 'DiffPreviewCard.tscn',
+    'UserMessageCard.tscn', 'AgentMessageCard.tscn', 'DiffPreviewCard.tscn', 'AgentStatusBar.tscn',
     'PlanChecklistCard.tscn', 'PlanStepItem.tscn', 'ToolCallCard.tscn', 'agent_panel.tscn',
 )
 
@@ -124,15 +124,16 @@ def test_live_input_uses_selected_deepseek_site_with_fail_closed_policy(cold_tf6
 
 
 def test_all_native_scenes_match_script_uid_sidecars():
-    mismatches = []
+    native = ROOT / 'editor/native'
+    assert set(SCENE_NAMES) == {p.name for p in native.glob('*.tscn')}
     for name in SCENE_NAMES:
-        text = (ROOT / 'editor/native' / name).read_text('utf-8')
-        for m in re.finditer(r'uid="(uid://[^"]+)"\s+path="res://addons/godot_agent/([^"]+)"', text):
-            uid, rel = m.group(1), m.group(2)
-            actual = (ROOT / f'{rel}.uid').read_text('utf-8').strip()
-            if uid != actual:
-                mismatches.append((name, rel, uid, actual))
-    assert mismatches == []
+        scene = native / name
+        rows = [line for line in scene.read_text('utf-8').splitlines() if line.startswith('[ext_resource type="Script"')]
+        assert len(rows) == 1, name
+        attrs = dict(re.findall(r'(\w+)="([^"]+)"', rows[0]))
+        script = scene.with_suffix('.gd')
+        assert attrs['path'] == script.name and script.is_file(), name
+        assert attrs.get('uid') == script.with_suffix('.gd.uid').read_text('utf-8').strip(), name
 
 
 def test_d116_source_input_revisions_prove_preimage_and_refuse_drift():
