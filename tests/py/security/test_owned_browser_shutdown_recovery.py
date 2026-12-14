@@ -61,6 +61,12 @@ def test_dead_transports_and_running_process_never_grant_relaunch(shutdown, time
     assert not shutdown.clock.sleeps or max(shutdown.clock.sleeps) <= .1
 
 
+def test_empty_owned_window_list_proves_no_pages_without_wait(shutdown):
+    driver = SimpleNamespace(window_handles=[])
+    assert shutdown.navigation.prepare_window(shutdown.owner, driver, None, deadline=.5) is False
+    assert shutdown.clock.sleeps == []
+
+
 @pytest.mark.parametrize('targets', [[], [{'type': 'service_worker'}]])
 def test_live_owned_cdp_can_prove_no_pages_without_wait(shutdown, targets):
     calls = []
