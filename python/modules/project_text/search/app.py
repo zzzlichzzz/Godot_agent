@@ -4,7 +4,6 @@ from dataclasses import replace
 
 from python.kernel.errors import AppError
 from python.kernel.paths import normalize_rel
-
 from .domain import core
 from .settings import SEARCH_MAX_CONTEXT_LINES, SEARCH_MAX_RESULTS
 
@@ -38,13 +37,14 @@ def call(tool, args, ctx):
 
 
 def _include_prefixes(values):
+    roots = {'.', './', 'res://'}
     prefixes = []
-    for value in values:
+    for value in set(values) - roots:
         rel = normalize_rel(value[6:] if value.startswith('res://') else value)
         if rel is None:
             raise AppError("invalid_input", "include_rel_prefixes must name project directories")
         prefixes.append(rel + '/')
-    return tuple(prefixes)
+    return () if roots.intersection(values) else tuple(prefixes)
 
 
 def _check_ranges(query):

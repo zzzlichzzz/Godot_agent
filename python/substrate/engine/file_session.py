@@ -24,6 +24,7 @@ class Session:
             shutil.rmtree(base)
             raise AppError('unavailable','Не удалось запустить Godot для работы с файлами.') from None
         self.responses = Queue()
+        self._classdb = None
         Thread(target=self._reader, daemon=True).start()
 
     def _reader(self):
@@ -40,8 +41,16 @@ class Session:
         self.proc.stdout.close(); shutil.rmtree(self.temp)
 
     def request(self, packet):
+        # Built-ins are constant for this isolated process. Decode a fresh, independent
+        # snapshot on every call; never memoize project/export files or a failed reply.
+        classdb = packet == {'op': 'classdb', 'rel': ''}
+        if classdb and self._classdb is not None:
+            return json.loads(self._classdb)
         data = json.dumps(packet, ensure_ascii=True, separators=(',',':')).encode('ascii')
         self.proc.stdin.write(struct.pack('<I',len(data)) + data); self.proc.stdin.flush()
         raw = self.responses.get(timeout=30)
         if raw is None: raise EOFError
-        return json.loads(raw)
+        result = json.loads(raw)
+        if classdb and 'value' in result:
+            self._classdb = raw
+        return result

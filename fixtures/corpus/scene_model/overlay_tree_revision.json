@@ -1,0 +1,14 @@
+{
+  "editor/core/structural_overlay.gd": {
+    "before": [2500, "79ac9f41bc0280374d24ac3b653244362228420dfdc2b54822833d2e951a1324"],
+    "after": [3342, "2cda5ad218375e6c7bec6d4d75f19df3abfc20098dee6678ba114ba10d0f45f5"],
+    "reverse": [
+      [0, 2, "extends SceneTree\n"],
+      [3, 18, "func _initialize() -> void:\n\tcall_deferred(\"_run\")\n"],
+      [19, 22, "func _run() -> void:\n\tvar args := OS.get_cmdline_user_args()\n"],
+      [28, 31, "\tvar plugin := EditorPlugin.new()\n\tvar filesystem := plugin.get_editor_interface().get_resource_filesystem()\n\tawait process_frame\n\tawait process_frame\n"],
+      [33, 35, "\t\tawait process_frame\n\texecutor.configure(plugin)\n"],
+      [63, 64, "\tplugin.free()\n\tquit(0)\n"]
+    ]
+  }
+}

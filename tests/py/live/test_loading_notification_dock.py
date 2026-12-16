@@ -1,8 +1,4 @@
 """A new navigation clears only the previous attempt's start-screen notice."""
-import configparser
-import json
-import time
-
 import pytest
 
 from .test_qwen_dock_turn import dock_http
@@ -18,13 +14,6 @@ from .test_ui_bugs_live import isolated_native_project
 ], ids=['sites', 'chats', 'new-chat', 'missing-chat'])
 def test_new_navigation_drops_stale_notice_but_keeps_current_failure(dock_http, monkeypatch, action, completed, fails):
     app, project, state, driver, run = dock_http
-    config = configparser.ConfigParser()
-    config.read(project / 'addons/godot_agent/plugin.cfg', encoding='utf-8')
-    # The disposable dock has no bundled updater; keep unrelated startup IO cached.
-    (state / 'godot_agent_update_check.json').write_text(json.dumps({
-        'current_version': config['plugin']['version'].strip('"'),
-        'checked_at': int(time.time()), 'has_update': False,
-    }), encoding='utf-8')
     attempts = []
 
     def wait_driver(*args, **kwargs):
@@ -44,7 +33,7 @@ func until(check: Callable) -> bool:
     return check.call()
 func run():
     var p = Engine.get_meta("_godot_agent_entry_owner")._dock
-    if not await until(func(): return p._link and p._start_screen and not p._link.is_inflight()):
+    if not await until(func(): return p._link and p._start_screen and not p._link.is_inflight() and not p._is_network_busy):
         get_tree().quit(2);return
     var screen = p._start_screen
     var link = p._link

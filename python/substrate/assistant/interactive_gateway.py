@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import sys
 import threading
+import time
 from python.kernel.errors import AppError
 from python.substrate.assistant.chat_gateway import ChatGateway
 from python.substrate.assistant.native_bindings import NativeBindings
@@ -109,14 +110,18 @@ class InteractiveGateway(ChatGateway):
 
     def wait_driver(self,timeout=90.0):
         from .chat_navigation import prepare_window
+        deadline=time.monotonic()+max(0,timeout)
         try:
             previous=self.current_driver()
             driver=self._ensure_browser(timeout=timeout)
             if previous is not None and driver is previous:
                 page=getattr(self,'selected_page',None)
                 bound=page.window if page and page.driver is driver else None
-                if not prepare_window(self._owned_browser,driver,bound):
-                    self.close();driver=self._ensure_browser(timeout=timeout)
+                if not prepare_window(self._owned_browser,driver,bound,deadline=deadline):
+                    self.close()
+                    remaining=deadline-time.monotonic()
+                    if remaining<=0:raise AppError('unavailable','Ожидание браузера завершено. Повторно выберите чат.')
+                    driver=self._ensure_browser(timeout=remaining)
         except DependencyError: raise
         except AppError as error:
             raise RuntimeError(error.message) from None

@@ -18,8 +18,13 @@ def assemble(class_name, classes, cache_version):
     entries = []
     for name in sorted(methods):
         lo, hi = _arity(methods[name])
+        signature = signatures.get(name, '')
+        if lo >= 0 and hi == -1 and '...' not in signature:
+            args, close, ret = signature.rpartition(')')
+            if close and '(' in args:
+                signature = args + ('...' if args.endswith('(') else ', ...') + close + ret
         entries.append({'name': name, 'min_args': lo, 'max_args': hi,
-                        'signature': signatures.get(name, '')})
+                        'signature': signature})
     return {'class_name': class_name, 'found': bool(classes.get(class_name)),
             'cache_version': cache_version, 'inherits': chain, 'methods': entries,
             'properties': sorted(properties), 'signals': sorted(signals), 'unavailable': []}

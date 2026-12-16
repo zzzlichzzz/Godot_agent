@@ -17,10 +17,12 @@ REFERENCE_PIN = (19866, 'dbd502afeca7fa2fe97d49a995438c551d313d1713e6591865ab2bf
 RESPONSIVENESS = '831e6a5eb995d2a396d15eee32b9aabf77fe843e'
 SERVER_LAUNCH = '6c2ad1dfc7fb3a21e0e0fdfcfaba2ccaf5ba7e37'
 UPDATER = '37cd694b4e47bc2cdd2399752998f0a4cd62142a'
+MCP_RELEASE = '55523866711fffe2280c139554e46fe717792108'
 
 
 def read_source(commit, path):
     from tests.py.browser.reference_inputs import before_attached_reference
+    from tests.py.mcp_release_revision import REVISIONS, before_mcp_release
     from tests.py.panel_tf.source_inputs import (
         before_release_workflow, before_responsiveness, before_server_launch, before_updater)
 
@@ -30,6 +32,7 @@ def read_source(commit, path):
             raise ValueError('Independent reference differs from frozen pin')
         return raw
     readers = {
+        MCP_RELEASE: dict.fromkeys(REVISIONS, before_mcp_release),
         BASE: {
             'python/substrate/llm/parsers/parser_base.py': before_attached_reference,
             'editor/core/structural_overlay.gd': before_release_workflow,

@@ -53,6 +53,20 @@ def test_search_pages_do_not_skip_or_duplicate_groups(project):
     assert project.call('search', dict(query='écho', include_rel_prefixes=['../actors']))['kind'] == 'invalid_input'
 
 
+def test_project_root_prefix_is_a_union_over_permitted_text_not_a_validation_shortcut(project):
+    args = dict(query='écho', context_lines=0, max_results=100, only_exts=['.gd'])
+    whole = result(project, 'search', **args)
+    assert {m['path'] for m in whole['matches']} == {'res://actors/a.gd', 'res://actors_extra/b.gd'}
+    for prefixes in (['.'], ['./'], ['res://'], ['actors', '.'], ['res://', 'actors/']):
+        assert result(project, 'search', **args, include_rel_prefixes=prefixes) == whole
+    page = result(project, 'search', **args, include_rel_prefixes=['.'], exclude_rel_prefixes=['actors/'], offset=0)
+    assert [m['path'] for m in page['matches']] == ['res://actors_extra/b.gd']
+    for bad in ('', '..', '../actors', 'res://actors/..', '/outside', 'C:/any', 'res:///bad', '\0'):
+        for prefixes in (['.', bad], [bad, 'res://']):
+            answer = project.call('search', dict(args, include_rel_prefixes=prefixes))
+            assert answer['kind'] == 'invalid_input', prefixes
+
+
 def test_read_directory_has_a_hint_only_for_an_allowed_directory(project):
     error = project.call('read', {'path': 'res://actors'})
     assert error['kind'] == 'not_found' and error['details'] == {'target_type': 'directory'}

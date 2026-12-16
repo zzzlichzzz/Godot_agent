@@ -27,19 +27,23 @@ def restored_window(driver, site, target):
     return matches[0]
 
 
-def prepare_window(owner, driver, bound):
+def prepare_window(owner, driver, bound, *, deadline):
     """Explicit navigation only. False means the owned browser has no remaining page."""
     try:
         handles = driver.window_handles
     except (WebDriverException, HTTPError):
         # ChromeDriver may invalidate the session before the last window's process exits.
         if owner._process.poll() is not None: return False
-        if owner._cdp.is_alive():
-            try: targets = owner._cdp.send_command('Target.getTargets', timeout=2)['targetInfos']
+        remaining = deadline - time.monotonic()
+        if remaining > 0 and owner._cdp.is_alive():
+            try: targets = owner._cdp.send_command('Target.getTargets', timeout=min(2, remaining))['targetInfos']
             except Exception: targets = None  # The browser can exit during the query.
             if targets is not None and not any(t['type'] == 'page' for t in targets): return False
-        deadline = time.monotonic() + 2
-        while owner._process.poll() is None and time.monotonic() < deadline: time.sleep(.1)
+        # Reuse explicit navigation's remaining budget, not a second shutdown timeout.
+        while owner._process.poll() is None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0: break
+            time.sleep(min(.1, remaining))
         if owner._process.poll() is not None: return False
         raise AppError('unavailable', 'Потеряно соединение с браузером агента. Закройте его окно и снова выберите чат.') from None
     if not handles: return False

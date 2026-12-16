@@ -18,11 +18,11 @@ class_name DiffPreviewCard
 #                             который не сошёлся с диском (дифф не посчитать).
 # ============================================================================
 
-@onready var header_box: HBoxContainer = $RootVBox/HeaderBox
+@onready var header_box: HFlowContainer = $RootVBox/HeaderBox
 @onready var title_label: Label = $RootVBox/HeaderBox/TitleLabel
 @onready var file_path_label: Label = $RootVBox/HeaderBox/FilePathLabel
 @onready var diff_container: RichTextLabel = $RootVBox/DiffContainer
-@onready var actions_box: HBoxContainer = $RootVBox/ActionsBox
+@onready var actions_box: HFlowContainer = $RootVBox/ActionsBox
 @onready var apply_btn: Button = $RootVBox/ActionsBox/ApplyButton
 @onready var reject_btn: Button = $RootVBox/ActionsBox/RejectButton
 @onready var view_full_btn: Button = $RootVBox/ActionsBox/ViewFullButton

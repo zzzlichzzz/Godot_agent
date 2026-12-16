@@ -19,6 +19,7 @@ class SceneActionError(ValueError):
 
 
 MAX_OPERATIONS = 20
+_OPERATION_NAMES = ('add_node', 'instantiate_scene', 'set_node_property', 'attach_script', 'connect_signal', 'reparent_node')
 _NODE_NAME_RE = re.compile(r"^[^./:@\"\\]+$")
 _MEMBER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CLASS_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -132,16 +133,17 @@ def _normalize_operation(raw):
     if not isinstance(raw, dict):
         raise SceneActionError("Каждая операция должна быть объектом")
     op = raw.get("op")
-    if op == "add_node":
-        _exact_fields(raw, ("op", "parent", "name", "type"))
+    if op in ("add_node", "instantiate_scene"):
+        field = "type" if op == "add_node" else "source_scene"
+        _exact_fields(raw, ("op", "parent", "name", field))
         name = _text(raw["name"], "name", 120)
         if not _NODE_NAME_RE.match(name):
             raise SceneActionError("Недопустимое имя нового узла: %s" % name)
-        node_type = _text(raw["type"], "type", 120)
-        if not _CLASS_RE.match(node_type):
+        value = _text(raw[field], field, 120 if field == "type" else 500)
+        if field == "type" and not _CLASS_RE.match(value):
             raise SceneActionError("Недопустимое имя класса узла")
         return {"op": op, "parent": normalize_node_path(raw["parent"], "parent"),
-                "name": name, "type": node_type}
+                "name": name, field: value}
     if op == "set_node_property":
         _exact_fields(raw, ("op", "node", "property", "value"))
         prop = _text(raw["property"], "property", 160)
@@ -179,7 +181,8 @@ def _normalize_operation(raw):
             raise SceneActionError("Нельзя переместить узел внутрь самого себя")
         return {"op": op, "node": node, "new_parent": parent,
                 "keep_global_transform": bool(raw.get("keep_global_transform", True))}
-    raise SceneActionError("Неизвестная структурная операция: %s" % op)
+    raise SceneActionError("Неизвестная структурная операция: %s. Допустимые операции: %s."
+                           % (op, ", ".join(_OPERATION_NAMES)))
 
 
 def _join(parent, name):
@@ -196,7 +199,7 @@ def _validate_sequence(operations):
         if stale:
             raise SceneActionError("Операция %d использует старый путь после reparent: %s" %
                                    (index + 1, ", ".join(stale)))
-        if operation["op"] == "add_node":
+        if operation["op"] in ("add_node", "instantiate_scene"):
             path = _join(operation["parent"], operation["name"])
             if path in created:
                 raise SceneActionError("Узел %s создаётся дважды" % path)
@@ -227,11 +230,14 @@ def normalize_action(project_root, action, allow_addons=False,
         raise SceneActionError("operations должен содержать от %d до %d операций" % (minimum, MAX_OPERATIONS))
     operations = [_normalize_operation(item) for item in raw_operations]
     for operation in operations:
-        if operation["op"] != "attach_script":
-            continue
-        operation["script"] = _normalize_script(
-            project_root, operation["script"], allow_addons,
-            allow_self_edit=allow_self_edit, addon_dir=addon_dir)
+        if operation["op"] == "attach_script":
+            operation["script"] = _normalize_script(
+                project_root, operation["script"], allow_addons,
+                allow_self_edit=allow_self_edit, addon_dir=addon_dir)
+        elif operation["op"] == "instantiate_scene":
+            operation["source_scene"], _ = _normalize_scene_path(
+                project_root, operation["source_scene"], allow_addons,
+                allow_self_edit=allow_self_edit, addon_dir=addon_dir)
     _validate_sequence(operations)
     normalized = {"action": kind, "scene": scene, "operations": operations}
     if kind == "create_scene":

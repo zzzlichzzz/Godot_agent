@@ -214,7 +214,7 @@ def call(args,ctx):
             except AppError as error:
                 if error.kind!='invalid_input':raise
                 if not error.details.get('structural_action'):
-                    text=repair.request(number,validation_reason(error.message) or 'Не удалось подготовить действие: проверь обязательные поля и их типы.');continue
+                    text=repair.request(number,validation_reason(error.message,error.details) or 'Не удалось подготовить действие: проверь обязательные поля и их типы.');continue
                 code=error.details['native_code']
                 if getattr(gateway,'report_refusal',None):gateway.report_refusal(error.details['structural_action'],code)
                 if not refused and number<args.get('max_turns',8) and code in ('invalid_parent','invalid_node_type','invalid_root_type',

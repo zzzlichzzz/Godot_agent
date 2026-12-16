@@ -11,7 +11,7 @@ from .settings import SEARCH_MAX_CONTEXT_LINES, SEARCH_MAX_RESULTS
 SEARCH = ToolSpec(
     name="search",
     description=(
-        "Find a literal substring in permitted project text files. Results are grouped "
+        "Find literal text inside permitted files. Use tree for filenames. result.matches is an array grouped "
         "by nearby lines. Use include_rel_prefixes and only_exts to narrow the search; "
         "set offset=0 to page, then reuse next_offset and the same query/filters."
     ),
@@ -50,7 +50,7 @@ SEARCH = ToolSpec(
             },
             "include_rel_prefixes": {"type": "array", "maxItems": 64,
                 "items": {"type": "string", "maxLength": 1024},
-                "description": "Directory prefixes, e.g. scripts/ or res://scripts. Empty means all."},
+                "description": "Directory prefixes, e.g. scripts/ or res://scripts. Omit, use [], '.', './' or 'res://' for the whole permitted project."},
             "only_exts": {"type": "array", "maxItems": 64,
                 "items": {"type": "string", "maxLength": 32},
                 "description": "Restrict the permitted extensions, e.g. ['.gd', '.tscn']."},

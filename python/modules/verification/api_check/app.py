@@ -30,11 +30,14 @@ def call(tool, args, ctx):
         raise AppError('invalid_input', 'content должен быть корректным UTF-8') from None
     if size > READ_TEXT_MAX_BYTES:
         raise AppError('invalid_input', 'content больше лимита чтения')
-    classes, _version = ctx.port('api_cache').snapshot()
+    classes, version = ctx.port('api_cache').snapshot()
     chain = resolve_chain(classes, core.base_class(content))
     members = collect_members(classes, chain)
     problems, base, checked, reason = core.check(content, classes, members)
     kinds = {'no_extends': 'source', 'no_cache': 'api_cache', 'base_not_in_cache': 'base_class'}
-    return {'path': 'res://' + rel, 'problems': problems, 'checked': checked,
-            'base_class': base,
-            'unavailable': [{'kind': kinds[reason], 'reason': reason}] if reason else []}
+    result = {'path': 'res://' + rel, 'problems': problems, 'checked': checked,
+              'base_class': base,
+              'unavailable': [{'kind': kinds[reason], 'reason': reason}] if reason else []}
+    if base and classes:
+        result['cache_version'] = version
+    return result

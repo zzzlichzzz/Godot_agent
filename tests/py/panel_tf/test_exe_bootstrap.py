@@ -66,7 +66,7 @@ def test_explicit_project_launch_remembers_editor_for_standalone_start(tmp_path,
         '--godot-bin',editor],exe,os.environ)==(project.resolve(),state.resolve(),0)
     monkeypatch.delenv(ENGINE_ENV)
     root,_,port=module.configuration([],exe,os.environ)
-    assert root==project.resolve() and port==5000 and os.environ[ENGINE_ENV]==editor
+    assert root==project.resolve() and port==5000 and os.environ[ENGINE_ENV]==str(Path(editor))
 
 def test_panel_supplied_editor_is_remembered_for_later_standalone_launch(tmp_path, monkeypatch):
     import os
@@ -79,10 +79,10 @@ def test_panel_supplied_editor_is_remembered_for_later_standalone_launch(tmp_pat
     monkeypatch.setenv(ENGINE_ENV,editor)
     env=userdata_env(tmp_path)
     root,_,port=module.configuration(['--godot-bin',editor],exe,env)
-    assert root==project.resolve() and port==5000 and env[ENGINE_ENV]==editor
+    assert root==project.resolve() and port==5000 and env[ENGINE_ENV]==str(Path(editor))
     env.pop(ENGINE_ENV)
     root,_,port=module.configuration([],exe,env)
-    assert root==project.resolve() and port==5000 and env[ENGINE_ENV]==editor
+    assert root==project.resolve() and port==5000 and env[ENGINE_ENV]==str(Path(editor))
 
 def test_explicit_project_launch_does_not_remember_editor_if_godot_read_fails(tmp_path, monkeypatch):
     import os
@@ -111,9 +111,9 @@ def test_explicit_editor_binding_is_reusable_by_zero_argument_launch(tmp_path, m
         project.resolve(),default_state(tmp_path),5000)
     env.pop(ENGINE_ENV)
     assert restore(project,env) is True
-    assert env[ENGINE_ENV]==editor
+    assert env[ENGINE_ENV]==str(Path(editor))
     root,_,port=module.configuration([],exe,env)
-    assert root==project.resolve() and port==5000 and env[ENGINE_ENV]==editor
+    assert root==project.resolve() and port==5000 and env[ENGINE_ENV]==str(Path(editor))
 
 def test_editor_is_not_remembered_before_godot_reads_the_project(tmp_path, monkeypatch):
     from python.runtime import exe_binding as binding, launcher_engine
@@ -206,4 +206,4 @@ def test_first_standalone_console_can_select_editor(tmp_path,monkeypatch):
     for name, value in userdata_env(tmp_path).items(): monkeypatch.setenv(name,value)
     monkeypatch.delenv('GODOT_AGENT_GODOT_BIN',raising=False); monkeypatch.setenv('PATH','')
     assert entry._configuration([])==(project,default_state(tmp_path),5000)
-    assert os.environ['GODOT_AGENT_GODOT_BIN']==str(editor)
+    assert os.environ['GODOT_AGENT_GODOT_BIN']==str(Path(editor))

@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+from threading import Barrier
 from types import SimpleNamespace
 
 import pytest
@@ -328,11 +329,59 @@ def test_strict_profiles_cover_every_owner_and_both_test_phases(prepared, profil
     assert result['status'] == 'ok' and result['native_complete']
     for name in ('area.first', 'area.second'):
         assert ('module', name) in calls and ('corpus', name) in calls
-    suites = [c for c in calls if c[0] == 'pytest']
-    assert suites[0][1] == ['python/modules', 'tests/py']
-    assert '--ignore=tests/py/live' in suites[0][2]
-    assert suites[1][1] == ['tests/py/live']
+    suites = sorted(c for c in calls if c[0] == 'pytest')
+    native = list(gate.platform_exclusions(gate.sys.platform))
+    assert suites == [('pytest', ['python/modules', 'tests/py'], ['--ignore=tests/py/live', *native]),
+                      ('pytest', ['tests/py/live'], native)]
     assert not any(c[0] == 'unit' for c in calls)  # Already included in the complete suite.
+
+
+@pytest.mark.parametrize('profile', ['full', 'release'])
+def test_strict_suites_overlap_with_independent_hour_budgets(prepared, monkeypatch, profile):
+    gate, calls = prepared
+    together = Barrier(2, timeout=5)
+
+    def suite(targets, *, timeout, **kwargs):
+        assert ('corpus', 'area.second') in calls
+        assert timeout == 3600
+        assert kwargs.get('isolated_profile', False) is (targets != [gate.LIVE])
+        together.wait()  # Neither complete suite can wait for the other to finish.
+        return 'ok', targets[0]
+
+    monkeypatch.setattr(gate.run_tests, 'run_suite', suite)
+    result = gate.execute_profile(gate.parser().parse_args([profile]))
+    assert result['native_complete'], result['checks'][-3:]
+    assert sorted((c['name'], c['detail']) for c in result['checks'] if c['name'].startswith('all-')) == [
+        ('all-native-live-tests', 'tests/py/live'), ('all-offline-tests', 'python/modules')]
+
+
+@pytest.mark.parametrize('bad', ['all-offline-tests', 'all-native-live-tests'])
+@pytest.mark.parametrize('failure', ['needs_live', 'exception'])
+def test_one_incomplete_suite_blocks_and_preserves_the_other_verdict(prepared, monkeypatch, bad, failure):
+    gate, _ = prepared
+
+    def suite(targets, **kwargs):
+        if (targets == [gate.LIVE]) == (bad == 'all-native-live-tests'):
+            if failure == 'exception':
+                raise OSError('interrupted')
+            return failure, 'skipped'
+        return 'ok', 'complete'
+
+    monkeypatch.setattr(gate.run_tests, 'run_suite', suite)
+    result = gate.execute_profile(gate.parser().parse_args(['release']))
+    assert result['status'] == 'fail' and not result['native_complete']
+    expected = {'all-offline-tests': 'ok', 'all-native-live-tests': 'ok'}
+    expected[bad] = 'fail' if failure == 'exception' else failure
+    assert {c['name']: c['status'] for c in result['checks'] if c['name'].startswith('all-')} == expected
+
+
+def test_missing_live_prerequisite_still_reports_offline_result(prepared, monkeypatch):
+    gate, calls = prepared
+    monkeypatch.setattr(gate, 'live_environment', lambda: ('needs_live', 'missing browser'))
+    result = gate.execute_profile(gate.parser().parse_args(['full']))
+    assert result['status'] == 'fail' and not result['native_complete']
+    assert [c[1] for c in calls if c[0] == 'pytest'] == [['python/modules', 'tests/py']]
+    assert ('all-offline-tests', 'ok') in [(c['name'], c['status']) for c in result['checks']]
 
 
 def test_offline_phase_is_never_complete_acceptance(prepared):

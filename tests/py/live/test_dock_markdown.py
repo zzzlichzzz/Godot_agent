@@ -35,7 +35,7 @@ func rendered(p):
     return null
 func run():
     var p = Engine.get_meta("_godot_agent_entry_owner")._dock
-    if not await until(func(): return p._link and not p._link.is_inflight()): get_tree().quit(2);return
+    if not await until(func(): return p._link and not p._link.is_inflight() and not p._is_network_busy): get_tree().quit(2);return
     p._request_chats("new", {"site_id":"PROVIDER"})
     if not await until(func(): return p._current_chat_id!="" and p.get_node("VBoxContainer").visible): get_tree().quit(3);return
     p.input_field.text="**literal user**";p.send_button.pressed.emit()

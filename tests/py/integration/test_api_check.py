@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from python.runtime.bootstrap import build_agent
+from tools.corpus_replay import api_snapshot_expected
 
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT / 'fixtures/corpus/verification/api_check'
@@ -27,7 +28,7 @@ def test_corpus_dispatch_read_only(case, tmp_path, no_bundled_api_cache):
     answer = agent.call('api_check', case['args'])
     assert agent.call('api_check', case['args']) == answer
     if case['expect']['ok']:
-        assert answer == case['expect']
+        assert answer == api_snapshot_expected(case)
     else:
         assert answer['ok'] is False and answer['kind'] == case['expect']['kind']
         assert str(project) not in json.dumps(answer) and 'Traceback' not in json.dumps(answer)

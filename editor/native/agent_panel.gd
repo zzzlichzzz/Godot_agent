@@ -627,15 +627,14 @@ func _ready() -> void:
 				_link.get_now("health", AgentServer.BASE + "/health"))
 		heartbeat.start(5.0)
 	if $VBoxContainer.has_node("ChatsBar"):
-		var bar_old: HBoxContainer = $VBoxContainer/ChatsBar
+		var bar_old: Container = $VBoxContainer/ChatsBar
+		if bar_old is HBoxContainer:
+			var flow := HFlowContainer.new()
+			bar_old.replace_by(flow)
+			bar_old.queue_free()
+			flow.name = "ChatsBar"
+			bar_old = flow
 		_chat_select = bar_old.get_child(0)
-		# v63: bez etogo dlinnoe nazvanie chata rastyagivaet svoyo minimalnoe
-		# shirinu po vsey svoey dline, i kogda panel uzhe tsentra ekrana (dok v bok),
-		# knopki sprava vytesnyayutsya za granitsu. Obrezaem tekst ellipsisom i dayom
-		# emu neboljshoy garantirovanniy minimum vmesto estestvennoy shiriny teksta.
-		if _chat_select is OptionButton:
-			_chat_select.clip_text = true
-			_chat_select.custom_minimum_size.x = 40.0
 		if not _chat_select.item_selected.is_connected(_on_chat_selected):
 			_chat_select.item_selected.connect(_on_chat_selected)
 		if bar_old.get_child_count() >= 5:
@@ -665,14 +664,10 @@ func _ready() -> void:
 			bar_old.add_child(_update_badge)
 		_apply_chatbar_texts()
 	else:
-		var bar := HBoxContainer.new()
+		var bar := HFlowContainer.new()
 		bar.name = "ChatsBar"
 		_chat_select = OptionButton.new()
 		_chat_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		# v63: obrezaem dlinnye nazvaniya chata ellipsisom, chtoby knopki
-		# spravsa za krayem paneli pri uzkoy panele ne vytesnyalisj.
-		_chat_select.clip_text = true
-		_chat_select.custom_minimum_size.x = 40.0
 		_chat_select.item_selected.connect(_on_chat_selected)
 		bar.add_child(_chat_select)
 		_bar_btn_new = Button.new()
@@ -703,7 +698,12 @@ func _ready() -> void:
 		_apply_chatbar_texts()
 		$VBoxContainer.add_child(bar)
 		$VBoxContainer.move_child(bar, 0)
-	var chat_bar := $VBoxContainer/ChatsBar as HBoxContainer
+	# Clip only the closed selector. Keep full titles and IDs in the popup.
+	_chat_select.fit_to_longest_item = false
+	_chat_select.clip_text = true
+	_chat_select.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_chat_select.custom_minimum_size.x = 136.0
+	var chat_bar := $VBoxContainer/ChatsBar as HFlowContainer
 	_bar_btn_reload = chat_bar.get_node_or_null("ReloadPage") as Button
 	if not _bar_btn_reload:
 		_bar_btn_reload = Button.new()

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from python.runtime.bootstrap import build_agent
+from tools.corpus_replay import api_snapshot_expected
 
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT / 'fixtures/corpus/verification/check'
@@ -24,7 +25,7 @@ def test_corpus_dispatch_read_only_idempotent(case, tmp_path, no_bundled_api_cac
     agent = build_agent(project_root=project, profile='headless', state_dir=tmp_path)
     actual = agent.call('verify', case['args'])
     if case['expect']['ok']:
-        assert actual == case['expect']
+        assert actual == api_snapshot_expected(case)
     else:
         assert actual['ok'] is False and actual['kind'] == case['expect']['kind']
         assert str(project) not in json.dumps(actual)
@@ -121,6 +122,7 @@ def test_actual_contribution_never_rereads_source_and_snapshots_only_when_select
         args['kinds'] = requested
     result = app.call('verify', args, ctx)
     assert result['kinds'] == expected and len(seen) == snapshots
+    assert result.get('cache_version') == ('fixture' if snapshots else None)
     assert calls == [('is_file', 'x.gd'), ('read_raw', 'x.gd')]
     if expected == ['gd', 'api']:
         assert 'int' in result['problems'][0] and 'self.rotatte' in result['problems'][1]

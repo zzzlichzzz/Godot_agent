@@ -238,14 +238,10 @@ func set_status(status: String) -> void:
 
 
 func add_tool_call(tool_name: String, params: Dictionary) -> void:
-	var tool_card: ToolCallCard = null
-	var sc := get_script() as Script
-	if sc:
-		var tp := sc.resource_path.get_base_dir() + "/ToolCallCard.tscn"
-		if FileAccess.file_exists(tp):
-			var packed := load(tp) as PackedScene
-			if packed:
-				tool_card = packed.instantiate() as ToolCallCard
+	var packed := preload("agent_card_scene.gd").load_scene(get_script(), "ToolCallCard.tscn")
+	if not packed:
+		return
+	var tool_card := packed.instantiate() as ToolCallCard
 	if tool_card == null:
 		return
 	tool_calls_container.add_child(tool_card)

@@ -35,6 +35,17 @@ def test_absent_contribution_is_not_a_clean_check():
     assert result['unchecked_reason']
 
 
+def test_only_api_can_contribute_a_version_and_it_cannot_turn_an_absence_into_success():
+    from python.modules.verification.check.domain import core
+    report = dict(problems=[], auto_fixable=False, checked=False, cache_version='4.8',
+                  unavailable=[dict(kind='base_class', reason='base_not_in_cache')])
+    result = core.assemble('res://file.gd', '.gd', [('api', report)], ['api'])
+    assert result['cache_version'] == '4.8' and not result['checked']
+    for name, version in [('gd', '4.8'), ('headless', '4.8'), ('api', 48)]:
+        with pytest.raises(AppError):
+            core.assemble('res://file.gd', '.gd', [(name, dict(report, cache_version=version))], [name])
+
+
 def test_two_contributions_preserve_all_problem_order():
     from python.modules.verification.check.domain import core
     reports = [('gd', {'problems': ['first', 'second'], 'auto_fixable': False}),

@@ -20,6 +20,13 @@ class GodotWriter(AtomicFileWriter):
         self.files._op('mkdir',rel); self._fsync_dir(os.path.dirname(self._resolve(rel)))
         return self.directory_identity(rel)
 
+    def directory_contains_only(self, rel, proof, names):
+        if self.directory_identity(rel) != proof:
+            return False
+        rows, seen, cut = self.files._op('list', rel, limit=len(names))
+        # Godot counts hidden and linked entries but does not return rows for links.
+        return not cut and seen == len(rows) and all(name in names for name, _ in rows)
+
     def remove_empty_directory(self, rel, proof):
         if self.directory_identity(rel)!=proof: raise PermissionError(errno.EACCES,'directory replaced')
         self.files._op('remove',rel); self._fsync_dir(os.path.dirname(self._resolve(rel)))

@@ -43,7 +43,7 @@ def judge_hint(checked,action):
     for finding in checked.get('blocking',[]):
         step=finding.get('step'); prefix=f'Шаг {step}: ' if action.get('action')=='plan' and type(step) is int and 1<=step<=100 else ''
         message=finding.get('message',''); category=finding.get('category')
-        hint=validation_reason(message)
+        hint=validation_reason(message,finding.get('details'))
         if hint: return prefix+hint
         if category in CATEGORIES: return prefix+CATEGORIES[category]
     return 'Действие не прошло проверку схемы или проекта.'
@@ -52,8 +52,16 @@ def judge_hint(checked,action):
 PATCH='В patch_file поле search должно совпадать с текстом файла ровно один раз. Если нужен контекст, запроси чтение.'
 
 
-def validation_reason(message):
+def validation_reason(message,details=None):
     # Only trusted descriptions, field names and bounded numbers may leave the validator.
+    counted=re.fullmatch(r'patch search occurs (0|[1-9][0-9]{0,9}) times, expected exactly 1',message)
+    count=int(counted[1]) if counted else None
+    if message.startswith('patch_file должен иметь одно точное совпадение:') and isinstance(details,dict):
+        count=details.get('match_count')
+    if type(count) is int and 0<=count<=2147483647 and count!=1:
+        counted=('Текст search не найден (0 совпадений). Прочитай актуальный файл и составь точный патч.' if count==0
+                 else f'Найдено несколько совпадений search ({count}). Добавь уникальный контекст.')
+        return counted+' '+PATCH
     for starts,hint in REASONS:
         if message.startswith(starts): return hint
     field=re.match(r'^(transaction|операция [1-9][0-9]?|проверка [1-9][0-9]?) содержит неизвестные поля:',message)

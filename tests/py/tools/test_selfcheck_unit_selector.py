@@ -26,14 +26,22 @@ def targets(gate, monkeypatch, module_id, here):
     return collected, real_count
 
 
-def test_class_api_has_only_its_128_tests(gate, monkeypatch):
+def test_class_api_keeps_128_original_cases_and_the_classdb_regressions(gate, monkeypatch):
     paths, count = targets(gate, monkeypatch, 'engine_kb.class_api',
                            ROOT/'python/modules/engine_kb/class_api')
-    assert count(paths) == 128
     assert paths == [ROOT/'python/modules/engine_kb/class_api/tests',
                      ROOT/'tests/py/contract/test_api_contract.py',
                      ROOT/'tests/py/integration/test_api.py',
                      ROOT/'tests/py/integration/test_api_snapshot.py']
+    # ADR-0145 added these cases inside the existing targets. No api_check
+    # target should be selected, and the original F4 count still applies.
+    additions = [
+        f'{paths[0] / "test_core.py"}::test_legacy_vararg_is_bound_to_the_declaring_class_and_original_arity',
+        f'{paths[3]}::test_unavailable_engine_uses_the_version_of_the_bundled_snapshot',
+        f'{paths[3]}::test_same_version_extensions_partial_overrides_and_invalid_classdb',
+    ]
+    assert count(additions) == len(additions)
+    assert count(paths) == 128 + len(additions)
 
 
 @pytest.mark.parametrize('module_id,count', [

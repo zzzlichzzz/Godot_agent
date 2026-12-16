@@ -41,6 +41,29 @@ def librarian_manifest(folder):
     return isinstance(record, dict) and record.get("module") == "context.ask"
 
 
+def api_snapshot_expected(record, version='4.6-fixture'):
+    """ADR-0145: fixed lookups in the pinned fixtures, independent of the scanner."""
+    expect = record['expect']
+    if not expect['ok']:
+        return expect
+    result = expect['result']
+    if record['tool'] == 'verify':
+        if record['fixture'] != 'corpus/verification/check/api' or record['id'][:3] not in (
+                '063', '064', '065', '066', '068', '070', '073', '074'):
+            return expect
+    elif record['tool'] == 'api_check':
+        if not result['base_class'] or {'kind': 'api_cache', 'reason': 'no_cache'} in result['unavailable']:
+            return expect
+        if record['id'] == '045-string_argument_blind_spot':
+            assert record['reference_result'] == result['problems'] == []
+            assert record['args']['content'] == 'extends Node2D\nfunc run():\n\tself.zero("argument")\n'
+            result = dict(result, problems=[
+                'строка 3: self.zero(...) вызван с 1 аргумент(ами), а у Node2D.zero их должно быть 0'])
+    else:
+        return expect
+    return dict(expect, result=dict(result, cache_version=version))
+
+
 def super_call_expected(record):
     """D131: the verified parent call in the original read and rename fixtures."""
     expect = record['expect']

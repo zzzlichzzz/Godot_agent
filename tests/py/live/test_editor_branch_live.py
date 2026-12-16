@@ -244,7 +244,9 @@ def _wait_scene(client):
     state = {}
     while time.monotonic() < deadline:
         state = client.call("editor_state")
-        if isinstance(state, dict) and len(state.get("open_scenes") or []) == 1:
+        scenes = state.get("open_scenes") if isinstance(state, dict) else None
+        if (scenes and len(scenes) == 1 and scenes[0].get("path") == SCENE_RES
+                and scenes[0].get("active") is True):
             return state
         time.sleep(0.5)
     return state

@@ -2,12 +2,34 @@
 from contextlib import redirect_stdout
 import hashlib
 from io import StringIO
+import json
 import logging
 import os
 from pathlib import Path
+import stat
 
 from python.kernel.errors import AppError
 from python.substrate.context.librarian_read import _LOCK, _contains
+
+
+_CONFIG_MAX_BYTES = 1024 * 1024
+
+
+def _selection(defaults, model_for, provider=None, model=None):
+    pid = provider or defaults.get('provider') or ''
+    return pid, model or defaults.get('model') or model_for(pid)
+
+
+def _configuration(provider, model):
+    if not isinstance(provider, str) or not isinstance(model, str):
+        return 'unavailable'
+    if not provider.strip():
+        return 'missing_provider'
+    return 'configured' if model.strip() else 'missing_model'
+
+
+def _fields(value):
+    return value if isinstance(value, dict) else {}
 
 
 class ChatGateway:
@@ -21,7 +43,7 @@ class ChatGateway:
         self._record = None
         self._spent = {}
 
-    def _guard_storage(self):
+    def _guard_storage(self, *, scan=True):
         profile = os.path.normcase(os.path.realpath(self.state_dir))
         forbidden = [os.path.normcase(os.path.realpath(p)) for p in
                      (self.project_root, self.addon_dir)]
@@ -32,7 +54,7 @@ class ChatGateway:
         inherited = os.environ.get('GODOT_AGENT_CONFIG_DIR')
         if inherited and any(_contains(root, os.path.normcase(os.path.realpath(inherited))) for root in forbidden):
             raise AppError('denied', 'хранилище ключей не может находиться в проекте')
-        for base in (self.config_dir, self.storage_base):
+        for base in (self.config_dir, self.storage_base) if scan else ():
             if base.is_dir():
                 for directory, folders, files in os.walk(base, followlinks=False):
                     paths.extend(Path(directory)/name for name in (*folders, *files))
@@ -40,6 +62,34 @@ class ChatGateway:
             actual = os.path.normcase(os.path.realpath(path))
             if not _contains(profile, actual) or any(_contains(root, actual) for root in forbidden):
                 raise AppError('denied', 'хранилище chat должно быть внутри профиля и вне проекта')
+
+    def configuration_status(self):
+        """Check the active selection without creating a profile, chat, or request."""
+        with _LOCK:
+            try:
+                self._guard_storage(scan=False)
+                if self._record is not None:
+                    return _configuration(self._record.get('provider', ''), self._record.get('model', ''))
+                path = self.config_dir/'api_keys.json'
+                info = path.lstat()
+                if (not stat.S_ISREG(info.st_mode)
+                        or getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                        or info.st_size > _CONFIG_MAX_BYTES):
+                    return 'unavailable'
+                with path.open('rb') as file:
+                    raw = file.read(_CONFIG_MAX_BYTES + 1)
+                if len(raw) > _CONFIG_MAX_BYTES:
+                    return 'unavailable'
+                data = json.loads(raw.decode('utf-8'))
+                if not isinstance(data, dict):
+                    return 'unavailable'
+                providers = _fields(data.get('providers'))
+                return _configuration(*_selection(_fields(data.get('defaults')),
+                    lambda pid: _fields(providers.get(str(pid))).get('model') or ''))
+            except FileNotFoundError:
+                return 'missing_provider'
+            except (AppError, OSError, ValueError, RecursionError):
+                return 'unavailable'
 
     def system_prompt(self, *, tree='', architecture='', godot_version='4'):
         from python.substrate.llm.api import agent_prompts
@@ -75,8 +125,7 @@ class ChatGateway:
                 with redirect_stdout(log):
                     defaults = api_keys.get_defaults()
                     if self._record is None:
-                        pid = provider or defaults.get('provider') or ''
-                        pinned_model = model or defaults.get('model') or api_keys.get_model(pid)
+                        pid, pinned_model = _selection(defaults, api_keys.get_model, provider, model)
                         record = chat_store.create_chat(str(self.storage_base), title=self._new_title(chat_store, prompt))
                         self._record = chat_store.update_chat(str(self.storage_base), record['id'],
                                                              provider=pid, model=pinned_model)

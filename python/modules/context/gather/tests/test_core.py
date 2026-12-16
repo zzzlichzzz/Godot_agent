@@ -28,6 +28,14 @@ def test_default_request_is_all_known_sections():
     assert request["path"] is None
 
 
+def test_diagnostics_requires_explicit_section_for_revision():
+    assert "diagnostics" not in core.build_request({})["sections"]
+    args = dict(sections=["diagnostics"], if_revision={"diagnostics": "a" * 64})
+    assert core.build_request(args)["if_revision"] == args["if_revision"]
+    with pytest.raises(AppError):
+        core.build_request(dict(sections=["runtime"], if_revision=args["if_revision"]))
+
+
 def test_requested_order_is_kept():
     """Порядок `sections` в ответе — порядок запроса, а не алфавит."""
     request = core.build_request({"sections": ["tools", "project"]})
@@ -117,4 +125,3 @@ def test_find_contribution_by_name():
     runtime = type("Section", (), {"name": "runtime"})()
     assert core.find_contribution((editor, runtime), "runtime") is runtime
     assert core.find_contribution((editor,), "architecture") is None
-

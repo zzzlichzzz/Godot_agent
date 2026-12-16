@@ -87,6 +87,16 @@ HTTP/MCP/CLI держат shared kernel lease своей установки, app
 `test_update_runtime_lease.py`, `test_update_linux_preflight.py`, `test_runtime_installation_lease.py`,
 `test_update_progress.py`, `test_bundled_mcp_update.py`, `test_installed_server_start.py`.
 
+HTTPS updater не передаёт принудительный `Connection: close`, вызывающий зависание
+ответа у некоторых посредников. Каждый запрос остаётся одноразовым: стандартный
+urllib закрывает соединение, а response context закрывает поток и при ошибке.
+Проверка сертификата/hostname, фиксированные HTTPS-источники, запрет чужих redirect,
+20-секундный idle timeout, лимиты, SHA256 и атомарная публикация не ослабляются.
+Wire-регрессия `test_release_http_transport.py` проходит настоящий urllib/http.client
+через fake sockets, отвергает возвращение forced-close, проверяет закрытие всех
+соединений/потоков и сохранение прежнего архива при отказе. Exact-byte permission
+остаётся привязанным к reviewed adapter; drift и sibling copy запрещены.
+
 Для запуска packaged chat server действует отдельная парная SEC-05/16-проверка:
 только точные SHA256 `agent_server_link.gd` и `agent_server_launch.gd` совместно
 разрешают их проверенные byte-offset OS-вызовов. Worker выполняет `OS.create_process`
@@ -126,6 +136,31 @@ WinError1314 требует `pytest.skip("symlink unsupported: WinError 1314")`,
 - До добавления инструмента с `effects != read` запишите его инвариант и добавьте регрессионный тест в `tests/py/security/`.
 - Новый инвариант добавляется при появлении новой поверхности (браузер, git-операции,
   сеть, установка плагинов), а не «после инцидента».
+
+### SEC-MCP1 — явный локальный контекст MCP
+
+[ADR-0134](../adr/0134-opt-in-mcp-editor-context.md): доступ только при настройке
+обоих локальных процессов, в отдельной области того же проекта. Нет нового
+сокета, автоматической отправки или использования старого снимка. Короткоживущий
+обмен ограничен по времени/размеру, для сцен действует `PathPolicy`. Для метаданных
+единственный фиксированный файл читается ограниченно через Godot после ответа
+редактора; наружу — результат точного совпадения одного `res://`-пути, не байты
+или другие ссылки. Встроенный чат не может делегировать себе прямой доступ.
+Проверки: `tests/py/live/test_mcp_local_editor.py` и
+`test_mcp_editor_context_stays_out_of_agent_model_reads` в `tests/py/transfer_t1/test_turn.py`.
+
+### SEC-MCP2 — отдельный компилятор и вставка ссылки на сцену
+
+[ADR-0133](../adr/0133-mcp-remaining-godot-capabilities.md): `verify` не запускает
+проект. Отдельный адаптер в `substrate/engine/` требует opt-in, абсолютный путь
+к Godot и явный `headless`. Фиксированный argv, один изолированный `.gd` без
+ресурсных загрузок при компиляции и статической инициализации, ограниченный ответ
+и остановка только запущенного проверкой процесса. Старые SEC-03/04/D64 pins
+не меняются. `instantiate_scene` использует прежний изолированный overlay,
+проверку путей, снимок зависимостей и воронку SEC-11. Цикл или изменение
+зависимости до подтверждения не даёт записать сцену. Проверки:
+`test_verify_headless_checks_gd_without_running_it` и
+`test_packed_scene_preview_guard_confirm_and_rollback` в `tests/py/live/test_mcp_feedback.py`.
 
 ## Чего здесь нет намеренно
 
@@ -259,6 +294,13 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
 - SEC-T1-LOCAL-04: Own loopback listener only (panel: port 5000; explicit project/state: allocated port by default); endpoint cleanup proves
   identity and complete raw bytes; finally closes only the session gateway's owned
   facade, never a global foreign browser. No native unowned-orphan killing.
+  Explicit navigation may await the owned Chrome child's normal exit within its
+  remaining navigation deadline. Dead Selenium/CDP alone never proves exit:
+  replacement requires exited owned process or positively observed absence of
+  pages, and receives only the remaining budget after cleanup. No kill, foreign
+  adoption, launch flags or profile permissions are added. Regression:
+  `tests/py/security/test_owned_browser_shutdown_recovery.py` and native
+  `tests/py/live/test_owned_browser_delayed_exit.py` (delayed positive exit proof).
 - SEC-T1-LOCAL-05: MCP finite depth64/newline1,000,000; malformed record cannot
   kill next frame. External profile outside project/source before adapters/recovery.
 - SEC-T1-LOCAL-06: Two native caps require exact path/full SHA; EOL/sibling changes
@@ -271,22 +313,45 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
   actions cannot choose an executable or become command strings.
 - Exclusive external state-owned scratch; no project/source state, reparse
   traversal, foreign adoption/cleanup. Policy before reads/copies.
+- Each editor launch gets a fresh OS profile outside the staged project, inside
+  the operation's scratch ([ADR-0148](../adr/0148-overlay-editor-profile.md)).
+  Import and preparation never share the parent editor's settings or documentation
+  cache. Only system/SDK lookup variables, owned directories, overlay root and
+  fixed .NET flags are passed; stdin is closed. Refuse self-contained installations
+  that ignore the profile. Never repair a user cache or retry against it.
 - No untrusted code in overlay: autoloads/binary resources fail closed.
   Enabled editor plugins with canonical `res://.../plugin.cfg` paths are removed
   before import regardless of their directory (including outside `addons/`).
-  No plugin configuration or source is read/copied; project settings changes
-  restore the original section bytes. External/traversing/escaped paths remain
-  refused. Regression: `tests/py/editor_t1/test_overlay_plugins.py`,
+  No project plugin configuration or source is read/copied. After import, the
+  adapter rechecks staged inputs and SDK bytes before enabling its fixed temporary
+  `EditorPlugin` on the editor's own tree ([ADR-0147](../adr/0147-overlay-editor-tree.md)).
+  The plugin requires the owned root and exact request/response paths. It clears
+  its registration before saving settings. A changed settings file must pass
+  the native hash check and contain no temporary registration or foreign plugin
+  section before restoration of the original section bytes. External/traversing/
+  escaped paths remain refused. Regression: `tests/py/editor_t1/test_overlay_plugins.py`,
   `tests/py/security/test_t1_overlay_security.py`,
   `tests/py/live/test_scene_plan_plugins.py` (source and installed MCP/EXE).
   [ADR-0113](../adr/0113-isolated-scene-script-references.md) разрешает только
   канонические scene `.gd` ссылки через инертную проекцию интерфейса, с явным
   предупреждением. Исходные скрипты никогда не копируются/исполняются;
-  @tool, script inheritance, сложные exports/accessors, scripted `.tres`
-  отказывают до Godot. Неизменяемые dependency hashes входят в digest/expected,
-  их изменение до confirm — stale_plan без эффекта. У guards нет write/rollback.
+   @tool, script inheritance, сложные exports/accessors и scripted `.tres`
+   отказывают, когда их требуется загрузить в Godot. Для размещения ссылки на
+   `PackedScene` [ADR-0135](../adr/0135-mcp-packed-scene-links.md) допускает снимок
+   таких зависимостей без их копирования в overlay: движок видит только
+    минимальную сцену-заместитель. [ADR-0136](../adr/0136-mcp-shader-node-reference-isolation.md)
+    разрешает `.gdshaderinc` только в незагружаемом снимке и инертные exports
+    нативных Node-типов с `null`; прямые типовые `preload`-ссылки разбираются без
+     загрузки скрипта или расширения списка входов Godot.
+   [ADR-0137](../adr/0137-mcp-repeat-scene-composition.md) сохраняет тот же режим
+   для нетронутых простых ссылок в сохранённой сцене; переопределения и связи,
+   которым нужно содержимое, не подменяются. После native save сверяются путь,
+   UID ресурса и идентичность сохранённых экземпляров. Dependency hashes входят
+   в digest/expected; их изменение до confirm — stale_plan без эффекта. У guards
+   нет write/rollback.
   Tests: `tests/py/security/test_scene_script_isolation.py`,
-  `tests/py/panel_tf/test_scripted_scene_workflow.py`.
+   `tests/py/panel_tf/test_scripted_scene_workflow.py`,
+    `tests/py/live/test_mcp_feedback.py` (place-only, shader includes, typed Node exports).
   Quoted engine references canonical policy-readable res:// or UID only;
    external/escaped text resource references refused before import. Shader quoted
    references use the same policy; relative shader paths normalize against their
@@ -294,21 +359,103 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
    Relative editor/resource references, escaped settings and executable/config
    suffixes cannot bypass classification; .gdc also denied (ADR0089). Conservative
    scalar/parent-node false refusals are an explicit safety gap, not native parity.
-- Actual native prepare/raw/semantic/dependency proof before execute. Only target
-  delta; before bytes reproved; original project unchanged.
+ - Actual native prepare/raw/semantic/dependency proof before execute. Only target
+   delta; before bytes reproved; original project unchanged.
+- [ADR-0137](../adr/0137-mcp-repeat-scene-composition.md): в detached overlay
+   `add_node` временно допускает существующего родителя из локального экземпляра.
+   Editable instances ограничены владельцами на пути к родителю; соседние
+   экземпляры не меняются. Новый узел принадлежит редактируемой сцене;
+    PackedScene roundtrip проверяет его путь, класс и владельца. Разрешение на
+    создание локального узла не даёт полномочий другим операциям.
+   Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
+- [ADR-0138](../adr/0138-mcp-resaved-scenes-and-node-ports.md): неиспользуемые
+   `PackedScene` и ссылки на нетронутый корень остаются в guards, не загружая
+    исходные скрипты. Привязка `NodePath` меняет только хранимое поле узла в
+    detached overlay. Проверяются класс, точный скрипт прямого алиаса и ссылка
+    после roundtrip. Граница владения полем описана в ADR-0140.
+   `tests/py/live/test_mcp_scene_ports.py` проверяет canary, отказ для
+   несовместимой цели, `stale_plan` и сохранность внешней правки при откате.
 - [ADR-0115](../adr/0115-control-position-persistence.md): только native
   `Control.position: Vector2` допускается через проверенные float STORAGE offsets
   без READ_ONLY и roundtrip PackedScene в доверенном subclass-адаптере.
   Нулевые anchors, свободная LTR-раскладка вне Container проверяются до setter
   и после всех операций: detached layout не заменяет runtime. Конечные координаты,
-  локальность/ownership, прежние ограничения остальных свойств и frozen parent
-  обязательны. Проверки: `tests/py/panel_tf/test_control_scene_position.py`,
-  `tests/py/security/test_control_position_persistence.py`.
-- Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
+   проверенное ownership, прежние ограничения остальных свойств и frozen parent
+    обязательны. Проверки: `tests/py/panel_tf/test_control_scene_position.py`,
+   `tests/py/security/test_control_position_persistence.py`.
+ - [ADR-0139](../adr/0139-node3d-position-persistence.md): в detached adapter
+   нативный `Node3D.position: Vector3` меняет только origin сохраняемого
+    доступного для записи `transform`. Native roundtrip проверяет transform и
+    ссылку на подсцену. Live MCP: `tests/py/live/test_mcp_scene_composition.py`.
+ - [ADR-0140](../adr/0140-instance-property-overrides.md): только detached
+    `set_node_property` может создать локальное переопределение атрибута
+    импортированного узла с проверяемыми владельцами-экземплярами. Класс, путь
+    владения, ссылка на подсцену и результат проверяются после roundtrip.
+    Источники и соседние экземпляры не получают правок, нельзя сменить скрипт,
+    владельца или соединения. Загрузка настоящих зависимостей остаётся строгой;
+    их изменение до confirm блокирует запись. Проверки:
+    `tests/py/live/test_mcp_instance_property_overrides.py`,
+    `tests/py/security/test_scene_script_isolation.py`.
+   - [ADR-0141](../adr/0141-saved-instance-resource-overrides.md): для нетронутой
+     сохранённой ссылки допускаются канонические локальные SubResource
+     в однозначных простых export-полях native Resource/non-Script. Прямой
+     native корень и типы подтверждаются доверенным ClassDB; renderer выпускает
+     только `extends` и нужные поля с `null`, не исходный `@tool`/accessor-код.
+     Уже загруженному скрипту узкая заглушка не подставляется. Вложенные ресурсы,
+     доступ внутрь экземпляра и непроверенные объявления
+     не расширяют изоляцию. После save обязательны прежняя link identity,
+     набор переопределений и все исходные свойства материала независимо от
+     перенумерации SubResource. Потеря/подмена — conflict до preview; зависимости
+     byte-guarded, preview/отказ без эффектов, WAL и точный откат сохранены.
+     Проверки: `tests/py/security/test_saved_resource_link_isolation.py`,
+     `tests/py/live/test_mcp_saved_resource_links.py` (source/installed EXE).
+   - [ADR-0146](../adr/0146-inherited-scene-links.md): тип наследуемого корня —
+     по единственной цепочке снимка с проверкой UID; native-тип не доказывает
+     идентичность скрипта для алиаса. При отказе `@tool` для нетронутых ссылок
+     допустимы явные поля bool/int/float с доказанным типом и исходным default.
+     Временный интерфейс содержит только инертные объявления. Accessor этого
+     поля, неоднозначный default и подмена загруженного интерфейса запрещены.
+     Для добавления прямого ребёнка к производному корню нужны однозначные
+     имена и порядок детей простой базы. После save обязательны проверка
+     структуры, прежних идентификаторов и исходных значений каждого экземпляра;
+     изменение базы или скрипта до confirm делает план устаревшим. Проверки:
+     `tests/py/security/test_inherited_link_isolation.py`,
+     `tests/py/live/test_mcp_inherited_links.py`.
+  - [ADR-0142](../adr/0142-inert-resource-export-defaults.md): plain typed native
+     non-Script Resource exports допускают отсутствие initializer, `null` или
+     один канонический `.tres` preload. Доверенный ClassDB подтверждает тип,
+     корень default — совместимый scriptless native Resource. Во временный
+     проект попадают фиксированная декларация и пустой Resource по прежнему
+     пути/UID; исходный default и его транзитивные зависимости остаются
+     reference-only и byte-guarded. Уже необходимые strict loaded inputs
+     не подменяются. Отсутствие override, явный `null` и сохранённые значения
+     должны пережить roundtrip. Вычисляемые defaults, проектные Resource-типы,
+     `@tool`, accessor и inheritance не получают исключения. Диагностика
+     публикует только безопасный `res://` контекст и закрытую причину.
+     Проверки: `tests/py/security/test_resource_export_defaults.py`,
+     `tests/py/live/test_mcp_resource_export_defaults.py` (source/installed EXE).
+  - [ADR-0143](../adr/0143-nodepath-exports-and-port-guidance.md): Node-порт
+     принимает цель только от корня сцены; не выполняется fallback к owner-relative
+     пути, `Node` не добавлен в tagged Variant. Обычный NodePath остаётся значением
+     свойства. Его plain export или `@export_node_path` получает заново построенную
+     декларацию только из закрытого локального literal; фильтры — доверенные native
+     Node-классы без project shadowing. Вычисления, accessors, `@tool`, inheritance,
+     traversal/absolute/URI/subnames в default не получают исключения. Preview,
+     отказ, dependency guards, WAL и точный rollback прежние. Scene `invalid_target`
+     получает закрытую диагностику без engine output, resource-отказы не меняются.
+     Проверки: `tests/py/security/test_nodepath_export_isolation.py`,
+     `tests/py/live/test_mcp_nodepath_exports.py` (source/installed EXE),
+     `tests/py/channels_t1/test_node_port_guidance.py`.
+  - Refusals/restoration remain refusals; no stdout/stderr/path leak to clients.
   One B executor/WAL/explicit confirmation only.
 - SEC05 permission exact path/full raw SHA/byte positions, inactive references.
   Tests: tests/py/security/test_t1_overlay_security.py,
    tests/py/editor_t1/test_structural_overlay.py and test_native_gd_security.py.
+- Exact text patches retain exactly-one matching after CRLF normalization;
+  zero/multiple matches publish only bounded count, project-relative path and
+  closed hint, never the search text. Historical exception class/message stay
+  unchanged; no fuzzy matching or write on refusal. Checks:
+  `tests/py/security/test_exact_patch_diagnostics.py`.
 
 ## SEC-TF — подтверждение и состояние HTTP-панели
 

@@ -3,7 +3,7 @@
   "module_id": "verification.api_check",
   "capability_id": "verification.api_check",
   "tool_name": "api_check",
-  "description": "Сверить self.* и connect() в тексте .gd с кэшем Godot API; честно сказать, что проверено.",
+  "description": "Статически сверить self.*, super.* и connect() в тексте .gd со справочником Godot. Сверьте cache_version с версией редактора. Отсутствие в справочнике не доказывает ошибку проекта.",
   "input_schema": {
     "type": "object",
     "required": [
@@ -47,6 +47,10 @@
       },
       "base_class": {
         "type": "string"
+      },
+      "cache_version": {
+        "type": "string",
+        "description": "Версия справочника при поиске базового класса; пустая — неизвестна."
       },
       "unavailable": {
         "type": "array",

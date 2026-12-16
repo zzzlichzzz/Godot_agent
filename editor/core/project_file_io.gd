@@ -34,6 +34,14 @@ func _perform(root: String, r: Dictionary) -> Dictionary:
 	var path := _path(root, r.rel)
 	if path.is_empty(): return {"errno": 13}
 	match r.op:
+		"classdb":
+			# Fixed sibling of this shipped primitive, never a path from the request or game.
+			var base := String(get_script().resource_path).get_base_dir().get_base_dir()
+			var exporter = load(base.path_join("native/agent_api_export.gd"))
+			if exporter == null or not exporter.can_instantiate(): return {"errno": 2}
+			var record := {"godot_version": Engine.get_version_info().string, "classes": exporter.export_classes()}
+			if JSON.stringify(record).to_utf8_buffer().size() > 8388608: return {"errno": 27}
+			return {"value": record}
 		"stat":
 			return {"value": "dir" if DirAccess.dir_exists_absolute(path) else ("file" if FileAccess.file_exists(path) else "")}
 		"list":

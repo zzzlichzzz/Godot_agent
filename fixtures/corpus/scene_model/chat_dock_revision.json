@@ -1,0 +1,254 @@
+{
+  "editor/native/AgentMessageCard.gd": {
+    "before_commit": "098351d28f0e2a88360ad0f62e5c0a5a5b777a41",
+    "before": [
+      13925,
+      "baa2cd4ccf5d258828cd6f95b1597e78406a75fd4c1d1e403c9af07128fbe5bd"
+    ],
+    "after": [
+      13811,
+      "181e6095fa1c011c27c0b1f6786893fce846784331e82e3354a2b437dab2232e"
+    ],
+    "reverse": [
+      [
+        240,
+        244,
+        "\tvar tool_card: ToolCallCard = null\n\tvar sc := get_script() as Script\n\tif sc:\n\t\tvar tp := sc.resource_path.get_base_dir() + \"/ToolCallCard.tscn\"\n\t\tif FileAccess.file_exists(tp):\n\t\t\tvar packed := load(tp) as PackedScene\n\t\t\tif packed:\n\t\t\t\ttool_card = packed.instantiate() as ToolCallCard\n"
+      ]
+    ]
+  },
+  "editor/native/AgentMessageCard.tscn": {
+    "before_commit": "098351d28f0e2a88360ad0f62e5c0a5a5b777a41",
+    "before": [
+      3856,
+      "47a639a8e4e631a404028e79e3fb70c22ee042261dd0260b31725fbd4be75af5"
+    ],
+    "after": [
+      3903,
+      "b53e6c835a7c403ce69415d96a1ebb79161d95e675c434fb1494705618441cf8"
+    ],
+    "reverse": [
+      [
+        35,
+        36,
+        "[node name=\"Header\" type=\"HBoxContainer\" parent=\"Row/MessageBox\" unique_id=108991491]\n"
+      ],
+      [
+        38,
+        39,
+        "theme_override_constants/separation = 6\n"
+      ],
+      [
+        56,
+        58,
+        ""
+      ]
+    ]
+  },
+  "editor/native/AgentStatusBar.tscn": {
+    "before_commit": "098351d28f0e2a88360ad0f62e5c0a5a5b777a41",
+    "before": [
+      1301,
+      "50dfc06acee4dfc80f85876c53875db25f17cc6e1d5c566bc087ed778f7ce1c2"
+    ],
+    "after": [
+      1327,
+      "9564523b80e6a9666068f732a92a59008eebcaf62814cf06ee2d6e72cc9c8b62"
+    ],
+    "reverse": [
+      [
+        2,
+        3,
+        "[ext_resource type=\"Script\" path=\"AgentStatusBar.gd\" id=\"1_ekxn7\"]\n"
+      ]
+    ]
+  },
+  "editor/native/DiffPreviewCard.gd": {
+    "before_commit": "098351d28f0e2a88360ad0f62e5c0a5a5b777a41",
+    "before": [
+      20633,
+      "967253ab4325a673effb6d96de5f6497950cda8c7f2286754a61adb63fb4b02a"
+    ],
+    "after": [
+      20635,
+      "c980b99409b34aded84f4591e4ee9e1222c3d01f2325742606e7c840faae6f2d"
+    ],
+    "reverse": [
+      [
+        20,
+        21,
+        "@onready var header_box: HBoxContainer = $RootVBox/HeaderBox\n"
+      ],
+      [
+        24,
+        25,
+        "@onready var actions_box: HBoxContainer = $RootVBox/ActionsBox\n"
+      ]
+    ]
+  },
+  "editor/native/DiffPreviewCard.tscn": {
+    "before_commit": "098351d28f0e2a88360ad0f62e5c0a5a5b777a41",
+    "before": [
+      2090,
+      "d5c9c923a486a2c4a69d1327c5cc04e894a57cc3ad25b2add0164ce9c82fd2de"
+    ],
+    "after": [
+      2177,
+      "adb9af80dbc40d247079cc642ea90041b0f60e97380d1c3363afeb945f2c905a"
+    ],
+    "reverse": [
+      [
+        14,
+        15,
+        "[node name=\"HeaderBox\" type=\"HBoxContainer\" parent=\"RootVBox\"]\n"
+      ],
+      [
+        17,
+        18,
+        "theme_override_constants/separation = 8\n"
+      ],
+      [
+        21,
+        23,
+        ""
+      ],
+      [
+        26,
+        27,
+        ""
+      ],
+      [
+        44,
+        45,
+        "[node name=\"ActionsBox\" type=\"HBoxContainer\" parent=\"RootVBox\"]\n"
+      ],
+      [
+        46,
+        47,
+        "theme_override_constants/separation = 8\n"
+      ]
+    ]
+  },
+  "editor/native/PlanChecklistCard.gd": {
+    "before_commit": "098351d28f0e2a88360ad0f62e5c0a5a5b777a41",
+    "before": [
+      4994,
+      "a3d7550e182093d61d9f690cb0f5e355f452c591e2af8acda0155efb50f9fa4d"
+    ],
+    "after": [
+      4862,
+      "284b19bd1aada13a39413eb65230aa9e6dc92577b1cb83fa6ee413ad89dad12e"
+    ],
+    "reverse": [
+      [
+        7,
+        8,
+        "@onready var controls_box: HBoxContainer = $RootVBox/ControlsBox\n"
+      ],
+      [
+        115,
+        116,
+        "\tvar sc := get_script() as Script\n\tif sc == null:\n\t\treturn null\n\tvar path := sc.resource_path.get_base_dir() + \"/PlanStepItem.tscn\"\n\tif not FileAccess.file_exists(path):\n\t\treturn null\n\treturn load(path) as PackedScene\n"
+      ]
+    ]
+  },
+  "editor/native/PlanChecklistCard.tscn": {
+    "before_commit": "098351d28f0e2a88360ad0f62e5c0a5a5b777a41",
+    "before": [
+      1402,
+      "3872317646399d026aeb9091fb2321010f84d057f31ef22aa677311f657efe4e"
+    ],
+    "after": [
+      1405,
+      "5d412deceb639e961ea6544802e919f789f12e7b8039aa2b66d3f0b28a664eda"
+    ],
+    "reverse": [
+      [
+        31,
+        32,
+        "[node name=\"ControlsBox\" type=\"HBoxContainer\" parent=\"RootVBox\"]\n"
+      ],
+      [
+        33,
+        34,
+        "theme_override_constants/separation = 8\n"
+      ]
+    ]
+  },
+  "editor/native/agent_chat_view.gd": {
+    "before_commit": "098351d28f0e2a88360ad0f62e5c0a5a5b777a41",
+    "before": [
+      46063,
+      "24e69f8d1ca62742ed77ff18d60e10b48cc1655fa1ecf1b806ee71023660c11b"
+    ],
+    "after": [
+      46083,
+      "0c2e7256a4b868e740b5a67ffc2b00da51e3232dbdcdabc3b9f8da13a5efcc2f"
+    ],
+    "reverse": [
+      [
+        53,
+        54,
+        "\tvar sc := get_script() as Script\n\tvar packed: PackedScene = null\n\tif sc:\n\t\tvar path := sc.resource_path.get_base_dir() + \"/\" + file_name\n\t\tif FileAccess.file_exists(path):\n\t\t\tpacked = load(path) as PackedScene\n"
+      ],
+      [
+        165,
+        167,
+        "\t\t_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED\n"
+      ],
+      [
+        972,
+        974,
+        "\tvar hbox := HBoxContainer.new()\n\thbox.add_theme_constant_override(\"separation\", 10)\n"
+      ],
+      [
+        1101,
+        1102,
+        ""
+      ],
+      [
+        1115,
+        1117,
+        "\tvar hbox := HBoxContainer.new()\n\thbox.add_theme_constant_override(\"separation\", 10)\n"
+      ]
+    ]
+  },
+  "editor/native/agent_panel.gd": {
+    "before_commit": "098351d28f0e2a88360ad0f62e5c0a5a5b777a41",
+    "before": [
+      83690,
+      "fb799e495bff100756df54073ee56d6f3cb640d37e729418c021277d3bb499f9"
+    ],
+    "after": [
+      83481,
+      "52745e904356a9e1321ec7ca9f96a8ed5d5130eacae22863409f9d12eff5d374"
+    ],
+    "reverse": [
+      [
+        629,
+        636,
+        "\t\tvar bar_old: HBoxContainer = $VBoxContainer/ChatsBar\n"
+      ],
+      [
+        637,
+        637,
+        "\t\t# v63: bez etogo dlinnoe nazvanie chata rastyagivaet svoyo minimalnoe\n\t\t# shirinu po vsey svoey dline, i kogda panel uzhe tsentra ekrana (dok v bok),\n\t\t# knopki sprava vytesnyayutsya za granitsu. Obrezaem tekst ellipsisom i dayom\n\t\t# emu neboljshoy garantirovanniy minimum vmesto estestvennoy shiriny teksta.\n\t\tif _chat_select is OptionButton:\n\t\t\t_chat_select.clip_text = true\n\t\t\t_chat_select.custom_minimum_size.x = 40.0\n"
+      ],
+      [
+        666,
+        667,
+        "\t\tvar bar := HBoxContainer.new()\n"
+      ],
+      [
+        670,
+        670,
+        "\t\t# v63: obrezaem dlinnye nazvaniya chata ellipsisom, chtoby knopki\n\t\t# spravsa za krayem paneli pri uzkoy panele ne vytesnyalisj.\n\t\t_chat_select.clip_text = true\n\t\t_chat_select.custom_minimum_size.x = 40.0\n"
+      ],
+      [
+        700,
+        706,
+        "\tvar chat_bar := $VBoxContainer/ChatsBar as HBoxContainer\n"
+      ]
+    ]
+  }
+}

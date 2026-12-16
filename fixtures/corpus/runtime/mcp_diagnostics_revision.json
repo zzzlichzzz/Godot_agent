@@ -1,0 +1,21 @@
+{
+  "python/runtime/bootstrap.py": {
+    "before": [12830, "8ffd657814a59c0b8f831cb94c3596272e6676c6a6952cebcaf42994fb014724"],
+    "after": [12991, "762b59374304cd5b7e5d66bb63ecf84b213d87de3ffdc94243ed617e1db753b2"],
+    "reverse": [
+      [55, 57, "def default_ports(project_root, profile, state_dir=None, *, loaded=None, registry=None, local_editor=False):\n"],
+      [89, 91, "        ports['local_editor'] = LocalEditorContext(project_root, os.environ['GODOT_AGENT_MCP_EDITOR_STATE'])\n"],
+      [150, 152, "        ports = default_ports(root, profile, state_dir, loaded=loaded, registry=registry, local_editor=local_editor)\n"]
+    ]
+  },
+  "editor/native/agent_entry.gd": {
+    "before": [25541, "c8f69061955881d07ff1cc13de3c73f79f493877db1bf7f28763ff7377c0e313"],
+    "after": [26616, "bedc3ecbc1d343546c3946cc66f706aef97b6aa84a75f7eb6f399b24e73174e3"],
+    "reverse": [[35, 36, ""], [100, 101, ""], [143, 147, ""], [172, 194, "## Панель — единственное место, где собирается весь UI плагина.\r\n"]]
+  },
+  "editor/native/agent_mcp_context.gd": {
+    "before": [4149, "daa0de14e35c43d138c5abc3a79ec80d43fc00f876d79aff5815a1e37000bf9a"],
+    "after": [4607, "7913b029cf6eebf4b4a4e90e8b622ccb173f4c7f856476b4db7f8466f191cff4"],
+    "reverse": [[11, 12, ""], [86, 87, ""], [99, 109, ""]]
+  }
+}

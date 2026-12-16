@@ -5,7 +5,7 @@ class_name PlanChecklistCard
 @onready var title_label: Label = $RootVBox/TitleLabel
 @onready var progress_bar: ProgressBar = $RootVBox/ProgressBar
 @onready var steps_container: VBoxContainer = $RootVBox/StepsContainer
-@onready var controls_box: HBoxContainer = $RootVBox/ControlsBox
+@onready var controls_box: HFlowContainer = $RootVBox/ControlsBox
 @onready var pause_btn: Button = $RootVBox/ControlsBox/PauseButton
 @onready var continue_btn: Button = $RootVBox/ControlsBox/ContinueButton
 @onready var rollback_btn: Button = $RootVBox/ControlsBox/RollbackButton
@@ -113,13 +113,7 @@ func setup(plan_title: String, steps: Array) -> void:
 
 
 func _step_scene() -> PackedScene:
-	var sc := get_script() as Script
-	if sc == null:
-		return null
-	var path := sc.resource_path.get_base_dir() + "/PlanStepItem.tscn"
-	if not FileAccess.file_exists(path):
-		return null
-	return load(path) as PackedScene
+	return preload("agent_card_scene.gd").load_scene(get_script(), "PlanStepItem.tscn")
 
 
 func update_step(step_index: int, status: String) -> void:

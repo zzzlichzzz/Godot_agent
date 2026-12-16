@@ -21,7 +21,12 @@ def test_literal_corpus_core(case):
     expected = case['expect']['result']
     members = MEMBERS if expected['checked'] else ({}, set(), set())
     problems, base, checked, reason = core.check(case['args']['content'], {'Node2D': {}}, members)
-    assert problems == case['reference_result'] == expected['problems']
+    assert case['reference_result'] == expected['problems']
+    if case['id'] == '045-string_argument_blind_spot':
+        assert expected['problems'] == [] and METHODS['zero'] == [0, 0]
+        assert problems == ['строка 3: self.zero(...) вызван с 1 аргумент(ами), а у Node2D.zero их должно быть 0']
+    else:
+        assert problems == expected['problems']
     assert (base, checked) == (expected['base_class'], expected['checked'])
     assert reason == (expected['unavailable'][0]['reason'] if expected['unavailable'] else '')
 
@@ -42,9 +47,22 @@ def test_matching_parenthesis(text, index, end):
 
 
 @pytest.mark.parametrize('inner,count', [('', 0), ('   ', 0), ('1', 1), ('1,2', 2),
-                                        ('[1,2],{a:1,b:2}', 2), ('f(1,2),3', 2), ('1,', 2)])
+                                        ('[1,2],{a:1,b:2}', 2), ('f(1,2),3', 2), ('1,', 1), ('f(1,2),3, ', 2)])
 def test_argument_count(inner, count):
     assert core.count_top_level_args('(' + inner + ')', 0, len(inner) + 1) == count
+
+
+@pytest.mark.parametrize('arg', ['""', "'a,(b, c)'", '"a\\"#"', '"""a,\nb"""', '"."  # )\n'])
+def test_one_literal_is_one_argument_without_parsing_its_contents(arg):
+    source = f'extends Node2D\nself.one({arg})\nself.zero({arg})'
+    problems, *_ = core.check(source, {'Node2D': {}}, MEMBERS)
+    assert len(problems) == 1 and 'self.zero(...) вызван с 1 аргумент' in problems[0]
+
+
+def test_comment_is_not_an_argument_and_varargs_keep_a_minimum():
+    source = 'extends Node2D\nself.zero( # "only a comment"\n)\nself.f()\nself.f(1, 2, 3)'
+    problems, *_ = core.check(source, {'Node2D': {}}, ({'f': [1, -1], 'zero': [0, 0]}, set(), set()))
+    assert len(problems) == 1 and 'self.f(...) вызван с 0' in problems[0] and 'не менее 1' in problems[0]
 
 
 def test_local_declarations_literal():

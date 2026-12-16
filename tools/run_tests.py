@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -18,13 +19,15 @@ if str(ROOT) not in sys.path:
 from tools.native_test_scope import platform_exclusions
 
 TARGETS = ("python/modules", "tests/py")
+_CONSOLE = threading.Lock()
 
 
 def console_print(text):
     # Child output/JUnit stay UTF-8; only escape characters the parent console
     # cannot display. Reporting must never replace the actual pytest verdict.
     encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
-    print(text.encode(encoding, errors="backslashreplace").decode(encoding))
+    with _CONSOLE:
+        print(text.encode(encoding, errors="backslashreplace").decode(encoding))
 
 
 def verdict(status, detail):
@@ -53,7 +56,19 @@ def junit_verdict(path, returncode):
     return "ok", "%d случаев, без ошибок и пропусков" % len(cases)
 
 
-def run_suite(targets, extra=(), timeout=900):
+def _offline_profile(env, work):
+    # Change only this child's copy, never the parent or the native live suite.
+    for keys in (("HOME", "USERPROFILE"), ("TMP", "TEMP", "TMPDIR"), ("APPDATA",),
+                 ("LOCALAPPDATA",), ("XDG_DATA_HOME",), ("XDG_CONFIG_HOME",),
+                 ("XDG_CACHE_HOME",), ("XDG_STATE_HOME",), ("DOTNET_CLI_HOME",)):
+        folder = Path(work) / keys[0].lower()
+        folder.mkdir()
+        env.update(dict.fromkeys(keys, str(folder)))
+    for key in ("GODOT_AGENT_STATE_DIR", "GODOT_AGENT_CONFIG_DIR", "GODOT_AGENT_MCP_EDITOR_STATE"):
+        env.pop(key, None)
+
+
+def run_suite(targets, extra=(), timeout=900, *, isolated_profile=False):
     extra = tuple(extra)
     native = platform_exclusions(sys.platform) if sys.platform in ("win32", "linux") else ()
     native = [option for option in native if option not in extra]
@@ -61,6 +76,8 @@ def run_suite(targets, extra=(), timeout=900):
     # Внешний -k/-m не должен незаметно превращать полный набор в выборочный.
     env.pop("PYTEST_ADDOPTS", None)
     with tempfile.TemporaryDirectory(prefix="agent-tests-", dir=env.get("RUNNER_TEMP")) as work:
+        if isolated_profile:
+            _offline_profile(env, work)
         report = Path(work) / "tests.xml"
         argv = [sys.executable, "-B", "-m", "pytest", *map(str, targets), *native, *extra,
                 "-o", "xfail_strict=true", "--junitxml=" + str(report),

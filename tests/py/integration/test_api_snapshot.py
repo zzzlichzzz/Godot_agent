@@ -4,6 +4,7 @@ import json
 import pytest
 
 from python.kernel.limits import READ_TEXT_MAX_BYTES
+from python.substrate.fs.godot_io import GodotFiles
 from python.substrate.store.api_cache_store import ApiCacheStore
 
 
@@ -53,6 +54,42 @@ def test_missing_snapshot_no_directories(tmp_path):
     store = ApiCacheStore(project, state_dir=tmp_path / 'absent-state')
     assert store.snapshot() == ({}, '')
     assert not project.exists() and not (tmp_path / 'absent-state').exists()
+
+
+def test_unavailable_engine_uses_the_version_of_the_bundled_snapshot(tmp_path, monkeypatch):
+    monkeypatch.setenv('GODOT_AGENT_GODOT_BIN', str(tmp_path / 'absent-godot'))
+    project = tmp_path / 'project'
+    project.mkdir()
+    store = ApiCacheStore(project, addon_dir=tmp_path / 'addon')
+    store.files = GodotFiles(project)
+    write(tmp_path / 'addon/default_api_cache.json', 'older', {'Old': {'inherits': None}})
+    assert store.snapshot() == ({'Old': {'inherits': None}}, 'older')
+    assert not list(project.iterdir())
+
+
+def test_same_version_extensions_partial_overrides_and_invalid_classdb(tmp_path):
+    project = tmp_path / 'project'
+    store = ApiCacheStore(project, state_dir=tmp_path / 'state', addon_dir=tmp_path / 'addon')
+    stock = {owner: {'methods': {method: [1, 1]}} for owner, method in [
+        ('Node', 'get_node'), ('Object', 'call'), ('ClassDB', 'class_get_method_list'), ('SceneTree', 'call_group')]}
+    exported = dict(stock, Extension={'inherits': 'Node'})
+    active = {'godot_version': '4.8', 'classes': stock}
+    calls = []
+    class Files:
+        def classdb(self):
+            calls.append('classdb')
+            return active
+
+    store.files = Files()
+    write(store.cache_path, '4.8', exported)
+    assert store.snapshot() == (exported, '4.8')
+    write(store.cache_path, '4.6', exported)
+    assert store.snapshot() == (stock, '4.8')
+    active['classes'] = {'Node': {}}
+    assert store.snapshot() == (exported, '4.6')
+    write(store.cache_path, 'custom', {'Custom': {}})
+    assert store.snapshot() == ({'Custom': {}}, 'custom')
+    assert len(calls) == 3 and not project.exists()
 
 
 def test_falsy_record_is_retained_and_missing_version_empty(tmp_path):

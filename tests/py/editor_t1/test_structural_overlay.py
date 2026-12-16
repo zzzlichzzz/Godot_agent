@@ -41,12 +41,45 @@ def test_overlay_returns_raw_target_delta_without_project_effects(setup):
 def test_owned_editor_import_precedes_configured_harness(setup):
     adapter, project, state, calls = setup
     adapter.prepare(action())
-    assert '--import' in calls[0][0] and '--script' in calls[1][0]
+    assert '--import' in calls[0][0] and '--import' not in calls[1][0]
+    assert '--script' not in calls[1][0] and '--quit-after' in calls[1][0]
     for argv, options in calls:
         assert '--headless' in argv and '--editor' in argv
         assert options['shell'] is False and options['timeout'] <= 120
         scratch = Path(argv[argv.index('--path') + 1])
         assert scratch.is_relative_to(state) and not scratch.is_relative_to(project)
+
+
+@pytest.mark.parametrize('phase', ['import', 'prepare'])
+@pytest.mark.parametrize('reason', ['timeout', 'start_failed', 'nonzero_exit'])
+def test_failed_editor_phase_never_authorizes_a_written_response(setup, phase, reason):
+    import subprocess
+
+    adapter, project, state, calls = setup
+    original = adapter.runner
+
+    def interrupted(argv, **options):
+        result = original(argv, **options)  # even a complete response must be discarded after a crash
+        if ('--import' in argv) == (phase == 'import'):
+            if reason == 'timeout':
+                raise subprocess.TimeoutExpired(argv, 120, output=b'PRIVATE_COMMAND')
+            if reason == 'start_failed':
+                raise OSError('PRIVATE_COMMAND')
+            result.returncode, result.stdout = 0xc0000005, b'PRIVATE_COMMAND'
+        return result
+
+    adapter.runner = interrupted
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(action())
+    error = caught.value
+    assert error.kind == 'unavailable' and error.hint
+    details = dict(phase=phase, reason=reason)
+    if reason == 'nonzero_exit':
+        details['exit_code'] = 0xc0000005
+    assert error.details == details
+    assert 'PRIVATE_COMMAND' not in str(error.payload()) and str(state) not in str(error.payload())
+    assert len(calls) == (1 if phase == 'import' else 2) and not list(state.iterdir())
+    assert adapter.last_report is None and (project / 'material.tres').read_bytes() == BASE
 
 
 def test_overlay_preserves_trusted_observer_relative_dependency(setup):
@@ -75,13 +108,17 @@ def test_relative_and_transitive_dependencies_only(setup):
     (assets/'palette.tres').write_bytes(b'[gd_resource type="Resource" format=3]\n[ext_resource type="Texture2D" path="res://icon.png" id="1"]\n')
     (project/'icon.png').write_bytes(b'png')
     request=dict(action='edit_scene',scene='res://assets/object.tscn',operations=[])
-    assert set(adapter._capture(request,'assets/object.tscn'))=={'project.godot','assets/object.tscn','assets/palette.tres','icon.png'}
+    captured, loaded, graph, interfaces, saved = adapter._capture(request, 'assets/object.tscn', set())
+    assert set(captured) == loaded == {'project.godot', 'assets/object.tscn', 'assets/palette.tres', 'icon.png'}
+    assert graph == {'project.godot': set(), 'assets/object.tscn': {'assets/palette.tres'},
+                     'assets/palette.tres': {'icon.png'}, 'icon.png': set()}
+    assert interfaces == saved == {}
 
 def test_native_harness_uses_actual_prepare_expected_hash_and_fingerprints():
     harness = ROOT / 'editor/core/structural_overlay.gd'
     assert harness.is_file(), 'missing production primitive harness'
     text = harness.read_text(encoding='utf-8')
-    assert 'executor.configure(plugin)' in text
+    assert 'extends EditorPlugin' in text and 'executor.configure(self)' in text
     assert 'executor.prepare(action, expected)' in text and 'executor.execute(action, expected)' in text
     assert 'preview.get("semantic_hash"' in text and 'preview.get("dependency_fingerprint"' in text
     assert 'get_buffer' in text and 'HashingContext.HASH_SHA256' in text

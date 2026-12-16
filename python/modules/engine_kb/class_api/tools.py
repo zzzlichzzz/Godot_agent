@@ -35,7 +35,9 @@ RESULT = {
 }
 API = ToolSpec(
     name='api',
-    description='Методы, свойства и сигналы класса Godot по всей цепочке наследования из кэша API.',
+    description=('Методы, свойства и сигналы класса Godot по цепочке наследования. Сверьте cache_version '
+                 'с версией редактора. При min_args >= 0 и max_args = -1 число аргументов сверху не ограничено; '
+                 'пара -1, -1 означает неизвестную арность.'),
     args=ARGS, result=RESULT, effects='read', idempotent=True,
     errors=('invalid_input',), availability='*', cost='cheap', limits={},
 )

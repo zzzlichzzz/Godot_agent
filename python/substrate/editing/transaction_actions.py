@@ -23,7 +23,9 @@ _replace_file = os.replace
 
 
 class TransactionError(RuntimeError):
-    pass
+    def __init__(self, message, *, hint="", details=None):
+        super().__init__(message)
+        self.hint, self.details = hint, details or {}
 
 
 class StaleTransactionError(TransactionError):
@@ -206,8 +208,10 @@ def prepare(project_root, action, allow_addons=False, addon_dir=None,
                 text = item["after_bytes"].decode("utf-8-sig").replace("\r\n", "\n")
             except UnicodeDecodeError:
                 raise TransactionError("patch_file поддерживает только UTF-8: %s" % path)
-            if text.count(operation["search"]) != 1:
-                raise TransactionError("patch_file должен иметь одно точное совпадение: %s" % path)
+            if (count := text.count(operation["search"])) != 1:
+                raise TransactionError("patch_file должен иметь одно точное совпадение: %s" % path,
+                    hint="Текст search не найден. Прочитайте актуальный файл и составьте точный патч." if count == 0 else "Найдено несколько совпадений search. Добавьте уникальный контекст.",
+                    details={"match_count": count, "path": path})
             candidate = text.replace(operation["search"], operation["replace"], 1).encode("utf-8")
             if _text_equivalent(item["after_bytes"], candidate):
                 skipped_operation_count += 1
@@ -393,5 +397,4 @@ def apply_prepared(project_root, prepared, chat_id=None, chat_title=None):
                     "Применение прервано, автоматическое восстановление не завершено: %s" % restore_error)
             raise
         prepared["state"] = "committed"
-        return {"entry_id": entry_id, "changed_paths": prepared["paths"],
-                "file_count": len(prepared["files"])}
+        return {"entry_id": entry_id, "changed_paths": prepared["paths"], "file_count": len(prepared["files"])}

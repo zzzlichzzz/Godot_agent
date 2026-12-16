@@ -1,6 +1,7 @@
 """Risk-scoped patch checks and complete native acceptance gates (ADR-0106/0116)."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import importlib.metadata
 import json
@@ -244,6 +245,33 @@ def module_checks(record, module_ids, include_unit):
         record(module_id + ":corpus", lambda: selfcheck.check_corpus(module_id))
 
 
+def measure(name, operation):
+    started = time.monotonic()
+    try:
+        status, detail = operation()
+    except Exception as exc:
+        status, detail = "fail", "%s: %s" % (type(exc).__name__, exc)
+    return dict(name=name, status=status, detail=detail,
+                seconds=round(time.monotonic() - started, 2))
+
+
+def strict_suites(phase, record):
+    # Only the two pytest subprocesses overlap. Keep native ports and the
+    # browser cache with live; offline may itself launch a headless Godot.
+    suites = []
+    if phase in ("all", "offline"):
+        suites.append(("all-offline-tests", lambda: run_tests.run_suite(
+            list(run_tests.TARGETS), extra=["--ignore=" + LIVE, *platform_exclusions(sys.platform)],
+            timeout=3600, isolated_profile=True)))
+    if phase in ("all", "live") and record("native-environment", live_environment):
+        suites.append(("all-native-live-tests", lambda: run_tests.run_suite(
+            [LIVE], extra=platform_exclusions(sys.platform), timeout=3600)))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(measure, name, operation) for name, operation in suites]
+        # Only the caller writes the report; join both before checking input stability.
+        return [job.result() for job in jobs]
+
+
 def execute_profile(args):
     validate(args)
     prepare_checkout_fixtures(ROOT)
@@ -256,19 +284,15 @@ def execute_profile(args):
     reusable = load_reusable_checks(args, behavior_before, binary_before, environment_before)
     checks = []
 
-    def record(name, operation):
-        started = time.monotonic()
-        try:
-            status, detail = operation()
-        except Exception as exc:
-            status, detail = "fail", "%s: %s" % (type(exc).__name__, exc)
-        item = dict(name=name, status=status, detail=detail,
-                    seconds=round(time.monotonic() - started, 2))
+    def publish(item):
         checks.append(item)
         # JSON over a console pipe must also work with Windows legacy codepages.
         # The persisted report below remains human-readable UTF-8.
         print(json.dumps(item, ensure_ascii=True), flush=True)
-        return status == "ok"
+        return item["status"] == "ok"
+
+    def record(name, operation):
+        return publish(measure(name, operation))
 
     scoped = args.profile in ("quick", "patch")
     offline = scoped or args.phase in ("all", "offline")
@@ -278,9 +302,8 @@ def execute_profile(args):
         if scoped:
             if reusable:
                 reused_checks, _ = reusable
-                checks.extend(reused_checks)
                 for item in reused_checks:
-                    print(json.dumps(item, ensure_ascii=True), flush=True)
+                    publish(item)
             else:
                 module_checks(record, sorted(set(args.module)), include_unit=True)
                 if args.test:
@@ -293,13 +316,9 @@ def execute_profile(args):
                    ("ok", "%d implemented module manifests; %d explicitly planned scaffolds: %s" %
                     (len(loaded), len(PLANNED_MODULES), ', '.join(PLANNED_MODULES))))
             module_checks(record, sorted(item.spec.id for item in loaded), include_unit=False)
-            extra = ["--ignore=" + LIVE, *platform_exclusions(sys.platform)]
-            record("all-offline-tests", lambda: run_tests.run_suite(
-                list(run_tests.TARGETS), extra=extra, timeout=3600))
-    if args.profile not in ("quick", "patch") and args.phase in ("all", "live"):
-        if record("native-environment", live_environment):
-            record("all-native-live-tests", lambda: run_tests.run_suite(
-                [LIVE], extra=platform_exclusions(sys.platform), timeout=3600))
+    if not scoped:
+        for item in strict_suites(args.phase, record):
+            publish(item)
     after = source_identity()
     if before != after:
         record("source-stability", lambda: ("fail", "sources changed during verification; repeat it"))

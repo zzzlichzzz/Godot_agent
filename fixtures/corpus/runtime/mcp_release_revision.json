@@ -1,0 +1,204 @@
+{
+  "python/runtime/bootstrap.py": {
+    "before": [
+      11716,
+      "f1a4799c0c0af3765ad10e7cfbd01a65b4e0252dd975cb4fc566b7fa2eeeb4c6"
+    ],
+    "after": [
+      12830,
+      "8ffd657814a59c0b8f831cb94c3596272e6676c6a6952cebcaf42994fb014724"
+    ],
+    "reverse": [
+      [
+        11,
+        12,
+        ""
+      ],
+      [
+        55,
+        56,
+        "def default_ports(project_root, profile, state_dir=None, *, loaded=None, registry=None):\n"
+      ],
+      [
+        86,
+        93,
+        ""
+      ],
+      [
+        111,
+        112,
+        "    def __init__(self, dispatcher, registry):\n"
+      ],
+      [
+        114,
+        115,
+        ""
+      ],
+      [
+        118,
+        121,
+        "            value = self._dispatcher.call(tool, args if args is not None else {})\n"
+      ],
+      [
+        136,
+        137,
+        "                allow_addons=False, allow_self_edit=False, state_dir=None):\n"
+      ],
+      [
+        148,
+        149,
+        "        ports = default_ports(root, profile, state_dir, loaded=loaded, registry=registry)\n"
+      ],
+      [
+        169,
+        171,
+        "    return Agent(dispatcher, registry)\n"
+      ]
+    ],
+    "before_commit": "55523866711fffe2280c139554e46fe717792108"
+  },
+  "python/substrate/editing/scene_actions.py": {
+    "before": [
+      17246,
+      "0aaef0aa4efc30e4ce5bcef2b7ddae6a6033df45700f53bda3d2d109aaabbc96"
+    ],
+    "after": [
+      17866,
+      "428e6d98a8d81badb65981e5fe8c50541800102b6a892da79d53287375025f1c"
+    ],
+    "reverse": [
+      [
+        21,
+        22,
+        ""
+      ],
+      [
+        135,
+        138,
+        "    if op == \"add_node\":\n        _exact_fields(raw, (\"op\", \"parent\", \"name\", \"type\"))\n"
+      ],
+      [
+        141,
+        143,
+        "        node_type = _text(raw[\"type\"], \"type\", 120)\n        if not _CLASS_RE.match(node_type):\n"
+      ],
+      [
+        145,
+        146,
+        "                \"name\": name, \"type\": node_type}\n"
+      ],
+      [
+        183,
+        185,
+        "    raise SceneActionError(\"Неизвестная структурная операция: %s\" % op)\n"
+      ],
+      [
+        201,
+        202,
+        "        if operation[\"op\"] == \"add_node\":\n"
+      ],
+      [
+        232,
+        240,
+        "        if operation[\"op\"] != \"attach_script\":\n            continue\n        operation[\"script\"] = _normalize_script(\n            project_root, operation[\"script\"], allow_addons,\n            allow_self_edit=allow_self_edit, addon_dir=addon_dir)\n"
+      ]
+    ],
+    "before_commit": "55523866711fffe2280c139554e46fe717792108"
+  },
+  "editor/native/agent_entry.gd": {
+    "before": [
+      25084,
+      "c138040e30e81329d1b47baa6f16dfdb055c6f93492fcad7c006f065a739bca1"
+    ],
+    "after": [
+      25541,
+      "c8f69061955881d07ff1cc13de3c73f79f493877db1bf7f28763ff7377c0e313"
+    ],
+    "reverse": [
+      [
+        33,
+        35,
+        "var _menu_added: bool = false\r\n"
+      ],
+      [
+        93,
+        101,
+        "\t_build_dock()\r\n\t_ensure_fs_dock_connected()\r\n"
+      ],
+      [
+        140,
+        145,
+        "\t_entered = false\r\n"
+      ]
+    ],
+    "before_commit": "55523866711fffe2280c139554e46fe717792108"
+  },
+  "editor/core/scene_property_adapter.gd": {
+    "before": [
+      3803,
+      "bc05fbb8854708645b764b1623c7828836e71e5004c8d42dab0c6aaa3c6407c5"
+    ],
+    "after": [
+      17266,
+      "5ebc3239f7029ed78f3f6acc26608681defcc090b4b71f1eb477ed8c9af0401e"
+    ],
+    "reverse": [
+      [
+        1,
+        4,
+        "# ADR-0115: a native Control setter persists position through float offsets.\n# All other properties retain the frozen executor's STORAGE/ownership checks.\n"
+      ],
+      [
+        6,
+        78,
+        ""
+      ],
+      [
+        81,
+        82,
+        "\tif str(operation.get(\"property\", \"\")) != \"position\" or not node is Control:\n"
+      ],
+      [
+        83,
+        140,
+        "\tif not _is_local(root, node):\n\t\treturn _fail(\"node_not_local\", \"Узел не принадлежит этой сцене\")\n"
+      ],
+      [
+        167,
+        254,
+        ""
+      ],
+      [
+        262,
+        291,
+        ""
+      ],
+      [
+        293,
+        297,
+        ""
+      ],
+      [
+        299,
+        303,
+        ""
+      ],
+      [
+        304,
+        310,
+        "\tif not bool(applied.get(\"ok\", false)) or controls.is_empty():\n"
+      ],
+      [
+        313,
+        314,
+        "\t\treturn _fail(\"pack_failed\", \"Не удалось проверить сохранение Control.position\")\n"
+      ],
+      [
+        316,
+        333,
+        "\t\treturn _fail(\"instantiate_failed\", \"Не удалось проверить сохранение Control.position\")\n"
+      ]
+    ],
+    "before_commit": "55523866711fffe2280c139554e46fe717792108"
+  }
+}
