@@ -33,6 +33,10 @@ func _run(args: PackedStringArray) -> void:
 	while filesystem.is_scanning() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	executor.configure(self)
+	# Removal needs only key presence. Seed after startup, without loading project scripts.
+	if kind == "edit_project_settings":
+		for key in action.get("_present_autoloads", []):
+			ProjectSettings.set_setting("autoload/" + str(key), "*res://_t1_overlay/absent.gd")
 	var target := str(action.get("resource", action.get("scene", "res://project.godot")))
 	var expected := ""
 	if FileAccess.file_exists(target):

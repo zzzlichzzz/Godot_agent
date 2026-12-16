@@ -13,7 +13,6 @@ import history_manager
 from project_tools import (_resolve_safe_path, build_diff_preview,
                            can_write_project_path, sanitize_llm_text)
 
-
 MAX_OPERATIONS = 30
 MAX_CHECKS = 32
 _ALLOWED = {"create_file", "patch_file", "move_file"}
@@ -62,11 +61,11 @@ def _read(path):
         return handle.read()
 
 
-def _canonical(project_root, value, allow_addons,
-               allow_self_edit=False, addon_dir=None):
+def _canonical(project_root, value, allow_addons, allow_self_edit=False, addon_dir=None):
     path = str(value or "").replace("\\", "/")
     if not path.startswith("res://") or path.lower() in ("res://", "res://project.godot"):
-        raise TransactionError("Некорректный или запрещённый путь: %s" % path)
+        hint = "edit_project_settings/remove_autoload" if path.lower() == "res://project.godot" else ""
+        raise TransactionError("Некорректный или запрещённый путь: %s" % path, hint=hint)
     rel = path[6:].strip("/")
     if not rel or any(part in ("", ".", "..") for part in rel.split("/")):
         raise TransactionError("Некорректный путь: %s" % path)
@@ -76,7 +75,8 @@ def _canonical(project_root, value, allow_addons,
         raise TransactionError("Изменение res://addons требует явного запроса пользователя и разрешённой политики доступа: %s" % path)
     absolute = _resolve_safe_path(project_root, path)
     if os.path.normcase(absolute) == os.path.normcase(os.path.realpath(os.path.join(project_root, "project.godot"))):
-        raise TransactionError("project.godot изменяется только через edit_project_settings")
+        raise TransactionError("project.godot изменяется только через edit_project_settings",
+                               hint="edit_project_settings/remove_autoload")
     return "res://" + rel
 
 

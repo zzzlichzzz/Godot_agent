@@ -7,6 +7,8 @@ from .common_tool_defs import PLAN_RESULT, spec
 
 _BASE = spec('assistant_plan', 'Предпросмотр без записи. Передайте operations для правок текстовых файлов '
              'или action для нативных действий (см. варианты create_scene, edit_scene и другие). '
+             'Не изменяйте project.godot через patch_file. Для удаления автозагрузки задайте '
+             'action={"action":"edit_project_settings","operations":[{"op":"remove_autoload","name":"Name"}]}. '
              'Для .py и .json проверяется синтаксис итогового содержимого, без исполнения Python. '
              'Применение — через assistant_confirm '
              'с plan_id и digest. Текстовые правки в рамках разрешённой пользователем задачи '

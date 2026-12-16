@@ -59,11 +59,36 @@ def test_tool_descriptions_do_not_reintroduce_per_diff_questions(tool):
     assert 'без повторного согласия на каждый diff' in tool.description
 
 
+def test_tree_advertises_the_file_budget_before_client_validation():
+    from python.modules.project_text.tree.tools import TREE
+
+    tool = TREE.mcp()
+    quota = tool['inputSchema']['properties']['max_entries']
+    assert str(quota['maximum']) in tool['description']
+    assert 'subdir' in tool['description'] and 'truncated' in tool['description']
+    assert str(quota['maximum']) in quota['description']
+
+
+def test_plan_advertises_native_autoload_removal_before_a_text_patch():
+    description = PLAN.mcp()['description']
+    assert 'project.godot' in description
+    assert 'edit_project_settings' in description and 'remove_autoload' in description
+
+
 def test_read_description_requires_discovered_exact_paths():
     from python.modules.project_text.read.tools import READ
 
     assert 'exact res:// path established by the request, tree, or search' in READ.description
     assert 'Do not guess or retry missing paths' in READ.description
+
+
+def test_initialize_advertises_tree_quota_and_native_autoload_settings():
+    agent = RecordingAgent()
+    guide = McpServer(agent).handle(dict(jsonrpc='2.0', id=1, method='initialize'))['result']['instructions']
+    assert 'max_entries from 1 to 500' in guide
+    assert 'split by subdir' in guide
+    assert 'Never text-patch project.godot' in guide
+    assert 'edit_project_settings' in guide and 'remove_autoload' in guide
 
 
 def test_context_explains_local_setup_without_reading_the_environment():

@@ -13,6 +13,7 @@ from python.kernel.paths import PathPolicy, normalize_rel
 from .overlay_links import (check_reference_asset, check_saved_links,
                             reference_sources, relative_node_port_lines, restore_link_uids, saved_links)
 from .overlay_plugins import HARNESS_CONFIG, OverlaySettings
+from .overlay_autoloads import AutoloadRemoval, removes_only
 from .overlay_profile import editor_environment
 from .native_refusals import explanation, hint as refusal_hint
 from .overlay_scripts import (check_scene, inputs as isolated_inputs, inspect_scripts,
@@ -160,7 +161,11 @@ class EngineOverlay:
                 captured[rel] = raw
                 deferred = saved_links(action, raw, scalars=scalars) if rel == target and action['action'] == 'edit_scene' else {}
                 saved.update(deferred)
-                required = set(self._references(rel, raw, reference_only=reference_only, deferred=deferred))
+                # A remove-only preview loads a blank project, never the original settings or their dependencies.
+                if rel == 'project.godot' and removes_only(action):
+                    required = set()
+                else:
+                    required = set(self._references(rel, raw, reference_only=reference_only, deferred=deferred))
                 graph[rel] = required | {link.path for link in deferred.values()}
                 pending.update(required - captured.keys())
 
@@ -231,7 +236,8 @@ class EngineOverlay:
         instances = {op['source_scene'][6:] for op in action['operations'] if op['op'] == 'instantiate_scene'}
         saved_by_path = {link.path: link for link in saved.values()}
         self._check_instance_dependencies(instances | saved_by_path.keys(), rel, graph)
-        settings = OverlaySettings.capture(before['project.godot'])
+        removal = AutoloadRemoval.capture(before[rel], action) if removes_only(action) else None
+        settings = OverlaySettings(b'config_version=5\n') if removal else OverlaySettings.capture(before['project.godot'])
         inputs = {name: before[name] for name in loaded}
         inputs['project.godot'] = settings.project
         inputs = isolated_inputs(inputs, self.addon, interfaces, before)
@@ -273,6 +279,8 @@ class EngineOverlay:
             for name, raw in staged.items():
                 copied = project / name; copied.parent.mkdir(parents=True, exist_ok=True); copied.write_bytes(raw)
             request, response = scratch / 'action.json', scratch / 'response.json'; native = dict(action)
+            if removal:
+                native['_present_autoloads'] = removal.names
             if native['action'] == 'create_scene': native['_create_action_id'] = uuid.uuid4().hex
             if native['action'] in ('create_scene', 'edit_scene'):
                 native['_linked_root_scripts'] = linked_scripts
@@ -332,11 +340,15 @@ class EngineOverlay:
             if scripted or instances or saved or linked_scenes:
                 self.last_dependencies = {name: raw for name, raw in before.items() if name != rel}
             if rel == 'project.godot':
+                if removal:
+                    removal.verify(preview, result)
                 if result.get('already_satisfied') is True:
                     if after != staged[rel]: raise AppError('conflict', 'Настройки изменились без операции сохранения.')
                     after = before[rel]
                 else:
                     after = settings.restore(after)
+                    if removal:
+                        after = removal.after
             files = [] if before.get(rel) == after else [dict(path='res://' + rel, before_bytes=before.get(rel), after_bytes=after)]
             warnings = ['Структура и ссылки проверены без исполнения исходных скриптов; игровая логика не проверялась.'] if scripted else []
             if original_uids:
