@@ -38,6 +38,28 @@
      контракт (безопасная изолированная поддержка `ResourcePath` в `edit_scene`
      или явная подсказка/отказ).
 
+3. **`assistant_plan`: клиентская ошибка валидации аргументов в Code Mode для `action.action="transaction"` (неясная сигнатура `action?: unknown` и два разных формата `operations`).**
+   - **Симптом и входы:** вызов `godot_agent_assistant_plan` из Code Mode
+     (`at <program>:1:15`) с аргументами
+     `{"action": {"action": "transaction", "operations": [{}]}}` отклонён на
+     стороне MCP-клиента с ошибкой:
+     `Invalid arguments for tool "godot_agent_assistant_plan": - action.operations[0]: Expected { readonly "action": "create_file", ... } | { readonly "action": "patch_file", ... } | { readonly "action": "move_file", ... }`.
+     При этом в `Expected input` клиент показал:
+     `{ action?: unknown; operations?: Array<{ create_file?: { path: string; content: string }; patch_file?: { path: string; search: string; replace: string }; move_file?: { path: string; dest: string } }> }`.
+   - **Сверка с `development` (`6d54647b`):** в `python/modules/assistant/write/domain/native_schema.py`
+     (`contract/capabilities/assistant_plan.json`) поле `action` задано через
+     `oneOf` из 15 вариантов, из-за чего генератор сигнатур в клиенте сводит
+     тип к `action?: unknown`, скрывая внутренний формат `action`; кроме того,
+     у `assistant_plan` два разных формата списка операций — верхнеуровневый
+     `operations` ждёт `{create_file|patch_file|move_file: {...}}`, а
+     `action.action="transaction"` ждёт `{action: "create_file"|"patch_file"|"move_file", ...}`
+     (при вызове модели передали пустой объект `{}` в `action.operations[0]`).
+   - **Статус / следующее действие:** пока не исправлять. При разборе оценить
+     упрощение/явные примеры в схеме и инструкциях MCP для `assistant_plan`
+     (чтобы модель использовала верхнеуровневый `operations` для текстовых
+     правок вместо `action.action="transaction"`, а формат `action` был понятен
+     даже когда клиент отображает `oneOf` как `unknown`).
+
 ## Выпуск `v0.12.0` — 16 декабря 2026
 
 **Повторная проверка правого дока и UID.** Комплект `RC-ad0782ec` воспроизводил
