@@ -2,20 +2,63 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-## Подготовка кандидата `v0.12.1` — 19 декабря 2026
+## Кандидат `v0.12.1` — native patch проверен — 19 декабря 2026
 
-Кандидат создаётся в `release/0.12.1` от проверенного `development` commit
-`7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен тремя исправлениями
-MCP: запросы `functions` с обязательным `path`, плоская публичная схема
-`assistant_plan.action` и безопасный `ResourcePath` для `edit_scene` с проверкой
-зависимости. Новые механики из `development` в кандидат не переносились.
+Кандидат находится в `release/0.12.1` и создан от проверенного `development`
+commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен тремя
+исправлениями MCP: запросы `functions` с обязательным `path`, плоская публичная
+схема `assistant_plan.action` и безопасный `ResourcePath` для `edit_scene` с
+проверкой зависимости. Новые механики из `development` в кандидат не
+переносились.
 
-До пересборки в `python/dist/` лежат байты `v0.12.0`; они не принимаются для
-этой версии. Обязательный порядок проверки: свежая patch-сборка Windows/Linux
-из точного source, установка этих байтов в `python/dist/`, commit, повторный
-patch с `reuse_run_id` для проверки committed SHA256, затем детерминированные
-platform ZIP и проверка установленных файлов. Публикация и перенос в `main`
-остаются отдельными решениями.
+**Native MCP gate.** [Patch run 50528253950](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50528253950)
+прошёл на точном source commit `0103566484f95e066fbba19bb968702160ebe50d` для
+Windows и Linux. Свежие кандидаты установлены в job; 165 выбранных тестов на
+каждой ОС прошли без пропусков. Три новых MCP-регрессии проверяются и из
+исходников, и через installed executable: восемь имён `functions`, публичная
+схема `assistant_plan.action` и `ResourcePath` с конфликтом зависимости,
+подтверждением и точным откатом. Module checks: `assistant.write` — 49 unit и
+4 corpus, `code_intel.functions` — 34 unit и 17 corpus.
+
+Проверенные байты вошли в commit `2a730e0e576e20c51869649ad06af3bb5f24d4ea`:
+
+| Поставка | SHA256 | Git mode |
+|---|---|---|
+| `python/dist/godot_agent_server.exe` | `b7b6414be3d1daf1e7143e0789ff368a94b40d0f2e865151df62e2e43e323a21` | `100644` |
+| `python/dist/godot_agent_server` | `df01667468e7c6f33ab5809164629f7e2e343ad67e21eaf711bff1bb6724f367` | `100755` |
+
+Повторный [patch run 50529364258](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50529364258)
+прошёл на `2a730e0e576e20c51869649ad06af3bb5f24d4ea` с
+`reuse_run_id=50528253950`. Оба native job проверили committed SHA256; на каждой
+платформе семь совпавших scoped checks переиспользованы, общие static guards
+запущены заново. Отчёты имеют `status=ok` и `patch_complete=true`.
+
+**Архивы.** Для Windows/Linux сохраняются отдельные updater ZIP и manual ZIP с
+корневым `plugin.gd.uid`; к каждому прилагается `.sha256`. Финальные суммы,
+manifest digest, точный packaging source commit и свидетельства воспроизводимости
+фиксируются в [квитанции кандидата](https://github.com/zzzlichzzz/Godot_agent/blob/release/0.12.1/.github/release-evidence/v0.12.1.json).
+Квитанция не входит в payload: иначе включение суммы ZIP в собственный архив
+создавало бы циклическую зависимость. Финальные ZIP должны побайтно совпадать с
+повторной упаковкой текущего `HEAD`, в том числе после commit этой квитанции.
+
+**Native-установка.** Отдельный [patch run 50529635696](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50529635696)
+с `deployment.updates`, `artifacts=none` прошёл на `2a730e0e`: Windows — 7
+выбранных случаев, Linux — 8, без пропусков. Проверены полный native-архив с
+сохранением пользовательских байтов и точным откатом, bundled updater/MCP,
+запуск из Godot и standalone. У владельца обновлений прошли 2 unit и 6 corpus.
+Исходный runtime после этого не менялся; prose-only запись результатов не
+подменяет native gate. Для финальных ZIP в квитанции отдельно фиксируются
+побайтовая сверка с Git/manifest, повторная упаковка и Windows manual-установка.
+Предварительные архивы `99033eb8` не являются финальными: после добавления
+installed-exe регрессий приняты новые бинарники. Реальные игровые проекты не
+изменялись.
+
+Кандидат не опубликован: тег, GitHub Release и перенос в `main` не выполнялись.
+Публикация требует отдельного решения владельца. Перед переносом в `main`
+потребуются `full` и оба полных native gate; пройденный `patch` их не заменяет.
+Следующее действие — решение владельца по проверенному кандидату; настоящие
+provider-сценарии, публичная загрузка assets и updater из GitHub в этой серии
+не заявляются как проверенные.
 
 ## Исправления MCP в `development` — 19 декабря 2026
 
