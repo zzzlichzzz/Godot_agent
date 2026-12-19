@@ -7,7 +7,7 @@ from tests.py.panel_tf.source_inputs import (
     BUG_REGISTER_REVISIONS,D116_REVISIONS,D122_REVISIONS,PANEL_PATH,PATH,revised_bug_register_fact,
     D123_REVISIONS,revised_dock_fact,revised_d116_fact,revised_relative_observer_fact,revised_panel_fact,
     D124_TRANSCRIPT,revised_transcript_fact,
-    D124_VISUAL,revised_workspace_fact,D126_CHAT,revised_chat_fact,SOURCE_REVISIONS,before_d128,
+    D124_VISUAL,revised_workspace_fact,D126_CHAT,revised_chat_fact,SOURCE_REVISIONS,before_d128,RELEASE_0121,
     revised_entry_fact, RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER, MCP_RELEASE, DIAGNOSTICS, CLASSDB, OVERLAY_TREE, CHAT_DOCK,
 )
 
@@ -55,7 +55,8 @@ def pytest_collection_modifyitems(items):
             # proof is reversed by historical_source; new semantics have their
             # own independent manifest, not a replacement of these goldens.
             if any(revisions is outer for outer in (RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER,
-                                                     MCP_RELEASE, DIAGNOSTICS, CLASSDB, OVERLAY_TREE, CHAT_DOCK)):
+                                                      MCP_RELEASE, DIAGNOSTICS, CLASSDB, OVERLAY_TREE, CHAT_DOCK,
+                                                      RELEASE_0121)):
                 continue
             if path in revisions:
                 prior=item.callspec.params['fact']

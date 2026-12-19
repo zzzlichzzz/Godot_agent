@@ -19,6 +19,7 @@ INPUT_HINT = json.loads((_REVISIONS / 'input_hint_revision.json').read_bytes())
 PERMANENT_LIVE_INPUT = json.loads((_REVISIONS / 'permanent_live_input_revision.json').read_bytes())
 API_CACHE_WIRE = json.loads((_REVISIONS / 'api_cache_wire_revision.json').read_bytes())
 LOADING_NOTICE = json.loads((_REVISIONS / 'loading_notice_revision.json').read_bytes())
+SCENE_EXECUTOR = json.loads((_REVISIONS / 'scene_executor_revision.json').read_bytes())
 RESPONSIVENESS = json.loads((_REVISIONS / 'responsiveness_revision.json').read_bytes())
 SERVER_LAUNCH = json.loads((_REVISIONS / 'server_launch_revision.json').read_bytes())
 RELEASE_WORKFLOW = json.loads((_REVISIONS / 'release_workflow_revision.json').read_bytes())
@@ -29,7 +30,8 @@ CHAT_DOCK = json.loads((_REVISIONS / 'chat_dock_revision.json').read_bytes())
 RELEASE_0121 = {OVERLAY: RELEASE_0121_SOURCES[OVERLAY]}
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
-    RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER, MCP_RELEASE, DIAGNOSTICS, CLASSDB, OVERLAY_TREE, CHAT_DOCK, RELEASE_0121)
+    RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER, MCP_RELEASE, DIAGNOSTICS, CLASSDB, OVERLAY_TREE, CHAT_DOCK,
+    RELEASE_0121, SCENE_EXECUTOR)
 
 
 def _before_revision(revision, path, current):

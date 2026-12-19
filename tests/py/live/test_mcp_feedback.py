@@ -13,16 +13,6 @@ SCENE_OPS = {'add_node', 'set_node_property', 'attach_script', 'connect_signal',
 
 
 @pytest.fixture
-def feedback_executable(request):
-    if not getattr(request, 'param', False):
-        return None
-    executable = Path(os.environ.get('GODOT_AGENT_TEST_SERVER_EXE', ''))
-    if not executable.is_file():
-        pytest.skip('explicit installed EXE required; skip is not acceptance')
-    return executable
-
-
-@pytest.fixture
 def mcp(tmp_path, monkeypatch, request, feedback_executable):
     if not Path(os.environ.get('GODOT_AGENT_GODOT_BIN', '')).is_file():
         pytest.skip('real Godot required')

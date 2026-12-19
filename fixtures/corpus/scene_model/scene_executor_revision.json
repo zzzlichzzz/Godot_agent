@@ -1,0 +1,39 @@
+{
+  "editor/native/agent_scene_executor.gd": {
+    "before": [
+      26146,
+      "15ab63aaf5876e486c2930720ccad9e17e25eb04cd455aa7a9e8f24d67288844"
+    ],
+    "after": [
+      27489,
+      "f49db6de8b61bdb1318ac7b1adf3f2f1a255b4fff052cf5696a2ab6e156177e0"
+    ],
+    "reverse": [
+      [
+        364,
+        366,
+        ""
+      ],
+      [
+        367,
+        369,
+        ""
+      ],
+      [
+        443,
+        446,
+        ""
+      ],
+      [
+        447,
+        468,
+        ""
+      ]
+    ],
+    "source": {
+      "before_commit": "241cf0906e72003d0eb99f53ac0c2880c7b1b654",
+      "after_commit": "7c89f26f",
+      "derivation": "exact Git blob"
+    }
+  }
+}
