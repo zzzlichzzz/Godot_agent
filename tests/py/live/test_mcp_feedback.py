@@ -1,4 +1,4 @@
-"""Reported MCP regressions over source-mode stdio and a disposable Godot project."""
+"""Reported MCP regressions over real stdio and a disposable Godot project."""
 import json
 import os
 from pathlib import Path
@@ -13,7 +13,17 @@ SCENE_OPS = {'add_node', 'set_node_property', 'attach_script', 'connect_signal',
 
 
 @pytest.fixture
-def mcp(tmp_path, monkeypatch, request):
+def feedback_executable(request):
+    if not getattr(request, 'param', False):
+        return None
+    executable = Path(os.environ.get('GODOT_AGENT_TEST_SERVER_EXE', ''))
+    if not executable.is_file():
+        pytest.skip('explicit installed EXE required; skip is not acceptance')
+    return executable
+
+
+@pytest.fixture
+def mcp(tmp_path, monkeypatch, request, feedback_executable):
     if not Path(os.environ.get('GODOT_AGENT_GODOT_BIN', '')).is_file():
         pytest.skip('real Godot required')
     monkeypatch.setenv('GODOT_AGENT_CONFIG_DIR', str(tmp_path / 'config'))
@@ -22,7 +32,7 @@ def mcp(tmp_path, monkeypatch, request):
     project = tmp_path / 'project'
     project.mkdir()
     (project / 'project.godot').write_bytes(b'config_version=5\n[application]\nconfig/name="MCP feedback"\n')
-    client = Stdio(project, tmp_path / 'state', tmp_path / 'mcp.log')
+    client = Stdio(project, tmp_path / 'state', tmp_path / 'mcp.log', feedback_executable)
     try:
         yield client, project
     finally:
@@ -67,6 +77,7 @@ def test_code_mode_read_series_and_project_root(mcp):
     assert physical(project) == before
 
 
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 def test_functions_rejects_missing_path_but_reads_eight_requested_functions(mcp):
     client, project = mcp
     (project / 'many.gd').write_text(
@@ -78,6 +89,7 @@ def test_functions_rejects_missing_path_but_reads_eight_requested_functions(mcp)
     assert [item['name'] for item in body['functions']] == list('abcdefgh')
 
 
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 def test_scene_plan_schema_and_preview(mcp):
     client, project = mcp
     (project / 'base.tscn').write_bytes(b'[gd_scene format=3]\n\n[node name="Base" type="Node2D"]\n')
@@ -119,6 +131,7 @@ def test_scene_plan_schema_and_preview(mcp):
     assert physical(project) == before
 
 
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 def test_scene_material_resource_path_previews_confirms_and_rolls_back(mcp):
     client, project = mcp
     (project / 'hit_flash_material.tres').write_bytes(
