@@ -114,7 +114,8 @@ connect_signal(source,signal,target,method), reparent_node(node,new_parent,keep_
 Node paths are relative to the scene root: "." for root, "Player/Camera" for children.
 Property values are typed: {"type":"Vector2","value":[20,30]}, {"type":"float","value":320.0},
 {"type":"String","value":"Start"}; supported scalars also include bool, int, StringName,
-NodePath, Nil, plus Vector2i, Vector3, Vector3i and Color (four components).
+NodePath, Nil, plus Vector2i, Vector3, Vector3i and Color (four components). For a nullable scene property,
+value:null clears the property, for example set_node_property(..., property="material_override", value:null).
 For an exported Node port on node=GeneratedWorld, use {"type":"NodePath","value":"GeneratedWorld/TerrainEdits"}
 to bind its TerrainEdits child. The destination is scene-root-relative, even when Godot saves
 NodePath("TerrainEdits") relative to the owner. An ordinary NodePath property keeps its literal

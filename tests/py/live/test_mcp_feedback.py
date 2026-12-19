@@ -180,6 +180,95 @@ def test_scene_material_resource_path_previews_confirms_and_rolls_back(mcp):
     assert physical(project) == before | {'plain_resource.tres': incompatible.read_bytes()}
 
 
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_scene_null_clears_many_material_overrides_with_full_write_guards(mcp):
+    client, project = mcp
+    scene = project / 'player_visual.tscn'
+    nodes = [
+        ('Player', 'Node3D', '.'),
+        ('Rig', 'Node3D', '.'),
+        ('Torso', 'MeshInstance3D', 'Rig'),
+        ('HeadPivot', 'Node3D', 'Rig'),
+        ('Head', 'MeshInstance3D', 'Rig/HeadPivot'),
+        ('RightArmPivot', 'Node3D', 'Rig'),
+        ('Arm', 'MeshInstance3D', 'Rig/RightArmPivot'),
+        ('ElbowPivot', 'Node3D', 'Rig/RightArmPivot'),
+        ('Forearm', 'MeshInstance3D', 'Rig/RightArmPivot/ElbowPivot'),
+        ('LeftArmPivot', 'Node3D', 'Rig'),
+        ('Arm', 'MeshInstance3D', 'Rig/LeftArmPivot'),
+        ('ElbowPivot', 'Node3D', 'Rig/LeftArmPivot'),
+        ('Forearm', 'MeshInstance3D', 'Rig/LeftArmPivot/ElbowPivot'),
+        ('HipsPivot', 'Node3D', 'Rig'),
+        ('RightLegPivot', 'Node3D', 'Rig/HipsPivot'),
+        ('Leg', 'MeshInstance3D', 'Rig/HipsPivot/RightLegPivot'),
+        ('KneePivot', 'Node3D', 'Rig/HipsPivot/RightLegPivot'),
+        ('LowerLeg', 'MeshInstance3D', 'Rig/HipsPivot/RightLegPivot/KneePivot'),
+        ('LeftLegPivot', 'Node3D', 'Rig/HipsPivot'),
+        ('Leg', 'MeshInstance3D', 'Rig/HipsPivot/LeftLegPivot'),
+        ('KneePivot', 'Node3D', 'Rig/HipsPivot/LeftLegPivot'),
+        ('LowerLeg', 'MeshInstance3D', 'Rig/HipsPivot/LeftLegPivot/KneePivot'),
+    ]
+    material = b'[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_test"]\n\n'
+    scene_lines = [b'[gd_scene format=3]\n\n', material]
+    for index, (name, node_type, parent) in enumerate(nodes):
+        line = f'[node name="{name}" type="{node_type}"'
+        if index and parent == '.':
+            line += ' parent="."'
+        elif parent != '.':
+            line += f' parent="{parent}"'
+        line += ']\n'
+        scene_lines.append(line.encode('utf-8'))
+        if node_type == 'MeshInstance3D':
+            scene_lines.append(b'material_override = SubResource("StandardMaterial3D_test")\n')
+        scene_lines.append(b'\n')
+    scene.write_bytes(b''.join(scene_lines))
+    paths = [
+        'Rig/Torso', 'Rig/HeadPivot/Head',
+        'Rig/RightArmPivot/Arm', 'Rig/RightArmPivot/ElbowPivot/Forearm',
+        'Rig/LeftArmPivot/Arm', 'Rig/LeftArmPivot/ElbowPivot/Forearm',
+        'Rig/HipsPivot/RightLegPivot/Leg',
+        'Rig/HipsPivot/RightLegPivot/KneePivot/LowerLeg',
+        'Rig/HipsPivot/LeftLegPivot/Leg',
+        'Rig/HipsPivot/LeftLegPivot/KneePivot/LowerLeg',
+    ]
+    operations = [dict(op='set_node_property', node=path, property='material_override', value=None)
+                  for path in paths]
+    action = dict(action='edit_scene', scene='res://player_visual.tscn', operations=operations)
+    before = physical(project)
+
+    plan = ok(client, 'assistant_plan', action=action)
+    after = plan['diffs'][0]['after']
+    assert plan['state'] == 'PREPARED' and physical(project) == before
+    assert after.count('material_override') == 0
+
+    for invalid in (
+        dict(operations=[dict(operations[0], value=dict(type='Material', value=None))]),
+        dict(operations=[{key: value for key, value in operations[0].items() if key != 'value'}]),
+        dict(operations=[dict(operations[0], property='visible', value=None)]),
+    ):
+        rejected = call(client, 'assistant_plan', action=dict(action, **invalid))
+        assert rejected['kind'] == 'invalid_input' and not rejected['ok'], rejected
+        assert physical(project) == before
+
+    scene.write_bytes(before['player_visual.tscn'] + b'\n')
+    changed = physical(project)
+    conflict = call(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert conflict['kind'] == 'stale_plan' and physical(project) == changed
+
+    scene.write_bytes(before['player_visual.tscn'])
+    plan = ok(client, 'assistant_plan', action=action)
+    receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert receipt['state'] == 'COMMITTED' and scene.read_text(encoding='utf-8') == plan['diffs'][0]['after']
+    ok(client, 'assistant_rollback', plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    assert physical(project) == before
+
+    tagged = dict(action, operations=[dict(operations[0], value=dict(type='Nil', value=None))])
+    tagged_plan = ok(client, 'assistant_plan', action=tagged)
+    tagged_receipt = ok(client, 'assistant_confirm', plan_id=tagged_plan['plan_id'], digest=tagged_plan['digest'], approved=True)
+    ok(client, 'assistant_rollback', plan_id=tagged_plan['plan_id'], entry_id=tagged_receipt['entry_id'])
+    assert physical(project) == before
+
+
 def test_standalone_limits_visible_before_calls(mcp):
     client, project = mcp
     guide = client.rpc('initialize')['instructions']

@@ -5,11 +5,22 @@
 ## Кандидат `v0.12.1` — native patch проверен — 19 декабря 2026
 
 Кандидат находится в `release/0.12.1` и создан от проверенного `development`
-commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен тремя
+commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен четырьмя
 исправлениями MCP: запросы `functions` с обязательным `path`, плоская публичная
-схема `assistant_plan.action` и безопасный `ResourcePath` для `edit_scene` с
-проверкой зависимости. Новые механики из `development` в кандидат не
-переносились.
+схема `assistant_plan.action`, безопасный `ResourcePath` для `edit_scene` с
+проверкой зависимости и естественный `value:null` для очистки nullable-свойств
+сцены. Новые механики из `development` в кандидат не переносились.
+
+**Текущая серия.** Пользовательский вызов `set_node_property` с `value:null`
+ранее отклонялся до Godot как `Expected object`, а попытка использовать
+`{"type":"Material","value":null}` была некорректной tagged-формой. Нормализация
+принимает JSON `null` только в scene-операции и переводит его в tagged `Nil`;
+общая нормализация значений ресурсов не ослаблена. Регрессия на временной сцене
+проверяет десять путей `material_override`, preview без записи, отказ для
+`Material`/отсутствующего `value`/nonnullable `visible`, stale confirm,
+подтверждение, точный rollback и контрольный tagged `Nil` через source и свежий
+Windows EXE. Предыдущие gate ниже относятся к старому source commit и не
+подтверждают эту серию; после фикса нужен новый patch/full набор.
 
 **Native MCP gate.** [Patch run 50528253950](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50528253950)
 прошёл на точном source commit `0103566484f95e066fbba19bb968702160ebe50d` для

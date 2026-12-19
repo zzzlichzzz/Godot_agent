@@ -37,18 +37,21 @@ INT = {'type': 'integer'}
 POSITIVE = dict(NUMBER, exclusiveMinimum=0)
 UNIT = dict(NUMBER, minimum=0, maximum=1)
 VARIANT = obj(dict(type=options('Nil', 'bool', 'int', 'float', 'String', 'StringName', 'NodePath', 'ResourcePath',
-                                 'Vector2', 'Vector2i', 'Vector3', 'Vector3i', 'Color'),
+                                  'Vector2', 'Vector2i', 'Vector3', 'Vector3i', 'Color'),
                     value={'type': ['null', 'boolean', 'number', 'string', 'array'],
                            'description': ('Nil → null; bool/int/float → соответствующий тип JSON; '
                                            'String/StringName → строка; NodePath для экспортного Node-порта → цель от корня '
                                            '(node=GeneratedWorld, value=GeneratedWorld/TerrainEdits); '
                                            'для обычного NodePath → значение свойства без преобразования. Node не является tagged типом. '
-                                           'ResourcePath → существующий ресурс res://, например material.tres; '
-                                           'Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно.')}))
+                                            'ResourcePath → существующий ресурс res://, например material.tres; '
+                                            'Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно.')}))
+NULLABLE_VARIANT = dict(VARIANT, type=['null', 'object'])
 SCENE_OPS = {name: dict(schema, properties={key: (
-    NODE_PATH if key in ('parent', 'node', 'source', 'target', 'new_parent') else
-    SCRIPT_PATH if key == 'script' else VARIANT if key == 'value' else prop)
-    for key, prop in schema['properties'].items()}) for name, schema in SCENE.items()}
+     NODE_PATH if key in ('parent', 'node', 'source', 'target', 'new_parent') else
+     SCRIPT_PATH if key == 'script' else
+     NULLABLE_VARIANT if name == 'set_node_property' and key == 'value' else
+     VARIANT if key == 'value' else prop)
+     for key, prop in schema['properties'].items()}) for name, schema in SCENE.items()}
 SCENE_OPS['instantiate_scene'] = obj(dict(parent=NODE_PATH, name=STRING, source_scene=SCENE_PATH))
 
 DEVICE = dict(INT, minimum=-1, maximum=15)

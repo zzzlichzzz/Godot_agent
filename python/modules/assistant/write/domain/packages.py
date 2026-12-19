@@ -10,8 +10,9 @@ STRUCTURAL={'create_scene','edit_scene','edit_resource','edit_project_settings'}
 STRING={'type':'string','minLength':1,'maxLength':500}
 BOOL={'type':'boolean'}
 VALUE={'type':'object','properties':{'type':{'enum':['Nil','bool','int','float','String','StringName','NodePath',
-        'Vector2','Vector2i','Vector3','Vector3i','Color','ResourcePath']},'value':{}},
+         'Vector2','Vector2i','Vector3','Vector3i','Color','ResourcePath']},'value':{}},
        'required':['type','value'],'additionalProperties':False}
+SCENE_VALUE={**VALUE,'type':['null','object']}
 
 
 def obj(fields,optional=None):
@@ -20,7 +21,7 @@ def obj(fields,optional=None):
 
 SCENE={
     'add_node':obj(dict(parent=STRING,name=STRING,type=STRING)),
-    'set_node_property':obj(dict(node=STRING,property=STRING,value=VALUE)),
+    'set_node_property':obj(dict(node=STRING,property=STRING,value=SCENE_VALUE)),
     'attach_script':obj(dict(node=STRING,script=STRING),dict(replace_existing=BOOL)),
     'connect_signal':obj(dict(source=STRING,signal=STRING,target=STRING,method=STRING)),
     'reparent_node':obj(dict(node=STRING,new_parent=STRING),dict(keep_global_transform=BOOL)),

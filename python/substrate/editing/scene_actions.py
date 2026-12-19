@@ -177,8 +177,12 @@ def _normalize_operation(raw):
         prop = _text(raw["property"], "property", 160)
         if not _MEMBER_RE.match(prop):
             raise SceneActionError("Недопустимое имя свойства")
+        # JSON null is the natural way to clear a nullable Godot property.
+        # Keep normalize_variant strict because resource actions share it and
+        # must continue to require an explicit tagged value.
+        value = {"type": "Nil", "value": None} if raw["value"] is None else raw["value"]
         return {"op": op, "node": normalize_node_path(raw["node"]),
-                "property": prop, "value": normalize_variant(raw["value"])}
+                "property": prop, "value": normalize_variant(value)}
     if op == "attach_script":
         _exact_fields(raw, ("op", "node", "script"), ("replace_existing",))
         script = _text(raw["script"], "script", 500).replace("\\", "/")

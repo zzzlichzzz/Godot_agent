@@ -98,6 +98,16 @@ def test_plan_schema_keeps_flat_transaction_operations_typed():
     assert patch['additionalProperties'] is False
 
 
+def test_scene_property_schema_allows_json_null_but_keeps_tagged_object_shape():
+    from python.modules.assistant.write.domain.native_schema import SCENE_OPS
+    from python.modules.assistant.write.domain.packages import RESOURCE
+
+    scene_value = SCENE_OPS['set_node_property']['properties']['value']
+    assert scene_value['type'] == ['null', 'object']
+    assert scene_value['required'] == ['type', 'value']
+    assert RESOURCE['set_property']['properties']['value']['type'] == 'object'
+
+
 def test_functions_description_requires_the_script_path():
     from python.modules.code_intel.functions.tools import FUNCTIONS
 
