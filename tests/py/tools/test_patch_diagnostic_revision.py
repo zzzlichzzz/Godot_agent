@@ -6,6 +6,7 @@ import pytest
 
 from tests.py import patch_diagnostic_revision as revision
 from tests.py.mcp_release_revision import before_mcp_release
+from tests.py.release_0121_revision import before_0121
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -21,7 +22,7 @@ def test_exact_diagnostic_source_reverses_to_the_unchanged_a2_pin():
         historical, current = historical.encode('utf-8'), current.encode('utf-8')
         assert restored.count(historical) == 1
         restored = restored.replace(historical, current, 1)
-    assert restored == raw
+    assert restored == before_0121(revision.PATH, raw)
 
 
 @pytest.mark.parametrize('old,new', [

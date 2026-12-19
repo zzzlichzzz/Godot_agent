@@ -13,6 +13,7 @@ import shutil
 import socket
 import subprocess
 import sys
+from types import SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -71,6 +72,13 @@ def snapshot(folder):
             result['files'][path.relative_to(folder).as_posix()] = path.read_bytes()
     result['dirs'].sort()
     return result
+
+
+def reference_walk(*args, **kwargs):
+    """Pin the replay's traversal input, not the observed reference payload."""
+    for root, directories, names in os.walk(*args, **kwargs):
+        directories.sort()
+        yield root, directories, sorted(names)
 
 
 @contextmanager
@@ -137,6 +145,9 @@ def subjects(sandbox, native=None):
             assert modules['file_refactor']._resolve_safe_path is guard._resolve_safe_path
             assert modules['file_refactor'].librarian is sys.modules['librarian']
             assert modules['file_refactor'].ml_project_index is index
+            traversal = SimpleNamespace(**vars(modules['file_refactor'].os))
+            traversal.walk = reference_walk
+            stack.enter_context(patch.object(modules['file_refactor'], 'os', traversal))
             assert modules['transaction_actions'].godot_headless_validation is sys.modules['godot_headless_validation']
             assert modules['resource_actions'].normalize_variant is modules['scene_actions'].normalize_variant
             assert modules['high_level_actions'].scene_actions is modules['scene_actions']

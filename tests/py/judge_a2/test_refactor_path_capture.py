@@ -251,3 +251,22 @@ def test_registry_and_workflow_preserve_refactor_proof_scope():
                    'tests/py/judge_a2/test_reference.py::test_verbatim_reference',
                    'tests/py/judge_a2/test_reference.py::test_native_corpus_integrity'):
         assert '--test ' + target in text
+
+
+@pytest.mark.parametrize('identifier', ['file_refactor-references-addons', 'file_refactor-references-self'])
+def test_reference_fixture_order_is_independent_of_host_enumeration(tmp_path, monkeypatch, identifier):
+    case = next(case for case in SAMPLES if case['id'] == identifier)
+    genuine_walk = os.walk
+
+    def unordered_walk(*args, **kwargs):
+        for root, directories, names in genuine_walk(*args, **kwargs):
+            directories[:] = sorted(directories, reverse=True)
+            yield root, directories, sorted(names, reverse=True)
+
+    monkeypatch.setattr(os, 'walk', unordered_walk)
+    actual = _posix_metadata(observe(case, tmp_path / 'real'))
+    assert [item['path'] for item in actual['result']] == [
+        'res://' + suffix for _, suffix, _ in capture.FILES[identifier]]
+    monkeypatch.setattr(reference, 'os', SimpleNamespace(sep='/'))
+    monkeypatch.setattr(reference, 'observe', lambda *args: deepcopy(actual))
+    reference.test_native_parity(case, tmp_path)

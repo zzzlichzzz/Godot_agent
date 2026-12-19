@@ -1,5 +1,6 @@
 """Exact outer source proof for counted patch metadata; no old pin is rebound."""
 from hashlib import sha256
+from tests.py.release_0121_revision import before_0121
 
 
 PATH = 'python/substrate/editing/transaction_actions.py'
@@ -25,6 +26,7 @@ REVERSE = (
 def before_patch_diagnostics(path, raw):
     if path != PATH:
         return raw
+    raw = before_0121(path, raw)
     if (len(raw), sha256(raw).hexdigest()) != AFTER:
         raise ValueError('Unreviewed patch diagnostic source endpoint')
     for current, historical in REVERSE:

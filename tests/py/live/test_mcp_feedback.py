@@ -132,6 +132,52 @@ def test_scene_plan_schema_and_preview(mcp):
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_create_scene_accepts_valid_operations_and_rejects_incomplete_ones(mcp):
+    client, project = mcp
+    (project / 'source.tscn').write_bytes(
+        b'[gd_scene format=3]\n\n[node name="Source" type="Node3D"]\n\n'
+        b'[node name="Inner" type="Marker3D" parent="."]\n')
+
+    valid = [
+        (dict(action='create_scene', scene='res://empty.tscn',
+              root=dict(name='Empty', type='Node3D'), operations=[]),
+         ('res://empty.tscn', 'name="Empty"')),
+        (dict(action='create_scene', scene='res://add.tscn',
+              root=dict(name='WithMarker', type='Node3D'), operations=[
+                  dict(op='add_node', parent='.', name='Marker', type='Marker3D')]),
+         ('res://add.tscn', 'name="Marker"')),
+        (dict(action='create_scene', scene='res://instance.tscn',
+              root=dict(name='WithInstance', type='Node3D'), operations=[
+                  dict(op='instantiate_scene', parent='.', name='SourceInstance',
+                       source_scene='res://source.tscn')]),
+         ('res://instance.tscn', 'path="res://source.tscn"')),
+    ]
+    for action, (path, expected) in valid:
+        before = physical(project)
+        plan = ok(client, 'assistant_plan', action=action)
+        assert plan['state'] == 'PREPARED' and [row['path'] for row in plan['diffs']] == [path]
+        assert expected in plan['diffs'][0]['after'] and physical(project) == before
+
+    root = dict(name='Invalid', type='Node3D')
+    invalid = [
+        (dict(action='create_scene', scene='res://missing-instance-fields.tscn', root=root,
+              operations=[dict(op='instantiate_scene')]), ('name', 'parent', 'source_scene')),
+        (dict(action='create_scene', scene='res://missing-add-fields.tscn', root=root,
+              operations=[dict(op='add_node')]), ('name', 'parent', 'type')),
+        (dict(action='create_scene', scene='res://missing-scene-fields.tscn'), ('operations', 'root')),
+        (dict(action='create_scene', scene='res://missing-root-name.tscn', root={}, operations=[]),
+         ('root', 'name')),
+        (dict(action='create_scene', scene='res://unknown-operation.tscn', root=root,
+              operations=[dict(op='bogus')]), ('bogus', 'instantiate_scene')),
+    ]
+    for action, fragments in invalid:
+        before = physical(project)
+        rejected = call(client, 'assistant_plan', action=action)
+        assert rejected['kind'] == 'invalid_input' and all(fragment in rejected['message'] for fragment in fragments)
+        assert physical(project) == before
+
+
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 def test_scene_material_resource_path_previews_confirms_and_rolls_back(mcp):
     client, project = mcp
     (project / 'hit_flash_material.tres').write_bytes(

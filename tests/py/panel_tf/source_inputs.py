@@ -3,6 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 from tests.py.mcp_release_revision import DIAGNOSTICS, REVISIONS as MCP_RELEASE, before_mcp_release
+from tests.py.release_0121_revision import OVERLAY, REVISIONS as RELEASE_0121_SOURCES
 
 
 _REVISIONS = Path(__file__).resolve().parents[3] / 'fixtures/corpus/scene_model'
@@ -25,9 +26,10 @@ UPDATER = json.loads((_REVISIONS / 'updater_revision.json').read_bytes())
 CLASSDB = json.loads((_REVISIONS / 'classdb_revision.json').read_bytes())
 OVERLAY_TREE = json.loads((_REVISIONS / 'overlay_tree_revision.json').read_bytes())
 CHAT_DOCK = json.loads((_REVISIONS / 'chat_dock_revision.json').read_bytes())
+RELEASE_0121 = {OVERLAY: RELEASE_0121_SOURCES[OVERLAY]}
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
-    RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER, MCP_RELEASE, DIAGNOSTICS, CLASSDB, OVERLAY_TREE, CHAT_DOCK)
+    RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER, MCP_RELEASE, DIAGNOSTICS, CLASSDB, OVERLAY_TREE, CHAT_DOCK, RELEASE_0121)
 
 
 def _before_revision(revision, path, current):
@@ -75,6 +77,7 @@ def before_release_workflow(path, current):
 
 def before_updater(path, current):
     """Reverse only the reviewed progress/shutdown overlay, preserving prior pins."""
+    current = _before_revision(RELEASE_0121, path, current)
     current = _before_revision(CHAT_DOCK, path, current)
     current = _before_revision(OVERLAY_TREE, path, current)
     return _before_revision(UPDATER, path, before_mcp_release(path, _before_revision(CLASSDB, path, current)))
