@@ -1,18 +1,17 @@
 # Полные релизы и обновления
 
-Описание опубликованной поставки — [v0.12.0](release-notes-v0.12.0.md).
-Релиз и точные platform ZIP с SHA256 доступны в [GitHub Releases](https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.12.0).
-Публикация относится к этим проверенным архивам; наличие ветки или инструкции
-для другой версии само по себе не означает, что её выпуск опубликован.
+Описание кандидата этой поставки — [v0.12.1](release-notes-v0.12.1.md).
+Предыдущая опубликованная поставка — [v0.12.0](release-notes-v0.12.0.md); её
+точные platform ZIP с SHA256 доступны в [GitHub Releases](https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.12.0).
+Кандидат `v0.12.1` ещё не опубликован: наличие ветки, инструкции или candidate
+ZIP само по себе не означает, что выпуск доступен пользователям.
 
-`v0.12.0` подготовлен в `release/0.12.0` поверх опубликованной `v0.11.0` и
-перенесён в `main`. Промежуточная версия `0.11.1` не выпускалась. Если установлена
-тестовая сборка `0.12.0`, замените её финальным комплектом вручную: у них одинаковая
-версия в `plugin.cfg`, поэтому автообновление не предлагается. Итоги gate и
-ограничения ручной приёмки — в [PROGRESS.md](PROGRESS.md).
+`v0.12.1` готовится в `release/0.12.1` от проверенного `development` commit
+`7c89f26f`. Тег, публикация и перенос в `main` остаются отдельными решениями.
+Итоги gate и границы ручной приёмки — в [PROGRESS.md](PROGRESS.md).
 Описание предыдущего полного выпуска — [v0.11.0](release-notes-v0.11.0.md).
 
-Для ручной установки `0.12.0` используйте [Windows ZIP](https://github.com/zzzlichzzz/Godot_agent/releases/download/v0.12.0/godot-agent-v0.12.0-windows-x86_64-manual.zip)
+Для ручной установки опубликованного `0.12.0` используйте [Windows ZIP](https://github.com/zzzlichzzz/Godot_agent/releases/download/v0.12.0/godot-agent-v0.12.0-windows-x86_64-manual.zip)
 или [Linux ZIP](https://github.com/zzzlichzzz/Godot_agent/releases/download/v0.12.0/godot-agent-v0.12.0-linux-x86_64-manual.zip), не GitHub Source code ZIP.
 Проверьте SHA256 архива, закройте редактор и MCP-клиент. При первой установке
 распакуйте `addons/godot_agent` в проект вместе со всеми `.uid`, затем включите
