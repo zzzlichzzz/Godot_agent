@@ -2,6 +2,42 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
+## Открытые баги MCP в `development` — 20 декабря 2026 (записаны, пока не исправлялись)
+
+1. **`functions`: отказ `invalid_input` при >5 элементах в `names` (скриншот 1).**
+   - **Симптом и входы:** вызовы `godot_agent.functions` для
+     `res://scripts/entities/player.gd` с 8 именами (`["_apply_hit", "_calculate_damage", "take_damage", "_process_hit", "deal_damage", "hit", "_on_hit", "apply_damage"]`)
+     и `res://scripts/entities/enemy.gd` с 7 именами (`["take_damage", "apply_damage", "_on_hit", "hit", "_apply_damage", "damage", "hurt"]`)
+     вернули `{"kind": "invalid_input", "message": "(аргументы).names: больше 5 элементов", "hint": "Исправьте аргументы и повторите вызов", "details": {"problems": ["(аргументы).names: больше 5 элементов"]}, "ok": false}`.
+   - **Сверка с `development` (`6d54647b`):** формат ошибки соответствует
+     `python/kernel/schema.py` + `python/protocol/validation.py`, но в актуальных
+     `python/modules/code_intel/functions/tools.py` и `contract/capabilities/functions.json`
+     ограничения `maxItems: 5` у `names` нет; локальный вызов `functions` с 8 именами
+     на `6d54647b` прошёл (`ok: true`).
+   - **Статус / следующее действие:** пока не исправлять. Перед фиксом проверить,
+     какая версия/копия MCP-сервера отвечала в сеансе со скриншота (где задан
+     `maxItems: 5`), затем синхронизировать лимит и описание/подсказки MCP.
+
+2. **`assistant_plan` (`edit_scene` / `set_node_property`): невозможно назначить материал (`ResourcePath`) на `Sprite2D.material` (скриншот 2).**
+   - **Симптом и входы:** два вызова `godot_agent.assistant_plan` с
+     `action={"action": "edit_scene", "scene": "res://scenes/entities/player.tscn", "operations": [{"op": "set_node_property", "node": "Sprite2D", "property": "material", "value": {"type": "ResourcePath", "value": "res://shaders/hit_flash_material.tres"}}]}`
+     (и аналогично для `res://scenes/entities/enemy.tscn`) вернули
+     `{"kind": "invalid_input", "message": "edit_scene: Sprite2D.material требует допустимое значение (property_type)", "hint": "", "ok": false}`.
+   - **Сверка с `development` (`6d54647b`):** тот же запрос отклоняется ещё на
+     валидации `python/substrate/editing/scene_actions.py` с
+     `invalid_input: "Неподдерживаемый тип свойства: ResourcePath"`
+     (`ResourcePath` отсутствует в `native_schema.py` для `edit_scene`, в
+     `scene_actions.py` и в `editor/native/agent_scene_executor.gd::_decode_variant`,
+     хотя фигурирует в общем `VALUE` в `python/modules/assistant/write/domain/packages.py`
+     и поддержан только в `edit_resource` / `agent_resource_executor.gd`). Текста
+     `edit_scene: Sprite2D.material требует допустимое значение (property_type)`
+     в `6d54647b` нет — источник ответа со скриншота тоже требует сверки.
+   - **Статус / следующее действие:** пока не исправлять. При разборе уточнить
+     версию MCP со скриншота, воспроизвести назначение `.tres` (`ShaderMaterial`)
+     на `Sprite2D.material` через `edit_scene` на временном проекте и определить
+     контракт (безопасная изолированная поддержка `ResourcePath` в `edit_scene`
+     или явная подсказка/отказ).
+
 ## Выпуск `v0.12.0` — 16 декабря 2026
 
 **Повторная проверка правого дока и UID.** Комплект `RC-ad0782ec` воспроизводил
