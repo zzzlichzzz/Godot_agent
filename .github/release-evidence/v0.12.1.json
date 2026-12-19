@@ -1,0 +1,243 @@
+{
+  "schema": 1,
+  "version": "0.12.1",
+  "status": "verified_candidate_not_published",
+  "packaging_source_commit": "0a6352d21a33d2d4e61b211e6c78f99f8befea03",
+  "native_binary_source_commit": "0103566484f95e066fbba19bb968702160ebe50d",
+  "committed_binary_commit": "2a730e0e576e20c51869649ad06af3bb5f24d4ea",
+  "native_binaries": {
+    "windows-x86_64": {
+      "path": "python/dist/godot_agent_server.exe",
+      "sha256": "b7b6414be3d1daf1e7143e0789ff368a94b40d0f2e865151df62e2e43e323a21"
+    },
+    "linux-x86_64": {
+      "path": "python/dist/godot_agent_server",
+      "sha256": "df01667468e7c6f33ab5809164629f7e2e343ad67e21eaf711bff1bb6724f367"
+    }
+  },
+  "archives": [
+    {
+      "name": "godot-agent-v0.12.1-windows-x86_64.zip",
+      "sha256": "eab895989d216ec93dd13cbf41f868ab86b95962d2a156f97dfe991ceae18561",
+      "size": 33034109,
+      "platform": "windows-x86_64",
+      "manual": false,
+      "files": 1087,
+      "uid_sidecars": 124,
+      "manifest_sha256": "8eb270e6be838375c829b7b2e108a276df176586729d31e85c9a4a7b2ae6cd21",
+      "checksum_sha256": "b4511dc7ef74829629895072452a23da0c6bd69c15d524ef3c2a7301f55d378d"
+    },
+    {
+      "name": "godot-agent-v0.12.1-windows-x86_64-manual.zip",
+      "sha256": "8b71a7fc3f269e7a9dedb8f64c97c93308b590b3fbfe13f77e9945ebb100d876",
+      "size": 33034317,
+      "platform": "windows-x86_64",
+      "manual": true,
+      "files": 1088,
+      "uid_sidecars": 125,
+      "manifest_sha256": "f3f47e88aeac9cd2db82cce680c1e8b145a6fe303d4c37e749ab817072f9ad32",
+      "checksum_sha256": "6231562c3380c434c583e157916d42b9ecce120960f4c723c25931def4cdb357"
+    },
+    {
+      "name": "godot-agent-v0.12.1-linux-x86_64.zip",
+      "sha256": "ba71771741bfa06b91a969b5f4887c07861f217001be732409cf8c92f7f4f81c",
+      "size": 43373131,
+      "platform": "linux-x86_64",
+      "manual": false,
+      "files": 1087,
+      "uid_sidecars": 124,
+      "manifest_sha256": "51054f0e275f877e0bbf5a643c04179af3ea575393c29dccc2875f5c18473d0f",
+      "checksum_sha256": "e9957a97d658030806b838c31d9c7e39d6041c0712e55f95c5bdee195d2b53c1"
+    },
+    {
+      "name": "godot-agent-v0.12.1-linux-x86_64-manual.zip",
+      "sha256": "1c31f46808672309af140f7cdfc1a9e8fd8431953d830a53302f278bc179549b",
+      "size": 43373340,
+      "platform": "linux-x86_64",
+      "manual": true,
+      "files": 1088,
+      "uid_sidecars": 125,
+      "manifest_sha256": "c8e78b7c060b9e2716e0f9f6c4a28b878c72bc07f979b7cfe9fb9006ba2257fc",
+      "checksum_sha256": "f2d4b320ad859b64f3f4970cd1d847af6c81a548b2fb248133ebef12e28f21a9"
+    }
+  ],
+  "evidence": [
+    {
+      "run_id": 50528253950,
+      "platform": "windows",
+      "source_commit": "0103566484f95e066fbba19bb968702160ebe50d",
+      "report_sha256": "06ef29abc2e09d7428197b5ba7988a1916edc76508330217a7b2d70dd911d0f4",
+      "patch_behavior_sha256": "136f63edc53b3ec42731a5f31bb06f34ace8b855edf29b39a90d837a301977e5",
+      "selection": {
+        "modules": [
+          "assistant.write",
+          "code_intel.functions"
+        ],
+        "tests": [
+          "tests/py/channels_t1/test_mcp_edit_guidance.py",
+          "tests/py/contract/test_functions_contract.py",
+          "tests/py/live/test_mcp_feedback.py",
+          "tests/py/security/test_scene_script_isolation.py",
+          "tests/py/security/test_saved_resource_link_isolation.py",
+          "tests/py/editor_t1/test_structural_overlay.py"
+        ],
+        "artifacts": [
+          "linux",
+          "windows"
+        ]
+      },
+      "selected_tests": 165,
+      "reused_checks": 0,
+      "status": "ok"
+    },
+    {
+      "run_id": 50528253950,
+      "platform": "linux",
+      "source_commit": "0103566484f95e066fbba19bb968702160ebe50d",
+      "report_sha256": "c5855e9ee096c7d40475bff41fc5595f519d9680a8b9b10e946df3cbce3f9eb4",
+      "patch_behavior_sha256": "136f63edc53b3ec42731a5f31bb06f34ace8b855edf29b39a90d837a301977e5",
+      "selection": {
+        "modules": [
+          "assistant.write",
+          "code_intel.functions"
+        ],
+        "tests": [
+          "tests/py/channels_t1/test_mcp_edit_guidance.py",
+          "tests/py/contract/test_functions_contract.py",
+          "tests/py/live/test_mcp_feedback.py",
+          "tests/py/security/test_scene_script_isolation.py",
+          "tests/py/security/test_saved_resource_link_isolation.py",
+          "tests/py/editor_t1/test_structural_overlay.py"
+        ],
+        "artifacts": [
+          "linux",
+          "windows"
+        ]
+      },
+      "selected_tests": 165,
+      "reused_checks": 0,
+      "status": "ok"
+    },
+    {
+      "run_id": 50529364258,
+      "platform": "windows",
+      "source_commit": "2a730e0e576e20c51869649ad06af3bb5f24d4ea",
+      "report_sha256": "27aa37160e7c71407ef8cfaeed6105c11baf73868e921ff8b8153f531cf09939",
+      "patch_behavior_sha256": "136f63edc53b3ec42731a5f31bb06f34ace8b855edf29b39a90d837a301977e5",
+      "selection": {
+        "modules": [
+          "assistant.write",
+          "code_intel.functions"
+        ],
+        "tests": [
+          "tests/py/channels_t1/test_mcp_edit_guidance.py",
+          "tests/py/contract/test_functions_contract.py",
+          "tests/py/live/test_mcp_feedback.py",
+          "tests/py/security/test_scene_script_isolation.py",
+          "tests/py/security/test_saved_resource_link_isolation.py",
+          "tests/py/editor_t1/test_structural_overlay.py"
+        ],
+        "artifacts": [
+          "linux",
+          "windows"
+        ]
+      },
+      "selected_tests": null,
+      "reused_checks": 7,
+      "status": "ok"
+    },
+    {
+      "run_id": 50529364258,
+      "platform": "linux",
+      "source_commit": "2a730e0e576e20c51869649ad06af3bb5f24d4ea",
+      "report_sha256": "e49113452983d768b73b3db7fcb3be2bb5faaf6f7471ca0516948afca08779e9",
+      "patch_behavior_sha256": "136f63edc53b3ec42731a5f31bb06f34ace8b855edf29b39a90d837a301977e5",
+      "selection": {
+        "modules": [
+          "assistant.write",
+          "code_intel.functions"
+        ],
+        "tests": [
+          "tests/py/channels_t1/test_mcp_edit_guidance.py",
+          "tests/py/contract/test_functions_contract.py",
+          "tests/py/live/test_mcp_feedback.py",
+          "tests/py/security/test_scene_script_isolation.py",
+          "tests/py/security/test_saved_resource_link_isolation.py",
+          "tests/py/editor_t1/test_structural_overlay.py"
+        ],
+        "artifacts": [
+          "linux",
+          "windows"
+        ]
+      },
+      "selected_tests": null,
+      "reused_checks": 7,
+      "status": "ok"
+    },
+    {
+      "run_id": 50529635696,
+      "platform": "windows",
+      "source_commit": "2a730e0e576e20c51869649ad06af3bb5f24d4ea",
+      "report_sha256": "3ee2812b19ef08c2d159e391d573e9a72c814c1c3dc6bdd0eb9f3e1456e6e8ed",
+      "patch_behavior_sha256": "136f63edc53b3ec42731a5f31bb06f34ace8b855edf29b39a90d837a301977e5",
+      "selection": {
+        "modules": [
+          "deployment.updates"
+        ],
+        "tests": [
+          "tests/py/live/test_full_addon_release.py",
+          "tests/py/live/test_bundled_mcp_update.py",
+          "tests/py/live/test_installed_server_start.py",
+          "tests/py/security/test_addon_release_packaging.py"
+        ],
+        "artifacts": []
+      },
+      "selected_tests": 7,
+      "reused_checks": 0,
+      "status": "ok"
+    },
+    {
+      "run_id": 50529635696,
+      "platform": "linux",
+      "source_commit": "2a730e0e576e20c51869649ad06af3bb5f24d4ea",
+      "report_sha256": "a4715b98b5d2f995bc4f465784dc6bc78db464a0fb967c474aa5e86eecbb025b",
+      "patch_behavior_sha256": "136f63edc53b3ec42731a5f31bb06f34ace8b855edf29b39a90d837a301977e5",
+      "selection": {
+        "modules": [
+          "deployment.updates"
+        ],
+        "tests": [
+          "tests/py/live/test_full_addon_release.py",
+          "tests/py/live/test_bundled_mcp_update.py",
+          "tests/py/live/test_installed_server_start.py",
+          "tests/py/security/test_addon_release_packaging.py"
+        ],
+        "artifacts": []
+      },
+      "selected_tests": 8,
+      "reused_checks": 0,
+      "status": "ok"
+    }
+  ],
+  "local_checks": {
+    "repeated_archive_builds": 2,
+    "all_payload_bytes_equal_git_blobs": true,
+    "manifest_and_zip_modes": true,
+    "windows": {
+      "manual_manifest_files": 1088,
+      "installed_mcp_cases": 3,
+      "installed_mcp_junit_sha256": "3fa0298a29315538da20b8837757f3140bd3294465a42e2f0b1decec735750f9",
+      "helper_without_approval": "denied",
+      "preview_without_effects": true,
+      "approved_apply": true,
+      "approved_rollback": true,
+      "user_bytes_and_root_uid_preserved": true,
+      "exact_snapshot_restored": true
+    }
+  },
+  "limitations": [
+    "Not a full/release gate and not approval to merge to main.",
+    "Final archive bytes and modes validated on Windows; native Linux archive transaction evidence is from 2a730e0e before prose-only documentation.",
+    "No live provider acceptance, release tag, GitHub Release or public updater download performed."
+  ]
+}
