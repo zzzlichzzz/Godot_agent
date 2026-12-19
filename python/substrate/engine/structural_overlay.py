@@ -337,7 +337,11 @@ class EngineOverlay:
             # or new/deferred links. Guard the sources that proved its overrides.
             linked_scenes = native['action'] == 'edit_scene' and any(
                 name != rel and name.lower().endswith('.tscn') for name in loaded)
-            if scripted or instances or saved or linked_scenes:
+            resource_paths = native['action'] == 'edit_scene' and any(
+                op.get('op') == 'set_node_property'
+                and (op.get('value') or {}).get('type') == 'ResourcePath'
+                for op in native.get('operations', []))
+            if scripted or instances or saved or linked_scenes or resource_paths:
                 self.last_dependencies = {name: raw for name, raw in before.items() if name != rel}
             if rel == 'project.godot':
                 if removal:

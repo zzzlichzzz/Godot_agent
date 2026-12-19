@@ -13,7 +13,8 @@ from python.kernel.tool_spec import ToolSpec
 FUNCTIONS = ToolSpec(
     name="functions",
     description=(
-        "Показывает функции GDScript-файла (.gd). Без `names` или с [] — только `result.names` (массив строк): "
+        "Путь path обязателен и должен указывать на GDScript-файл (.gd). Показывает функции GDScript-файла. "
+        "Без `names` или с [] — только `result.names` (массив строк): "
         "имена всех объявленных функций в порядке объявления (включая `_ready`/"
         "`_process` и `static func`, дубли повторяются). С непустым `names` — массив `result.functions`: "
         "тело каждой запрошенной функции дословно, с номерами строк (1-based) и "

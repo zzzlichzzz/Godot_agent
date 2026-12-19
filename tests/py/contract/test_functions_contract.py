@@ -63,6 +63,11 @@ def test_args_schema_is_the_documented_surface():
     assert schema["properties"]["names"]["default"] == []
 
 
+def test_names_has_no_artificial_five_item_limit():
+    assert "maxItems" not in SPEC.args["properties"]["names"]
+    assert "Путь path обязателен" in SPEC.description
+
+
 def test_result_schema_pins_both_modes():
     schema = SPEC.result
     assert schema["required"] == ["path"]

@@ -2,63 +2,36 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-## Открытые баги MCP в `development` — 20 декабря 2026 (записаны, пока не исправлялись)
+## Исправления MCP в `development` — 19 декабря 2026
 
-1. **`functions`: отказ `invalid_input` при >5 элементах в `names` (скриншот 1).**
-   - **Симптом и входы:** вызовы `godot_agent.functions` для
-     `res://scripts/entities/player.gd` с 8 именами (`["_apply_hit", "_calculate_damage", "take_damage", "_process_hit", "deal_damage", "hit", "_on_hit", "apply_damage"]`)
-     и `res://scripts/entities/enemy.gd` с 7 именами (`["take_damage", "apply_damage", "_on_hit", "hit", "_apply_damage", "damage", "hurt"]`)
-     вернули `{"kind": "invalid_input", "message": "(аргументы).names: больше 5 элементов", "hint": "Исправьте аргументы и повторите вызов", "details": {"problems": ["(аргументы).names: больше 5 элементов"]}, "ok": false}`.
-   - **Сверка с `development` (`6d54647b`):** формат ошибки соответствует
-     `python/kernel/schema.py` + `python/protocol/validation.py`, но в актуальных
-     `python/modules/code_intel/functions/tools.py` и `contract/capabilities/functions.json`
-     ограничения `maxItems: 5` у `names` нет; локальный вызов `functions` с 8 именами
-     на `6d54647b` прошёл (`ok: true`).
-   - **Статус / следующее действие:** пока не исправлять. Перед фиксом проверить,
-     какая версия/копия MCP-сервера отвечала в сеансе со скриншота (где задан
-     `maxItems: 5`), затем синхронизировать лимит и описание/подсказки MCP.
+1. **`functions`: исторический отказ при >5 элементах в `names`.** На текущем
+   `development` этот лимит не воспроизводится: схема не содержит `maxItems`, а
+   live MCP вызвал восемь имён после обязательного `path` и вернул все восемь.
+   Описание теперь явно говорит, что `path` обязателен. Источник старого
+   скриншота остаётся неустановленным; код текущего сервера под него не
+   подгонялся.
 
-2. **`assistant_plan` (`edit_scene` / `set_node_property`): невозможно назначить материал (`ResourcePath`) на `Sprite2D.material` (скриншот 2).**
-   - **Симптом и входы:** два вызова `godot_agent.assistant_plan` с
-     `action={"action": "edit_scene", "scene": "res://scenes/entities/player.tscn", "operations": [{"op": "set_node_property", "node": "Sprite2D", "property": "material", "value": {"type": "ResourcePath", "value": "res://shaders/hit_flash_material.tres"}}]}`
-     (и аналогично для `res://scenes/entities/enemy.tscn`) вернули
-     `{"kind": "invalid_input", "message": "edit_scene: Sprite2D.material требует допустимое значение (property_type)", "hint": "", "ok": false}`.
-   - **Сверка с `development` (`6d54647b`):** тот же запрос отклоняется ещё на
-     валидации `python/substrate/editing/scene_actions.py` с
-     `invalid_input: "Неподдерживаемый тип свойства: ResourcePath"`
-     (`ResourcePath` отсутствует в `native_schema.py` для `edit_scene`, в
-     `scene_actions.py` и в `editor/native/agent_scene_executor.gd::_decode_variant`,
-     хотя фигурирует в общем `VALUE` в `python/modules/assistant/write/domain/packages.py`
-     и поддержан только в `edit_resource` / `agent_resource_executor.gd`). Текста
-     `edit_scene: Sprite2D.material требует допустимое значение (property_type)`
-     в `6d54647b` нет — источник ответа со скриншота тоже требует сверки.
-   - **Статус / следующее действие:** пока не исправлять. При разборе уточнить
-     версию MCP со скриншота, воспроизвести назначение `.tres` (`ShaderMaterial`)
-     на `Sprite2D.material` через `edit_scene` на временном проекте и определить
-     контракт (безопасная изолированная поддержка `ResourcePath` в `edit_scene`
-     или явная подсказка/отказ).
+2. **`assistant_plan.action`: Code Mode скрывал поля за верхним `oneOf`.**
+   Публичная схема теперь отдаёт плоский объект с полем `action` и объединёнными
+   полями вариантов. Внутренние `operations.items.oneOf` сохранены. Описание
+   закрепляет два формата текстовых операций: верхнеуровневый
+   `operations=[{"patch_file": {...}}]` и плоские элементы в
+   `action.action="transaction"`.
 
-3. **`assistant_plan`: клиентская ошибка валидации аргументов в Code Mode для `action.action="transaction"` (неясная сигнатура `action?: unknown` и два разных формата `operations`).**
-   - **Симптом и входы:** вызов `godot_agent_assistant_plan` из Code Mode
-     (`at <program>:1:15`) с аргументами
-     `{"action": {"action": "transaction", "operations": [{}]}}` отклонён на
-     стороне MCP-клиента с ошибкой:
-     `Invalid arguments for tool "godot_agent_assistant_plan": - action.operations[0]: Expected { readonly "action": "create_file", ... } | { readonly "action": "patch_file", ... } | { readonly "action": "move_file", ... }`.
-     При этом в `Expected input` клиент показал:
-     `{ action?: unknown; operations?: Array<{ create_file?: { path: string; content: string }; patch_file?: { path: string; search: string; replace: string }; move_file?: { path: string; dest: string } }> }`.
-   - **Сверка с `development` (`6d54647b`):** в `python/modules/assistant/write/domain/native_schema.py`
-     (`contract/capabilities/assistant_plan.json`) поле `action` задано через
-     `oneOf` из 15 вариантов, из-за чего генератор сигнатур в клиенте сводит
-     тип к `action?: unknown`, скрывая внутренний формат `action`; кроме того,
-     у `assistant_plan` два разных формата списка операций — верхнеуровневый
-     `operations` ждёт `{create_file|patch_file|move_file: {...}}`, а
-     `action.action="transaction"` ждёт `{action: "create_file"|"patch_file"|"move_file", ...}`
-     (при вызове модели передали пустой объект `{}` в `action.operations[0]`).
-   - **Статус / следующее действие:** пока не исправлять. При разборе оценить
-     упрощение/явные примеры в схеме и инструкциях MCP для `assistant_plan`
-     (чтобы модель использовала верхнеуровневый `operations` для текстовых
-     правок вместо `action.action="transaction"`, а формат `action` был понятен
-     даже когда клиент отображает `oneOf` как `unknown`).
+3. **`edit_scene.set_node_property`: ResourcePath для ресурсов сцены.**
+   `ResourcePath` проходит каноническую политику `res://`, containment и
+   проверку существующего файла; изолированный Godot preview загружает ресурс
+   и сверяет его с допустимыми классами свойства, включая несколько классов в
+   `hint_string`. Такие зависимости входят в stale guard. Preview, confirm,
+   rollback, отсутствующий ресурс, несовместимый `Resource` и изменение
+   материала между preview и confirm проверены на временном проекте Godot 4.8.
+
+Профильные проверки этой серии: `assistant.write` quick — ok (49 unit, 4
+corpus, live сценарий); `code_intel.functions` quick — ok (34 unit, 17 corpus,
+live сценарий); контрактные проверки — 59 passed; MCP/live
+`test_mcp_feedback.py` — 16 passed; связанные scene/overlay/security проверки
+— 85 passed, 2 skipped по обычным live условиям. Публикация и перенос в `main`
+ещё не выполнялись.
 
 ## Выпуск `v0.12.0` — 16 декабря 2026
 

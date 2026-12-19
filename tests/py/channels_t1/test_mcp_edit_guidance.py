@@ -75,6 +75,36 @@ def test_plan_advertises_native_autoload_removal_before_a_text_patch():
     assert 'edit_project_settings' in description and 'remove_autoload' in description
 
 
+def test_plan_exposes_action_fields_without_hiding_the_variant_as_unknown():
+    action = PLAN.mcp()['inputSchema']['properties']['action']
+    assert action['type'] == 'object'
+    assert 'oneOf' not in action
+    assert action['properties']['action']['enum']
+    assert {'operations', 'scene', 'resource', 'root'} <= set(action['properties'])
+
+
+def test_plan_describes_the_two_text_operation_envelopes():
+    description = PLAN.mcp()['description']
+    assert 'operations=[{"patch_file":{"path"' in description
+    assert 'transaction' in description and 'операции' in description
+
+
+def test_plan_schema_keeps_flat_transaction_operations_typed():
+    action = PLAN.mcp()['inputSchema']['properties']['action']
+    operations = action['properties']['operations']
+    patch = next(item for item in operations['items']['oneOf']
+                 if item.get('properties', {}).get('action', {}).get('enum') == ['patch_file'])
+    assert set(patch['required']) == {'action', 'path', 'search', 'replace'}
+    assert patch['additionalProperties'] is False
+
+
+def test_functions_description_requires_the_script_path():
+    from python.modules.code_intel.functions.tools import FUNCTIONS
+
+    assert 'path обязателен' in FUNCTIONS.description
+    assert 'names' in FUNCTIONS.description
+
+
 def test_read_description_requires_discovered_exact_paths():
     from python.modules.project_text.read.tools import READ
 

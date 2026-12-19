@@ -11,7 +11,8 @@ import os
 import re
 import uuid
 
-from project_tools import _resolve_safe_path, can_write_project_path
+from project_tools import (_resolve_safe_path, can_reference_project_path,
+                           can_write_project_path)
 
 
 class SceneActionError(ValueError):
@@ -92,11 +93,34 @@ def _normalize_script(project_root, value, allow_addons=False,
     return script
 
 
+def _normalize_resource_path(project_root, value, allow_addons=False,
+                             must_exist=True, allow_self_edit=False, addon_dir=None):
+    path = _text(value, "value.value", 500).replace("\\", "/")
+    if not path.startswith("res://"):
+        raise SceneActionError("value.value должен быть res:// путём к ресурсу")
+    relative = path[len("res://"):]
+    parts = relative.split("/")
+    if (not relative or relative.startswith("/") or any(part in ("", ".", "..") for part in parts)
+            or ":" in relative):
+        raise SceneActionError("value.value должен быть каноническим путём внутри проекта")
+    canonical = "res://" + "/".join(parts)
+    if path != canonical:
+        raise SceneActionError("value.value должен быть каноническим путём внутри проекта")
+    if not can_reference_project_path(
+            path, project_root, allow_addons=allow_addons,
+            allow_self_edit=allow_self_edit, addon_dir=addon_dir):
+        raise SceneActionError("Ссылка на ресурс закрыта текущей политикой доступа")
+    absolute = _resolve_safe_path(project_root, path)
+    if must_exist and not os.path.isfile(absolute):
+        raise SceneActionError("Ресурс не найден: %s" % path)
+    return path
+
+
 def normalize_variant(value):
     _exact_fields(value, ("type", "value"))
     kind = _text(value["type"], "value.type", 30)
     raw = value["value"]
-    if kind not in _SCALAR_TYPES and kind not in _VARIANT_ARITY:
+    if kind not in _SCALAR_TYPES and kind not in _VARIANT_ARITY and kind != "ResourcePath":
         raise SceneActionError("Неподдерживаемый тип свойства: %s" % kind)
     if kind == "Nil":
         if raw is not None:
@@ -116,6 +140,10 @@ def normalize_variant(value):
             raise SceneActionError("%s требует строку до 4000 символов" % kind)
     elif kind == "NodePath":
         raw = normalize_node_path(raw, "value.value")
+    elif kind == "ResourcePath":
+        raw = _text(raw, "value.value", 500).replace("\\", "/")
+        if not raw.startswith("res://"):
+            raise SceneActionError("value.value должен быть res:// путём к ресурсу")
     else:
         arity = _VARIANT_ARITY[kind]
         if not isinstance(raw, list) or len(raw) != arity:
@@ -230,6 +258,10 @@ def normalize_action(project_root, action, allow_addons=False,
         raise SceneActionError("operations должен содержать от %d до %d операций" % (minimum, MAX_OPERATIONS))
     operations = [_normalize_operation(item) for item in raw_operations]
     for operation in operations:
+        if operation["op"] == "set_node_property" and operation["value"]["type"] == "ResourcePath":
+            operation["value"]["value"] = _normalize_resource_path(
+                project_root, operation["value"]["value"], allow_addons,
+                must_exist=require_target_state, allow_self_edit=allow_self_edit, addon_dir=addon_dir)
         if operation["op"] == "attach_script":
             operation["script"] = _normalize_script(
                 project_root, operation["script"], allow_addons,

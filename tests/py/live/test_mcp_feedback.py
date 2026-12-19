@@ -67,13 +67,25 @@ def test_code_mode_read_series_and_project_root(mcp):
     assert physical(project) == before
 
 
+def test_functions_rejects_missing_path_but_reads_eight_requested_functions(mcp):
+    client, project = mcp
+    (project / 'many.gd').write_text(
+        '\n'.join('func %s(): pass' % name for name in 'abcdefgh') + '\n',
+        encoding='utf-8')
+    missing = call(client, 'functions', names=list('abcdefgh'))
+    assert missing['kind'] == 'invalid_input' and "'path'" in missing['message']
+    body = ok(client, 'functions', path='res://many.gd', names=list('abcdefgh'))
+    assert [item['name'] for item in body['functions']] == list('abcdefgh')
+
+
 def test_scene_plan_schema_and_preview(mcp):
     client, project = mcp
     (project / 'base.tscn').write_bytes(b'[gd_scene format=3]\n\n[node name="Base" type="Node2D"]\n')
     before = physical(project)
     tools = {tool['name']: tool for tool in client.rpc('tools/list')['tools']}
     schema = tools['assistant_plan']['inputSchema']['properties']['action']
-    variants = {s['properties']['action']['enum'][0]: s for s in schema.get('oneOf', [])}
+    assert schema['type'] == 'object' and 'oneOf' not in schema
+    assert 'edit_scene' in schema['properties']['action']['enum']
     add_node = dict(op='add_node', parent='.', name='Marker', type='Marker2D')
     for kind, path in [('create_scene', 'res://new.tscn'), ('edit_scene', 'res://base.tscn')]:
         action = dict(action=kind, scene=path, operations=[add_node])
@@ -84,16 +96,17 @@ def test_scene_plan_schema_and_preview(mcp):
         assert 'name="Marker"' in plan['diffs'][0]['after']
         assert physical(project) == before
 
-        assert kind in variants, 'MCP does not describe the payload for ' + kind
-        variant = variants[kind]
-        assert set(variant['required']) == set(action)
-        operations = variant['properties']['operations']
-        assert operations['maxItems'] == 20
-        assert operations['minItems'] == (0 if kind == 'create_scene' else 1)
-        ops = {s['properties']['op']['enum'][0]: s for s in operations['items']['oneOf']}
-        assert ops.keys() == SCENE_OPS | {'instantiate_scene'}
+        assert kind in schema['properties']['action']['enum'], 'MCP does not describe the payload for ' + kind
+        operations = schema['properties']['operations']
+        assert operations['maxItems'] == 30
+        assert operations['minItems'] == 0
+        ops = {s['properties']['op']['enum'][0]: s for s in operations['items']['oneOf']
+               if 'op' in s.get('properties', {})}
+        assert SCENE_OPS | {'instantiate_scene'} <= ops.keys()
         assert set(ops['add_node']['required']) == set(add_node)
         assert set(ops['instantiate_scene']['required']) == {'op', 'name', 'parent', 'source_scene'}
+        assert any(s.get('properties', {}).get('action', {}).get('enum') == ['patch_file']
+                   for s in operations['items']['oneOf'])
 
     invalid = dict(action, operations=[{'op': 'unknown_operation'}])
     denied = call(client, 'assistant_plan', action=invalid)
@@ -104,6 +117,54 @@ def test_scene_plan_schema_and_preview(mcp):
     assert mixed['kind'] == 'denied', mixed
     assert SCENE_OPS.issubset(mixed['hint'].replace(',', ' ').rstrip('.').split())
     assert physical(project) == before
+
+
+def test_scene_material_resource_path_previews_confirms_and_rolls_back(mcp):
+    client, project = mcp
+    (project / 'hit_flash_material.tres').write_bytes(
+        b'[gd_resource type="ShaderMaterial" format=3]\n\n[resource]\n')
+    scene = project / 'player.tscn'
+    scene.write_bytes(
+        b'[gd_scene format=3]\n\n[node name="Player" type="Node2D"]\n\n'
+        b'[node name="Sprite2D" type="Sprite2D" parent="."]\n')
+    before = physical(project)
+    action = dict(action='edit_scene', scene='res://player.tscn', operations=[dict(
+        op='set_node_property', node='Sprite2D', property='material',
+        value=dict(type='ResourcePath', value='res://hit_flash_material.tres'))])
+    plan = ok(client, 'assistant_plan', action=action)
+    after = plan['diffs'][0]['after']
+    assert 'type="Material"' in after
+    assert 'path="res://hit_flash_material.tres"' in after
+    assert 'material = ExtResource(' in after
+    assert physical(project) == before
+    material = project / 'hit_flash_material.tres'
+    original_material = material.read_bytes()
+    material.write_bytes(original_material + b'\n')
+    conflict = call(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert conflict['kind'] == 'stale_plan' and (project / 'player.tscn').read_bytes() == before['player.tscn']
+    material.write_bytes(original_material)
+    plan = ok(client, 'assistant_plan', action=action)
+    after = plan['diffs'][0]['after']
+    receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+    assert receipt['state'] == 'COMMITTED'
+    assert (project / 'player.tscn').read_bytes() == after.encode('utf-8')
+    ok(client, 'assistant_rollback', plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    assert physical(project) == before
+
+    missing = dict(action)
+    missing['operations'] = [dict(action['operations'][0], value=dict(
+        type='ResourcePath', value='res://missing_material.tres'))]
+    rejected = call(client, 'assistant_plan', action=missing)
+    assert rejected['kind'] == 'invalid_input' and 'Ресурс не найден' in rejected['message']
+    assert physical(project) == before
+
+    incompatible = project / 'plain_resource.tres'
+    incompatible.write_bytes(b'[gd_resource type="Resource" format=3]\n\n[resource]\n')
+    incompatible_action = dict(action, operations=[dict(action['operations'][0], value=dict(
+        type='ResourcePath', value='res://plain_resource.tres'))])
+    rejected = call(client, 'assistant_plan', action=incompatible_action)
+    assert rejected['kind'] == 'invalid_input'
+    assert physical(project) == before | {'plain_resource.tres': incompatible.read_bytes()}
 
 
 def test_standalone_limits_visible_before_calls(mcp):

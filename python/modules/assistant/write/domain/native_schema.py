@@ -36,14 +36,15 @@ NUMBER = {'type': 'number'}
 INT = {'type': 'integer'}
 POSITIVE = dict(NUMBER, exclusiveMinimum=0)
 UNIT = dict(NUMBER, minimum=0, maximum=1)
-VARIANT = obj(dict(type=options('Nil', 'bool', 'int', 'float', 'String', 'StringName', 'NodePath',
-                                'Vector2', 'Vector2i', 'Vector3', 'Vector3i', 'Color'),
-                   value={'type': ['null', 'boolean', 'number', 'string', 'array'],
-                          'description': ('Nil → null; bool/int/float → соответствующий тип JSON; '
+VARIANT = obj(dict(type=options('Nil', 'bool', 'int', 'float', 'String', 'StringName', 'NodePath', 'ResourcePath',
+                                 'Vector2', 'Vector2i', 'Vector3', 'Vector3i', 'Color'),
+                    value={'type': ['null', 'boolean', 'number', 'string', 'array'],
+                           'description': ('Nil → null; bool/int/float → соответствующий тип JSON; '
                                            'String/StringName → строка; NodePath для экспортного Node-порта → цель от корня '
                                            '(node=GeneratedWorld, value=GeneratedWorld/TerrainEdits); '
                                            'для обычного NodePath → значение свойства без преобразования. Node не является tagged типом. '
-                                          'Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно.')}))
+                                           'ResourcePath → существующий ресурс res://, например material.tres; '
+                                           'Vector2(i), Vector3(i), Color → массив из 2, 3, 4 чисел соответственно.')}))
 SCENE_OPS = {name: dict(schema, properties={key: (
     NODE_PATH if key in ('parent', 'node', 'source', 'target', 'new_parent') else
     SCRIPT_PATH if key == 'script' else VARIANT if key == 'value' else prop)
@@ -133,13 +134,51 @@ def scene_action(name):
                              'PackedScene при отдельном действии, не внутри смешанного пакета.'))
 
 
+def _flatten_action_schema(variants):
+    """Expose one readable action object while retaining operation alternatives.
+
+    Code Mode clients commonly turn a top-level ``oneOf`` into ``unknown``.
+    The server still validates the selected action in its domain owner, so the
+    public schema can advertise the union of fields directly.  Lists retain
+    their operation alternatives because those are useful at the call site.
+    """
+    variants = tuple(variants)
+    action_names = []
+    properties = {}
+    operation_items = []
+    operation_max = 0
+    for variant in variants:
+        variant_properties = variant.get('properties', {})
+        action = variant_properties.get('action', {})
+        action_names.extend(action.get('enum', []))
+        for name, schema in variant_properties.items():
+            if name == 'action':
+                continue
+            if name == 'operations':
+                operation_max = max(operation_max, int(schema.get('maxItems', 0) or 0))
+                items = schema.get('items', {})
+                operation_items.extend(items.get('oneOf', [items]) if isinstance(items, dict) else [])
+                continue
+            properties.setdefault(name, schema)
+    properties['action'] = options(*dict.fromkeys(action_names))
+    if operation_items:
+        properties['operations'] = dict(
+            type='array', minItems=0, maxItems=operation_max or 30,
+            items=choices(tuple(operation_items)),
+            description=('Список операций. Для структурных действий элементы имеют поле `op`; '
+                         'для transaction — поле `action`. Контекст действия определяет допустимый набор.'))
+    return dict(type='object', properties=properties, required=['action'], additionalProperties=False,
+                description=('Нативное действие. Выберите `action` и передайте поля, относящиеся к этому '
+                             'действию; сервер дополнительно проверяет обязательные поля и их сочетание.'))
+
+
 STAGED_STEP = dict(type='object', required=['action'], properties={
     'action': options(*sorted(FILES | STRUCTURAL | {'transaction'}))},
     description=('Поля как у одноимённого action. В смешанном пакете transaction без checks, '
                  'edit_resource — только set_property, edit_project_settings — только %s; '
                  'wait_for_import недоступен. Для полного набора операций вызовите действие отдельно.')
     % ', '.join(SETTINGS))
-ACTION = dict(choices((
+_ACTION_VARIANTS = (
     *TEXT_ACTIONS.values(),
     tagged('action', 'transaction', dict(operations=TEXT_OPS), dict(SUMMARY, checks=CHECKS)),
     tagged('action', 'plan', dict(steps=array(STAGED_STEP, 30, 1)),
@@ -155,5 +194,5 @@ ACTION = dict(choices((
     tagged('action', 'edit_resource', dict(resource=dict(PATH, description='Путь res:// к существующему .tres.'),
            operations=ops(RESOURCE_OPS)), dict(SUMMARY, wait_for_import=array(PATH, 32))),
     tagged('action', 'edit_project_settings', dict(operations=ops(SETTINGS_OPS)), SUMMARY),
-)), properties={'action': TEXT}, required=['action'],
-    description='Выберите вариант по action. Для create_scene нужны scene, root и operations; для edit_scene — scene и operations.')
+)
+ACTION = _flatten_action_schema(_ACTION_VARIANTS)

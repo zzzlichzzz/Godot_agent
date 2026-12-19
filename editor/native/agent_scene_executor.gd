@@ -362,7 +362,11 @@ func _set_node_property(root: Node, operation: Dictionary) -> Dictionary:
 			value = float(value)
 		else:
 			return _fail("property_type", "Тип значения не совпадает со свойством %s" % property_name)
+	if not _value_matches_property(value, property_info):
+		return _fail("property_type", "Значение не соответствует типу свойства %s" % property_name)
 	node.set(property_name, value)
+	if value is Resource and node.get(property_name) != value:
+		return _fail("property_rejected", "Godot не назначил ресурс свойству %s" % property_name)
 	return {"ok": true, "summary": "Изменено %s.%s" % [_path(root, node), property_name]}
 
 
@@ -437,7 +441,31 @@ func _decode_variant(tagged) -> Dictionary:
 		"Vector3": return {"ok": true, "value": Vector3(float(raw[0]), float(raw[1]), float(raw[2]))}
 		"Vector3i": return {"ok": true, "value": Vector3i(int(raw[0]), int(raw[1]), int(raw[2]))}
 		"Color": return {"ok": true, "value": Color(float(raw[0]), float(raw[1]), float(raw[2]), float(raw[3]))}
+		"ResourcePath":
+			var loaded = ResourceLoader.load(str(raw), "", ResourceLoader.CACHE_MODE_IGNORE)
+			return {"ok": true, "value": loaded} if loaded is Resource else _fail("resource_load_failed", "ResourcePath не загружается")
 	return _fail("value_type", "Неподдерживаемый tagged Variant: " + kind)
+
+
+func _value_matches_property(value, info: Dictionary) -> bool:
+	var expected := int(info.get("type", TYPE_NIL))
+	if value == null:
+		return expected in [TYPE_NIL, TYPE_OBJECT]
+	if expected == TYPE_FLOAT and value is int:
+		return true
+	if typeof(value) != expected:
+		return false
+	if not value is Resource:
+		return true
+	var expected_classes := str(info.get("class_name", ""))
+	if expected_classes == "" and int(info.get("hint", PROPERTY_HINT_NONE)) == PROPERTY_HINT_RESOURCE_TYPE:
+		expected_classes = str(info.get("hint_string", ""))
+	if expected_classes == "":
+		return true
+	for expected_class in expected_classes.split(",", false):
+		if (value as Resource).is_class(str(expected_class).strip_edges()):
+			return true
+	return false
 
 
 func _path(root: Node, node: Node) -> String:
