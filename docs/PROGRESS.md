@@ -2,7 +2,7 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-## Кандидат `v0.12.1` — source quick прошёл; свежий patch, bytes и ручная приёмка ожидаются — 20 декабря 2026
+## Кандидат `v0.12.1` — source quick и свежий cross-platform patch прошли; reuse, ZIP и ручная приёмка ожидаются — 21 декабря 2026
 
 Кандидат находится в `release/0.12.1` и создан от проверенного `development`
 commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен исправлениями
@@ -33,9 +33,17 @@ reparent, поэтому не являются свежим gate текущег�
 `C:/Users/Lich/AppData/Local/Temp/opencode/v0121-final-quick-stable-20261220.json`.
 Предыдущий полный прогон с тем же результатом тестов был отклонён только потому,
 что release-документация менялась во время verification; текущий повтор прошёл с
-неизменным worktree. Свежий cross-platform `patch` после commit требует те же три
-модуля, восемь тестовых файлов и `artifacts=both`, затем нужны установка обоих
-кандидатов, committed-byte reuse и четыре новых ZIP.
+неизменным worktree. Свежий cross-platform [patch 50677241184](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50677241184)
+прошёл на точном commit `64d93bad3463d90bf834f7490863600006c302ff` с теми же
+тремя модулями, восемью тестовыми файлами и `artifacts=both`. Windows и Linux:
+по 14 успешных checks и 155 выбранных случаев без ошибок/skips; общий поведенческий
+SHA256 — `6448c1d41669130b84182b70a3ff9fc1c1704277cad6e4049825b1a30c8053f2`.
+Все четыре официальных CI artifact digest и три job logs сверены. Точные native
+кандидаты скопированы в `python/dist/`, но пока не закоммичены:
+Windows `d2ab559407eb34361c8363c5dceb4f2de41380344b16528e56142eccf4699ebe`,
+Linux `3fb83522fde6c6434b526103614312c008fa77470d3c64f0aa9f758bac1ea952`.
+Следующий шаг — commit/push этих байтов и committed-byte reuse с `reuse_run_id=50677241184`,
+затем installed validation и четыре новых ZIP.
 
 Ручной PASS владельца, provider acceptance, публикация и перенос в `main` не
 заявляются. Прежние full/patch/reuse ниже — исторические свидетельства, а не
@@ -146,8 +154,9 @@ Git modes — `100644` и `100755`. Артефакты обоих report и тр
 
 **Исторические native bytes до spatial/reparent fixes.** Эти бинарники были
 приняты прежними patch и committed-byte reuse, но не содержат текущих исправлений.
-Run `50657559120` ниже подтверждает только свою тогдашнюю версию; свежих bytes для
-spatial/reparent серии пока нет.
+Run `50657559120` ниже подтверждает только свою тогдашнюю версию. После нового
+patch run `50677241184` свежие кандидаты скопированы в рабочий `python/dist/`, но
+ещё не committed и не подтверждены повторной проверкой committed bytes.
 
 | Поставка | SHA256 | Git mode |
 |---|---|---|
@@ -249,10 +258,10 @@ pure-format preparer теперь сохраняет неповреждённы�
 Следовательно, `artifacts=none` недостаточно для совокупности schema/rotation
 исправлений: изменение `native_schema.py` входит в оба native binary.
 Адресные rotation/export live-регрессии теперь выбирают source и installed EXE.
-Следующий обязательный gate — `patch` с `assistant.write`, `editing.scene_ops`,
-MCP feedback/composition и schema guidance tests, `artifacts=both`; затем
-установка и коммит ровно проверенных CI binaries, committed-byte reuse и только
-после этого финальная упаковка. Старые ZIP не передаются владельцу.
+Новый `patch` run `50677241184` на commit `64d93bad` прошёл с `artifacts=both`;
+точные Windows/Linux кандидаты установлены в `python/dist/` в рабочем дереве.
+Остались commit/push байтов, committed-byte reuse, installed validation и новая
+финальная упаковка. Старые ZIP не передаются владельцу.
 Обе новые installed-EXE composition-регрессии на прежнем EXE также дали RED
 `property_missing`; это не устанавливает отдельную причину для `course_x`,
 поскольку смешанный сценарий содержит и `rotation`.
@@ -271,16 +280,17 @@ SHA256 reports: Windows
 `1f5f58220dbc33a8014ca81eb5489b45dc4145bcaf96c8109a482a71afc3ffc6`,
 Linux `d7c2fa2815bc1e4c3971667fea1f1760348c838cde9d7623df27e80303b32873`.
 
-| Текущая поставка | SHA256 | Git mode |
+| Предыдущая поставка до patch `50677241184` | SHA256 | Git mode |
 |---|---|---|
 | `python/dist/godot_agent_server.exe` | `87e9e713b584ec4410accfffd57e949be00ff83ed386004f74e27ed81d9e17ae` | `100644` |
 | `python/dist/godot_agent_server` | `e41916c7a85a63f415e2061b1f552bf4c8c292e938290182b99c59ebc218e91b` | `100755` |
 
 Локальные reports/logs и подтверждённые GitHub artifact digests:
 `C:/Users/Lich/AppData/Local/Temp/opencode/v0121-native-schema-scene-42c24447/`.
-До замены обе прежние поставки сохранены вне репозитория, журнал установки
-записан до первого изменения. Эти bytes не содержат spatial/reparent fixes;
-для текущей серии committed-byte reuse и финальные архивы пока не подтверждены,
+До замены обе прежние поставки сохранены вне репозитория в
+`C:/Users/Lich/AppData/Local/Temp/opencode/v0121-preserved-native-20261221/`.
+Новые patch bytes стоят в `python/dist/`, но ещё не закоммичены. Для текущей серии
+committed-byte reuse, installed validation и финальные архивы пока не подтверждены;
 старые ZIP не использовать.
 
 ## Исправления MCP в `development` — 19 декабря 2026
