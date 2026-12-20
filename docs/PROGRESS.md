@@ -2,7 +2,7 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-## Кандидат `v0.12.1` — ожидается полный native gate — 20 декабря 2026
+## Кандидат `v0.12.1` — full пройден, patch и финальная упаковка ожидаются — 20 декабря 2026
 
 Кандидат находится в `release/0.12.1` и создан от проверенного `development`
 commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен четырьмя
@@ -30,46 +30,37 @@ rollback и контрольный tagged `Nil` через source и installed E
 **Harness и текущий source.** [Full run 50543510759](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50543510759)
 на `499a3dc4` завершился failure: импортирующим `mcp` тестам был недоступен
 `feedback_executable`, а collection guard смешивал независимую `RELEASE_0121`
-ревизию с исторической replay-цепочкой. Commit
-`f7de9dd4d394528ea978155b00b3218350406b1e` переносит fixture в live `conftest.py`,
-сохраняет независимую границу capture и добавляет обратимый source pin для
-`agent_scene_executor.gd`. Frozen manifest, эталоны и production runtime не
-менялись. Адресные source/workflow/native-script проверки прошли. Поведенческий
-отпечаток patch-набора:
-`3fc40eb52993caa97401e3c9e95fb761932b797fcebbaec9cfaa10cbe7c8612b`.
+ревизию с исторической replay-цепочкой. `f7de9dd4` перенёс fixture в live
+`conftest.py` и восстановил границы source pin. Затем
+[full 50553408200](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50553408200)
+на `f7de9dd4` выявил ещё один исторический pin, ошибочно наложенный поверх более
+позднего `v0.12.1` слоя. В `2e23c422` тест послойно снимает сначала `before_0121`,
+затем `OVERLAY_TREE`; runtime, frozen manifest и эталоны не менялись.
 
-**Проверки.** [Push quick 50553159797](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50553159797)
-на точном `f7de9dd4` прошёл: 3682 passed, 9 штатных платформенных deselected,
-без ошибок и skips. Локальный профильный quick для scene source pins и strict
-suite scheduling прошёл на `c67c9ce4` плюс текущих правках: 457 passed, без
-ошибок и пропусков. Это подтверждает только выбранный quick-набор.
+В `2e23c422` strict `full`/`release` также получили независимый timeout 4500 s
+на suite. Это учитывает прежний Windows live timeout, но само по себе не было
+доказательством успеха.
 
-[Full run 50553408200](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50553408200)
-на `f7de9dd4` завершился **failure** на обеих платформах. Linux offline:
-1 failed, 13 269 passed, 14 deselected за 1887.72 s; Windows offline:
-1 failed, 13 283 passed, 1 deselected за 2380.25 s. Единственная ошибка обеих
-платформ — `test_outer_revision_preserves_script_facts_and_rejects_drift` для
-`structural_overlay.gd`: проверка накладывала `OVERLAY_TREE` прямо на более
-поздний слой `v0.12.1`. Тест теперь снимает слои последовательно — сначала
-`before_0121`, затем `_before_revision(OVERLAY_TREE, ...)` — и проверяет оба
-исторических pin без изменений runtime.
+**Свежий full gate.** [Full run 50586370009](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50586370009)
+завершился **success** на точном `2e23c42245a11d05414241e3a86af96a2b4a2218`.
+Оба native report имеют `status=ok`, `native_complete=true`; агрегирующий Strict
+verification job также прошёл. Windows: 13 284 offline и 215 live; один штатно
+deselected offline, без ошибок/skips. Linux: 13 270 offline и 214 live; штатно
+deselected 14 offline и 3 live, без ошибок/skips. Поведенческий source SHA обоих
+отчётов — `649209539fc620a9df1e1504c222f848c7a19ddc8375e09508f1ccebdd639134`.
 
-Linux live suite прошёл: 214 случаев, 3 штатных deselected, за 2727.47 s.
-Windows live suite превысил прежний 3600-секундный лимит; `run_suite` перехватил
-`TimeoutExpired`, после чего очистка временного каталога получила `WinError 32`
-на Chrome `Account Web Data` и заменила исходную причину в отчёте. Это объясняет
-`PermissionError`, но не устанавливает, почему suite занял больше часа или какой
-именно вызов задержался. Сравнение offline длительностей даёт Windows/Linux
-множитель около 1.26; перенос Linux live времени на него даёт около 3435 s,
-оставляя прежнему лимиту менее трёх минут запаса. Поэтому strict `full`/`release`
-получают независимый лимит 4500 s на suite. Оба suite запускаются параллельно,
-а Windows workflow имеет общий лимит 90 минут. Новый лимит сам по себе не
-считается подтверждением Windows live; нужен свежий full run.
+SHA256 native reports: Windows `e12115be6f039833386167517641a56d678ad8604ec3665d6a0a245e43fd27e7`,
+Linux `3d06ada529120839bd7df40b12cbab3a6cfe03ce8e8c70199e21d069b37d472e`.
+CI candidate binaries совпали с hashes внутри reports: Windows
+`913b51bec3e74cabe6ee4a3ed84feadbe04d487ad5bc6f72a1945085001e2b70`, Linux
+`3a2f24e595970332a3e954c2765e6ebe6ae8bb13f12c0c52f91dc1735f21c127`. Локальная
+копия обеих verification evidence и job logs:
+`C:/Users/Lich/AppData/Local/Temp/opencode/v0121-full-50586370009/`.
 
-Профильный patch run `50553374543` отменён concurrency-политикой при запуске
-full и не засчитывается. Предыдущий [patch 50542646799](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50542646799)
-на `499a3dc4` прошёл 231 selected cases на каждой ОС, но не подтверждает
-последующие harness-изменения.
+В diff после `499a3dc4` изменены только тестовый harness, fixtures и `tools/verify.py`;
+production server runtime и `python/dist/` не менялись. Следующий patch поэтому
+проверяет обе текущие committed поставки без лишней native rebuild; точные SHA
+ниже подтверждаются patch report и последующим reuse dispatch.
 
 **Committed binaries.** Проверенные байты установлены commit
 `cc853c0127e12fe3c0739dca0bc576eb85e01a95`, native binary source — `a91a9d78`:
@@ -79,28 +70,22 @@ full и не засчитывается. Предыдущий [patch 50542646799
 | `python/dist/godot_agent_server.exe` | `40b465365985d83e051a8e83d4f389a12c1fd431d49df3c7008d0ae2d15d6a85` | `100644` |
 | `python/dist/godot_agent_server` | `f8fe8b4b0b506649f96beacccee9859a9783c2c48f076465cb7cbdd2b28ca555` | `100755` |
 
-**Предварительная упаковка.** На `f7de9dd4` четыре platform ZIP и `.sha256`
-побайтно воспроизведены двумя независимыми упаковками; payload сверен с Git
-blobs, manifest, modes и UID. Windows manual-архив содержит 1088 файлов и 125
-UID; через извлечённый EXE прошли пять MCP сценариев. На временном проекте
-updater отказал без согласия, затем выполнил approved apply и точный rollback,
-сохранив пользовательские файлы и корневой UID. Receipt:
-`C:/Users/Lich/AppData/Local/Temp/opencode/v0121-preflight-f7de9dd4-20261220/validation.json`.
-Это preflight, не финальный handoff: данная prose-only запись меняет архивные
-байты. Старые `v0121-final-packages` и
-[квитанция для `0a6352d2`](https://github.com/zzzlichzzz/Godot_agent/blob/release/0.12.1/.github/release-evidence/v0.12.1.json)
-не относятся к текущим финальным байтам и не должны передаваться владельцу.
-Квитанция не входит в payload и будет заменена после новых gate и упаковки.
+**Предварительная упаковка.** Четыре ZIP и sidecars на `f7de9dd4` были
+воспроизводимы и сверены с Git blobs, manifest, modes и UID, но это только
+preflight. После изменения source эти байты устарели; старые package directories
+и прежняя квитанция не являются финальными и не передаются владельцу.
 
-**Следующее действие.** Закоммитить и отправить адресные source-pin и timeout
-правки; на точном новом commit запустить свежий `full` и не засчитывать
-50553408200 как PASS. Затем выполнить отдельный последовательный patch и проверку
-committed SHA256, обновить evidence, собрать и сверить четыре финальных ZIP из
-чистого `HEAD`. На Desktop передать только актуальный Windows manual ZIP, его
-`.sha256` и инструкцию. Ручной PASS владельца ещё не получен. Тег, GitHub
-Release и перенос в `main` запрещены до отдельного решения. Реальные игровые
-проекты не изменялись; настоящие provider-сценарии, публичная загрузка assets и
-updater из опубликованного `v0.12.1` не заявляются как проверенные.
+**Следующее действие.** Закоммитить и отправить обновлённые receipt и PROGRESS.
+На точном новом commit последовательно выполнить risk-scoped patch на
+`assistant.write` и `code_intel.functions` с MCP edit/create/null, security,
+release-pin, scene-facts и strict-timeout regression tests. Затем повторить patch
+с `reuse_run_id`: убедиться, что оба committed binary SHA совпадают с успешной
+выборкой. После этого обновить evidence, собрать и сверить дважды четыре ZIP и
+их `.sha256` из финального чистого `HEAD`. На Desktop передать только текущий
+Windows manual ZIP, sidecar и инструкцию. Ручной PASS владельца не получен;
+тег, GitHub Release и перенос в `main` не выполнялись. Реальные игровые проекты
+не изменялись; provider acceptance и публичный updater не заявляются как
+проверенные.
 
 ## Исправления MCP в `development` — 19 декабря 2026
 
