@@ -76,32 +76,51 @@ candidate SHA совпали с report; Linux archive SHA256
 `4fa5c75088168e71d889299226bd66a6e8cf2ad850d1425468882922b0318246`, извлечённый
 файл имеет mode `755`. Локальные CI reports/logs и подтверждённые GitHub artifact
 digests сохранены в `C:/Users/Lich/AppData/Local/Temp/opencode/v0121-patch-50592755928/`.
-Точные candidate bytes установлены в `python/dist/`; их текущие SHA совпадают с
-reports, а Git modes сохранены: Windows `100644`, Linux `100755`. Первый patch
-проверил собранные кандидаты; подтверждение committed bytes ещё ожидает reuse run.
+Точные candidate bytes установлены в `python/dist/`; их SHA совпадают с reports,
+а Git modes сохранены: Windows `100644`, Linux `100755`. Первый patch проверил
+собранные кандидаты; их committed bytes подтвердил следующий reuse run.
+
+**Committed-byte reuse.** [Reuse run 50594462371](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50594462371)
+завершился **success** на `7e23dedab6acd8c1295f08e84e6be674e53962c7` с теми же
+двумя модулями, семью тестами, `artifacts=both` и `reuse_run_id=50592755928`.
+Windows и Linux reports имеют одинаковые selection и
+`patch_behavior_sha256=46a37cdbad3a986380ced9da4fe54960cdf6a0e03e1a2fc23e903558e967c274`;
+в каждом `status=ok`, `patch_complete=true`, все 11 checks прошли. Выбранные
+795 случаев повторно зачтены из первого patch без ошибок и skips. Оба report
+привязаны к source SHA `da20282ecec154c231b32bef4701a32ca6bda9a644df34053609232312b3c0ea`
+и к первому patch `9b7b8e60ff09f958a30bc9aad975eba694642424`.
+
+SHA256 reuse reports: Windows
+`5b88a8f43675b4441c4424fc4ca4dc2da6a8f4416042df9df14a398a6a02d8fc`, Linux
+`9b24b3b5231a4396722ffad7605a0f81b051062166148b0ce393052e0397f9b2`. Native
+hashes в reports совпали с закоммиченными Windows `fd68571b6c21e49b51932717071ff3d5c87c30a8cc584fb5151169bbe35435ee`
+и Linux `4fb7c1f4ba908e8b1814f65c8ea1e74d1a342a2e6bf257ed4b4e8b4f5efc018c`;
+Git modes — `100644` и `100755`. Артефакты обоих report и три job logs
+сохранены и проверены по официальным GitHub digest в
+`C:/Users/Lich/AppData/Local/Temp/opencode/v0121-patch-reuse-50594462371/`.
 
 **Candidate bytes in `python/dist/`.** These are the exact binaries accepted by the
-first patch run; the committed-byte reuse run is still pending.
+first patch and subsequently confirmed through the committed-byte reuse run.
 
 | Поставка | SHA256 | Git mode |
 |---|---|---|
 | `python/dist/godot_agent_server.exe` | `fd68571b6c21e49b51932717071ff3d5c87c30a8cc584fb5151169bbe35435ee` | `100644` |
 | `python/dist/godot_agent_server` | `4fb7c1f4ba908e8b1814f65c8ea1e74d1a342a2e6bf257ed4b4e8b4f5efc018c` | `100755` |
 
-Эти байты зафиксированы в `5bfcf8b494af8f7513bac8f77d8be4e6856f4c8b`; следующий
-reuse run должен подтвердить те же SHA через committed-binary path.
+Эти байты зафиксированы в `5bfcf8b494af8f7513bac8f77d8be4e6856f4c8b` и
+подтверждены committed-binary path в reuse run `50594462371`.
 
 **Предварительная упаковка.** Четыре ZIP и sidecars на `f7de9dd4` были
 воспроизводимы и сверены с Git blobs, manifest, modes и UID, но это только
 preflight. После изменения source эти байты устарели; старые package directories
 и прежняя квитанция не являются финальными и не передаются владельцу.
 
-**Следующее действие.** Закоммитить и отправить exact candidate bytes, receipt и
-PROGRESS. Затем запустить тот же risk-scoped patch с `artifacts=both` и
-`reuse_run_id=50592755928`; проверить оба report на совпадение committed binary
-SHA, complete selection и нулевые errors/skips. После этого собрать и сверить
-дважды четыре ZIP и их `.sha256` из финального чистого `HEAD`, обновить provenance
-и передать на Desktop только текущий Windows manual ZIP, sidecar и инструкцию.
+**Следующее действие.** Закоммитить и отправить reuse evidence в receipt и
+PROGRESS. Затем из этого чистого source commit собрать повторно все четыре ZIP
+(full/manual для Windows/Linux) в двух независимых каталогах; проверить ZIP и
+`.sha256` на byte-for-byte воспроизводимость, manifest, Git blob bytes, modes и
+UID. После этого записать package provenance и SHA256 в receipt/PROGRESS и
+передать на Desktop только текущий Windows manual ZIP, sidecar и инструкцию.
 Ручной PASS владельца не получен; тег, GitHub Release и перенос в `main` не
 выполнялись. Реальные игровые проекты не изменялись; provider acceptance и
 публичный updater не заявляются как проверенные.
