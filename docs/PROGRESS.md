@@ -2,14 +2,29 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-## Кандидат `v0.12.1` — повторный patch gate ожидается; ручная приёмка не пройдена — 20 декабря 2026
+## Кандидат `v0.12.1` — свежий patch пройден; committed-byte reuse и ручная приёмка ожидаются — 20 декабря 2026
 
 Кандидат находится в `release/0.12.1` и создан от проверенного `development`
 commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен четырьмя
 исправлениями MCP: запросы `functions` с обязательным `path`, плоская публичная
 схема `assistant_plan.action`, безопасный `ResourcePath` для `edit_scene` с
 проверкой зависимости и естественный `value:null` для очистки nullable-свойств
-сцены. Новые механики из `development` в кандидат не переносились.
+сцены. После обратной связи добавлены дедупликация структурных вариантов схемы
+и сохранение локального `Node3D.rotation`; это исправления того же MCP-пути,
+не новые механики из `development`.
+
+**Текущий допуск.** [Patch 50657559120](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50657559120)
+прошёл на точном `42c24447a367a62ebe06889f8b986f6b26f7ef5a` с
+`assistant.write`, `editing.scene_ops`, MCP feedback/composition и schema guidance
+tests, `artifacts=both`. На каждой ОС все 11 checks успешны: 49 и 25 unit,
+4 corpus, 73 выбранных случая без ошибок/skips, включая source и installed EXE.
+Официальные SHA256 четырёх CI-артефактов, отчёты и три job logs проверены;
+точные принятые Windows/Linux bytes установлены в `python/dist/`.
+Следующее действие — коммит этих bytes и повторный dispatch с тем же scope и
+`reuse_run_id=50657559120`. Затем нужны четыре свежих ZIP и Windows handoff.
+Ручной PASS владельца, provider acceptance, публикация и перенос в `main`
+не заявляются. Прежние full/patch/reuse ниже — исторические свидетельства,
+не свежая приёмка schema/rotation fixes.
 
 **Текущая серия.** Исправление JSON `null` вошло в
 `a91a9d7837cec34e9dbcbaa3cd0fe989b0c6ace9`: `set_node_property` больше не
@@ -41,7 +56,7 @@ rollback и контрольный tagged `Nil` через source и installed E
 на suite. Это учитывает прежний Windows live timeout, но само по себе не было
 доказательством успеха.
 
-**Свежий full gate.** [Full run 50586370009](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50586370009)
+**Исторический full gate.** [Full run 50586370009](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50586370009)
 завершился **success** на точном `2e23c42245a11d05414241e3a86af96a2b4a2218`.
 Оба native report имеют `status=ok`, `native_complete=true`; агрегирующий Strict
 verification job также прошёл. Windows: 13 284 offline и 215 live; один штатно
@@ -57,7 +72,7 @@ CI candidate binaries совпали с hashes внутри reports: Windows
 копия обеих verification evidence и job logs:
 `C:/Users/Lich/AppData/Local/Temp/opencode/v0121-full-50586370009/`.
 
-**Risk-scoped patch.** [Patch run 50592755928](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50592755928)
+**Исторический risk-scoped patch.** [Patch run 50592755928](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50592755928)
 завершился **success** на `9b7b8e60ff09f958a30bc9aad975eba694642424` с
 `artifacts=both`. Windows и Linux reports имеют одинаковые selection и
 `patch_behavior_sha256=46a37cdbad3a986380ced9da4fe54960cdf6a0e03e1a2fc23e903558e967c274`;
@@ -80,7 +95,7 @@ digests сохранены в `C:/Users/Lich/AppData/Local/Temp/opencode/v0121-p
 а Git modes сохранены: Windows `100644`, Linux `100755`. Первый patch проверил
 собранные кандидаты; их committed bytes подтвердил следующий reuse run.
 
-**Committed-byte reuse.** [Reuse run 50594462371](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50594462371)
+**Исторический committed-byte reuse.** [Reuse run 50594462371](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50594462371)
 завершился **success** на `7e23dedab6acd8c1295f08e84e6be674e53962c7` с теми же
 двумя модулями, семью тестами, `artifacts=both` и `reuse_run_id=50592755928`.
 Windows и Linux reports имеют одинаковые selection и
@@ -99,8 +114,9 @@ Git modes — `100644` и `100755`. Артефакты обоих report и тр
 сохранены и проверены по официальным GitHub digest в
 `C:/Users/Lich/AppData/Local/Temp/opencode/v0121-patch-reuse-50594462371/`.
 
-**Candidate bytes in `python/dist/`.** These are the exact binaries accepted by the
-first patch and subsequently confirmed through the committed-byte reuse run.
+**Исторические bytes до schema/rotation fixes.** Эти бинарники были приняты
+первым patch и подтверждены прежним committed-byte reuse; сейчас они заменены
+свежими кандидатами из run `50657559120` (SHA256 ниже).
 
 | Поставка | SHA256 | Git mode |
 |---|---|---|
@@ -169,9 +185,9 @@ Desktop handoff только актуальными Windows manual ZIP, `.sha256
 Локальный профиль `quick --module editing.scene_ops` с двумя адресными live
 тестами прошёл; связанные live-наборы composition, instance overrides и
 inherited links — 18 passed. Ещё один прогон на точной временной копии полного
-MMORPG-сценария подтвердил сериализацию трёх `course_x`. Нужны повторный
-cross-platform patch `artifacts=none`, committed-byte reuse, свежие четыре ZIP с
-sidecars и обновление Windows handoff. Ручной PASS владельца остаётся ожидающим.
+MMORPG-сценария подтвердил сериализацию трёх `course_x`. Первоначальный план
+`artifacts=none` отменён после проверки installed-границы ниже; необходимы оба
+новых native binary. Ручной PASS владельца остаётся ожидающим.
 
 **Проверка поставляемой границы после source gate.** [Patch 50656066703](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50656066703)
 на `8a0e3b90700c2a7491b0bfa4a06d18d5f1cad4f9` прошёл на Windows и Linux:
@@ -197,6 +213,28 @@ MCP feedback/composition и schema guidance tests, `artifacts=both`; затем
 После добавления параметризации source `quick --module editing.scene_ops`
 снова прошёл: общие guards, 25 unit и обе адресные source/live регрессии, без
 ошибок/skips. RED прежних installed binaries не засчитывается как gate успех.
+
+**Свежие принятые native bytes.** Patch `50657559120` использовал одинаковую
+выборку на Windows/Linux:
+`tests/py/live/test_mcp_feedback.py`,
+`tests/py/live/test_mcp_scene_composition.py`,
+`tests/py/channels_t1/test_mcp_edit_guidance.py`.
+Поведенческий отпечаток —
+`16767ddbd35c5998ceefaaa68cf1f490eaaba8db73cf300fa2af4ac1ae870e9e`.
+SHA256 reports: Windows
+`1f5f58220dbc33a8014ca81eb5489b45dc4145bcaf96c8109a482a71afc3ffc6`,
+Linux `d7c2fa2815bc1e4c3971667fea1f1760348c838cde9d7623df27e80303b32873`.
+
+| Текущая поставка | SHA256 | Git mode |
+|---|---|---|
+| `python/dist/godot_agent_server.exe` | `87e9e713b584ec4410accfffd57e949be00ff83ed386004f74e27ed81d9e17ae` | `100644` |
+| `python/dist/godot_agent_server` | `e41916c7a85a63f415e2061b1f552bf4c8c292e938290182b99c59ebc218e91b` | `100755` |
+
+Локальные reports/logs и подтверждённые GitHub artifact digests:
+`C:/Users/Lich/AppData/Local/Temp/opencode/v0121-native-schema-scene-42c24447/`.
+До замены обе прежние поставки сохранены вне репозитория, журнал установки
+записан до первого изменения. Committed-byte reuse и финальные архивы пока
+не подтверждены; старые ZIP не использовать.
 
 ## Исправления MCP в `development` — 19 декабря 2026
 
