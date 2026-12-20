@@ -110,3 +110,24 @@ def test_transforms_and_diff_are_consumer_ports_or_formats(monkeypatch, c7_ports
     result = core.prepare_reparent(raw, 'res://main.tscn', 'Old', 'New', scripts, c7_ports['gd_lint'], diff)
     assert len(calls) == 3 and len(diffs) == 1
     assert result['affected_paths'] == ['res://main.tscn']
+
+
+@pytest.mark.parametrize('eol', ['\n', '\r\n'])
+@pytest.mark.parametrize('final', [False, True], ids=['no-final-eol', 'final-eol'])
+def test_later_parent_keeps_node_bodies_and_byte_envelope(eol, final, c7_ports):
+    preamble = '[gd_scene format=3]\n[sub_resource type="Animation" id="1"]\n'
+    root = '[node name="Root" type="Node3D"]\n'
+    moved = '[node name="Moved" type="Node3D" parent="."]\nmetadata/keep = "moved"\n'
+    child = '[node name="Child" type="Node3D" parent="Moved"]\nmetadata/keep = "child"\n'
+    later = '[node name="Later" type="Node3D" parent="."]\nmetadata/keep = "later"\n'
+    tail = '[connection signal="ready" from="Moved/Child" to="." method="notify"]'
+    raw = b'\xef\xbb\xbf' + (preamble + root + moved + child + later + tail + ('\n' if final else '')).replace('\n', eol).encode('utf-8')
+    expected = b'\xef\xbb\xbf' + (preamble + root + later + moved.replace('parent="."', 'parent="Later"') +
+        child.replace('parent="Moved"', 'parent="Later/Moved"') +
+        tail.replace('from="Moved/Child"', 'from="Later/Moved/Child"') + ('\n' if final else '')).replace('\n', eol).encode('utf-8')
+    result = core.prepare_reparent(raw, 'res://main.tscn', 'Moved', 'Later', {},
+                                   c7_ports['gd_lint'], c7_ports['node_diff'])
+    assert len(result['files']) == 1 and result['reference_count'] == 3
+    file = result['files'][0]
+    assert base64.b64decode(file['before_bytes'], validate=True) == raw
+    assert base64.b64decode(file['after_bytes'], validate=True) == expected

@@ -2,29 +2,59 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-## Кандидат `v0.12.1` — свежий patch пройден; committed-byte reuse и ручная приёмка ожидаются — 20 декабря 2026
+## Кандидат `v0.12.1` — source quick прошёл; свежий patch, bytes и ручная приёмка ожидаются — 20 декабря 2026
 
 Кандидат находится в `release/0.12.1` и создан от проверенного `development`
-commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен четырьмя
-исправлениями MCP: запросы `functions` с обязательным `path`, плоская публичная
-схема `assistant_plan.action`, безопасный `ResourcePath` для `edit_scene` с
-проверкой зависимости и естественный `value:null` для очистки nullable-свойств
-сцены. После обратной связи добавлены дедупликация структурных вариантов схемы
-и сохранение локального `Node3D.rotation`; это исправления того же MCP-пути,
-не новые механики из `development`.
+commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен исправлениями
+MCP: запросы `functions` с обязательным `path`, плоская публичная схема
+`assistant_plan.action`, безопасный `ResourcePath` для `edit_scene` с проверкой
+зависимости, естественный `value:null` для очистки nullable-свойств,
+дедупликация структурных вариантов схемы, сохранение локальных пространственных
+алиасов `Node3D` и lossless parent-first порядок после `reparent_node`. Это
+исправления того же MCP/scene пути, не новые механики из `development`.
 
-**Текущий допуск.** [Patch 50657559120](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50657559120)
+**Последний принятый gate до новой серии.** [Patch 50657559120](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50657559120)
 прошёл на точном `42c24447a367a62ebe06889f8b986f6b26f7ef5a` с
 `assistant.write`, `editing.scene_ops`, MCP feedback/composition и schema guidance
 tests, `artifacts=both`. На каждой ОС все 11 checks успешны: 49 и 25 unit,
 4 corpus, 73 выбранных случая без ошибок/skips, включая source и installed EXE.
 Официальные SHA256 четырёх CI-артефактов, отчёты и три job logs проверены;
-точные принятые Windows/Linux bytes установлены в `python/dist/`.
-Следующее действие — коммит этих bytes и повторный dispatch с тем же scope и
-`reuse_run_id=50657559120`. Затем нужны четыре свежих ZIP и Windows handoff.
-Ручной PASS владельца, provider acceptance, публикация и перенос в `main`
-не заявляются. Прежние full/patch/reuse ниже — исторические свидетельства,
-не свежая приёмка schema/rotation fixes.
+точные принятые Windows/Linux bytes установлены в `python/dist/`. Эти отчёты и
+bytes не включают последующие исправления пространственных алиасов и порядка
+reparent, поэтому не являются свежим gate текущего дерева.
+
+**Локальные source-проверки.** Ранний scoped quick прошёл 75 выбранных случаев,
+а связанный source-live набор — 21/21; эти отчёты не покрывали последующие
+изменения. Первый полный профиль с Godot 4.6.3 пропустил 14 installed-EXE случаев,
+поскольку `GODOT_AGENT_TEST_SERVER_EXE` не был задан; его статус `needs_live` не
+принят. Полный no-skip профиль с временным EXE текущего source прошёл: guards и
+три модуля успешны, все 155 выбранных тестов прошли без ошибок и skips, включая
+159 reparent unit и 32 corpus. Отчёт:
+`C:/Users/Lich/AppData/Local/Temp/opencode/v0121-final-quick-stable-20261220.json`.
+Предыдущий полный прогон с тем же результатом тестов был отклонён только потому,
+что release-документация менялась во время verification; текущий повтор прошёл с
+неизменным worktree. Свежий cross-platform `patch` после commit требует те же три
+модуля, восемь тестовых файлов и `artifacts=both`, затем нужны установка обоих
+кандидатов, committed-byte reuse и четыре новых ZIP.
+
+Ручной PASS владельца, provider acceptance, публикация и перенос в `main` не
+заявляются. Прежние full/patch/reuse ниже — исторические свидетельства, а не
+приёмка новой spatial/reparent серии.
+
+**Повторный аудит чата.** Неизменяемый снимок `c9ded9829dce26cd06879ecc6c1c73e3dcd850f8ab9dc61305d8f425cdc516e2`
+охватывает 2 725 видимых сообщений. Индекс содержит 213 подозрительных записей;
+все классифицированы в
+`C:/Users/Lich/AppData/Local/Temp/opencode/v0121-chat-audit-20261220/audit-classifications.json`:
+95 invocation/harness, 39 project/test, 36 safeguard, 28 environment, 10
+product, 4 provider и 1 unestablished. Дополнительно проверены 304 warning-bearing
+tool parts, из них 166 не входили в исходный issue index. Цитаты кода и документации
+отделены от реально исполненных предупреждений; намеренные negative tests,
+disposable-copy warnings, UID fallback, Jolt/environment и последующие успешные
+parkour/pose прогоны не выданы за новые дефекты. Единственный подтверждённый
+новый product defect — потеря subtree при standalone reparent при native exit 0;
+пространственные `rotation_degrees`/`scale` также воспроизводили `property_missing`.
+Точный исторический `course_x` после повторения на disposable-копии не воспроизвёлся,
+его причина остаётся неустановленной.
 
 **Текущая серия.** Исправление JSON `null` вошло в
 `a91a9d7837cec34e9dbcbaa3cd0fe989b0c6ace9`: `set_node_property` больше не
@@ -114,9 +144,10 @@ Git modes — `100644` и `100755`. Артефакты обоих report и тр
 сохранены и проверены по официальным GitHub digest в
 `C:/Users/Lich/AppData/Local/Temp/opencode/v0121-patch-reuse-50594462371/`.
 
-**Исторические bytes до schema/rotation fixes.** Эти бинарники были приняты
-первым patch и подтверждены прежним committed-byte reuse; сейчас они заменены
-свежими кандидатами из run `50657559120` (SHA256 ниже).
+**Исторические native bytes до spatial/reparent fixes.** Эти бинарники были
+приняты прежними patch и committed-byte reuse, но не содержат текущих исправлений.
+Run `50657559120` ниже подтверждает только свою тогдашнюю версию; свежих bytes для
+spatial/reparent серии пока нет.
 
 | Поставка | SHA256 | Git mode |
 |---|---|---|
@@ -167,10 +198,12 @@ Desktop handoff только актуальными Windows manual ZIP, `.sha256
 **Повтор после отказа `assistant_plan`.** Второй отказ воспроизведён на Godot 4.8:
 `set_node_property(rotation)` для локального `Node3D` возвращал
 `property_missing`, так как `rotation` не объявлен как сохраняемое поле сцены.
-`scene_property_adapter.gd` теперь записывает углы через `Node3D.rotation` и
-проверяет сохранённый `transform`, не меняя position/scale; неправильный tagged
-тип по-прежнему отклоняется до записи. Live-регрессия проверяет preview,
-повторную загрузку PackedScene, неверный тип и rollback.
+`scene_property_adapter.gd` теперь записывает `rotation`, `rotation_degrees` и
+`scale` через сохранённый `transform`, сохраняя остальные компоненты basis и
+position; неправильный tagged тип по-прежнему отклоняется до записи. Live-
+регрессии используют независимый native Transform3D oracle и проверяют preview,
+повторную загрузку PackedScene, неверный тип и rollback. Source native reference:
+5/5 passed; старый установленный EXE до новой сборки остаётся RED.
 
 Первый отказ `property_missing` на экспортируемом `course_x` сейчас не
 воспроизводится: на отдельной копии MMORPG в `C:/Users/Lich/AppData/Local/Temp/opencode/`
@@ -184,10 +217,23 @@ Desktop handoff только актуальными Windows manual ZIP, `.sha256
 
 Локальный профиль `quick --module editing.scene_ops` с двумя адресными live
 тестами прошёл; связанные live-наборы composition, instance overrides и
-inherited links — 18 passed. Ещё один прогон на точной временной копии полного
-MMORPG-сценария подтвердил сериализацию трёх `course_x`. Первоначальный план
-`artifacts=none` отменён после проверки installed-границы ниже; необходимы оба
-новых native binary. Ручной PASS владельца остаётся ожидающим.
+inherited links — 18 passed. После исправления порядка standalone reparent
+source-live сценарии для local и instance прошли с проверкой panel preview,
+native hierarchy, stale confirmation, rollback conflict, source preservation и
+точного rollback. Дополнительный связанный source-набор прошёл 21/21. Ещё один
+прогон на точной временной копии полного MMORPG-сценария подтвердил сериализацию
+трёх `course_x`. Первоначальный план `artifacts=none` отменён после проверки
+installed-границы ниже; необходимы оба новых native binary. Ручной PASS владельца
+остаётся ожидающим.
+
+**Порядок standalone `reparent_node`.** Исторический вызов оставлял native exit
+`0`, но Godot сообщал об исчезнувшем родителе и терял часть subtree. Общий
+pure-format preparer теперь сохраняет неповреждённые существующие node spans,
+ставит сериализованных родителей перед дочерними, учитывает ближайшего
+сериализованного предка implicit instance children и не меняет финальный EOL.
+Один и тот же ordering service подключён к panel/assistant/scene module; при
+отсутствии composition injection planner отказывает `unavailable`, не делая
+запись. RED/GREEN format, module и live evidence находятся в audit directory.
 
 **Проверка поставляемой границы после source gate.** [Patch 50656066703](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50656066703)
 на `8a0e3b90700c2a7491b0bfa4a06d18d5f1cad4f9` прошёл на Windows и Linux:
@@ -214,7 +260,7 @@ MCP feedback/composition и schema guidance tests, `artifacts=both`; затем
 снова прошёл: общие guards, 25 unit и обе адресные source/live регрессии, без
 ошибок/skips. RED прежних installed binaries не засчитывается как gate успех.
 
-**Свежие принятые native bytes.** Patch `50657559120` использовал одинаковую
+**Последние принятые native bytes до spatial/reparent серии.** Patch `50657559120` использовал одинаковую
 выборку на Windows/Linux:
 `tests/py/live/test_mcp_feedback.py`,
 `tests/py/live/test_mcp_scene_composition.py`,
@@ -233,8 +279,9 @@ Linux `d7c2fa2815bc1e4c3971667fea1f1760348c838cde9d7623df27e80303b32873`.
 Локальные reports/logs и подтверждённые GitHub artifact digests:
 `C:/Users/Lich/AppData/Local/Temp/opencode/v0121-native-schema-scene-42c24447/`.
 До замены обе прежние поставки сохранены вне репозитория, журнал установки
-записан до первого изменения. Committed-byte reuse и финальные архивы пока
-не подтверждены; старые ZIP не использовать.
+записан до первого изменения. Эти bytes не содержат spatial/reparent fixes;
+для текущей серии committed-byte reuse и финальные архивы пока не подтверждены,
+старые ZIP не использовать.
 
 ## Исправления MCP в `development` — 19 декабря 2026
 

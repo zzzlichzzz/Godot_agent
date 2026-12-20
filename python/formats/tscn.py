@@ -343,3 +343,8 @@ def node_reparent_edits(text, view, target, new_parent, new_path):
 
 
 node_delete_edits = tscn_refactor.node_delete_edits
+
+
+def parent_first(text):
+    """Lossless parent ordering after a structural path change."""
+    return patch(text, tscn_refactor.parent_first_edits(text, structure(text)[1]))

@@ -3,6 +3,7 @@
 Native node_refactor.py:594-648/840-866. Caller applies accepted tscn.patch;
 overlapping native spans and following CR/LF consumption are not improved.
 """
+import heapq
 import re
 
 
@@ -72,3 +73,48 @@ def node_delete_edits(text, view, deleted, paths, unique_names):
             start, end = track['full_span']
             edits.append(((start, _following_eol(text, end)), ''))
     return edits, len(edits)
+
+
+def parent_first_edits(text, nodes):
+    """Move intact node sections using the sole structure view, not serialization.
+
+    Original order breaks ties; implicit instance children depend on their
+    nearest serialized ancestor. Non-node sections remain in their own slots.
+    The final line separator belongs to the slot, so a last node without an
+    EOL can move earlier without joining headers or adding a final newline.
+    """
+    paths = {}
+    for index, node in enumerate(nodes):
+        paths.setdefault(node['path'], index)
+    children = [[] for _ in nodes]
+    ready = []
+    for index, node in enumerate(nodes):
+        parent = node['parent']
+        while parent not in (None, '.') and parent not in paths:
+            parent = parent.rsplit('/', 1)[0] if '/' in parent else '.'
+        dependency = paths.get(parent) if parent is not None else None
+        if dependency is None:
+            ready.append(index)
+        else:
+            children[dependency].append(index)
+    heapq.heapify(ready)
+    order = []
+    while ready:
+        index = heapq.heappop(ready)
+        order.append(index)
+        for child in children[index]:
+            heapq.heappush(ready, child)
+    if len(order) != len(nodes):
+        raise ValueError('Невозможно упорядочить родителей сцены')
+    if order == list(range(len(nodes))):
+        return []
+    spans, bodies, endings = [], [], []
+    for node in nodes:
+        span = (node['header_span'][0], node['body_span'][1])
+        block = text[span[0]:span[1]]
+        ending = re.search(r'(?:\r\n|\n|\r)[ \t]*\Z', block)
+        spans.append(span)
+        bodies.append(block[:ending.start()] if ending else block)
+        endings.append(ending.group() if ending else '')
+    return [(spans[slot], bodies[source] + endings[slot])
+            for slot, source in enumerate(order) if slot != source]

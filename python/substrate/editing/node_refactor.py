@@ -541,7 +541,7 @@ def prepare_node_rename(project_root, scene_godot_path, target_spec, new_name,
 
 def prepare_node_reparent(project_root, scene_godot_path, target_spec, new_parent_spec,
                           update_scripts=True, allow_addons=False,
-                          allow_self_edit=False, addon_dir=None):
+                          allow_self_edit=False, addon_dir=None, order_scene=None):
     """Prepares atomic node reparenting in a scene with automatic path recalculation
     in .tscn hierarchy, connections, animation tracks, and attached GDScripts.
     """
@@ -651,7 +651,7 @@ def prepare_node_reparent(project_root, scene_godot_path, target_spec, new_paren
     new_tscn_text = tscn_text
     for start, end, repl in sorted(tscn_replacements, key=lambda x: x[0], reverse=True):
         new_tscn_text = new_tscn_text[:start] + repl + new_tscn_text[end:]
-
+    new_tscn_text = order_scene(new_tscn_text) if order_scene else new_tscn_text
     tscn_diff = build_diff_preview(tscn_text, new_tscn_text)
     tscn_diff["path"] = scene_path
     tscn_diff["action"] = "patch_file"

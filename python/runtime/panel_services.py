@@ -2,6 +2,7 @@
 from importlib import import_module
 from pathlib import Path
 from python.kernel.errors import AppError
+from python.formats.tscn import parent_first
 from python.substrate.panel_state import ExternalPanelState
 
 class PanelServices:
@@ -82,7 +83,7 @@ class PanelServices:
                 module=import_module('python.substrate.editing.node_refactor')
                 base=[root,action['scene'],action['target_node_path']]
                 if action['action']=='rename_node':native=module.prepare_node_rename(*base,action['new_name'],**policy)
-                elif action['action']=='reparent_node':native=module.prepare_node_reparent(*base,action['new_parent'],**policy)
+                elif action['action']=='reparent_node':native=module.prepare_node_reparent(*base,action['new_parent'],order_scene=parent_first,**policy)
                 else:native=module.prepare_node_deletion(*base,**policy)
                 result=dict(scene=native['scene_res'],node_path=native['target_node_path'])
                 for key in ('new_name','new_parent','reference_count','affected_paths','deleted_nodes','warnings','scripts_only'):

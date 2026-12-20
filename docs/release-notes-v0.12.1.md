@@ -34,13 +34,27 @@
 
 ## Свойства составленной сцены
 
-- Локальное `Node3D.rotation` сохраняется через `transform` с сохранением position
-  и scale. Неверный tagged-тип отклоняется до записи; остаются preview, точное
-  подтверждение, конфликт устаревшего плана и rollback.
+- Локальные `Node3D.rotation`, `rotation_degrees` и `scale` сохраняются через
+  сериализованный `transform` с сохранением незатронутых компонентов basis и
+  position. Неверный tagged-тип отклоняется до записи. Независимым oracle служит
+  нативная row-major сериализация Godot `Transform3D`; preview, точное
+  подтверждение, конфликт устаревшего плана и rollback проверяются live.
 - Регрессии проверяют исходный MCP и установленный сервер: создание скриптовых
   блоков отдельным планом, затем назначение экспортированных полей следующего
   `edit_scene`. Прежний отдельный отказ на `course_x` не удалось воспроизвести;
   его причина не считается установленной или исправленной этим patch.
+
+## Безопасный standalone reparent
+
+- Подготовка standalone `reparent_node` теперь использует общий parent-first
+  порядок для assistant/panel scene preparation и `node_reparent_preview`.
+  Порядок выводится из `tscn.structure` spans со стабильной heap-сортировкой,
+  ближайшими сериализованными предками для implicit instance children,
+  неповреждёнными node bodies и позиционными финальными разделителями.
+- Injection порядка выполняется во время runtime composition. Если ordering
+  недоступен, `NativePlanner` завершает план с `unavailable`, а не выполняет
+  потенциально повреждающую запись. Preview сравнивается через существующий
+  postprocessed diff contract, не по сырым `after` bytes.
 
 ## Границы кандидата
 

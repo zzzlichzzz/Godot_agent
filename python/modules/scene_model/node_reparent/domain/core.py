@@ -41,7 +41,7 @@ def prepare_reparent(raw, scene, spec, parent_spec, scripts, linter, preview,
     target, parent_path, new_path = validate_reparent(view, spec, parent_spec)
     old_path = target['path']
     edits, count = tscn.node_reparent_edits(text, view, target, parent_path, new_path)
-    changed = tscn.patch(text, edits)
+    changed = tscn.parent_first(tscn.patch(text, edits))
     files = [file_plan(raw, text, changed, scene, count, preview)]
     if update_scripts:
         moved = [target]

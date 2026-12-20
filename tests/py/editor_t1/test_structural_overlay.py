@@ -124,10 +124,25 @@ def test_native_harness_uses_actual_prepare_expected_hash_and_fingerprints():
     assert 'get_buffer' in text and 'HashingContext.HASH_SHA256' in text
 
 def test_default_composition_injects_one_overlay(tmp_path):
+    from python.formats.tscn import parent_first
     from python.runtime.bootstrap import default_ports
     project = tmp_path / 'project'; project.mkdir()
     ports = default_ports(str(project), 'test', state_dir=str(tmp_path / 'state'))
     assert ports['native_planner']._engine_overlay is not None
+    assert ports['native_planner']._node_order is parent_first
+
+def test_native_reparent_without_ordering_service_fails_closed(setup):
+    import sys
+    from unittest.mock import patch
+    with patch.dict(sys.modules):
+        from python.substrate.assistant.native_planner import NativePlanner
+        _, project, state, _ = setup
+        before = {p: p.read_bytes() for p in project.rglob('*') if p.is_file()}
+        planner = NativePlanner(project, state, ROOT)
+        with pytest.raises(AppError) as caught:
+            planner.prepare(dict(action='reparent_node', scene='res://level.tscn', node='A', new_parent='B'))
+        assert caught.value.kind == 'unavailable'
+        assert before == {p: p.read_bytes() for p in project.rglob('*') if p.is_file()}
 
 def test_native_planner_returns_file_list_not_overlay_tuple(setup):
     import sys

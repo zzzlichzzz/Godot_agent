@@ -1,5 +1,5 @@
 extends "../native/agent_scene_executor.gd"
-# ADR-0115/0139: native position setters persist through offsets or transform.
+# ADR-0115/0139: native spatial setters persist through offsets or transform.
 # ADR-0138: exported Node fields use Godot's native object/NodePath round trip.
 # ADR-0140: verified property overrides stay in the containing scene.
 const POSITION_OFFSETS = ["offset_left", "offset_top", "offset_right", "offset_bottom"]
@@ -133,8 +133,8 @@ func _set_property_value(root: Node, node: Node, operation: Dictionary, instance
 				return _bind_port(root, node, property_name, info, str(tagged.get("value")))
 	if property_name == "position" and node is Node3D and _t1_owned_overlay():
 		return _set_spatial_position(root, node, tagged)
-	if property_name == "rotation" and node is Node3D and _t1_owned_overlay():
-		return _set_spatial_rotation(root, node, tagged)
+	if property_name in ["rotation", "rotation_degrees", "scale"] and node is Node3D and _t1_owned_overlay():
+		return _set_spatial_basis(root, node, property_name, tagged)
 	if property_name != "position" or not node is Control:
 		var result := _set_storage_override(root, node, operation) if instance_override else super._set_node_property(root, operation)
 		if bool(result.get("ok")) and _node_ports.has(node):
@@ -187,26 +187,29 @@ func _set_spatial_position(root: Node, node: Node3D, tagged: Dictionary) -> Dict
 		_spatial_transform_targets.append(node)
 	return {"ok": true, "summary": "Изменено %s.position" % _path(root, node)}
 
-func _set_spatial_rotation(root: Node, node: Node3D, tagged: Dictionary) -> Dictionary:
+func _set_spatial_basis(root: Node, node: Node3D, property_name: String, tagged: Dictionary) -> Dictionary:
 	if not _spatial_transform_is_stored(node):
 		return _fail("property_missing", "Сохраняемый Transform3D не найден")
 	var decoded := _decode_variant(tagged)
 	if not bool(decoded.get("ok", false)):
 		return decoded
 	if typeof(decoded.get("value")) != TYPE_VECTOR3:
-		return _fail("property_type", "Node3D.rotation требует Vector3")
-	var angles: Vector3 = decoded["value"]
-	if not angles.is_finite():
-		return _fail("property_rejected", "Node3D.rotation требует конечные углы")
+		return _fail("property_type", "Node3D.%s требует Vector3" % property_name)
+	var value: Vector3 = decoded["value"]
+	if not value.is_finite():
+		return _fail("property_rejected", "Node3D.%s требует конечные компоненты" % property_name)
 	var previous_position := node.position
+	var previous_rotation := node.rotation
 	var previous_scale := node.scale
-	node.rotation = angles
-	if not node.rotation.is_equal_approx(angles) or not node.position.is_equal_approx(previous_position) \
-			or not node.scale.is_equal_approx(previous_scale):
-		return _fail("property_rejected", "Godot не сохранил rotation с неизменными position и scale")
+	node.set(property_name, value)
+	var actual: Vector3 = node.get(property_name)
+	var unchanged := node.rotation.is_equal_approx(previous_rotation) if property_name == "scale" \
+			else node.scale.is_equal_approx(previous_scale)
+	if not actual.is_equal_approx(value) or not node.position.is_equal_approx(previous_position) or not unchanged:
+		return _fail("property_rejected", "Godot не сохранил %s с неизменными остальными компонентами" % property_name)
 	if not _spatial_transform_targets.has(node):
 		_spatial_transform_targets.append(node)
-	return {"ok": true, "summary": "Изменено %s.rotation" % _path(root, node)}
+	return {"ok": true, "summary": "Изменено %s.%s" % [_path(root, node), property_name]}
 
 func _spatial_transform_is_stored(node: Node3D) -> bool:
 	for info in node.get_property_list():
@@ -301,7 +304,8 @@ func _overrides_survived(root: Node, restored: Node, overrides: Dictionary) -> b
 			if not _same_origin(root, instance, restored, _node(restored, _path(root, instance))):
 				return false
 		for field in overrides[node]:
-			if field == "position" and (node is Node3D or node is Control):
+			if (node is Node3D and field in ["position", "rotation", "rotation_degrees", "scale"]) \
+					or (node is Control and field == "position"):
 				continue  # Backing transform/offsets are tested separately.
 			var expected = node.get(field)
 			if expected is Node:

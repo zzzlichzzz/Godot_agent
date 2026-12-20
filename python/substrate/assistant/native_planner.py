@@ -13,9 +13,10 @@ from python.substrate.fs.project_view import view_addon
 class NativePlanner(LibrarianRead):
     complete_bindings = None
     check_rename = None
-    def __init__(self,project_root,state_dir,addon_dir,engine_overlay=None):
+    def __init__(self,project_root,state_dir,addon_dir,engine_overlay=None,node_order=None):
         super().__init__(project_root,state_dir,addon_dir)
         self._engine_overlay=engine_overlay
+        self._node_order=node_order
 
     @contextmanager
     def _references(self):
@@ -77,7 +78,11 @@ class NativePlanner(LibrarianRead):
                     else: request={'action':'transaction','operations':[action]}
                     prepared=import_module('python.substrate.editing.transaction_actions').prepare(root,request,**kwargs)
                     return {'files':prepared.get('files',[]),'warnings':[]}
-                if kind in NODE_REFACTORS:return nodes(root,action,kwargs)
+                if kind in NODE_REFACTORS:
+                    if kind=='reparent_node':
+                        if self._node_order is None: raise AppError('unavailable','Упорядочивание узлов сцены не подключено')
+                        kwargs['order_scene']=self._node_order
+                    return nodes(root,action,kwargs)
                 if kind in ('edit_scene','create_scene','edit_resource','edit_project_settings'):
                     if self._engine_overlay is None: raise AppError('unavailable','структурный исполнитель Godot не подключён')
                     area={'edit_scene':'editing.scene_actions','create_scene':'editing.scene_actions',
