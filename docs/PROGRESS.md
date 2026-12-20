@@ -2,7 +2,7 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-## Кандидат `v0.12.1` — source quick и свежий cross-platform patch прошли; reuse, ZIP и ручная приёмка ожидаются — 21 декабря 2026
+## Кандидат `v0.12.1` — свежий patch/reuse и candidate validation прошли; ручная приёмка ожидается — 21 декабря 2026
 
 Кандидат находится в `release/0.12.1` и создан от проверенного `development`
 commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен исправлениями
@@ -13,37 +13,45 @@ MCP: запросы `functions` с обязательным `path`, плоска
 алиасов `Node3D` и lossless parent-first порядок после `reparent_node`. Это
 исправления того же MCP/scene пути, не новые механики из `development`.
 
-**Последний принятый gate до новой серии.** [Patch 50657559120](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50657559120)
-прошёл на точном `42c24447a367a62ebe06889f8b986f6b26f7ef5a` с
-`assistant.write`, `editing.scene_ops`, MCP feedback/composition и schema guidance
-tests, `artifacts=both`. На каждой ОС все 11 checks успешны: 49 и 25 unit,
-4 corpus, 73 выбранных случая без ошибок/skips, включая source и installed EXE.
-Официальные SHA256 четырёх CI-артефактов, отчёты и три job logs проверены;
-точные принятые Windows/Linux bytes установлены в `python/dist/`. Эти отчёты и
-bytes не включают последующие исправления пространственных алиасов и порядка
-reparent, поэтому не являются свежим gate текущего дерева.
+**Свежий cross-platform patch и committed-byte reuse.** [Patch 50677241184](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50677241184)
+прошёл на `64d93bad3463d90bf834f7490863600006c302ff` с модулями
+`assistant.write`, `editing.scene_ops`, `scene_model.node_reparent`, восемью
+выбранными тестовыми файлами и `artifacts=both`. Windows и Linux прошли по 14
+checks и 155 выбранных случаев без ошибок/skips; общий поведенческий SHA256 —
+`6448c1d41669130b84182b70a3ff9fc1c1704277cad6e4049825b1a30c8053f2`. Все четыре
+официальных CI artifact digest и три job logs сверены. Точные native bytes
+установлены в `python/dist/` и закоммичены в
+`412766a6cb081d3c95a9f33e6bf42f1de9f4de9e`: Windows
+`d2ab559407eb34361c8363c5dceb4f2de41380344b16528e56142eccf4699ebe`, Linux
+`3fb83522fde6c6434b526103614312c008fa77470d3c64f0aa9f758bac1ea952` с Git mode
+`100755`. [Committed-byte reuse 50681654591](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50681654591)
+прошёл на этом commit с `reuse_run_id=50677241184`; selection, behavior fingerprint,
+environment и native SHA совпали, обязательные guards запущены заново.
 
-**Локальные source-проверки.** Ранний scoped quick прошёл 75 выбранных случаев,
-а связанный source-live набор — 21/21; эти отчёты не покрывали последующие
-изменения. Первый полный профиль с Godot 4.6.3 пропустил 14 installed-EXE случаев,
-поскольку `GODOT_AGENT_TEST_SERVER_EXE` не был задан; его статус `needs_live` не
-принят. Полный no-skip профиль с временным EXE текущего source прошёл: guards и
-три модуля успешны, все 155 выбранных тестов прошли без ошибок и skips, включая
-159 reparent unit и 32 corpus. Отчёт:
+**Windows installation и архивы.** Точная committed Windows-кандидатура была
+установлена на disposable project. Прошли 14 installed-MCP случаев: три прежние
+проверки и 11 новых проверок spatial aliases и local/instance reparent. Проверены
+отказ update helper без согласия, отсутствие эффектов до preview/confirm, approved
+apply/rollback, сохранение пользовательских байтов и `plugin.gd.uid`, точное
+восстановление snapshot. Четыре ZIP (Windows/Linux, full/manual) независимо
+собраны дважды с совпадающими архивами и sidecars; payload сверен с Git blobs,
+manifest, ZIP/Git modes и UID. Эти проверки повторяются для итогового packaging
+commit после этого обновления журнала. Финальные SHA256 и точный packaging commit
+фиксируются в [.github/release-evidence/v0.12.1.json](../.github/release-evidence/v0.12.1.json).
+
+**Локальные source-проверки.** Полный no-skip quick с Godot 4.6.3 и временным EXE
+текущего source прошёл все guards и три модуля; 155 выбранных тестов без ошибок и
+skips, включая 159 reparent unit и 32 corpus. Отчёт:
 `C:/Users/Lich/AppData/Local/Temp/opencode/v0121-final-quick-stable-20261220.json`.
-Предыдущий полный прогон с тем же результатом тестов был отклонён только потому,
-что release-документация менялась во время verification; текущий повтор прошёл с
-неизменным worktree. Свежий cross-platform [patch 50677241184](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50677241184)
-прошёл на точном commit `64d93bad3463d90bf834f7490863600006c302ff` с теми же
-тремя модулями, восемью тестовыми файлами и `artifacts=both`. Windows и Linux:
-по 14 успешных checks и 155 выбранных случаев без ошибок/skips; общий поведенческий
-SHA256 — `6448c1d41669130b84182b70a3ff9fc1c1704277cad6e4049825b1a30c8053f2`.
-Все четыре официальных CI artifact digest и три job logs сверены. Точные native
-кандидаты скопированы в `python/dist/`, но пока не закоммичены:
-Windows `d2ab559407eb34361c8363c5dceb4f2de41380344b16528e56142eccf4699ebe`,
-Linux `3fb83522fde6c6434b526103614312c008fa77470d3c64f0aa9f758bac1ea952`.
-Следующий шаг — commit/push этих байтов и committed-byte reuse с `reuse_run_id=50677241184`,
-затем installed validation и четыре новых ZIP.
+Первый полный профиль без `GODOT_AGENT_TEST_SERVER_EXE` завершился `needs_live` и
+не принят. Предыдущий полный прогон с 155 успешными случаями был отклонён из-за
+изменения release-документации во время проверки; повтор с неизменным worktree
+прошёл.
+
+**Исторический gate до этой серии.** [Patch 50657559120](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50657559120)
+прошёл на `42c24447a367a62ebe06889f8b986f6b26f7ef5a`; его scope и native bytes не
+включали исправления пространственных алиасов и порядка reparent. Он остаётся
+историческим свидетельством и не заменяет свежие patch/reuse выше.
 
 Ручной PASS владельца, provider acceptance, публикация и перенос в `main` не
 заявляются. Прежние full/patch/reuse ниже — исторические свидетельства, а не
