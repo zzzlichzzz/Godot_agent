@@ -22,6 +22,7 @@ from tools.native_test_scope import WINDOWS_CASES, LINUX_CASES, LINUX_FILES, pla
 
 ROOT = Path(__file__).resolve().parents[1]
 LIVE = "tests/py/live"
+STRICT_SUITE_TIMEOUT = 4500
 def source_identity():
     """Ignore generated candidate binaries, never read ignored secrets."""
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT).decode().strip()
@@ -262,10 +263,10 @@ def strict_suites(phase, record):
     if phase in ("all", "offline"):
         suites.append(("all-offline-tests", lambda: run_tests.run_suite(
             list(run_tests.TARGETS), extra=["--ignore=" + LIVE, *platform_exclusions(sys.platform)],
-            timeout=3600, isolated_profile=True)))
+            timeout=STRICT_SUITE_TIMEOUT, isolated_profile=True)))
     if phase in ("all", "live") and record("native-environment", live_environment):
         suites.append(("all-native-live-tests", lambda: run_tests.run_suite(
-            [LIVE], extra=platform_exclusions(sys.platform), timeout=3600)))
+            [LIVE], extra=platform_exclusions(sys.platform), timeout=STRICT_SUITE_TIMEOUT)))
     with ThreadPoolExecutor(max_workers=2) as pool:
         jobs = [pool.submit(measure, name, operation) for name, operation in suites]
         # Only the caller writes the report; join both before checking input stability.

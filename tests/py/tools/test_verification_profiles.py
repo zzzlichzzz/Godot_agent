@@ -337,13 +337,13 @@ def test_strict_profiles_cover_every_owner_and_both_test_phases(prepared, profil
 
 
 @pytest.mark.parametrize('profile', ['full', 'release'])
-def test_strict_suites_overlap_with_independent_hour_budgets(prepared, monkeypatch, profile):
+def test_strict_suites_overlap_with_independent_seventy_five_minute_budgets(prepared, monkeypatch, profile):
     gate, calls = prepared
     together = Barrier(2, timeout=5)
 
     def suite(targets, *, timeout, **kwargs):
         assert ('corpus', 'area.second') in calls
-        assert timeout == 3600
+        assert timeout == gate.STRICT_SUITE_TIMEOUT == 4500
         assert kwargs.get('isolated_profile', False) is (targets != [gate.LIVE])
         together.wait()  # Neither complete suite can wait for the other to finish.
         return 'ok', targets[0]

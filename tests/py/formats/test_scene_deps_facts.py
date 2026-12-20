@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import pytest
 from python.formats import gdscript,tscn
+from tests.py.release_0121_revision import before_0121
 from tests.py.panel_tf.native_semantics import historical_source
 from tests.py.panel_tf.source_inputs import CHAT_DOCK, CLASSDB, OVERLAY_TREE, _before_revision, before_updater
 from tests.py.mcp_release_revision import before_diagnostics
@@ -54,13 +55,15 @@ def test_handlers_and_code_facts_differential_all_gd(fact):
 @pytest.mark.parametrize('path', ['editor/core/project_file_io.gd', 'editor/native/agent_api_export.gd',
                                   'editor/core/structural_overlay.gd'])
 def test_outer_revision_preserves_script_facts_and_rejects_drift(path):
-    if path == 'editor/core/structural_overlay.gd':
+    overlay = path == 'editor/core/structural_overlay.gd'
+    if overlay:
         revision, facts = OVERLAY_TREE, RELEASE_WORKFLOW_FACTS
     else:
         revision, facts = CLASSDB, MANIFEST['script_facts']
     fact = next(f for f in facts if f['path'] == path)
     raw = (ROOT / path).read_bytes()
-    before = _before_revision(revision, path, raw)
+    revision_input = before_0121(path, raw) if overlay else raw
+    before = _before_revision(revision, path, revision_input)
     assert [len(before), hashlib.sha256(before).hexdigest()] == [fact['bytes'], fact['sha256']]
     assert b'\r' not in raw
     source = raw.decode('utf-8')
@@ -68,10 +71,16 @@ def test_outer_revision_preserves_script_facts_and_rejects_drift(path):
     assert sorted(gdscript.custom_signals(source)) == fact['custom_signals']
     assert {m: gdscript.method_connected(source, m) for m in fact['connected']} == fact['connected']
     for changed in (raw.replace(b'\n', b'\r\n'), b'!' + raw[1:]):
+        if overlay:
+            with pytest.raises(ValueError, match='release source endpoint'):
+                before_0121(path, changed)
+        else:
+            with pytest.raises(ValueError, match='source input'):
+                _before_revision(revision, path, changed)
         with pytest.raises(ValueError, match='source input'):
-            _before_revision(revision, path, changed)
+            _before_revision(revision, path, revision_input + b' ')
     with pytest.raises(ValueError, match='source preimage'):
-        _before_revision({path: dict(revision[path], reverse=[])}, path, raw)
+        _before_revision({path: dict(revision[path], reverse=[])}, path, revision_input)
 
 
 @pytest.mark.parametrize('fact',RELEASE_WORKFLOW_FACTS,ids=lambda c:c['path'])

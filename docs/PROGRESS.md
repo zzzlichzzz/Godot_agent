@@ -40,20 +40,36 @@ rollback и контрольный tagged `Nil` через source и installed E
 
 **Проверки.** [Push quick 50553159797](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50553159797)
 на точном `f7de9dd4` прошёл: 3682 passed, 9 штатных платформенных deselected,
-без ошибок и skips. Локально `test_mcp_feedback.py` — 23 passed, включая source
-и installed EXE; профильный quick `assistant.write` — 49 unit, 4 corpus и 23
-selected cases без ошибок/пропусков. Live collection прошёл без fixture ошибок.
-Локальный `full --phase offline` остановлен внешним лимитом 600 секунд до
-итогового pytest verdict: это **не PASS** offline или full gate.
+без ошибок и skips. Локальный профильный quick для scene source pins и strict
+suite scheduling прошёл на `c67c9ce4` плюс текущих правках: 457 passed, без
+ошибок и пропусков. Это подтверждает только выбранный quick-набор.
 
 [Full run 50553408200](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50553408200)
-запущен на `f7de9dd4`; последний полученный статус Windows job `155987440190`
-и Linux job `155987440658` — `in_progress`. Новый patch dispatch
-`50553374543` отменён concurrency-политикой при запуске full и не засчитывается.
-Предыдущий [patch 50542646799](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50542646799)
+на `f7de9dd4` завершился **failure** на обеих платформах. Linux offline:
+1 failed, 13 269 passed, 14 deselected за 1887.72 s; Windows offline:
+1 failed, 13 283 passed, 1 deselected за 2380.25 s. Единственная ошибка обеих
+платформ — `test_outer_revision_preserves_script_facts_and_rejects_drift` для
+`structural_overlay.gd`: проверка накладывала `OVERLAY_TREE` прямо на более
+поздний слой `v0.12.1`. Тест теперь снимает слои последовательно — сначала
+`before_0121`, затем `_before_revision(OVERLAY_TREE, ...)` — и проверяет оба
+исторических pin без изменений runtime.
+
+Linux live suite прошёл: 214 случаев, 3 штатных deselected, за 2727.47 s.
+Windows live suite превысил прежний 3600-секундный лимит; `run_suite` перехватил
+`TimeoutExpired`, после чего очистка временного каталога получила `WinError 32`
+на Chrome `Account Web Data` и заменила исходную причину в отчёте. Это объясняет
+`PermissionError`, но не устанавливает, почему suite занял больше часа или какой
+именно вызов задержался. Сравнение offline длительностей даёт Windows/Linux
+множитель около 1.26; перенос Linux live времени на него даёт около 3435 s,
+оставляя прежнему лимиту менее трёх минут запаса. Поэтому strict `full`/`release`
+получают независимый лимит 4500 s на suite. Оба suite запускаются параллельно,
+а Windows workflow имеет общий лимит 90 минут. Новый лимит сам по себе не
+считается подтверждением Windows live; нужен свежий full run.
+
+Профильный patch run `50553374543` отменён concurrency-политикой при запуске
+full и не засчитывается. Предыдущий [patch 50542646799](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50542646799)
 на `499a3dc4` прошёл 231 selected cases на каждой ОС, но не подтверждает
-последующие harness-изменения. После full требуется отдельный последовательный
-patch run; запускать его параллельно с full нельзя из-за общей concurrency group.
+последующие harness-изменения.
 
 **Committed binaries.** Проверенные байты установлены commit
 `cc853c0127e12fe3c0739dca0bc576eb85e01a95`, native binary source — `a91a9d78`:
@@ -76,11 +92,12 @@ updater отказал без согласия, затем выполнил appr
 не относятся к текущим финальным байтам и не должны передаваться владельцу.
 Квитанция не входит в payload и будет заменена после новых gate и упаковки.
 
-**Следующее действие.** Получить verdict существующего full run `50553408200`,
-проверить оба native report и job logs; при успехе выполнить отдельный patch и
-проверку committed SHA256, обновить evidence, собрать и сверить четыре финальных
-ZIP из чистого `HEAD`. На Desktop передать только актуальный Windows manual ZIP,
-его `.sha256` и инструкцию. Ручной PASS владельца ещё не получен. Тег, GitHub
+**Следующее действие.** Закоммитить и отправить адресные source-pin и timeout
+правки; на точном новом commit запустить свежий `full` и не засчитывать
+50553408200 как PASS. Затем выполнить отдельный последовательный patch и проверку
+committed SHA256, обновить evidence, собрать и сверить четыре финальных ZIP из
+чистого `HEAD`. На Desktop передать только актуальный Windows manual ZIP, его
+`.sha256` и инструкцию. Ручной PASS владельца ещё не получен. Тег, GitHub
 Release и перенос в `main` запрещены до отдельного решения. Реальные игровые
 проекты не изменялись; настоящие provider-сценарии, публичная загрузка assets и
 updater из опубликованного `v0.12.1` не заявляются как проверенные.
