@@ -2,7 +2,7 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-## Кандидат `v0.12.1` — full и первый patch пройдены; reuse и финальная упаковка ожидаются — 20 декабря 2026
+## Кандидат `v0.12.1` — full и patch/reuse пройдены; ручная приёмка ожидается — 20 декабря 2026
 
 Кандидат находится в `release/0.12.1` и создан от проверенного `development`
 commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен четырьмя
@@ -115,12 +115,11 @@ first patch and subsequently confirmed through the committed-byte reuse run.
 preflight. После изменения source эти байты устарели; старые package directories
 и прежняя квитанция не являются финальными и не передаются владельцу.
 
-**Следующее действие.** Закоммитить и отправить reuse evidence в receipt и
-PROGRESS. Затем из этого чистого source commit собрать повторно все четыре ZIP
-(full/manual для Windows/Linux) в двух независимых каталогах; проверить ZIP и
-`.sha256` на byte-for-byte воспроизводимость, manifest, Git blob bytes, modes и
-UID. После этого записать package provenance и SHA256 в receipt/PROGRESS и
-передать на Desktop только текущий Windows manual ZIP, sidecar и инструкцию.
+**Архивы и ручная граница.** Итоговая квитанция
+`.github/release-evidence/v0.12.1.json` содержит provenance и SHA256 четырёх
+full/manual архивов для Windows/Linux, а также результаты проверки
+воспроизводимости, manifest, Git blob bytes, modes и UID. Для владельца
+подготавливается только актуальный Windows manual ZIP, его `.sha256` и инструкция.
 Ручной PASS владельца не получен; тег, GitHub Release и перенос в `main` не
 выполнялись. Реальные игровые проекты не изменялись; provider acceptance и
 публичный updater не заявляются как проверенные.
