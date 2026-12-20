@@ -2,7 +2,7 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-## Кандидат `v0.12.1` — native patch проверен — 19 декабря 2026
+## Кандидат `v0.12.1` — ожидается полный native gate — 20 декабря 2026
 
 Кандидат находится в `release/0.12.1` и создан от проверенного `development`
 commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен четырьмя
@@ -11,65 +11,79 @@ commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен
 проверкой зависимости и естественный `value:null` для очистки nullable-свойств
 сцены. Новые механики из `development` в кандидат не переносились.
 
-**Текущая серия.** Пользовательский вызов `set_node_property` с `value:null`
-ранее отклонялся до Godot как `Expected object`, а попытка использовать
-`{"type":"Material","value":null}` была некорректной tagged-формой. Нормализация
-принимает JSON `null` только в scene-операции и переводит его в tagged `Nil`;
-общая нормализация значений ресурсов не ослаблена. Регрессия на временной сцене
-проверяет десять путей `material_override`, preview без записи, отказ для
-`Material`/отсутствующего `value`/nonnullable `visible`, stale confirm,
-подтверждение, точный rollback и контрольный tagged `Nil` через source и свежий
-Windows EXE. Предыдущие gate ниже относятся к старому source commit и не
-подтверждают эту серию; после фикса нужен новый patch/full набор.
+**Текущая серия.** Исправление JSON `null` вошло в
+`a91a9d7837cec34e9dbcbaa3cd0fe989b0c6ace9`: `set_node_property` больше не
+отклоняет очистку nullable-свойства до Godot как `Expected object`. Нормализация
+переводит `null` в tagged `Nil` только в scene-операции. Формы
+`{"type":"Material","value":null}`, отсутствующий `value` и nonnullable
+`visible:null` остаются ошибкой. Регрессия проверяет десять путей
+`material_override`, preview без записи, stale confirm, подтверждение, точный
+rollback и контрольный tagged `Nil` через source и installed EXE.
 
-**Native MCP gate.** [Patch run 50528253950](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50528253950)
-прошёл на точном source commit `0103566484f95e066fbba19bb968702160ebe50d` для
-Windows и Linux. Свежие кандидаты установлены в job; 165 выбранных тестов на
-каждой ОС прошли без пропусков. Три новых MCP-регрессии проверяются и из
-исходников, и через installed executable: восемь имён `functions`, публичная
-схема `assistant_plan.action` и `ResourcePath` с конфликтом зависимости,
-подтверждением и точным откатом. Module checks: `assistant.write` — 49 unit и
-4 corpus, `code_intel.functions` — 34 unit и 17 corpus.
+В `499a3dc4be8702a9d4bcd67ed0c21a5130a6abb3` добавлены проверки `create_scene`:
+пустая сцена, `add_node`, `instantiate_scene`, неполные операции и неизвестный
+`op`. Валидные формы уже работали; нового production-исправления для создания
+сцен нет. Публичный `assistant_plan.action` остаётся плоским; элементы scene
+`operations` используют `op`. Сцены в проверках меняются только через
+`edit_scene`/`create_scene`, текстовые файлы — через `transaction`.
 
-Проверенные байты вошли в commit `2a730e0e576e20c51869649ad06af3bb5f24d4ea`:
+**Harness и текущий source.** [Full run 50543510759](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50543510759)
+на `499a3dc4` завершился failure: импортирующим `mcp` тестам был недоступен
+`feedback_executable`, а collection guard смешивал независимую `RELEASE_0121`
+ревизию с исторической replay-цепочкой. Commit
+`f7de9dd4d394528ea978155b00b3218350406b1e` переносит fixture в live `conftest.py`,
+сохраняет независимую границу capture и добавляет обратимый source pin для
+`agent_scene_executor.gd`. Frozen manifest, эталоны и production runtime не
+менялись. Адресные source/workflow/native-script проверки прошли. Поведенческий
+отпечаток patch-набора:
+`3fc40eb52993caa97401e3c9e95fb761932b797fcebbaec9cfaa10cbe7c8612b`.
+
+**Проверки.** [Push quick 50553159797](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50553159797)
+на точном `f7de9dd4` прошёл: 3682 passed, 9 штатных платформенных deselected,
+без ошибок и skips. Локально `test_mcp_feedback.py` — 23 passed, включая source
+и installed EXE; профильный quick `assistant.write` — 49 unit, 4 corpus и 23
+selected cases без ошибок/пропусков. Live collection прошёл без fixture ошибок.
+Локальный `full --phase offline` остановлен внешним лимитом 600 секунд до
+итогового pytest verdict: это **не PASS** offline или full gate.
+
+[Full run 50553408200](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50553408200)
+запущен на `f7de9dd4`; последний полученный статус Windows job `155987440190`
+и Linux job `155987440658` — `in_progress`. Новый patch dispatch
+`50553374543` отменён concurrency-политикой при запуске full и не засчитывается.
+Предыдущий [patch 50542646799](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50542646799)
+на `499a3dc4` прошёл 231 selected cases на каждой ОС, но не подтверждает
+последующие harness-изменения. После full требуется отдельный последовательный
+patch run; запускать его параллельно с full нельзя из-за общей concurrency group.
+
+**Committed binaries.** Проверенные байты установлены commit
+`cc853c0127e12fe3c0739dca0bc576eb85e01a95`, native binary source — `a91a9d78`:
 
 | Поставка | SHA256 | Git mode |
 |---|---|---|
-| `python/dist/godot_agent_server.exe` | `b7b6414be3d1daf1e7143e0789ff368a94b40d0f2e865151df62e2e43e323a21` | `100644` |
-| `python/dist/godot_agent_server` | `df01667468e7c6f33ab5809164629f7e2e343ad67e21eaf711bff1bb6724f367` | `100755` |
+| `python/dist/godot_agent_server.exe` | `40b465365985d83e051a8e83d4f389a12c1fd431d49df3c7008d0ae2d15d6a85` | `100644` |
+| `python/dist/godot_agent_server` | `f8fe8b4b0b506649f96beacccee9859a9783c2c48f076465cb7cbdd2b28ca555` | `100755` |
 
-Повторный [patch run 50529364258](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50529364258)
-прошёл на `2a730e0e576e20c51869649ad06af3bb5f24d4ea` с
-`reuse_run_id=50528253950`. Оба native job проверили committed SHA256; на каждой
-платформе семь совпавших scoped checks переиспользованы, общие static guards
-запущены заново. Отчёты имеют `status=ok` и `patch_complete=true`.
+**Предварительная упаковка.** На `f7de9dd4` четыре platform ZIP и `.sha256`
+побайтно воспроизведены двумя независимыми упаковками; payload сверен с Git
+blobs, manifest, modes и UID. Windows manual-архив содержит 1088 файлов и 125
+UID; через извлечённый EXE прошли пять MCP сценариев. На временном проекте
+updater отказал без согласия, затем выполнил approved apply и точный rollback,
+сохранив пользовательские файлы и корневой UID. Receipt:
+`C:/Users/Lich/AppData/Local/Temp/opencode/v0121-preflight-f7de9dd4-20261220/validation.json`.
+Это preflight, не финальный handoff: данная prose-only запись меняет архивные
+байты. Старые `v0121-final-packages` и
+[квитанция для `0a6352d2`](https://github.com/zzzlichzzz/Godot_agent/blob/release/0.12.1/.github/release-evidence/v0.12.1.json)
+не относятся к текущим финальным байтам и не должны передаваться владельцу.
+Квитанция не входит в payload и будет заменена после новых gate и упаковки.
 
-**Архивы.** Для Windows/Linux сохраняются отдельные updater ZIP и manual ZIP с
-корневым `plugin.gd.uid`; к каждому прилагается `.sha256`. Финальные суммы,
-manifest digest, точный packaging source commit и свидетельства воспроизводимости
-фиксируются в [квитанции кандидата](https://github.com/zzzlichzzz/Godot_agent/blob/release/0.12.1/.github/release-evidence/v0.12.1.json).
-Квитанция не входит в payload: иначе включение суммы ZIP в собственный архив
-создавало бы циклическую зависимость. Финальные ZIP должны побайтно совпадать с
-повторной упаковкой текущего `HEAD`, в том числе после commit этой квитанции.
-
-**Native-установка.** Отдельный [patch run 50529635696](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50529635696)
-с `deployment.updates`, `artifacts=none` прошёл на `2a730e0e`: Windows — 7
-выбранных случаев, Linux — 8, без пропусков. Проверены полный native-архив с
-сохранением пользовательских байтов и точным откатом, bundled updater/MCP,
-запуск из Godot и standalone. У владельца обновлений прошли 2 unit и 6 corpus.
-Исходный runtime после этого не менялся; prose-only запись результатов не
-подменяет native gate. Для финальных ZIP в квитанции отдельно фиксируются
-побайтовая сверка с Git/manifest, повторная упаковка и Windows manual-установка.
-Предварительные архивы `99033eb8` не являются финальными: после добавления
-installed-exe регрессий приняты новые бинарники. Реальные игровые проекты не
-изменялись.
-
-Кандидат не опубликован: тег, GitHub Release и перенос в `main` не выполнялись.
-Публикация требует отдельного решения владельца. Перед переносом в `main`
-потребуются `full` и оба полных native gate; пройденный `patch` их не заменяет.
-Следующее действие — решение владельца по проверенному кандидату; настоящие
-provider-сценарии, публичная загрузка assets и updater из GitHub в этой серии
-не заявляются как проверенные.
+**Следующее действие.** Получить verdict существующего full run `50553408200`,
+проверить оба native report и job logs; при успехе выполнить отдельный patch и
+проверку committed SHA256, обновить evidence, собрать и сверить четыре финальных
+ZIP из чистого `HEAD`. На Desktop передать только актуальный Windows manual ZIP,
+его `.sha256` и инструкцию. Ручной PASS владельца ещё не получен. Тег, GitHub
+Release и перенос в `main` запрещены до отдельного решения. Реальные игровые
+проекты не изменялись; настоящие provider-сценарии, публичная загрузка assets и
+updater из опубликованного `v0.12.1` не заявляются как проверенные.
 
 ## Исправления MCP в `development` — 19 декабря 2026
 
