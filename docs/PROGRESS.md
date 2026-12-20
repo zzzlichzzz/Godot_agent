@@ -2,7 +2,7 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-## Кандидат `v0.12.1` — full пройден, patch и финальная упаковка ожидаются — 20 декабря 2026
+## Кандидат `v0.12.1` — full и первый patch пройдены; reuse и финальная упаковка ожидаются — 20 декабря 2026
 
 Кандидат находится в `release/0.12.1` и создан от проверенного `development`
 commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен четырьмя
@@ -57,35 +57,51 @@ CI candidate binaries совпали с hashes внутри reports: Windows
 копия обеих verification evidence и job logs:
 `C:/Users/Lich/AppData/Local/Temp/opencode/v0121-full-50586370009/`.
 
-В diff после `499a3dc4` изменены только тестовый harness, fixtures и `tools/verify.py`;
-production server runtime и `python/dist/` не менялись. Следующий patch поэтому
-проверяет обе текущие committed поставки без лишней native rebuild; точные SHA
-ниже подтверждаются patch report и последующим reuse dispatch.
+**Risk-scoped patch.** [Patch run 50592755928](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50592755928)
+завершился **success** на `9b7b8e60ff09f958a30bc9aad975eba694642424` с
+`artifacts=both`. Windows и Linux reports имеют одинаковые selection и
+`patch_behavior_sha256=46a37cdbad3a986380ced9da4fe54960cdf6a0e03e1a2fc23e903558e967c274`;
+в каждом `status=ok`, `patch_complete=true`, все 11 checks прошли, выбранные
+тесты — 795 passed, 0 errors и 0 skips. Штатно пропущенные quick/full проверки
+не входят в patch scope. Отчёты привязаны к source SHA
+`72dd447922c4edf02df5951dc3c86eb3c1baf8ffa6e4fb225012bddc07fbd53d`.
 
-**Committed binaries.** Проверенные байты установлены commit
-`cc853c0127e12fe3c0739dca0bc576eb85e01a95`, native binary source — `a91a9d78`:
+SHA256 reports: Windows
+`32e43f4a4af1dda32a123b94736122529aab875ad46d6d5dcc0c48ab889001af`, Linux
+`b0e6eef6d67629f183a96766e71ca2c1a9be5b13102c08c5538fbf65fbc12e7c`. Windows
+candidate SHA256 —
+`fd68571b6c21e49b51932717071ff3d5c87c30a8cc584fb5151169bbe35435ee`; Linux —
+`4fb7c1f4ba908e8b1814f65c8ea1e74d1a342a2e6bf257ed4b4e8b4f5efc018c`. Оба
+candidate SHA совпали с report; Linux archive SHA256
+`4fa5c75088168e71d889299226bd66a6e8cf2ad850d1425468882922b0318246`, извлечённый
+файл имеет mode `755`. Локальные CI reports/logs и подтверждённые GitHub artifact
+digests сохранены в `C:/Users/Lich/AppData/Local/Temp/opencode/v0121-patch-50592755928/`.
+Точные candidate bytes установлены в `python/dist/`; их текущие SHA совпадают с
+reports, а Git modes сохранены: Windows `100644`, Linux `100755`. Первый patch
+проверил собранные кандидаты; подтверждение committed bytes ещё ожидает reuse run.
+
+**Candidate bytes in `python/dist/`.** These are the exact binaries accepted by the
+first patch run; the committed-byte reuse run is still pending.
 
 | Поставка | SHA256 | Git mode |
 |---|---|---|
-| `python/dist/godot_agent_server.exe` | `40b465365985d83e051a8e83d4f389a12c1fd431d49df3c7008d0ae2d15d6a85` | `100644` |
-| `python/dist/godot_agent_server` | `f8fe8b4b0b506649f96beacccee9859a9783c2c48f076465cb7cbdd2b28ca555` | `100755` |
+| `python/dist/godot_agent_server.exe` | `fd68571b6c21e49b51932717071ff3d5c87c30a8cc584fb5151169bbe35435ee` | `100644` |
+| `python/dist/godot_agent_server` | `4fb7c1f4ba908e8b1814f65c8ea1e74d1a342a2e6bf257ed4b4e8b4f5efc018c` | `100755` |
 
 **Предварительная упаковка.** Четыре ZIP и sidecars на `f7de9dd4` были
 воспроизводимы и сверены с Git blobs, manifest, modes и UID, но это только
 preflight. После изменения source эти байты устарели; старые package directories
 и прежняя квитанция не являются финальными и не передаются владельцу.
 
-**Следующее действие.** Закоммитить и отправить обновлённые receipt и PROGRESS.
-На точном новом commit последовательно выполнить risk-scoped patch на
-`assistant.write` и `code_intel.functions` с MCP edit/create/null, security,
-release-pin, scene-facts и strict-timeout regression tests. Затем повторить patch
-с `reuse_run_id`: убедиться, что оба committed binary SHA совпадают с успешной
-выборкой. После этого обновить evidence, собрать и сверить дважды четыре ZIP и
-их `.sha256` из финального чистого `HEAD`. На Desktop передать только текущий
-Windows manual ZIP, sidecar и инструкцию. Ручной PASS владельца не получен;
-тег, GitHub Release и перенос в `main` не выполнялись. Реальные игровые проекты
-не изменялись; provider acceptance и публичный updater не заявляются как
-проверенные.
+**Следующее действие.** Закоммитить и отправить exact candidate bytes, receipt и
+PROGRESS. Затем запустить тот же risk-scoped patch с `artifacts=both` и
+`reuse_run_id=50592755928`; проверить оба report на совпадение committed binary
+SHA, complete selection и нулевые errors/skips. После этого собрать и сверить
+дважды четыре ZIP и их `.sha256` из финального чистого `HEAD`, обновить provenance
+и передать на Desktop только текущий Windows manual ZIP, sidecar и инструкцию.
+Ручной PASS владельца не получен; тег, GitHub Release и перенос в `main` не
+выполнялись. Реальные игровые проекты не изменялись; provider acceptance и
+публичный updater не заявляются как проверенные.
 
 ## Исправления MCP в `development` — 19 декабря 2026
 
