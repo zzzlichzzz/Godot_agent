@@ -4,7 +4,7 @@ extends "../native/agent_scene_executor.gd"
 # ADR-0140: verified property overrides stay in the containing scene.
 const POSITION_OFFSETS = ["offset_left", "offset_top", "offset_right", "offset_bottom"]
 var _position_targets: Array[Control] = []
-var _spatial_position_targets: Array[Node3D] = []
+var _spatial_transform_targets: Array[Node3D] = []
 var _primitive_node: Node
 var _extensions: Array[Node] = []
 var _overridden_fields: Dictionary = {}
@@ -133,6 +133,8 @@ func _set_property_value(root: Node, node: Node, operation: Dictionary, instance
 				return _bind_port(root, node, property_name, info, str(tagged.get("value")))
 	if property_name == "position" and node is Node3D and _t1_owned_overlay():
 		return _set_spatial_position(root, node, tagged)
+	if property_name == "rotation" and node is Node3D and _t1_owned_overlay():
+		return _set_spatial_rotation(root, node, tagged)
 	if property_name != "position" or not node is Control:
 		var result := _set_storage_override(root, node, operation) if instance_override else super._set_node_property(root, operation)
 		if bool(result.get("ok")) and _node_ports.has(node):
@@ -166,14 +168,7 @@ func _set_property_value(root: Node, node: Node, operation: Dictionary, instance
 	return {"ok": true, "summary": "Изменено %s.position" % _path(root, control)}
 
 func _set_spatial_position(root: Node, node: Node3D, tagged: Dictionary) -> Dictionary:
-	var stored := false
-	for info in node.get_property_list():
-		if str(info.get("name", "")) == "transform":
-			var usage := int(info.get("usage", 0))
-			stored = int(info.get("type", TYPE_NIL)) == TYPE_TRANSFORM3D \
-					and (usage & PROPERTY_USAGE_STORAGE) != 0 and (usage & PROPERTY_USAGE_READ_ONLY) == 0
-			break
-	if not stored:
+	if not _spatial_transform_is_stored(node):
 		return _fail("property_missing", "Сохраняемый Transform3D не найден")
 	var decoded := _decode_variant(tagged)
 	if not bool(decoded.get("ok", false)):
@@ -188,9 +183,38 @@ func _set_spatial_position(root: Node, node: Node3D, tagged: Dictionary) -> Dict
 	node.position = point
 	if not node.transform.is_equal_approx(expected):
 		return _fail("property_rejected", "Godot не изменил origin с сохранением basis")
-	if not _spatial_position_targets.has(node):
-		_spatial_position_targets.append(node)
+	if not _spatial_transform_targets.has(node):
+		_spatial_transform_targets.append(node)
 	return {"ok": true, "summary": "Изменено %s.position" % _path(root, node)}
+
+func _set_spatial_rotation(root: Node, node: Node3D, tagged: Dictionary) -> Dictionary:
+	if not _spatial_transform_is_stored(node):
+		return _fail("property_missing", "Сохраняемый Transform3D не найден")
+	var decoded := _decode_variant(tagged)
+	if not bool(decoded.get("ok", false)):
+		return decoded
+	if typeof(decoded.get("value")) != TYPE_VECTOR3:
+		return _fail("property_type", "Node3D.rotation требует Vector3")
+	var angles: Vector3 = decoded["value"]
+	if not angles.is_finite():
+		return _fail("property_rejected", "Node3D.rotation требует конечные углы")
+	var previous_position := node.position
+	var previous_scale := node.scale
+	node.rotation = angles
+	if not node.rotation.is_equal_approx(angles) or not node.position.is_equal_approx(previous_position) \
+			or not node.scale.is_equal_approx(previous_scale):
+		return _fail("property_rejected", "Godot не сохранил rotation с неизменными position и scale")
+	if not _spatial_transform_targets.has(node):
+		_spatial_transform_targets.append(node)
+	return {"ok": true, "summary": "Изменено %s.rotation" % _path(root, node)}
+
+func _spatial_transform_is_stored(node: Node3D) -> bool:
+	for info in node.get_property_list():
+		if str(info.get("name", "")) == "transform":
+			var usage := int(info.get("usage", 0))
+			return int(info.get("type", TYPE_NIL)) == TYPE_TRANSFORM3D \
+					and (usage & PROPERTY_USAGE_STORAGE) != 0 and (usage & PROPERTY_USAGE_READ_ONLY) == 0
+	return false
 
 func _script_identity(node: Node) -> String:
 	var script := node.get_script() as Script
@@ -291,18 +315,18 @@ func _overrides_survived(root: Node, restored: Node, overrides: Dictionary) -> b
 
 func _apply_operations(root: Node, operations: Array, changes: Array[String]) -> Dictionary:
 	_position_targets.clear()
-	_spatial_position_targets.clear()
+	_spatial_transform_targets.clear()
 	_extensions.clear()
 	_overridden_fields.clear()
 	_node_ports.clear()
 	var applied := super._apply_operations(root, operations, changes)
 	var controls := _position_targets.duplicate()
-	var spatials := _spatial_position_targets.duplicate()
+	var spatials := _spatial_transform_targets.duplicate()
 	var extensions := _extensions.duplicate()
 	var overrides := _overridden_fields.duplicate()
 	var ports := _node_ports.duplicate()
 	_position_targets.clear()
-	_spatial_position_targets.clear()
+	_spatial_transform_targets.clear()
 	_extensions.clear()
 	_overridden_fields.clear()
 	_node_ports.clear()

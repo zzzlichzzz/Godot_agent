@@ -166,6 +166,140 @@ def test_add_local_child_across_distinct_parent_and_owner_chains(mcp):
     _undo(client, project, plan, receipt, before)
 
 
+def test_persist_local_3d_rotation_in_composition(mcp):
+    client, project = mcp
+    target = project / 'assembly.tscn'
+    target.write_bytes(ROOT + b'[node name="Course" type="Node3D" parent="."]\n')
+    before = physical(project)
+    operations = [
+        dict(op='add_node', parent='Course', name='WalkUp', type='CSGBox3D'),
+        dict(op='set_node_property', node='Course/WalkUp', property='position',
+             value=dict(type='Vector3', value=[3.5, 0.5, 8.7])),
+        dict(op='set_node_property', node='Course/WalkUp', property='rotation',
+             value=dict(type='Vector3', value=[0.1194289, 0, 0])),
+        dict(op='set_node_property', node='Course/WalkUp', property='size',
+             value=dict(type='Vector3', value=[1, 0.18, 1.51])),
+        dict(op='set_node_property', node='Course/WalkUp', property='use_collision',
+             value=dict(type='bool', value=True)),
+    ]
+    plan = _edit(client, *operations)
+    after = plan['diffs'][0]['after']
+    block = re.search(r'^\[node name="WalkUp"[^\n]*\]\ntransform = Transform3D\(([^)]+)\)', after, re.M)
+    assert block, after
+    transform = [float(value.strip()) for value in block.group(1).split(',')]
+    assert len(transform) == 12
+    assert transform[:9] != [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
+    assert transform[9:] == [3.5, 0.5, 8.7]
+    invalid_operations = operations[:2] + [dict(
+        operations[2], value=dict(type='String', value='uphill'))] + operations[3:]
+    refusal = call(client, 'assistant_plan', action=dict(
+        action='edit_scene', scene=SCENE, operations=invalid_operations))
+    assert refusal['kind'] == 'invalid_input' and refusal['details']['native_code'] == 'property_type'
+    assert physical(project) == before
+    receipt = _apply(client, project, plan, before)
+    _undo(client, project, plan, receipt, before)
+
+
+def test_set_exports_on_scripted_local_nodes_created_in_a_prior_plan(mcp):
+    client, project = mcp
+    (project / 'course_block.gd').write_text(
+        'extends StaticBody3D\n'
+        '@export var course_x: float = 0.0\n'
+        '@export var course_y: float = 0.0\n'
+        '@export var course_z: float = 0.0\n'
+        '@export var block_size_x: float = 1.0\n'
+        '@export var block_size_y: float = 1.0\n'
+        '@export var block_size_z: float = 1.0\n'
+        '@export var palette_index: int = 0\n'
+        'const PALETTE: Array[Color] = [\n'
+        '    Color(0.24, 0.34, 0.38, 1.0),\n'
+        '    Color(0.78, 0.39, 0.19, 1.0),\n'
+        '    Color(0.17, 0.47, 0.61, 1.0),\n'
+        '    Color(0.28, 0.36, 0.39, 1.0),\n'
+        '    Color(0.12, 0.19, 0.22, 1.0),\n'
+        ']\n'
+        '@onready var _visual: MeshInstance3D = get_node(^"Visual") as MeshInstance3D\n'
+        '@onready var _collision: CollisionShape3D = get_node(^"CollisionShape3D") as CollisionShape3D\n'
+        'func _ready() -> void:\n'
+        '    position = Vector3(course_x, course_y, course_z)\n'
+        '    var block_size := Vector3(block_size_x, block_size_y, block_size_z)\n'
+        '    if block_size.x <= 0.0 or block_size.y <= 0.0 or block_size.z <= 0.0:\n'
+        '        push_error("ParkourCourseBlock requires positive dimensions")\n'
+        '        collision_layer = 0\n'
+        '        return\n'
+        '    if _visual == null or _collision == null:\n'
+        '        push_error("ParkourCourseBlock requires authored Visual and CollisionShape3D children")\n'
+        '        collision_layer = 0\n'
+        '        return\n'
+        '    var box_mesh := BoxMesh.new()\n'
+        '    box_mesh.size = block_size\n'
+        '    var material := StandardMaterial3D.new()\n'
+        '    material.albedo_color = PALETTE[clampi(palette_index, 0, PALETTE.size() - 1)]\n'
+        '    material.roughness = 0.86\n'
+        '    box_mesh.material = material\n'
+        '    _visual.mesh = box_mesh\n'
+        '    var box_shape := BoxShape3D.new()\n'
+        '    box_shape.size = block_size\n'
+        '    _collision.shape = box_shape\n', encoding='utf-8')
+    target = project / 'assembly.tscn'
+    target.write_bytes(ROOT + b'[node name="Course" type="Node3D" parent="."]\n')
+    before = physical(project)
+    creation = []
+    for name in ('WalkUp', 'WalkEdge', 'WalkDown'):
+        node = 'Course/' + name
+        creation.extend([
+            dict(op='add_node', parent='Course', name=name, type='StaticBody3D'),
+            dict(op='attach_script', node=node, script='res://course_block.gd'),
+            dict(op='add_node', parent=node, name='Visual', type='MeshInstance3D'),
+            dict(op='add_node', parent=node, name='CollisionShape3D', type='CollisionShape3D'),
+        ])
+    creation.append(dict(op='add_node', parent='.', name='WalkMarker', type='Label3D'))
+    create = _edit(client, *creation)
+    receipt = _apply(client, project, create, before)
+    composed = physical(project)
+    block_values = {
+        'WalkUp': [('course_x', 3.5), ('course_y', 0.500641084536177),
+                   ('course_z', 8.73927693014434), ('block_size_y', 0.18),
+                   ('block_size_z', 1.5107613974417007), ('palette_index', 2)],
+        'WalkEdge': [('course_x', 3.5), ('course_y', 0.59), ('course_z', 5.0),
+                     ('block_size_y', 0.18), ('block_size_z', 6.0), ('palette_index', 2)],
+        'WalkDown': [('course_x', 3.5), ('course_y', 0.500641084536177),
+                     ('course_z', 1.2607230698556589), ('block_size_y', 0.18),
+                     ('block_size_z', 1.5107613974417007), ('palette_index', 2)],
+    }
+    operations = []
+    for name, values in block_values.items():
+        node = 'Course/' + name
+        operations.extend(dict(op='set_node_property', node=node, property=field,
+                               value=dict(type='int' if field == 'palette_index' else 'float', value=value))
+                          for field, value in values)
+    operations.extend([
+        dict(op='set_node_property', node='Course/WalkUp', property='rotation',
+             value=dict(type='Vector3', value=[0.11942892601833845, 0, 0])),
+        dict(op='set_node_property', node='Course/WalkDown', property='rotation',
+             value=dict(type='Vector3', value=[-0.11942892601833845, 0, 0])),
+    ])
+    plan = ok(client, 'assistant_plan', action=dict(
+        action='plan', description='Боковая полоса на скриптовых блоках',
+        steps=[dict(action='edit_scene', scene=SCENE, operations=operations)]))
+    after = plan['diffs'][0]['after']
+    for name, values in block_values.items():
+        match = re.search(rf'^\[node name="{name}"[^\n]*\]\n(.*?)(?=^\[node |\Z)', after, re.M | re.S)
+        assert match, name
+        for field, expected in values:
+            saved = re.search(rf'^{re.escape(field)} = ([0-9.eE+-]+)$', match.group(1), re.M)
+            assert saved and float(saved.group(1)) == pytest.approx(expected), (name, field, match.group(1))
+    wrong_type = call(client, 'assistant_plan', action=dict(
+        action='edit_scene', scene=SCENE, operations=[dict(
+            op='set_node_property', node='Course/WalkUp', property='course_x',
+            value=dict(type='String', value='three point five'))]))
+    assert wrong_type['kind'] == 'invalid_input' and wrong_type['details']['native_code'] == 'property_type'
+    assert physical(project) == composed
+    changed = _apply(client, project, plan, composed)
+    _undo(client, project, plan, changed, composed)
+    _undo(client, project, create, receipt, before)
+
+
 @pytest.mark.parametrize('saved', [False, True], ids=['new', 'saved'])
 def test_persist_local_3d_position_in_composition(mcp, saved):
     client, project = mcp
