@@ -166,6 +166,7 @@ def test_add_local_child_across_distinct_parent_and_owner_chains(mcp):
     _undo(client, project, plan, receipt, before)
 
 
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 def test_persist_local_3d_rotation_in_composition(mcp):
     client, project = mcp
     target = project / 'assembly.tscn'
@@ -200,6 +201,7 @@ def test_persist_local_3d_rotation_in_composition(mcp):
     _undo(client, project, plan, receipt, before)
 
 
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 def test_set_exports_on_scripted_local_nodes_created_in_a_prior_plan(mcp):
     client, project = mcp
     (project / 'course_block.gd').write_text(

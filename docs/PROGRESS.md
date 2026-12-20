@@ -173,6 +173,31 @@ MMORPG-сценария подтвердил сериализацию трёх `
 cross-platform patch `artifacts=none`, committed-byte reuse, свежие четыре ZIP с
 sidecars и обновление Windows handoff. Ручной PASS владельца остаётся ожидающим.
 
+**Проверка поставляемой границы после source gate.** [Patch 50656066703](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50656066703)
+на `8a0e3b90700c2a7491b0bfa4a06d18d5f1cad4f9` прошёл на Windows и Linux:
+`editing.scene_ops`, 25 unit и 8 выбранных source/live случаев, все 8 checks
+успешны, без пропусков. Отпечаток поведения —
+`0e59e3bcacbe69e9075b654bca3fec759444b3840721cee06ce6b6042afa3f9d`.
+Однако этот узкий набор не проверял обновлённую схему через EXE. Отдельный
+`test_scene_plan_schema_and_preview[installed-exe]` на Godot 4.8 воспроизвёл
+прежний дефект: текущий committed EXE вернул два варианта `reparent_node`
+вместо одного. Локальный RED и JUnit сохранены в
+`C:/Users/Lich/AppData/Local/Temp/opencode/v0121-installed-schema-8a0e3b90/`.
+
+Следовательно, `artifacts=none` недостаточно для совокупности schema/rotation
+исправлений: изменение `native_schema.py` входит в оба native binary.
+Адресные rotation/export live-регрессии теперь выбирают source и installed EXE.
+Следующий обязательный gate — `patch` с `assistant.write`, `editing.scene_ops`,
+MCP feedback/composition и schema guidance tests, `artifacts=both`; затем
+установка и коммит ровно проверенных CI binaries, committed-byte reuse и только
+после этого финальная упаковка. Старые ZIP не передаются владельцу.
+Обе новые installed-EXE composition-регрессии на прежнем EXE также дали RED
+`property_missing`; это не устанавливает отдельную причину для `course_x`,
+поскольку смешанный сценарий содержит и `rotation`.
+После добавления параметризации source `quick --module editing.scene_ops`
+снова прошёл: общие guards, 25 unit и обе адресные source/live регрессии, без
+ошибок/skips. RED прежних installed binaries не засчитывается как gate успех.
+
 ## Исправления MCP в `development` — 19 декабря 2026
 
 1. **`functions`: исторический отказ при >5 элементах в `names`.** На текущем
