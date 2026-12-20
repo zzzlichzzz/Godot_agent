@@ -88,6 +88,9 @@ first patch run; the committed-byte reuse run is still pending.
 | `python/dist/godot_agent_server.exe` | `fd68571b6c21e49b51932717071ff3d5c87c30a8cc584fb5151169bbe35435ee` | `100644` |
 | `python/dist/godot_agent_server` | `4fb7c1f4ba908e8b1814f65c8ea1e74d1a342a2e6bf257ed4b4e8b4f5efc018c` | `100755` |
 
+Эти байты зафиксированы в `5bfcf8b494af8f7513bac8f77d8be4e6856f4c8b`; следующий
+reuse run должен подтвердить те же SHA через committed-binary path.
+
 **Предварительная упаковка.** Четыре ZIP и sidecars на `f7de9dd4` были
 воспроизводимы и сверены с Git blobs, manifest, modes и UID, но это только
 preflight. После изменения source эти байты устарели; старые package directories
