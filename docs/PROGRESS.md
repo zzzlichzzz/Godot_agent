@@ -2,7 +2,7 @@
 
 Здесь незавершённые проверки (воспроизведение, последний результат, блокер и следующее действие) и компактный регрессионный минимум. Порядок разработки и приёмки — в [development.md](development.md), идеи без воспроизведённого дефекта — в [future.md](future.md).
 
-## Кандидат `v0.12.1` — full и patch/reuse пройдены; ручная приёмка ожидается — 20 декабря 2026
+## Кандидат `v0.12.1` — новый MCP schema patch gate ожидается; ручная приёмка не пройдена — 20 декабря 2026
 
 Кандидат находится в `release/0.12.1` и создан от проверенного `development`
 commit `7c89f26f15c99fd818163f5a5b30340edbe0ac00`. Объём ограничен четырьмя
@@ -115,11 +115,35 @@ first patch and subsequently confirmed through the committed-byte reuse run.
 preflight. После изменения source эти байты устарели; старые package directories
 и прежняя квитанция не являются финальными и не передаются владельцу.
 
-**Архивы и ручная граница.** Итоговая квитанция
-`.github/release-evidence/v0.12.1.json` содержит provenance и SHA256 четырёх
-full/manual архивов для Windows/Linux, а также результаты проверки
-воспроизводимости, manifest, Git blob bytes, modes и UID. Для владельца
-подготавливается только актуальный Windows manual ZIP, его `.sha256` и инструкция.
+**Найденная при ручной проверке schema-ошибка.** Клиент Code Mode отклонил один
+`edit_scene` с четырьмя допустимыми `reparent_node`: в опубликованном
+`assistant_plan.action.operations.items.oneOf` точные варианты операций сцены
+повторялись из `create_scene` и `edit_scene`, поэтому клиент выдавал
+`Expected exactly one member to match` ещё до вызова сервера. Дубликаты удалены
+при объединении вариантов; `contract/capabilities/assistant_plan.json` пересоздан,
+добавлен тест уникальности схемы. Четыре приведённые операции соответствуют
+серверной форме; вызов со смешанным `plan`, `edit_scene` и `value` tagged bool
+проходит локальную `packages.split`. `project_command` не входит в допустимые
+шаги смешанного `plan` и должен вызываться отдельно. Исходный общий
+`invalid_input` для смешанного пакета по переданному сокращённому фрагменту не
+воспроизведён; если он повторится, нужен точный аргумент `assistant_plan`.
+
+Точечный quick без `--module`: guards и 40 выбранных случаев прошли; отдельный
+тест отсутствия дубликатов проходит, `gen_contract --check` проходит. Полный
+`quick --module assistant.write` локально не завершён: пять module selfcheck
+случаев не нашли Godot в этой среде. Поэтому он не считается успешным gate;
+новый cross-platform patch с установленным Godot обязателен. Новый live regression
+проверяет MCP schema и preview одного edit_scene с двумя reparent_node; статическая
+регрессия проверяет уникальность всех вариантов `oneOf`. Предыдущие ZIP и
+Desktop manual комплект были собраны до этой правки и больше не подходят для
+ручной проверки.
+
+**Архивы и ручная граница.** Четыре архива, ранее перечисленные в квитанции
+`.github/release-evidence/v0.12.1.json`, проверены для прежнего source commit, но
+теперь помечены как устаревшие после schema fix. Не устанавливайте старый Desktop
+manual комплект. После patch и committed-byte reuse нужно заново собрать и
+проверить четыре ZIP, sidecars, manifests, Git blobs, modes и UID, затем заменить
+Desktop handoff только актуальными Windows manual ZIP, `.sha256` и инструкцией.
 Ручной PASS владельца не получен; тег, GitHub Release и перенос в `main` не
 выполнялись. Реальные игровые проекты не изменялись; provider acceptance и
 публичный updater не заявляются как проверенные.

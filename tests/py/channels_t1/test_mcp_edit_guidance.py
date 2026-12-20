@@ -1,4 +1,6 @@
 """MCP guidance delegates authorized text edits, never new authority."""
+import json
+
 import pytest
 
 from python.channels.mcp.server import McpServer
@@ -96,6 +98,16 @@ def test_plan_schema_keeps_flat_transaction_operations_typed():
                  if item.get('properties', {}).get('action', {}).get('enum') == ['patch_file'])
     assert set(patch['required']) == {'action', 'path', 'search', 'replace'}
     assert patch['additionalProperties'] is False
+
+
+def test_plan_operation_oneof_has_no_duplicate_variants():
+    action = PLAN.mcp()['inputSchema']['properties']['action']
+    variants = action['properties']['operations']['items']['oneOf']
+    canonical = [json.dumps(item, sort_keys=True, separators=(',', ':')) for item in variants]
+
+    assert len(canonical) == len(set(canonical))
+    assert sum(item.get('properties', {}).get('op', {}).get('enum') == ['reparent_node']
+               for item in variants) == 1
 
 
 def test_scene_property_schema_allows_json_null_but_keeps_tagged_object_shape():

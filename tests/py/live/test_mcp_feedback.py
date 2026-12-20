@@ -82,7 +82,11 @@ def test_functions_rejects_missing_path_but_reads_eight_requested_functions(mcp)
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 def test_scene_plan_schema_and_preview(mcp):
     client, project = mcp
-    (project / 'base.tscn').write_bytes(b'[gd_scene format=3]\n\n[node name="Base" type="Node2D"]\n')
+    (project / 'base.tscn').write_bytes(
+        b'[gd_scene format=3]\n\n[node name="Base" type="Node2D"]\n\n'
+        b'[node name="Group" type="Node2D" parent="."]\n\n'
+        b'[node name="First" type="Node2D" parent="."]\n\n'
+        b'[node name="Second" type="Node2D" parent="."]\n')
     before = physical(project)
     tools = {tool['name']: tool for tool in client.rpc('tools/list')['tools']}
     schema = tools['assistant_plan']['inputSchema']['properties']['action']
@@ -102,13 +106,22 @@ def test_scene_plan_schema_and_preview(mcp):
         operations = schema['properties']['operations']
         assert operations['maxItems'] == 30
         assert operations['minItems'] == 0
-        ops = {s['properties']['op']['enum'][0]: s for s in operations['items']['oneOf']
+        variants = operations['items']['oneOf']
+        assert sum(s.get('properties', {}).get('op', {}).get('enum') == ['reparent_node']
+                   for s in variants) == 1
+        ops = {s['properties']['op']['enum'][0]: s for s in variants
                if 'op' in s.get('properties', {})}
         assert SCENE_OPS | {'instantiate_scene'} <= ops.keys()
         assert set(ops['add_node']['required']) == set(add_node)
         assert set(ops['instantiate_scene']['required']) == {'op', 'name', 'parent', 'source_scene'}
         assert any(s.get('properties', {}).get('action', {}).get('enum') == ['patch_file']
-                   for s in operations['items']['oneOf'])
+                   for s in variants)
+
+    reparent = ok(client, 'assistant_plan', action=dict(action='edit_scene', scene='res://base.tscn', operations=[
+        dict(op='reparent_node', node='First', new_parent='Group', keep_global_transform=False),
+        dict(op='reparent_node', node='Second', new_parent='Group', keep_global_transform=False)]))
+    assert reparent['state'] == 'PREPARED', reparent
+    assert physical(project) == before
 
     invalid = dict(action, operations=[{'op': 'unknown_operation'}])
     denied = call(client, 'assistant_plan', action=invalid)

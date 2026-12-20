@@ -160,7 +160,10 @@ def _flatten_action_schema(variants):
             if name == 'operations':
                 operation_max = max(operation_max, int(schema.get('maxItems', 0) or 0))
                 items = schema.get('items', {})
-                operation_items.extend(items.get('oneOf', [items]) if isinstance(items, dict) else [])
+                alternatives = items.get('oneOf', [items]) if isinstance(items, dict) else []
+                for item in alternatives:
+                    if item not in operation_items:
+                        operation_items.append(item)
                 continue
             properties.setdefault(name, schema)
     properties['action'] = options(*dict.fromkeys(action_names))

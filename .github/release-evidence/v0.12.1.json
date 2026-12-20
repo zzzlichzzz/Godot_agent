@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "version": "0.12.1",
-  "status": "full_patch_reuse_and_final_archives_validated_manual_acceptance_pending",
+  "status": "schema_patch_revalidation_pending_manual_acceptance",
   "packaging_source_commit": "3917ec50e4037132fea448e9bbad9fcb206a785d",
   "native_binary_source_commit": "9b7b8e60ff09f958a30bc9aad975eba694642424",
   "committed_binary_commit": "5bfcf8b494af8f7513bac8f77d8be4e6856f4c8b",
@@ -192,8 +192,11 @@
     "manifests_verified": true,
     "git_blob_bytes_verified": true,
     "zip_modes_verified": true,
-    "uid_coverage_verified": true
+    "uid_coverage_verified": true,
+    "superseded": true,
+    "superseded_reason": "Manual MCP validation found duplicate oneOf operation branches after these archives were built."
   },
+  "manual_handoff_status": "superseded_pending_patch_revalidation",
   "local_checks": {
     "candidate_artifacts_verified": true,
     "installed_candidate_bytes_match_reports": true,
