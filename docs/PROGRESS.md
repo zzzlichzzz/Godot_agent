@@ -13,7 +13,33 @@ MCP: запросы `functions` с обязательным `path`, плоска
 алиасов `Node3D` и lossless parent-first порядок после `reparent_node`. Это
 исправления того же MCP/scene пути, не новые механики из `development`.
 
-**Свежий cross-platform patch и committed-byte reuse.** [Patch 50677241184](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50677241184)
+**Последняя проверка кандидата и committed-byte reuse.** [Cross-platform patch 50763391150](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50763391150)
+прошёл на source commit `b76f01f9e9b4260849ef9e9d8edbcdf17a29636a` на Windows и
+Linux; оба выбранных native patch job и агрегирующий job завершились успешно, без
+ошибок и skips в выбранном наборе. [Committed-byte reuse 50768366472](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50768366472)
+прошёл на точном binary commit `bc529e60c48cde71c86488b4f37e5db3a665c5c5`:
+оба native job проверили committed server bytes и повторили patch selection. Это
+patch gate, не `full`/`release`; соответствующие strict jobs и общий `quick` в
+workflow намеренно skipped, поэтому такая проверка не заявляется как полная
+приёмка. В `python/dist/` установлены точные проверенные кандидаты: Windows
+`4c462d74c82b71efb7cfd7ac8acadfb79a4af6d10c61c039313cf5e78b8f48b1` (Git mode
+`100644`), Linux
+`f08bf5fb84e026d2766195b2f72f0e4a57f312fe604b3b92211c5cc6faaceb6d` (Git mode
+`100755`). Актуальные run/artifact identities и финальные ZIP/SHA256 фиксируются в
+[release evidence](../.github/release-evidence/v0.12.1.json).
+
+**Аудит установленного MCP в `mmorpg`.** Точная Windows manual поставка из
+`bc529e60` установлена только во временную копию; однопроцессный MCP и два MCP с
+общим state прошли read/preview/confirm/apply/rollback, конкурентный проигравший
+confirm получил штатный `conflict`, ни один probe-файл не остался. Наблюдавшаяся
+пара процессов соответствует PyInstaller onefile parent/child, а не двум MCP.
+Pose smoke без Agent прошёл 538 checks. Shader `#include` tokenizer failure
+воспроизведён и без Agent на пути voxel-atlas plugin с `CACHE_MODE_REPLACE`; это
+не MCP/Agent дефект. Все сценарии выполнялись на disposable копиях проекта; итоговые
+логи находятся вне репозитория в
+`C:/Users/Lich/AppData/Local/Temp/opencode/v0121-chat-audit-20261221/`.
+
+**Ранее проверенная spatial/reparent серия.** [Patch 50677241184](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50677241184)
 прошёл на `64d93bad3463d90bf834f7490863600006c302ff` с модулями
 `assistant.write`, `editing.scene_ops`, `scene_model.node_reparent`, восемью
 выбранными тестовыми файлами и `artifacts=both`. Windows и Linux прошли по 14
