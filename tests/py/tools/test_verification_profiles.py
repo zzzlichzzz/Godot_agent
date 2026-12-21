@@ -46,7 +46,7 @@ def prepared(monkeypatch):
         return 'ok', name
 
     def suite(targets, extra=(), **kwargs):
-        calls.append(('pytest', list(targets), list(extra)))
+        calls.append(('pytest', list(targets), list(extra), kwargs.get('timeout')))
         return 'ok', 'tests fixture'
 
     monkeypatch.setattr(gate.selfcheck, 'check_module', module_check)
@@ -93,7 +93,7 @@ def test_quick_only_runs_selected_owners_and_regressions(prepared, monkeypatch):
         'quick', '--module', 'area.first', '--test', 'selected/test_case.py']))
     assert result['status'] == 'ok' and not result['native_complete']
     assert calls == [('module', 'area.first'), ('unit', 'area.first'),
-                     ('corpus', 'area.first'), ('pytest', ['selected/test_case.py'], [])]
+                     ('corpus', 'area.first'), ('pytest', ['selected/test_case.py'], [], 900)]
     assert [c['name'] for c in result['checks'][:4]] == ['layers', 'limits', 'contract', 'security']
 
 
@@ -107,7 +107,8 @@ def test_patch_runs_only_selected_owners_and_regressions(prepared):
         'modules': ['area.first'], 'tests': [PATCH_TEST], 'artifacts': []}
     assert calls == [
         ('module', 'area.first'), ('unit', 'area.first'), ('corpus', 'area.first'),
-        ('pytest', [PATCH_TEST], gate.platform_exclusions(gate.sys.platform)),
+        ('pytest', [PATCH_TEST], gate.platform_exclusions(gate.sys.platform),
+         gate.PATCH_SUITE_TIMEOUT),
     ]
 
 
@@ -331,8 +332,10 @@ def test_strict_profiles_cover_every_owner_and_both_test_phases(prepared, profil
         assert ('module', name) in calls and ('corpus', name) in calls
     suites = sorted(c for c in calls if c[0] == 'pytest')
     native = list(gate.platform_exclusions(gate.sys.platform))
-    assert suites == [('pytest', ['python/modules', 'tests/py'], ['--ignore=tests/py/live', *native]),
-                      ('pytest', ['tests/py/live'], native)]
+    assert suites == [
+        ('pytest', ['python/modules', 'tests/py'], ['--ignore=tests/py/live', *native], 4500),
+        ('pytest', ['tests/py/live'], native, 4500),
+    ]
     assert not any(c[0] == 'unit' for c in calls)  # Already included in the complete suite.
 
 

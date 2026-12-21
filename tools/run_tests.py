@@ -88,7 +88,7 @@ def run_suite(targets, extra=(), timeout=900, *, isolated_profile=False):
         except OSError as exc:
             return "not_implemented", "pytest не запускается: %s" % exc
         except subprocess.TimeoutExpired:
-            return "fail", "таймаут pytest"
+            return "fail", "таймаут pytest после %s с" % timeout
         output = (done.stdout or "").rstrip()
         if output:
             console_print(output)

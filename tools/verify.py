@@ -23,6 +23,9 @@ from tools.native_test_scope import WINDOWS_CASES, LINUX_CASES, LINUX_FILES, pla
 ROOT = Path(__file__).resolve().parents[1]
 LIVE = "tests/py/live"
 STRICT_SUITE_TIMEOUT = 4500
+PATCH_SUITE_TIMEOUT = 1800
+
+
 def source_identity():
     """Ignore generated candidate binaries, never read ignored secrets."""
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT).decode().strip()
@@ -309,7 +312,9 @@ def execute_profile(args):
                 module_checks(record, sorted(set(args.module)), include_unit=True)
                 if args.test:
                     extra = platform_exclusions(sys.platform) if args.profile == "patch" else ()
-                    record("selected-tests", lambda: run_tests.run_suite(args.test, extra=extra))
+                    timeout = PATCH_SUITE_TIMEOUT if args.profile == "patch" else 900
+                    record("selected-tests", lambda: run_tests.run_suite(
+                        args.test, extra=extra, timeout=timeout))
         else:
             loaded, failed = selfcheck._catalogue()
             from python.runtime.module_plans import PLANNED_MODULES
