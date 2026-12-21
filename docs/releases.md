@@ -1,18 +1,21 @@
 # Полные релизы и обновления
 
-Описание кандидата этой поставки — [v0.12.1](release-notes-v0.12.1.md).
+Описание этой поставки — [v0.12.1](release-notes-v0.12.1.md).
 Предыдущая опубликованная поставка — [v0.12.0](release-notes-v0.12.0.md); её
 точные platform ZIP с SHA256 доступны в [GitHub Releases](https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.12.0).
-Кандидат `v0.12.1` ещё не опубликован: наличие ветки, инструкции или candidate
-ZIP само по себе не означает, что выпуск доступен пользователям.
+`v0.12.1` опубликован как patch-релиз по явному решению владельца: [GitHub Release](https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.12.1).
+Применимые ручные проверки владельца остались pending и были явно waived для этой
+публикации; ни одна из них не обозначена как пройденная.
 
-`v0.12.1` готовится в `release/0.12.1` от проверенного `development` commit
-`7c89f26f`. Тег, публикация и перенос в `main` остаются отдельными решениями.
-Итоги gate и границы ручной приёмки — в [PROGRESS.md](PROGRESS.md).
+`v0.12.1` подготовлен в `release/0.12.1` от проверенного `development` commit
+`7c89f26f`. Тег `v0.12.1` указывает на release commit
+`326ec6c0b2e0f8c24d4ac3e48951db54a69f055a`; перенос в `main` не выполнялся и
+остаётся отдельным решением. Итоги gate и границы ручной приёмки — в
+[PROGRESS.md](PROGRESS.md).
 Описание предыдущего полного выпуска — [v0.11.0](release-notes-v0.11.0.md).
 
-Для ручной установки опубликованного `0.12.0` используйте [Windows ZIP](https://github.com/zzzlichzzz/Godot_agent/releases/download/v0.12.0/godot-agent-v0.12.0-windows-x86_64-manual.zip)
-или [Linux ZIP](https://github.com/zzzlichzzz/Godot_agent/releases/download/v0.12.0/godot-agent-v0.12.0-linux-x86_64-manual.zip), не GitHub Source code ZIP.
+Для ручной установки опубликованного `0.12.1` используйте [Windows ZIP](https://github.com/zzzlichzzz/Godot_agent/releases/download/v0.12.1/godot-agent-v0.12.1-windows-x86_64-manual.zip)
+или [Linux ZIP](https://github.com/zzzlichzzz/Godot_agent/releases/download/v0.12.1/godot-agent-v0.12.1-linux-x86_64-manual.zip), не GitHub Source code ZIP.
 Проверьте SHA256 архива, закройте редактор и MCP-клиент. При первой установке
 распакуйте `addons/godot_agent` в проект вместе со всеми `.uid`, затем включите
 Godot Agent в Plugins.
