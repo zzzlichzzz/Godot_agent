@@ -59,11 +59,13 @@ environment и native SHA совпали, обязательные guards зап
 проверки и 11 новых проверок spatial aliases и local/instance reparent. Проверены
 отказ update helper без согласия, отсутствие эффектов до preview/confirm, approved
 apply/rollback, сохранение пользовательских байтов и `plugin.gd.uid`, точное
-восстановление snapshot. Четыре ZIP (Windows/Linux, full/manual) независимо
-собраны дважды с совпадающими архивами и sidecars; payload сверен с Git blobs,
-manifest, ZIP/Git modes и UID. Эти проверки повторяются для итогового packaging
-commit после этого обновления журнала. Финальные SHA256 и точный packaging commit
-фиксируются в [.github/release-evidence/v0.12.1.json](../.github/release-evidence/v0.12.1.json).
+восстановление snapshot. После обновления этого журнала четыре ZIP (Windows/Linux,
+full/manual) были независимо собраны дважды с совпадающими архивами и sidecars;
+payload сверен с Git blobs, manifest, ZIP/Git modes и UID. Для каждого архива
+повторно проверены CRC, exact entries и canonical manifest. SHA256, точный
+packaging commit и receipt итоговой проверки находятся в
+[release evidence](../.github/release-evidence/v0.12.1.json). Owner manual
+acceptance остаётся отдельной и ожидает владельца.
 
 **Локальные source-проверки.** Полный no-skip quick с Godot 4.6.3 и временным EXE
 текущего source прошёл все guards и три модуля; 155 выбранных тестов без ошибок и
