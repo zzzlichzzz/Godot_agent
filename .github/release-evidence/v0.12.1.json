@@ -2,7 +2,7 @@
   "schema": 1,
   "version": "0.12.1",
   "status": "verified_candidate_pending_owner_manual_acceptance",
-  "packaging_source_commit": "beae02b37398143e59429b0c7ba0c039470557ed",
+  "packaging_source_commit": "f43f6d16de92dcc5033449210dc79a836febf07a",
   "native_binary_source_commit": "b76f01f9e9b4260849ef9e9d8edbcdf17a29636a",
   "committed_binary_commit": "bc529e60c48cde71c86488b4f37e5db3a665c5c5",
   "native_binaries": {
@@ -349,61 +349,61 @@
       "platform": "windows-x86_64",
       "variant": "full",
       "file": "godot-agent-v0.12.1-windows-x86_64.zip",
-      "sha256": "22e95e1afb4b94885143aac62b699d3e6821b3d57fd768d4f7c38f2ada734350",
-      "size": 33076934,
+      "sha256": "2a189fc350cbd766b01e4a301e134041073f2f6a67616aa7580a211f2c71835c",
+      "size": 33076958,
       "file_count": 1088,
       "uid_sidecars": 124,
-      "manifest_sha256": "b40a95eda28cdc1f9baa3c133fd2ecb3c32f18a832e2ebbb68d74eb5d68b833d",
+      "manifest_sha256": "924ea24acbed5ea8a05bdc7402319290f643adfa4f0d4c5b3c78c8b97d6da1db",
       "checksum_file": "godot-agent-v0.12.1-windows-x86_64.zip.sha256",
-      "checksum_sha256": "67cf187d48592bd4e846a75fbf18c249929656ac9f1bc553e17feb516b09c578"
+      "checksum_sha256": "07b36d2e48a39d9bbe91d75013f2e3add36219bdb0816d01c65e72f2a1b67698"
     },
     {
       "platform": "windows-x86_64",
       "variant": "manual",
       "file": "godot-agent-v0.12.1-windows-x86_64-manual.zip",
-      "sha256": "99947ebd92ee61d6487ee59d3978fc31c15a17a8b5f88f396a96c1d8e9a6c86c",
-      "size": 33077139,
+      "sha256": "577a11c0e591804db25d3e259845494f1336a69c5c035c5bd99be8e249a039ed",
+      "size": 33077164,
       "file_count": 1089,
       "uid_sidecars": 125,
-      "manifest_sha256": "48c14f1d234e43b514b19cf1f6e2287ff2ebdd865b9b0cc124fd1e3ac460f837",
+      "manifest_sha256": "83c6c953d83c5901129e5b22189ce7df8a046273c702a224a3d39f732ee47db8",
       "checksum_file": "godot-agent-v0.12.1-windows-x86_64-manual.zip.sha256",
-      "checksum_sha256": "60999d573d73f52303540643cb0a63635faba4d4cfff63f9c63206286005ed04"
+      "checksum_sha256": "395445a4b4cf2e66c18e09159d5f9feeb65ff7b1caa60b66a75d65e4158d7448"
     },
     {
       "platform": "linux-x86_64",
       "variant": "full",
       "file": "godot-agent-v0.12.1-linux-x86_64.zip",
-      "sha256": "14d808fd0c0cd14a37e055de78dc1bfc0df8e8d34c8671ca7e183e160bc3fc7e",
-      "size": 43434251,
+      "sha256": "9041d3610d3b58786f5c8b36d758a05356b73825d6fcc151b377f0ccc0c73e1b",
+      "size": 43434275,
       "file_count": 1088,
       "uid_sidecars": 124,
-      "manifest_sha256": "992d95ac9e99ab02a14af219e82bdee37fd0a98585abb687fbb994982e70d16a",
+      "manifest_sha256": "6b202cfc37df89b06b493b8e15b7d139583510aaa1525f843105cb8dd093b9c8",
       "checksum_file": "godot-agent-v0.12.1-linux-x86_64.zip.sha256",
-      "checksum_sha256": "0aaed567497c7c16752e303e467c80d0341b5f156c8c2a88ae58e6883ce7ac4b"
+      "checksum_sha256": "f0e571b0b7ae5fa3ef7d77dd46e1a51917dcb1a73189aa2272367242ef05323b"
     },
     {
       "platform": "linux-x86_64",
       "variant": "manual",
       "file": "godot-agent-v0.12.1-linux-x86_64-manual.zip",
-      "sha256": "a91b8e6928e1c04b54fe6fdffa627e79985a4bfd3829243a725ba46d730e116b",
-      "size": 43434455,
+      "sha256": "f37168f1240ebcc543934a167d3c7b8315562d643eca662ff1263b5b95856aeb",
+      "size": 43434480,
       "file_count": 1089,
       "uid_sidecars": 125,
-      "manifest_sha256": "c8a28f15b21459edffe017ad522968b15b560e6cc9219c9132eb93dff8a960b0",
+      "manifest_sha256": "e3814f7b4f1a3210c1392d2440ae38468c5be86b789df99624035b97c8d9672e",
       "checksum_file": "godot-agent-v0.12.1-linux-x86_64-manual.zip.sha256",
-      "checksum_sha256": "526e4d8cbe4eca1b43b9d70cea46f94cf19d927f7268dcd8fa5461e41da92db8"
+      "checksum_sha256": "561fe319b75215d0b45c84df656bcce40eff88b26bc1f7303e5eaa1912a40c74"
     }
   ],
   "archive_validation": {
-    "source_commit": "beae02b37398143e59429b0c7ba0c039470557ed",
+    "source_commit": "f43f6d16de92dcc5033449210dc79a836febf07a",
     "independent_builds": 2,
     "archive_and_sidecar_bytes_reproducible": true,
     "manifests_verified": true,
     "git_blob_bytes_verified": true,
     "zip_modes_verified": true,
     "uid_coverage_verified": true,
-    "validation_receipt_sha256": "a981f2b53b3b4ac0ffdd70164933551ec70adc139c706bf4dece3320b9c4e9ca",
-    "validation_helper_sha256": "5fdf87795434d1ab76debfb8ee6f0db9bb8173a254aed0a03df8c9bc7727c9a9"
+    "validation_receipt_sha256": "97e00beebbc3bef376701ad8efc792cb5c053a3d6c104ffdebe8ef5d49d9bf08",
+    "validation_helper_sha256": "714fe3e1a0005d373caff923f42918a478837d3d70fe273ef3c9a5e4c6fd631c"
   },
   "manual_handoff_status": "ready_pending_owner_manual_acceptance",
   "historical_local_checks": {
@@ -777,11 +777,11 @@
     }
   },
   "current_local_checks": {
-    "final_package_source_commit": "beae02b37398143e59429b0c7ba0c039470557ed",
+    "final_package_source_commit": "f43f6d16de92dcc5033449210dc79a836febf07a",
     "independent_archive_builds": 2,
     "all_payload_bytes_equal_git_blobs": true,
     "manifest_zip_modes_and_uid": true,
-    "receipt_path": "C:/Users/Lich/AppData/Local/Temp/opencode/v0121-final-packages-beae02b3-a/validation-receipt.json",
+    "receipt_path": "C:/Users/Lich/AppData/Local/Temp/opencode/v0121-final-packages-f43f6d16-a/validation-receipt.json",
     "installed_mcp_audit": {
       "tested_package_commit": "bc529e60c48cde71c86488b4f37e5db3a665c5c5",
       "tested_windows_manual_archive_sha256": "805647c53c1227ab9e57904454b95a0d587c60a94b35ccd37eb7a2f0ebbbaefa",
@@ -833,11 +833,11 @@
     "scope_note": "Both native patch jobs verified committed bytes and passed the selected patch suite; full/strict and generic quick acceptance were not run."
   },
   "manual_handoff": {
-    "packaging_source_commit": "beae02b37398143e59429b0c7ba0c039470557ed",
-    "output_directory": "C:/Users/Lich/AppData/Local/Temp/opencode/v0121-final-packages-beae02b3-a",
+    "packaging_source_commit": "f43f6d16de92dcc5033449210dc79a836febf07a",
+    "output_directory": "C:/Users/Lich/AppData/Local/Temp/opencode/v0121-final-packages-f43f6d16-a",
     "files": {
-      "godot-agent-v0.12.1-windows-x86_64-manual.zip": "99947ebd92ee61d6487ee59d3978fc31c15a17a8b5f88f396a96c1d8e9a6c86c",
-      "godot-agent-v0.12.1-windows-x86_64-manual.zip.sha256": "60999d573d73f52303540643cb0a63635faba4d4cfff63f9c63206286005ed04"
+      "godot-agent-v0.12.1-windows-x86_64-manual.zip": "577a11c0e591804db25d3e259845494f1336a69c5c035c5bd99be8e249a039ed",
+      "godot-agent-v0.12.1-windows-x86_64-manual.zip.sha256": "395445a4b4cf2e66c18e09159d5f9feeb65ff7b1caa60b66a75d65e4158d7448"
     },
     "previous_desktop_handoff_preserved": true
   },
