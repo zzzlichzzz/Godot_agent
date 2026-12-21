@@ -5,7 +5,53 @@ import hashlib
 SCENE = 'python/substrate/editing/scene_actions.py'
 TRANSACTION = 'python/substrate/editing/transaction_actions.py'
 OVERLAY = 'editor/core/structural_overlay.gd'
+RESOURCE = 'editor/native/agent_resource_executor.gd'
+SPATIAL = 'editor/core/scene_property_adapter.gd'
+BOOTSTRAP = 'python/runtime/bootstrap.py'
 REVISIONS = {
+    BOOTSTRAP: {
+        'before': [12991, '762b59374304cd5b7e5d66bb63ecf84b213d87de3ffdc94243ed617e1db753b2'],
+        'after': [13081, '525d58b9debf62c6c9ab5422c89d9395f08118cedb085ad02ba1a795249fdff0'],
+        'before_commit': '20232271bececf2ad50aa58e6c5fd014efcfa784',
+        'reverse': [
+            [68, 69, ''],
+            [81, 83, '                engine_overlay=EngineOverlay(project_root, state, AGENT_DIR, script_interface=project_interface)),\n'],
+        ],
+    },
+    SPATIAL: {
+        'before': [17266, '5ebc3239f7029ed78f3f6acc26608681defcc090b4b71f1eb477ed8c9af0401e'],
+        'after': [19038, 'c3b1787dfdd1e3ad93aae197f207655a7fb96efe3108dd3c498473751624a9a3'],
+        'before_commit': 'd7536fa865df7e45fa4fe0da78feccef448ade65',
+        'reverse': [
+            [1, 2, '# ADR-0115/0139: native position setters persist through offsets or transform.\n'],
+            [6, 7, 'var _spatial_position_targets: Array[Node3D] = []\n'],
+            [135, 137, ''],
+            [170, 171, '\tvar stored := false\n\tfor info in node.get_property_list():\n'
+                       '\t\tif str(info.get("name", "")) == "transform":\n'
+                       '\t\t\tvar usage := int(info.get("usage", 0))\n'
+                       '\t\t\tstored = int(info.get("type", TYPE_NIL)) == TYPE_TRANSFORM3D \\\n'
+                       '\t\t\t\t\tand (usage & PROPERTY_USAGE_STORAGE) != 0 and (usage & PROPERTY_USAGE_READ_ONLY) == 0\n'
+                       '\t\t\tbreak\n\tif not stored:\n'],
+            [185, 187, '\tif not _spatial_position_targets.has(node):\n\t\t_spatial_position_targets.append(node)\n'],
+            [188, 220, ''],
+            [306, 308, '\t\t\tif field == "position" and (node is Node3D or node is Control):\n'],
+            [321, 322, '\t_spatial_position_targets.clear()\n'],
+            [327, 328, '\tvar spatials := _spatial_position_targets.duplicate()\n'],
+            [332, 333, '\t_spatial_position_targets.clear()\n'],
+        ],
+    },
+    RESOURCE: {
+        'before': [32576, 'e56466e266dd98525d79f1f7efe200f316b5621e3468b9e62d71770cd56555e2'],
+        'after': [33154, '60c79a223236ffb0f52a70b77e0ccb9c407be1b604fbb36851a3ef1656d7732b'],
+        'before_commit': 'fc816b7f7d5a235cce43019818f9b6055eb919e9',
+        'reverse': [
+            [54, 55, '\tvar uid_before := ResourceLoader.get_resource_uid(path)\n'],
+            [64, 66, '\tif uid_before != ResourceUID.INVALID_ID:\n'
+                     '\t\tvar uid_error := ResourceSaver.set_uid(temporary_path, uid_before)\n'],
+            [69, 77, ''],
+            [95, 96, '\tvar validated := _validate_saved_resource(path, action, uid_before)\n'],
+        ],
+    },
     SCENE: {
         'before': [17866, '428e6d98a8d81badb65981e5fe8c50541800102b6a892da79d53287375025f1c'],
         'after': [20224, '669a6581226b3a4d10712c222ddfa8d16bff19f3809f84dfeb0c63b110a8398a'],

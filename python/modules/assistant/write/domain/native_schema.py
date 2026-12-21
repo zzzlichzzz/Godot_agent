@@ -1,6 +1,6 @@
 """Advertise native payloads; the native preparer still checks their semantics."""
 from ...shared.file_proposals import OPERATIONS, TEXT
-from .packages import BOOL, FILES, SCENE, SETTINGS, STRING, STRUCTURAL, obj
+from .packages import BOOL, FILES, SCENE, SETTINGS, STRING, STRUCTURAL, STRUCTURAL_LIMIT, obj
 
 
 def options(*values):
@@ -22,7 +22,7 @@ def choices(variants):
 def ops(variants, minimum=1):
     return array(choices(dict(schema, properties=dict(op=options(name), **schema['properties']),
                               required=['op', *schema['required']])
-                         for name, schema in variants.items()), 20, minimum)
+                         for name, schema in variants.items()), STRUCTURAL_LIMIT, minimum)
 
 
 SUMMARY = {'summary': dict(type='string', maxLength=500)}
@@ -36,8 +36,9 @@ NUMBER = {'type': 'number'}
 INT = {'type': 'integer'}
 POSITIVE = dict(NUMBER, exclusiveMinimum=0)
 UNIT = dict(NUMBER, minimum=0, maximum=1)
-VARIANT = obj(dict(type=options('Nil', 'bool', 'int', 'float', 'String', 'StringName', 'NodePath', 'ResourcePath',
-                                  'Vector2', 'Vector2i', 'Vector3', 'Vector3i', 'Color'),
+LITERAL_TYPES = ('Nil', 'bool', 'int', 'float', 'String', 'StringName', 'NodePath',
+                 'Vector2', 'Vector2i', 'Vector3', 'Vector3i', 'Color')
+VARIANT = obj(dict(type=options(*LITERAL_TYPES, 'ResourcePath'),
                     value={'type': ['null', 'boolean', 'number', 'string', 'array'],
                            'description': ('Nil → null; bool/int/float → соответствующий тип JSON; '
                                            'String/StringName → строка; NodePath для экспортного Node-порта → цель от корня '
@@ -76,7 +77,7 @@ SETTINGS_OPS = dict(SETTINGS, add_input_event=obj(dict(action=STRING, event=EVEN
 
 RESOURCE_PATH = tagged('type', 'ResourcePath', dict(value=PATH))
 RESOURCE_VALUE = choices((
-    VARIANT, RESOURCE_PATH,
+    obj(dict(type=options(*LITERAL_TYPES), value=VARIANT['properties']['value'])), RESOURCE_PATH,
     tagged('type', 'NewSubresource', {'class': STRING}, dict(properties=array(obj(dict(
         property=STRING, value=dict(type='object', description='Tagged value; NewSubresource до 4 уровней.'))), 32))),
 ))
@@ -85,7 +86,8 @@ RESOURCE_OPS = {
     'set_property': obj(dict(target=TARGET, property=STRING, value=RESOURCE_VALUE)),
     'replace_reference': obj(dict(target=TARGET, old=PATH, new=PATH,
                                   expected_count=dict(INT, minimum=1, maximum=10000))),
-    'animation_add_value_track': obj(dict(path=STRING, keys=array(obj(dict(time=dict(NUMBER, minimum=0),
+    'animation_add_value_track': obj(dict(path=dict(STRING, description='NodePath трека, например Mesh:visible.'),
+        keys=array(obj(dict(time=dict(NUMBER, minimum=0),
         value=RESOURCE_VALUE), dict(transition=POSITIVE)), 512, 1)), dict(
         interpolation=options('nearest', 'linear', 'cubic'), update_mode=options('continuous', 'discrete', 'capture'))),
     'sprite_frames_add_animation': obj(dict(name=STRING, fps=POSITIVE, loop=BOOL,
@@ -171,8 +173,8 @@ def _flatten_action_schema(variants):
         properties['operations'] = dict(
             type='array', minItems=0, maxItems=operation_max or 30,
             items=choices(tuple(operation_items)),
-            description=('Список операций. Для структурных действий элементы имеют поле `op`; '
-                         'для transaction — поле `action`. Контекст действия определяет допустимый набор.'))
+            description=(f'Для структурного действия до {STRUCTURAL_LIMIT} операций с полем `op`; '
+                         'для transaction до 30 операций с полем `action`.'))
     return dict(type='object', properties=properties, required=['action'], additionalProperties=False,
                 description=('Нативное действие. Выберите `action` и передайте поля, относящиеся к этому '
                              'действию; сервер дополнительно проверяет обязательные поля и их сочетание.'))
@@ -180,7 +182,8 @@ def _flatten_action_schema(variants):
 
 STAGED_STEP = dict(type='object', required=['action'], properties={
     'action': options(*sorted(FILES | STRUCTURAL | {'transaction'}))},
-    description=('Поля как у одноимённого action. В смешанном пакете transaction без checks, '
+    description=(f'До {STRUCTURAL_LIMIT} операций на структурный шаг. Для instantiate_scene вызовите '
+                 'create_scene или edit_scene отдельно. В смешанном пакете transaction без checks, '
                  'edit_resource — только set_property, edit_project_settings — только %s; '
                  'wait_for_import недоступен. Для полного набора операций вызовите действие отдельно.')
     % ', '.join(SETTINGS))

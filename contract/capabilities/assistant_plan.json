@@ -3,7 +3,7 @@
   "module_id": "assistant.write",
   "capability_id": "assistant.write",
   "tool_name": "assistant_plan",
-  "description": "Предпросмотр без записи. Передайте operations=[{\"patch_file\":{\"path\":\"res://...\",\"search\":\"...\",\"replace\":\"...\"}}] для текстовых правок или action для нативных действий (см. варианты create_scene, edit_scene и другие). В action.action=\"transaction\" список операций имеет плоскую форму {\"action\":\"patch_file\",\"path\":\"res://...\",...}; для структурных действий используйте операции с полем op. В set_node_property передайте value:null, чтобы очистить nullable-свойство, например material_override; для остальных значений используйте tagged форму. Не изменяйте project.godot через patch_file. Для удаления автозагрузки задайте action={\"action\":\"edit_project_settings\",\"operations\":[{\"op\":\"remove_autoload\",\"name\":\"Name\"}]}. Для .py и .json проверяется синтаксис итогового содержимого, без исполнения Python. Применение — через assistant_confirm с plan_id и digest. Текстовые правки в рамках разрешённой пользователем задачи в текущем чате подтверждаются без повторного согласия на каждый diff; без такого разрешения сначала спросите пользователя.",
+  "description": "Предпросмотр без записи. Передайте operations=[{\"patch_file\":{\"path\":\"res://...\",\"search\":\"...\",\"replace\":\"...\"}}] для текстовых правок или action для нативных действий (см. варианты create_scene, edit_scene и другие). В action.action=\"transaction\" операции имеют плоскую форму {\"action\":\"patch_file\",\"path\":\"res://...\",...} (до 30 операций). На структурное действие или шаг плана — до 20 операций с полем op. Для instantiate_scene вызовите create_scene или edit_scene отдельно от plan. В set_node_property передайте value:null, чтобы очистить nullable-свойство, например material_override; для остальных значений используйте tagged форму. Не изменяйте project.godot через patch_file. Для удаления автозагрузки задайте action={\"action\":\"edit_project_settings\",\"operations\":[{\"op\":\"remove_autoload\",\"name\":\"Name\"}]}. Для .py и .json проверяется синтаксис итогового содержимого, без исполнения Python. Применение — через assistant_confirm с plan_id и digest. Текстовые правки в рамках разрешённой пользователем задачи в текущем чате подтверждаются без повторного согласия на каждый diff; без такого разрешения сначала спросите пользователя.",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -90,7 +90,7 @@
                   ]
                 }
               },
-              "description": "Поля как у одноимённого action. В смешанном пакете transaction без checks, edit_resource — только set_property, edit_project_settings — только set_main_scene, add_input_action, add_input_event, set_layer_name, set_display_settings; wait_for_import недоступен. Для полного набора операций вызовите действие отдельно."
+              "description": "До 20 операций на структурный шаг. Для instantiate_scene вызовите create_scene или edit_scene отдельно. В смешанном пакете transaction без checks, edit_resource — только set_property, edit_project_settings — только set_main_scene, add_input_action, add_input_event, set_layer_name, set_display_settings; wait_for_import недоступен. Для полного набора операций вызовите действие отдельно."
             },
             "minItems": 1,
             "maxItems": 30
@@ -169,12 +169,12 @@
                                 "String",
                                 "StringName",
                                 "NodePath",
-                                "ResourcePath",
                                 "Vector2",
                                 "Vector2i",
                                 "Vector3",
                                 "Vector3i",
-                                "Color"
+                                "Color",
+                                "ResourcePath"
                               ]
                             },
                             "value": {
@@ -971,12 +971,12 @@
                             "String",
                             "StringName",
                             "NodePath",
-                            "ResourcePath",
                             "Vector2",
                             "Vector2i",
                             "Vector3",
                             "Vector3i",
-                            "Color"
+                            "Color",
+                            "ResourcePath"
                           ]
                         },
                         "value": {
@@ -1185,7 +1185,6 @@
                                 "String",
                                 "StringName",
                                 "NodePath",
-                                "ResourcePath",
                                 "Vector2",
                                 "Vector2i",
                                 "Vector3",
@@ -1346,7 +1345,8 @@
                     "path": {
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 500
+                      "maxLength": 500,
+                      "description": "NodePath трека, например Mesh:visible."
                     },
                     "keys": {
                       "type": "array",
@@ -1373,7 +1373,6 @@
                                       "String",
                                       "StringName",
                                       "NodePath",
-                                      "ResourcePath",
                                       "Vector2",
                                       "Vector2i",
                                       "Vector3",
@@ -1622,7 +1621,6 @@
                                 "String",
                                 "StringName",
                                 "NodePath",
-                                "ResourcePath",
                                 "Vector2",
                                 "Vector2i",
                                 "Vector3",
@@ -2134,7 +2132,7 @@
                 }
               ]
             },
-            "description": "Список операций. Для структурных действий элементы имеют поле `op`; для transaction — поле `action`. Контекст действия определяет допустимый набор."
+            "description": "Для структурного действия до 20 операций с полем `op`; для transaction до 30 операций с полем `action`."
           }
         },
         "required": [

@@ -1,19 +1,25 @@
 """New outer proofs reach the unchanged independently recorded inner endpoints."""
 import copy
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 
 import pytest
 
 from tests.py import release_0121_revision as revision
-from tests.py.mcp_release_revision import REVISIONS as MCP
+from tests.py.mcp_release_revision import DIAGNOSTICS, REVISIONS as MCP
 from tests.py.patch_diagnostic_revision import AFTER as PATCH_DIAGNOSTICS
 from tests.py.panel_tf.source_inputs import OVERLAY_TREE
 
 
 ROOT = Path(__file__).resolve().parents[3]
+RESOURCE_FACT = next(fact for fact in json.loads((ROOT / 'fixtures/corpus/scene_model/t1_script_facts/manifest.json')
+                                                 .read_bytes())['script_facts'] if fact['path'] == revision.RESOURCE)
 INNER = {revision.SCENE: MCP[revision.SCENE]['after'],
+         revision.BOOTSTRAP: DIAGNOSTICS[revision.BOOTSTRAP]['after'],
+         revision.SPATIAL: MCP[revision.SPATIAL]['after'],
+         revision.RESOURCE: [RESOURCE_FACT['bytes'], RESOURCE_FACT['sha256']],
          revision.TRANSACTION: list(PATCH_DIAGNOSTICS),
          revision.OVERLAY: OVERLAY_TREE[revision.OVERLAY]['after']}
 
@@ -47,3 +53,15 @@ def test_outer_release_proof_refuses_unreviewed_bytes_and_damaged_steps(path, mu
 def test_other_sources_are_never_normalized():
     raw = b'untouched\r\n'
     assert revision.before_0121('other.py', raw) is raw
+
+
+@pytest.mark.parametrize('fact', [RESOURCE_FACT, next(f for f in json.loads((ROOT /
+    'fixtures/corpus/scene_model/mcp_release_script_facts/manifest.json').read_bytes())['script_facts']
+    if f['path'] == revision.SPATIAL)], ids=lambda f: f['path'])
+def test_current_handlers_signals_and_connections_match_the_frozen_facts(fact):
+    from python.formats import gdscript
+
+    source = (ROOT / fact['path']).read_text(encoding='utf-8')
+    assert gdscript.handlers(source) == fact['handlers']
+    assert sorted(gdscript.custom_signals(source)) == fact['custom_signals']
+    assert {m: gdscript.method_connected(source, m) for m in fact['connected']} == fact['connected']

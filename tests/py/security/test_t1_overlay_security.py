@@ -29,6 +29,22 @@ def test_forbidden_target_never_launches_engine(tmp_path, relative):
     with pytest.raises(AppError) as caught: adapter.prepare(request)
     assert caught.value.kind == 'denied' and not calls
 
+
+@pytest.mark.parametrize('line', [
+    'tracks/0/path = NodePath("D:/asset.tres")', 'tracks/0/path = NodePath("user://asset.tres")',
+    'tracks/0/path = NodePath("../Mesh:visible")', 'tracks/0/path = "A:visible"',
+    'tracks/0/path = NodePath("A:visible") ; "D:/asset.tres"', 'other = NodePath("A:visible")',
+    '[ext_resource type="Material" path="A:visible" id="1"]',
+])
+def test_animation_path_exception_does_not_exempt_other_references(tmp_path, line):
+    adapter, project, calls = fixture(tmp_path)
+    raw = ('[gd_resource type="Animation" format=3]\n\n[resource]\n' + line + '\n').encode()
+    (project / 'anim.tres').write_bytes(raw)
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(dict(action='edit_resource', resource='res://anim.tres', operations=[]))
+    assert caught.value.kind == 'denied' and not calls
+    assert (project / 'anim.tres').read_bytes() == raw
+
 @pytest.mark.parametrize('reference', ['D:/private/include.gdshaderinc', 'user://include.gdshaderinc',
                                       'res://../outside/include.gdshaderinc', 'res://addons/include.gdshaderinc',
                                       '../outside/include.gdshaderinc', '..\\outside\\include.gdshaderinc'])

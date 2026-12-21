@@ -3,13 +3,16 @@ from dataclasses import replace
 
 from ...shared.file_proposals import OPERATIONS
 from ..domain.native_schema import ACTION
+from ..domain.packages import STRUCTURAL_LIMIT
 from .common_tool_defs import PLAN_RESULT, spec
 
 _BASE = spec('assistant_plan', 'Предпросмотр без записи. Передайте operations=[{"patch_file":{"path":"res://...",'
              '"search":"...","replace":"..."}}] для текстовых правок или action для нативных действий '
-             '(см. варианты create_scene, edit_scene и другие). В action.action="transaction" список операций '
-             'имеет плоскую форму {"action":"patch_file","path":"res://...",...}; для структурных действий '
-             'используйте операции с полем op. В set_node_property передайте value:null, чтобы очистить nullable-свойство, '
+             '(см. варианты create_scene, edit_scene и другие). В action.action="transaction" операции '
+             'имеют плоскую форму {"action":"patch_file","path":"res://...",...} (до 30 операций). '
+             f'На структурное действие или шаг плана — до {STRUCTURAL_LIMIT} операций с полем op. '
+             'Для instantiate_scene вызовите create_scene или edit_scene отдельно от plan. '
+             'В set_node_property передайте value:null, чтобы очистить nullable-свойство, '
              'например material_override; для остальных значений используйте tagged форму. '
              'Не изменяйте project.godot через patch_file. Для удаления автозагрузки задайте '
              'action={"action":"edit_project_settings","operations":[{"op":"remove_autoload","name":"Name"}]}. '

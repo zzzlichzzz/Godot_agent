@@ -108,6 +108,17 @@ def test_plan_operation_oneof_has_no_duplicate_variants():
     assert len(canonical) == len(set(canonical))
     assert sum(item.get('properties', {}).get('op', {}).get('enum') == ['reparent_node']
                for item in variants) == 1
+    assert sum(item.get('properties', {}).get('op', {}).get('enum') == ['instantiate_scene']
+               for item in variants) == 1
+
+
+def test_plan_explains_structural_and_text_limits_and_standalone_instances():
+    tool = PLAN.mcp()
+    properties = tool['inputSchema']['properties']['action']['properties']
+    for description in (tool['description'], properties['operations']['description']):
+        assert '20' in description and '30' in description and 'transaction' in description
+    step = properties['steps']['items']['description']
+    assert '20' in step and 'instantiate_scene' in step and 'отдельно' in step
 
 
 def test_scene_property_schema_allows_json_null_but_keeps_tagged_object_shape():

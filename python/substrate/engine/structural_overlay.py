@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import uuid
 from pathlib import Path
+from python.kernel.animation_paths import property_track_path
 from python.kernel.errors import AppError
 from python.kernel.paths import PathPolicy, normalize_rel
 from .overlay_links import (check_reference_asset, check_saved_links,
@@ -105,6 +106,9 @@ class EngineOverlay:
         node_ports = relative_node_port_lines(raw) if suffix == '.tscn' else ()
         for index, line in enumerate(raw.splitlines()):
             if index in node_ports or (deferred and line.strip() in deferred): continue
+            # A one-letter node (A:visible) resembles a drive only outside a typed track slot.
+            if suffix == '.tres' and (track := re.fullmatch(rb'tracks/\d+/path = NodePath\("([^"]+)"\)', line)):
+                if property_track_path(track[1].decode('utf-8', 'strict')): continue
             for m in re.finditer(rb'"([^"\r\n]*)"', line):
                 value = m[1].decode('utf-8', 'strict')
                 path_field = line.lstrip().startswith(b'[ext_resource') and re.search(rb'\bpath\s*=\s*$', line[:m.start()])
@@ -333,15 +337,11 @@ class EngineOverlay:
                 check_saved_links(after, retained, before[rel])
             if layout is not None:
                 check_children(after, layout)
-            # A saved instance can require strict loading even without any scripts
-            # or new/deferred links. Guard the sources that proved its overrides.
-            linked_scenes = native['action'] == 'edit_scene' and any(
-                name != rel and name.lower().endswith('.tscn') for name in loaded)
-            resource_paths = native['action'] == 'edit_scene' and any(
-                op.get('op') == 'set_node_property'
-                and (op.get('value') or {}).get('type') == 'ResourcePath'
-                for op in native.get('operations', []))
-            if scripted or instances or saved or linked_scenes or resource_paths:
+            # Guard the snapshot, including saved and transitive references. A scalar
+            # edit can load a material even when no operation names that material.
+            asset_inputs = native['action'] in ('create_scene', 'edit_scene', 'edit_resource') and any(
+                name not in (rel, 'project.godot') for name in before)
+            if scripted or asset_inputs:
                 self.last_dependencies = {name: raw for name, raw in before.items() if name != rel}
             if rel == 'project.godot':
                 if removal:

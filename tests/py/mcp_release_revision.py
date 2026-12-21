@@ -2,7 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
-from tests.py.release_0121_revision import SCENE, before_0121
+from tests.py.release_0121_revision import BOOTSTRAP, SCENE, SPATIAL, before_0121
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,7 +15,7 @@ def before_mcp_release(path, raw):
 
 
 def before_diagnostics(path, raw):
-    if path == SCENE:
+    if path in (BOOTSTRAP, SCENE, SPATIAL):
         raw = before_0121(path, raw)
     return _reverse(DIAGNOSTICS, path, raw)
 

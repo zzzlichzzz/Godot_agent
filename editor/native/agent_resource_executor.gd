@@ -52,7 +52,7 @@ func execute(action: Dictionary, expected_hash: String) -> Dictionary:
 	if _dependency_fingerprint(action) != str(action.get("_expected_dependency_fingerprint", "")):
 		return _fail("dependency_changed", "Импортируемая зависимость изменилась после предпросмотра")
 	var path := str(action.get("resource", ""))
-	var uid_before := ResourceLoader.get_resource_uid(path)
+	var expected_uid := ResourceLoader.get_resource_uid(path)
 	var temporary_path := path.get_basename() + ".agent-resource-%s.tmp.tres" % Crypto.new().generate_random_bytes(16).hex_encode()
 	if FileAccess.file_exists(temporary_path) or DirAccess.dir_exists_absolute(temporary_path):
 		return _fail("temporary_exists", "Temporary resource path already exists")
@@ -62,11 +62,19 @@ func execute(action: Dictionary, expected_hash: String) -> Dictionary:
 		return _fail("save_failed", "ResourceSaver.save вернул ошибку %s" % save_error)
 	# Saving to a new path allocates a new UID; preserve the target's identity
 	# before publishing the temporary file.
-	if uid_before != ResourceUID.INVALID_ID:
-		var uid_error := ResourceSaver.set_uid(temporary_path, uid_before)
+	if expected_uid != ResourceUID.INVALID_ID:
+		var uid_error := ResourceSaver.set_uid(temporary_path, expected_uid)
 		if uid_error != OK:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary_path))
 			return _fail("uid_preserve_failed", "ResourceSaver.set_uid failed: %s" % uid_error)
+	else:
+		# An authored .tres may have no UID yet. Only accept the editor's first
+		# allocation, and verify that exact ID again after the rename.
+		var header := FileAccess.get_file_as_string(path).get_slice("]", 0).strip_edges()
+		expected_uid = ResourceLoader.get_resource_uid(temporary_path)
+		if not header.begins_with("[gd_resource ") or header.contains("uid") or expected_uid == ResourceUID.INVALID_ID:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary_path))
+			return _fail("uid_preserve_failed", "Cannot establish the initial resource UID")
 	var temporary_hash := _file_hash(temporary_path)
 	var temporary_resource = ResourceLoader.load(temporary_path, "", ResourceLoader.CACHE_MODE_IGNORE)
 	if not temporary_resource is Resource:
@@ -85,7 +93,7 @@ func execute(action: Dictionary, expected_hash: String) -> Dictionary:
 		published["resource_hash"] = expected_hash if FileAccess.file_exists(path) else ""
 		return published
 	var backup_path := str(published.backup_path)
-	var validated := _validate_saved_resource(path, action, uid_before)
+	var validated := _validate_saved_resource(path, action, expected_uid)
 	if bool(validated.get("ok", false)) and _file_hash(path) != temporary_hash:
 		validated = _fail("saved_file_changed", "Published resource changed during validation")
 	if not bool(validated.get("ok", false)):

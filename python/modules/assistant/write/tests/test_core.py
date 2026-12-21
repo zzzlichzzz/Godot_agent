@@ -43,6 +43,37 @@ def test_declaration_coordinates_and_file_content_remain_data():
     core.validate_action(dict(action='rename_symbol',declaration='res://a.gd:12:3'))
     core.validate_action(dict(action='create_file',path='res://a.txt',content='res://safe.txt:stream'))
 
+
+@pytest.mark.parametrize('path', ['.:position:x', 'Игрок/Рука:rotation', 'A:visible', '%Mesh:material_override'])
+def test_animation_subnames_are_not_file_streams(path):
+    from python.modules.assistant.write.domain.core import validate_action
+    action = dict(action='edit_resource', resource='res://a.tres', operations=[
+        dict(op='animation_add_value_track', path=path, keys=[dict(time=0, value=dict(type='int', value=1))])])
+    assert validate_action(action) == action
+
+
+@pytest.mark.parametrize('path', ['C:/x', 'C:\\x', 'res://a.txt:stream', 'user://a', '../Mesh:visible',
+                                  'Mesh::visible', 'Mesh:visible/path', 'a.txt:stream', 'Mesh:foo\nbar'])
+def test_animation_paths_do_not_admit_files_or_ambiguous_values(path):
+    from python.kernel.errors import AppError
+    from python.modules.assistant.write.domain.core import validate_action
+    with pytest.raises(AppError):
+        validate_action(dict(action='edit_resource', resource='res://a.tres', operations=[
+            dict(op='animation_add_value_track', path=path, keys=[])]))
+
+
+def test_track_path_exception_is_scoped_to_its_resource_operation_only():
+    from python.kernel.errors import AppError
+    from python.modules.assistant.write.domain.core import validate_action
+    track = dict(op='animation_add_value_track', path='Mesh:visible', keys=[])
+    action = dict(action='edit_resource', resource='res://a.tres', operations=[track])
+    for invalid in [dict(action, resource='res://a.tres:stream'),
+                    dict(action, action='transaction'), dict(action, operations=[dict(track, op='set_property')]),
+                    dict(action, operations=[dict(track, keys=[dict(time=0, value=dict(
+                        type='ResourcePath', value='res://b.tres:stream'))])])]:
+        with pytest.raises(AppError):
+            validate_action(invalid)
+
 def test_report_path_cannot_hide_windows_ads():
     from python.modules.assistant.write.domain import core
     from python.kernel.errors import AppError

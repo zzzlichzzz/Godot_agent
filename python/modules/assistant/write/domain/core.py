@@ -4,6 +4,7 @@ import hashlib
 import re
 from datetime import datetime
 from python.formats.text_syntax import json_issue, python_issue
+from python.kernel.animation_paths import property_track_path
 from python.kernel.errors import AppError
 from python.kernel.limits import READ_TEXT_MAX_BYTES
 from python.kernel.paths import normalize_rel
@@ -32,12 +33,19 @@ def validate_action(action):
     validate_targets(action)
     return dict(action)
 
-def validate_targets(value):
+def validate_targets(value, *, resource_op=False):
     if isinstance(value,list):
         for item in value:validate_targets(item)
     elif isinstance(value,dict):
         fields={'path','dest','old_path','new_path','scene','resource','script','main_scene','declaration'}
         for key,item in value.items():
+            if key=='operations' and value.get('action')=='edit_resource' and isinstance(item,list):
+                for op in item:validate_targets(op,resource_op=True)
+                continue
+            if resource_op and key=='path' and value.get('op')=='animation_add_value_track' and isinstance(item,str):
+                if ':' in item and not property_track_path(item):
+                    raise AppError('invalid_input','Для трека Animation нужен NodePath, например Mesh:visible.')
+                continue
             if isinstance(item,str) and (key in fields or (key=='value' and value.get('type')=='ResourcePath')):
                 target=re.sub(r':\d+(?::\d+)?$','',item) if key=='declaration' else item
                 target=target[6:] if target.startswith('res://') else target
