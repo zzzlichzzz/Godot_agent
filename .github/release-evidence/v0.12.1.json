@@ -1,7 +1,13 @@
 {
   "schema": 1,
   "version": "0.12.1",
-  "status": "verified_candidate_pending_owner_manual_acceptance",
+  "status": "owner_authorized_patch_release_with_manual_acceptance_pending",
+  "owner_release_decision": {
+    "date": "2026-12-21",
+    "scope": "patch_release_only",
+    "manual_acceptance": "explicitly_waived_pending; not represented as passed",
+    "main_merge_authorized": false
+  },
   "packaging_source_commit": "f43f6d16de92dcc5033449210dc79a836febf07a",
   "native_binary_source_commit": "b76f01f9e9b4260849ef9e9d8edbcdf17a29636a",
   "committed_binary_commit": "bc529e60c48cde71c86488b4f37e5db3a665c5c5",
@@ -405,7 +411,7 @@
     "validation_receipt_sha256": "97e00beebbc3bef376701ad8efc792cb5c053a3d6c104ffdebe8ef5d49d9bf08",
     "validation_helper_sha256": "714fe3e1a0005d373caff923f42918a478837d3d70fe273ef3c9a5e4c6fd631c"
   },
-  "manual_handoff_status": "ready_pending_owner_manual_acceptance",
+  "manual_handoff_status": "owner_authorized_release_with_manual_acceptance_pending",
   "historical_local_checks": {
     "independent_archive_builds": 2,
     "all_payload_bytes_equal_git_blobs": true,
