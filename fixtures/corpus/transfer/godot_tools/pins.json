@@ -18,10 +18,10 @@
     "CRLF": 0
   },
   "python/godot_tools/node_refactor.py": {
-    "bytes": 46881,
-    "sha256": "2d708a384177fa0a8d4636f3f2dd373508ee316216319edf7d793255d8918a29",
+    "bytes": 46977,
+    "sha256": "70bf461769656da5dc2f34aa1365d5f0512c41f827a811a5bdac01acaf5e0b4e",
     "LF": 1095,
-    "CRLF": 1095
+    "CRLF": 1093
   },
   "python/godot_tools/split_gd.py": {
     "bytes": 63421,

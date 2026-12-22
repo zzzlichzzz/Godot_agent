@@ -8,7 +8,7 @@ from pathlib import Path
 CORPUS = Path(__file__).resolve().parents[3] / 'fixtures/corpus/transfer/godot_tools'
 PINS = {
     'reference.json': '3f097504272667dd6e3f46e74d60800e81c34d5ac293bfb06afc4eaecc4a97c2',
-    'pins.json': '8b8107658d930f5eab914a8de0e01a0a24f86e179dac7b5ceca7969acd03940d',
+    'pins.json': 'ecdc7207e5d629b844999da820db8e150517a6273a71cc8d60bfa04b0afa78d7',
 }
 INPUTS = {
     'split-py-plan': {'id': 'split-py-plan', 'module': 'split_refactor',

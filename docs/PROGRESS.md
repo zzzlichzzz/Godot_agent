@@ -28,6 +28,19 @@ workflow намеренно skipped, поэтому такая проверка 
 `100755`). Актуальные run/artifact identities и финальные ZIP/SHA256 фиксируются в
 [release evidence](../.github/release-evidence/v0.12.1.json).
 
+**Попытка полного gate после публикации — отклонена до переноса в `main`.** Run
+[50877875133](https://github.com/zzzlichzzz/Godot_agent/actions/runs/50877875133)
+на точном `3e2b2ab2236583574076022c48777b36b46a7ffa` завершился `failure` на
+обеих платформах. Единственный offline failure —
+`test_native_source_pin[node_refactor]`: после `64d93bad` текущий
+`python/substrate/editing/node_refactor.py` имеет 46977 байт и SHA256
+`70bf461769656da5dc2f34aa1365d5f0512c41f827a811a5bdac01acaf5e0b4e`, тогда как
+fixture всё ещё ожидала прежние 46881 байт. Все остальные offline-тесты прошли;
+native live также прошёл (Linux 246, Windows 247 случаев). Это stale test pin,
+а не сбой MCP/продуктового поведения. Pin исходника и его self-hash обновлены;
+локальные `test_native_tools.py` и `test_plan_path_capture.py` проходят. Новый
+full gate на исправленном commit обязателен до переноса в `main`.
+
 **Аудит установленного MCP в `mmorpg`.** Точная Windows manual поставка из
 `bc529e60` установлена только во временную копию; однопроцессный MCP и два MCP с
 общим state прошли read/preview/confirm/apply/rollback, конкурентный проигравший
