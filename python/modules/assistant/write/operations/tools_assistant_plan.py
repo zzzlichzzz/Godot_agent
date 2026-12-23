@@ -10,6 +10,8 @@ _BASE = spec('assistant_plan', 'Предпросмотр без записи. П
              '"search":"...","replace":"..."}}] для текстовых правок или action для нативных действий '
              '(см. варианты create_scene, edit_scene и другие). В action.action="transaction" операции '
              'имеют плоскую форму {"action":"patch_file","path":"res://...",...} (до 30 операций). '
+             'Текст patch_file.search должен встречаться ровно один раз. Для .tscn используйте create_scene/edit_scene. '
+             'Для пакета нужны plan.steps, для одной команды — project_command.command. '
              f'На структурное действие или шаг плана — до {STRUCTURAL_LIMIT} операций с полем op. '
              'Для instantiate_scene вызовите create_scene или edit_scene отдельно от plan. '
              'В set_node_property передайте value:null, чтобы очистить nullable-свойство, '

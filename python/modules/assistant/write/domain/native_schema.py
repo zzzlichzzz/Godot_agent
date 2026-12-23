@@ -176,8 +176,9 @@ def _flatten_action_schema(variants):
             description=(f'Для структурного действия до {STRUCTURAL_LIMIT} операций с полем `op`; '
                          'для transaction до 30 операций с полем `action`.'))
     return dict(type='object', properties=properties, required=['action'], additionalProperties=False,
-                description=('Нативное действие. Выберите `action` и передайте поля, относящиеся к этому '
-                             'действию; сервер дополнительно проверяет обязательные поля и их сочетание.'))
+                description=('Выберите одно действие. Для edit_scene нужны scene и operations, для create_scene '
+                             'также root. Описание сцены передавайте в summary. Поле description относится к plan, '
+                             'checks — к отдельной transaction.'))
 
 
 STAGED_STEP = dict(type='object', required=['action'], properties={
@@ -189,10 +190,12 @@ STAGED_STEP = dict(type='object', required=['action'], properties={
     % ', '.join(SETTINGS))
 _ACTION_VARIANTS = (
     *TEXT_ACTIONS.values(),
-    tagged('action', 'transaction', dict(operations=TEXT_OPS), dict(SUMMARY, checks=CHECKS)),
+    tagged('action', 'transaction', dict(operations=TEXT_OPS), dict(SUMMARY, checks=dict(CHECKS,
+        description='Проверки на уровне отдельной transaction, вне её operations.'))),
     tagged('action', 'plan', dict(steps=array(STAGED_STEP, 30, 1)),
-           dict(description=TEXT, continues={'type': 'boolean', 'enum': [False]})),
-    tagged('action', 'project_command', dict(command=COMMAND), SUMMARY),
+           dict(description=dict(TEXT, description='Описание всего plan со steps.'), continues={'type': 'boolean', 'enum': [False]})),
+    tagged('action', 'project_command', dict(command=dict(COMMAND,
+        description='Только для project_command, например type=create_scene_component.')), SUMMARY),
     dict(tagged('action', 'rename_file', {}, dict(SUMMARY, path=PATH, dest=PATH, old_path=PATH, new_path=PATH,
                                                  update_references=BOOL)),
          anyOf=[dict(required=[a, b]) for a in ('path', 'old_path') for b in ('dest', 'new_path')]),

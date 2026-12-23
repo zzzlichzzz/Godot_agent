@@ -77,6 +77,19 @@ def test_plan_advertises_native_autoload_removal_before_a_text_patch():
     assert 'edit_project_settings' in description and 'remove_autoload' in description
 
 
+def test_flat_action_describes_mutually_exclusive_routes_and_patch_constraints():
+    tool = PLAN.mcp()
+    description = tool['description']
+    for text in ('plan.steps', 'project_command.command', '.tscn', 'patch_file.search', 'ровно один раз'):
+        assert text in description
+    action = tool['inputSchema']['properties']['action']
+    fields = action['properties']
+    assert 'project_command' in fields['command']['description']
+    assert 'plan' in fields['description']['description']
+    assert 'transaction' in fields['checks']['description']
+    assert all(key in action['description'] for key in ('edit_scene', 'summary', 'description', 'checks'))
+
+
 def test_plan_exposes_action_fields_without_hiding_the_variant_as_unknown():
     action = PLAN.mcp()['inputSchema']['properties']['action']
     assert action['type'] == 'object'

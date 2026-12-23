@@ -1,4 +1,5 @@
 """ADR-0113/0136: closed inert interface, never a source-code sanitizer or evaluator."""
+from collections import Counter
 import json
 import math
 import re
@@ -6,7 +7,7 @@ import re
 from python.kernel.errors import AppError
 from .declarations import parse
 from .overlay_exports import NativeExport, default_resource, inherits as _inherits, native_export, refused, render_native
-from . import overlay_nodepaths
+from . import overlay_nodepaths, overlay_numeric
 from .parent import script_parent
 from .tokens import tokenize
 
@@ -16,7 +17,7 @@ ARITY = {'Vector2': 2, 'Vector2i': 2, 'Vector3': 3, 'Vector3i': 3, 'Color': 4}
 DEFAULT = {'bool': 'false', 'int': '0', 'float': '0.0', 'String': '""', 'StringName': '&""',
            **{key: key+'('+', '.join(['0']*size)+')' for key, size in ARITY.items()},
            'Color': 'Color(0, 0, 0, 1)'}
-ANNOTATIONS = {'export', 'export_range', 'export_enum', 'export_flags', 'export_storage', 'export_node_path'}
+ANNOTATIONS = {'export', 'export_range', 'export_enum', 'export_flags', 'export_storage', 'export_node_path'} | overlay_numeric.PHYSICS
 _PRELOAD_PATH = re.compile(r'"res://([^"\\\r\n]+\.gd)"\Z')
 
 
@@ -159,28 +160,35 @@ class _Interface:
         if facts['parse_status'] != 'ok': refused('syntax')
         self.base = _direct_base(text, tokens)
         nodepath_annotations = 0
+        physics_annotations = 0
         for index, token in enumerate(tokens[:-1]):
             if token['value'] != '@': continue
             annotation = tokens[index+1]['value']
             if annotation == 'tool': refused('tool', line=token['line'])
             if annotation.startswith('export') and annotation not in ANNOTATIONS: refused('annotation', line=token['line'])
             if annotation == 'export_node_path': nodepath_annotations += 1
+            if annotation in overlay_numeric.PHYSICS: physics_annotations += 1
         positions = {token['end']: index+1 for index, token in enumerate(tokens)}
         self.members = []  # Canonical lines or typed native declarations, never retained expressions.
         declarations = [item for item in facts['declarations'] if item['owner'] == 'script']
-        self.names = {item['name'] for item in declarations}
+        counts = Counter(item['name'] for item in declarations)
+        self.names = set(counts)
+        prior_constants = {}
         constants, used = [], set()
-        for declaration in facts['declarations']:
-            if declaration['owner'] != 'script': continue
+        for declaration in declarations:
             name, kind = declaration['name'], declaration['kind']
             if not IDENT.fullmatch(name): refused()
             start = positions[declaration['end']]
             if kind == 'variable' and declaration.get('is_export'):
                 tail = _tail(tokens, start)
                 try:
-                    if sum(item['name'] == name for item in declarations) != 1: refused('declaration')
+                    if counts[name] != 1: refused('declaration')
+                    annotation = declaration['export_annotation']
                     typed = len(tail) >= 2 and tail[0]['value'] == ':' and tail[1]['kind'] == 'identifier'
-                    if overlay_nodepaths.matches(tail, declaration['export_annotation']):
+                    if annotation in overlay_numeric.PHYSICS:
+                        self.members.append(overlay_numeric.physics_export(text, tokens, start, tail, annotation, name))
+                        physics_annotations -= 1
+                    elif overlay_nodepaths.matches(tail, annotation):
                         self.members.append(overlay_nodepaths.parse_export(tokens, start, tail, declaration))
                     elif typed and tail[1]['value'] not in DEFAULT:
                         prefix = start-3
@@ -192,16 +200,19 @@ class _Interface:
                         self.members.append(member)
                         if member.path is None: used.add(member.kind)
                     else:
-                        export_type, value = exported(tail)
+                        numeric = overlay_numeric.constant_export(text, tokens, start, tail, annotation, prior_constants, counts)
+                        export_type, value = numeric or exported(tail)
                         self.members.append('@export var '+name+': '+export_type+' = '+value)
                 except AppError as error:
                     refused(error.details.get('isolation_reason', 'export'), name, declaration['line'])
             elif kind == 'constant':
                 constants.append((name, start))
+                prior_constants[name] = start
             elif kind == 'signal':
                 self.members.append('signal '+name+'('+parameters(tokens, start)+')')
             elif kind == 'function' and name.startswith('_on_') and not declaration.get('static'):
                 self.members.append('func '+name+'('+parameters(tokens, start)+'):\n\tpass')
+        if physics_annotations: refused('annotation')
         if nodepath_annotations != sum(isinstance(member, overlay_nodepaths.NodePathExport) and bool(member.filters)
                                        for member in self.members): refused('annotation')
         self.aliases = _preload_aliases(tokens, constants, used)

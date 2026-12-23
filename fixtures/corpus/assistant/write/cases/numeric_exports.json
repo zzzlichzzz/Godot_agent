@@ -1,0 +1,12 @@
+{
+  "camera": {
+    "source": "@export_flags_3d_physics var mask := 0xFFFFFFFF",
+    "projected": "@export_flags_3d_physics var mask: int = 4294967295",
+    "previous_refusal": "annotation"
+  },
+  "movement": {
+    "source": "const HEIGHT := 1.46\n@export_range(1.0, 1.6, 0.01) var clearance := HEIGHT + 0.02",
+    "projected": "@export var clearance: float = 1.48",
+    "previous_refusal": "interface"
+  }
+}
