@@ -41,6 +41,9 @@ def test_engine_receives_only_the_numeric_declaration(tmp_path, case):
     ('const BASE = -1.25\n@export var value: float = BASE + 2', '@export var value: float = 0.75'),
     ('const BASE: float = 2\n@export_range(0, 5)\nvar value := BASE', '@export var value: float = 2.0'),
     ('const BASE := 2\n@export var value := BASE + 0.5', '@export var value: float = 2.5'),
+    ('const A := 1.4600\n@export var value := A-1', '@export var value: float = 1.46 - 1'),
+    ('const A := 0.10\n@export var value := A+0.20', '@export var value: float = 0.1 + 0.2'),
+    ('const A := 9007199254740993\n@export var value: float = A', '@export var value: float = 9007199254740993'),
 ])
 def test_numeric_exports_preserve_type_and_default(source, expected):
     interface = project_interface(('extends Node\r\n' + source.replace('\n', '\r\n') + '\r\n').encode())
@@ -74,6 +77,8 @@ def test_numeric_exports_preserve_type_and_default(source, expected):
     'const BASE := 1\n@export var value: int = BASE + 0.25',
     'const BASE := 1\nconst COPY := BASE\n@export var value := COPY + 1',
     'const BASE := 9223372036854775807\n@export var value := BASE + 1',
+    'const BASE := 0.45999999999999996\n@export var value := BASE - 1',
+    'const BASE := 1\n@export var value := BASE + 0.00000000000000001',
     'const BASE := 1e308\n@export var value := BASE + 1e308',
     'const BASE := ' + '9' * 5000 + '\n@export var value := BASE + 1',
 ])

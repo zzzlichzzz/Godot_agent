@@ -1,14 +1,52 @@
 """Real scene preview, dependency guards and rollback with inert numeric exports."""
 import json
+import os
 from pathlib import Path
+import subprocess
 
 import pytest
 
+from python.formats.gdscript.overlay_interface import project_interface
 from tests.py.live.test_mcp_feedback import call, mcp, ok, physical
 
 pytestmark = pytest.mark.needs_live
 CASES = json.loads((Path(__file__).resolve().parents[3] /
                     'fixtures/corpus/assistant/write/cases/numeric_exports.json').read_bytes())
+
+
+def test_godot_reads_identical_numeric_defaults(tmp_path):
+    # Only these synthetic declarations are loaded. Compare binary values in Godot:
+    # JSON and the editor both print the differing floats as 0.46.
+    raw = b'''extends Node
+const HEIGHT := 1.46
+const STEP := 0.1
+@export var clearance := HEIGHT + 0.02
+@export var difference := HEIGHT - 1
+@export var total := STEP + 0.2
+@export_flags_3d_physics var mask := 0xFFFFFFFF
+'''
+    (tmp_path / 'project.godot').write_bytes(b'config_version=5\n')
+    (tmp_path / 'original.gd').write_bytes(raw)
+    (tmp_path / 'stub.gd').write_bytes(project_interface(raw).render({'Node': {}}, {}, {}))
+    probe = tmp_path / 'compare.gd'
+    probe.write_bytes(b'''extends SceneTree
+func _initialize():
+    var a = load("res://original.gd").new()
+    var b = load("res://stub.gd").new()
+    var matches = true
+    for field in ["clearance", "difference", "total", "mask"]:
+        if var_to_bytes(a.get(field)) != var_to_bytes(b.get(field)):
+            print("MISMATCH:", field)
+            matches = false
+    a.free()
+    b.free()
+    print("IDENTICAL:", matches)
+    quit()
+''')
+    result = subprocess.run([os.environ['GODOT_AGENT_GODOT_BIN'], '--headless', '--path', str(tmp_path),
+                             '--script', str(probe)], capture_output=True, timeout=60)
+    log = (result.stdout + result.stderr).decode('utf-8', 'replace')
+    assert result.returncode == 0 and 'ERROR:' not in log and 'IDENTICAL:true' in log, log
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])

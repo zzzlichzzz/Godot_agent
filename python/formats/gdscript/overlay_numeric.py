@@ -68,9 +68,15 @@ def _checked(value, kind=None):
     return value
 
 
+def _short_decimal(source):
+    # Both the significand and the power of ten must be exact in binary64.
+    return 'e' not in source and len(source.lstrip('+-').replace('.', '')) <= 15
+
+
 def _number(text, tokens, kind=None):
     source = _source(text, tokens)
     if not re.fullmatch(r'[+-]?' + _DECIMAL, source): refused('export_default')
+    if ('.' in source or kind == 'float') and not _short_decimal(source): refused('export_default')
     return _checked(float(source) if '.' in source else int(source), kind)
 
 
@@ -93,6 +99,16 @@ def constant_export(text, tokens, start, tail, annotation, constants, counts):
         operator = expression[1]['value']
         if operator not in ('+', '-'): refused('export_default')
         delta = _number(text, expression[2:])
-        value = value + delta if operator == '+' else value - delta
-    value = _checked(value, kind)
-    return ('float' if isinstance(value, float) else 'int'), str(value)
+        result = _checked(value + delta if operator == '+' else value - delta, kind)
+        # Re-parsing a long rounded decimal in Godot can change the last bit.
+        # Let its constant folder combine two freshly rendered primitive numbers.
+        if isinstance(result, float) and not _short_decimal(str(result)):
+            sign = ' + ' if operator == '+' else ' - '
+            return 'float', str(value) + sign + str(delta)
+    else:
+        # An explicit float export can convert an integer literal directly,
+        # including values too large to round-trip through float text.
+        if kind == 'float' and isinstance(value, int) and not _short_decimal(str(value)):
+            return 'float', str(value)
+        result = _checked(value, kind)
+    return ('float' if isinstance(result, float) else 'int'), str(result)
