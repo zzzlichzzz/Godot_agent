@@ -17,7 +17,7 @@ RES_PREFIX = "res://"
 
 #: Что вообще индексируется. `.py` — отдельный набор: это право видеть исходник
 #: агента (developer mode), а не «просто расширение».
-SEARCH_EXTS = frozenset({".gd", ".tscn", ".tres", ".cfg", ".godot", ".json",
+SEARCH_EXTS = frozenset({".gd", ".cs", ".tscn", ".tres", ".cfg", ".godot", ".json",
                          ".txt", ".md", ".gdshader", ".shader", ".csv"})
 AGENT_ONLY_SEARCH_EXTS = frozenset({".py"})
 

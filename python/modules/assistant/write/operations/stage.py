@@ -15,6 +15,11 @@ def prepare(action,ctx,*,package=None,plan_id=None):
     """Caller holds the project lock; unchanged guards never become effects."""
     prepared=ctx.port('native_planner').prepare(action,allow_addons=ctx.path_policy.allow_addons,
                                                allow_self_edit=ctx.path_policy.allow_self_edit)
+    return stage_deltas(action,ctx,prepared,package=package,plan_id=plan_id)
+
+
+def stage_deltas(action,ctx,prepared,*,package=None,plan_id=None):
+    """Journal internal or native deltas under the caller's project lock."""
     for path in [item['path'] for item in prepared['files']]+prepared.get('parents',[]):
         rel=path[6:] if path.startswith('res://') else ''
         reason=ctx.path_policy.deny_reason(rel)

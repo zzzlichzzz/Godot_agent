@@ -7,7 +7,7 @@ from python.formats import gdscript,tscn
 from tests.py.release_0121_revision import before_0121
 from tests.py.panel_tf.native_semantics import historical_source
 from tests.py.panel_tf.source_inputs import CHAT_DOCK, CLASSDB, OVERLAY_TREE, _before_revision, before_updater
-from tests.py.mcp_release_revision import before_diagnostics
+from tests.py.mcp_release_revision import before_diagnostics, before_instructions
 
 ROOT=Path(__file__).resolve().parents[3]
 MANIFEST=json.loads((ROOT/'fixtures/corpus/scene_model/scene_deps/manifest.json').read_bytes())
@@ -28,6 +28,8 @@ MCP_RELEASE_FACTS=json.loads((ROOT/
     'fixtures/corpus/scene_model/mcp_release_script_facts/manifest.json').read_bytes())['script_facts']
 DIAGNOSTIC_FACTS=json.loads((ROOT/
     'fixtures/corpus/scene_model/mcp_diagnostics_script_facts/manifest.json').read_bytes())['script_facts']
+INSTRUCTION_FACTS=json.loads((ROOT/
+    'fixtures/corpus/scene_model/mcp_instructions_script_facts/manifest.json').read_bytes())['script_facts']
 CHAT_DOCK_FACTS=json.loads((ROOT/
     'fixtures/corpus/scene_model/chat_dock_script_facts/manifest.json').read_bytes())['script_facts']
 
@@ -105,11 +107,13 @@ def test_current_updater_has_independent_extraction_acceptance(fact):
     assert {m:gdscript.method_connected(source,m) for m in fact['connected']}==fact['connected']
 
 
-@pytest.mark.parametrize('fact', MCP_RELEASE_FACTS + DIAGNOSTIC_FACTS, ids=lambda c:c['path'])
+@pytest.mark.parametrize('fact', MCP_RELEASE_FACTS + DIAGNOSTIC_FACTS + INSTRUCTION_FACTS, ids=lambda c:c['path'])
 def test_current_mcp_release_has_independent_extraction_acceptance(fact):
     raw=(ROOT/fact['path']).read_bytes()
     if fact in MCP_RELEASE_FACTS:
         raw=before_diagnostics(fact['path'],raw)
+    elif fact in DIAGNOSTIC_FACTS:
+        raw=before_instructions(fact['path'],raw)
     assert len(raw)==fact['bytes'] and hashlib.sha256(raw).hexdigest()==fact['sha256']
     assert raw.count(b'\n')==fact['LF'] and raw.count(b'\r\n')==fact['CRLF']
     source=raw.decode('utf-8',errors='replace').replace('\r\n','\n').replace('\r','\n')
@@ -141,5 +145,5 @@ def test_capture_covers_every_current_required_gd():
            (ROOT/'editor',ROOT/'fixtures/projects',ROOT/'fixtures/corpus/scene_model/connections',
             ROOT/'fixtures/corpus/scene_model/scene_deps') for p in base.rglob('*.gd') if p.is_file() and not p.relative_to(ROOT).as_posix().startswith('fixtures/projects/corpus/editing/paths_preview/')}
     captured={f['path'] for f in (*MANIFEST['script_facts'],*SERVER_LAUNCH_FACTS,*RELEASE_WORKFLOW_FACTS,
-                                  *UPDATER_FACTS,*MCP_RELEASE_FACTS,*DIAGNOSTIC_FACTS,*CHAT_DOCK_FACTS)}
+                                  *UPDATER_FACTS,*MCP_RELEASE_FACTS,*DIAGNOSTIC_FACTS,*CHAT_DOCK_FACTS,*INSTRUCTION_FACTS)}
     assert paths==captured

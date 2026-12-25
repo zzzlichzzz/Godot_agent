@@ -89,6 +89,22 @@ def test_both_loops_use_the_same_navigation_and_snapshot(client,tool):
 
 
 @pytest.mark.parametrize('tool', ['chat', 'assistant_turn'])
+def test_search_project_returns_csharp_declaration_only_on_request(client, tool):
+    _, project, _ = client
+    signature = 'public Grid Unsupported(Grid blocks, Vector3[] cut, Vector3[] faces)'
+    (project / 'Grid.cs').write_bytes(('class Grid {\r\n    ' + signature + ' => blocks;\r\n}').encode('utf-8-sig'))
+    (project / 'call.gd').write_bytes(b'func run(grid): return grid.Unsupported([], [], [])\n')
+    action = dict(action='search_project', query='Unsupported(', only_exts=['cs'], context_lines=0)
+    agent, gateway, project = with_packets(client, [packet(action), packet()])
+    before = physical(project)
+    result = agent.call(tool, dict(text='Найди объявление в C#.'))
+    assert result['ok'] and len(gateway.sent) == 2 and physical(project) == before
+    assert signature not in gateway.sent[0][1]
+    feedback = json.loads(gateway.sent[1][0].split('\n', 2)[1])[0]
+    assert feedback['matches'] == [{'path': 'res://Grid.cs', 'line': 2, 'snippet': '2:     ' + signature + ' => blocks;'}]
+
+
+@pytest.mark.parametrize('tool', ['chat', 'assistant_turn'])
 @pytest.mark.parametrize('section', ['editor', 'diagnostics'])
 def test_mcp_editor_context_stays_out_of_agent_model_reads(client, tmp_path, monkeypatch, tool, section):
     _, project, state = client

@@ -41,5 +41,7 @@ def test_native_script_fact_scope_and_frozen_manifest_are_exact():
     dock=json.loads((ROOT/'fixtures/corpus/scene_model/chat_dock_script_facts/manifest.json').read_bytes())['script_facts']
     assert sorted(row['path'] for row in dock)==['editor/native/'+name+'.gd' for name in (
         'AgentMessageCard','DiffPreviewCard','PlanChecklistCard','agent_card_scene','agent_chat_view','agent_panel')]
-    later={row['path'] for row in additions+io+maintenance+update+server+release+mcp+diagnostics+dock}-set(paths)
+    instructions=json.loads((ROOT/'fixtures/corpus/scene_model/mcp_instructions_script_facts/manifest.json').read_bytes())['script_facts']
+    assert [row['path'] for row in instructions]==['editor/native/agent_entry.gd','editor/native/agent_instructions.gd']
+    later={row['path'] for row in additions+io+maintenance+update+server+release+mcp+diagnostics+dock+instructions}-set(paths)
     assert len(paths)==len(set(paths))==36 and set(paths)==expected-later and not set(paths)&known

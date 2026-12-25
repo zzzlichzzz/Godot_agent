@@ -34,6 +34,7 @@ var _entered: bool = false
 var _menu_added: bool = false
 var _local_mcp_context: Timer = null
 var _mcp_diagnostics: EditorDebuggerPlugin = null
+var _instructions: Node = null
 
 # Подписки на сигналы редактора живут в отдельном модуле: у него одна
 # причина существования, и в точке входа ему не место.
@@ -103,6 +104,8 @@ func _enter_tree() -> void:
 	_ensure_fs_dock_connected()
 	call_deferred("_promote_dock_tab")
 	call_deferred("_report_entry_ready")
+	if DisplayServer.get_name() != "headless":
+		call_deferred("_show_instructions", true)
 	# Подтверждение загрузки печатается не здесь, а в _report_entry_ready:
 	# в _enter_tree панель ещё не успела собрать UI, и «загрузился» там означало бы
 	# меньше, чем на самом деле.
@@ -141,6 +144,9 @@ func _exit_tree() -> void:
 	if not _entered:
 		return
 	_entered = false
+	if is_instance_valid(_instructions):
+		_instructions.call("close")
+		_instructions = null
 	if _mcp_diagnostics != null:
 		_mcp_diagnostics.call("close")
 		remove_debugger_plugin(_mcp_diagnostics)
@@ -339,6 +345,7 @@ func _handle_command(kind: String, what: String = "",
 ## перепутать, какой id какому действию соответствует.
 const MENU_SAFE_RENAME_FILE := 101
 const MENU_SAFE_NODE_RENAME := 202
+const MENU_MCP_INSTRUCTIONS := 303
 
 
 ## Подменю вместо плоских пунктов.
@@ -350,6 +357,8 @@ func _build_menu() -> void:
 		MENU_SAFE_RENAME_FILE)
 	submenu.add_item(_menu_title("safe_node_rename_title", "Безопасное переименование узла..."),
 		MENU_SAFE_NODE_RENAME)
+	var english: bool = _locale != null and _locale.get_lang() == "en"
+	submenu.add_item("MCP instructions (AGENTS.md)…" if english else "Инструкции MCP (AGENTS.md)…", MENU_MCP_INSTRUCTIONS)
 	add_tool_submenu_item(PLUGIN_NAME, submenu)
 	_menu_added = true
 	submenu.id_pressed.connect(_on_menu_id)
@@ -367,6 +376,8 @@ func _on_menu_id(id: int) -> void:
 			_call_panel("open_safe_rename")
 		MENU_SAFE_NODE_RENAME:
 			_call_panel("open_safe_node_rename")
+		MENU_MCP_INSTRUCTIONS:
+			_show_instructions(false)
 		_:
 			push_warning("[Godot Agent] Неизвестный пункт меню: " + str(id))
 
@@ -375,6 +386,18 @@ func _on_menu_id(id: int) -> void:
 ## дока. В редакторе дока нет, а проверять маршрутизацию нужно.
 func dispatch_menu_id_for_test(id: int) -> void:
 	_on_menu_id(id)
+
+
+func _show_instructions(automatic: bool) -> void:
+	if not _entered:
+		return
+	if not is_instance_valid(_instructions):
+		var script := load(_addon_path().path_join("agent_instructions.gd"))
+		if script == null:
+			return
+		_instructions = script.new()
+		get_tree().root.add_child(_instructions)
+	_instructions.call("open", automatic, _locale != null and _locale.get_lang() == "en")
 
 
 ## Док для проверок маршрутизации. В редакторе не используется.

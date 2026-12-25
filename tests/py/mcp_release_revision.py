@@ -8,13 +8,19 @@ from tests.py.release_0121_revision import BOOTSTRAP, SCENE, SPATIAL, before_012
 ROOT = Path(__file__).resolve().parents[2]
 REVISIONS = json.loads((ROOT / 'fixtures/corpus/runtime/mcp_release_revision.json').read_bytes())
 DIAGNOSTICS = json.loads((ROOT / 'fixtures/corpus/runtime/mcp_diagnostics_revision.json').read_bytes())
+INSTRUCTIONS = json.loads((ROOT / 'fixtures/corpus/runtime/mcp_instructions_revision.json').read_bytes())
 
 
 def before_mcp_release(path, raw):
     return _reverse(REVISIONS, path, before_diagnostics(path, raw))
 
 
+def before_instructions(path, raw):
+    return _reverse(INSTRUCTIONS, path, raw)
+
+
 def before_diagnostics(path, raw):
+    raw = before_instructions(path, raw)
     if path in (BOOTSTRAP, SCENE, SPATIAL):
         raw = before_0121(path, raw)
     return _reverse(DIAGNOSTICS, path, raw)

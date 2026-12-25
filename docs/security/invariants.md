@@ -97,6 +97,14 @@ Wire-регрессия `test_release_http_transport.py` проходит нас
 соединений/потоков и сохранение прежнего архива при отказе. Exact-byte permission
 остаётся привязанным к reviewed adapter; drift и sibling copy запрещены.
 
+SEC-05/12/21/22 ([ADR-0150](../adr/0150-mcp-project-instructions.md)): фоновый
+вызов `--agent-instructions` разрешён только из проверенного скрипта плагина
+для установленного сервера. Путь `res://AGENTS.md` и добавляемый текст фиксированы;
+данные проекта не становятся аргументами запуска или инструкциями MCP. На запись
+требуются предпросмотр, явное подтверждение и неизменившиеся байты. Чужие правки
+защищены и при откате. Проверки: `tests/py/security/test_project_instructions.py`
+и `tests/py/live/test_project_instructions_ui.py`.
+
 Для запуска packaged chat server действует отдельная парная SEC-05/16-проверка:
 только точные SHA256 `agent_server_link.gd` и `agent_server_launch.gd` совместно
 разрешают их проверенные byte-offset OS-вызовов. Worker выполняет `OS.create_process`

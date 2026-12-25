@@ -7,12 +7,14 @@
 import json
 import math
 
+from python.runtime.project_instructions import PRIORITY
+
 PROTOCOL_VERSION = "2024-11-05"
 PARSE_ERROR = -32700
 INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
-GUIDE = (
+GUIDE = PRIORITY + "\n\n" + (
     "For each call check ok before using result. Raw MCP content[0].text contains JSON; Code Mode can return "
     "the parsed object directly and reject errors. Use Promise.allSettled for batches, handle rejected calls "
     "separately and only map arrays. read returns result.content (string); functions without names or with [] "

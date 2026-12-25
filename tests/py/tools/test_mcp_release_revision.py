@@ -112,4 +112,31 @@ def test_diagnostics_facts_match_the_independent_pinned_extractor():
     pin = json.loads((ROOT / 'fixtures/corpus/scene_model/scene_deps/manifest.json').read_bytes())['reference']['files']['godot_tools/scene_deps.py']
     native = capture_tool.load_reference(read_source(capture_tool.REFERENCE_COMMIT, capture_tool.REFERENCE_PATH), pin)
     for fact in json.loads(path.read_bytes())['script_facts']:
-        assert capture_tool.extract(native, fact['path'], (ROOT / fact['path']).read_bytes(), ()) == fact
+        previous = revision.before_instructions(fact['path'], (ROOT / fact['path']).read_bytes())
+        assert capture_tool.extract(native, fact['path'], previous, ()) == fact
+
+
+def test_instructions_entry_reverses_only_its_additions_and_refuses_drift(monkeypatch):
+    path = 'editor/native/agent_entry.gd'
+    assert set(revision.INSTRUCTIONS) == {path}
+    current = (ROOT / path).read_bytes()
+    old = revision.before_instructions(path, current)
+    assert capture_tool.identity(old) == revision.DIAGNOSTICS[path]['after']
+    assert old.count(b'\r\n') == current.count(b'\r\n')
+    spec = revision.INSTRUCTIONS[path]
+    assert all(previous == '' for _, _, previous in spec['reverse'])
+    for altered in (current + b' ', current.replace(b'303', b'304', 1), old):
+        with pytest.raises(ValueError, match='endpoint'):
+            revision.before_instructions(path, altered)
+    monkeypatch.setitem(revision.INSTRUCTIONS, path, dict(spec, reverse=spec['reverse'][:-1]))
+    with pytest.raises(ValueError, match='preimage'):
+        revision.before_instructions(path, current)
+
+
+def test_instructions_facts_match_the_independent_pinned_extractor():
+    model = ROOT / 'fixtures/corpus/scene_model'
+    data = json.loads((model / 'mcp_instructions_script_facts/manifest.json').read_bytes())
+    pin = json.loads((model / 'scene_deps/manifest.json').read_bytes())['reference']['files']['godot_tools/scene_deps.py']
+    native = capture_tool.load_reference(read_source(capture_tool.REFERENCE_COMMIT, capture_tool.REFERENCE_PATH), pin)
+    assert data['script_facts'] == [capture_tool.extract(native, name, (ROOT / name).read_bytes(), ())
+                                    for name in ('editor/native/agent_entry.gd', 'editor/native/agent_instructions.gd')]

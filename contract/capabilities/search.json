@@ -3,7 +3,7 @@
   "module_id": "project_text.search",
   "capability_id": "project_text.search",
   "tool_name": "search",
-  "description": "Find literal text inside permitted files. Use tree for filenames. result.matches is an array grouped by nearby lines. Use include_rel_prefixes and only_exts to narrow the search; set offset=0 to page, then reuse next_offset and the same query/filters.",
+  "description": "Find literal text inside permitted files, including GDScript (.gd) and C# (.cs). Use tree for filenames. result.matches is an array grouped by nearby lines. Use include_rel_prefixes and only_exts to narrow the search; set offset=0 to page, then reuse next_offset and the same query/filters.",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -54,7 +54,7 @@
           "type": "string",
           "maxLength": 32
         },
-        "description": "Restrict the permitted extensions, e.g. ['.gd', '.tscn']."
+        "description": "Restrict the permitted extensions, e.g. ['.cs'] or ['.gd', '.tscn']."
       },
       "offset": {
         "type": "integer",

@@ -11,7 +11,8 @@ from .settings import SEARCH_MAX_CONTEXT_LINES, SEARCH_MAX_RESULTS
 SEARCH = ToolSpec(
     name="search",
     description=(
-        "Find literal text inside permitted files. Use tree for filenames. result.matches is an array grouped "
+        "Find literal text inside permitted files, including GDScript (.gd) and C# (.cs). "
+        "Use tree for filenames. result.matches is an array grouped "
         "by nearby lines. Use include_rel_prefixes and only_exts to narrow the search; "
         "set offset=0 to page, then reuse next_offset and the same query/filters."
     ),
@@ -53,7 +54,7 @@ SEARCH = ToolSpec(
                 "description": "Directory prefixes, e.g. scripts/ or res://scripts. Omit, use [], '.', './' or 'res://' for the whole permitted project."},
             "only_exts": {"type": "array", "maxItems": 64,
                 "items": {"type": "string", "maxLength": 32},
-                "description": "Restrict the permitted extensions, e.g. ['.gd', '.tscn']."},
+                "description": "Restrict the permitted extensions, e.g. ['.cs'] or ['.gd', '.tscn']."},
             "offset": {"type": "integer", "minimum": 0,
                 "description": "Number of matching groups to skip. Start at 0 for exact pagination."},
             "snippet_chars": {"type": "integer", "minimum": 64, "maximum": 16000,

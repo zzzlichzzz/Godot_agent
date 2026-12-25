@@ -68,6 +68,35 @@ def test_code_mode_read_series_and_project_root(mcp):
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_search_csharp_declaration_and_gdscript_call(mcp):
+    client, project = mcp
+    signature = 'public Grid Unsupported(Grid blocks, Vector3[] cut, Vector3[] faces)'
+    folder = project / 'destruction'
+    folder.mkdir()
+    (folder / 'Grid.cs').write_bytes((
+        'using Godot;\r\npublic class Grid {\r\n    ' + signature + '\r\n    { return blocks; }\r\n}\r\n'
+    ).encode('utf-8-sig'))
+    (folder / 'break.gd').write_bytes(
+        b'extends Node\nfunc run(grid, blocks, cut, faces):\n    return grid.Unsupported(blocks, cut, faces)\n')
+    before = physical(project)
+    cs, gd = 'res://destruction/Grid.cs', 'res://destruction/break.gd'
+    guide = client.rpc('initialize')['instructions']
+    tree = ok(client, 'tree', subdir='res://destruction', only_exts=['.cs'])
+    assert [item['path'] for item in tree['children']] == [cs]
+    assert ok(client, 'read', path=cs)['content'].splitlines()[2].strip() == signature
+    declaration = ok(client, 'search', query=signature, context_lines=0)
+    assert declaration == {'matches': [{'path': cs, 'line': 3, 'snippet': '3:     ' + signature}],
+                           'truncated': False}
+    assert ok(client, 'search', query='Unsupported(', only_exts=['.cs'], context_lines=0) == declaration
+    both = ok(client, 'search', query='Unsupported(')
+    assert sorted((row['path'], row['line']) for row in both['matches']) == [(cs, 3), (gd, 3)]
+    assert not both['truncated'] and physical(project) == before
+    assert 'Godot Agent MCP first' in guide and 'C#' in guide
+    search = next(tool for tool in client.rpc('tools/list')['tools'] if tool['name'] == 'search')
+    assert '.cs' in search['description']
+
+
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 def test_functions_rejects_missing_path_but_reads_eight_requested_functions(mcp):
     client, project = mcp
     (project / 'many.gd').write_text(

@@ -38,6 +38,29 @@ def test_line_range_and_unicode_continuation(project):
     assert set(result(project, 'read', path=path)) == {'path', 'content', 'chars', 'truncated'}
 
 
+def test_csharp_search_filters_pages_and_permissions(tmp_path):
+    root = tmp_path / 'game'
+    for name in ('code/A.cs', 'code/B.CS', 'code/wrapper.gd', 'code/other.py', 'code/grid.cs.uid',
+                 'code/grid.csproj', 'code/.cache/C.cs', 'addons/other/D.cs', 'code_extra/E.cs'):
+        file = root / name
+        file.parent.mkdir(exist_ok=True, parents=True)
+        file.write_bytes('первая\r\nUnsupported(\r\n'.encode('utf-8-sig'))
+    (root / 'project.godot').write_bytes(b'config_version=5\n')
+    agent = build_agent(root, 'test', state_dir=tmp_path / 'state')
+    args = dict(query='unsupported(', only_exts=['.CS', '.py', '.csproj'], context_lines=0)
+    assert not result(agent, 'search', **args)['matches']
+    args.update(case_insensitive=True, max_results=1, include_rel_prefixes=['res://code'])
+    first = result(agent, 'search', **args, offset=0)
+    assert first['next_offset'] == 1 and first['truncated']
+    last = result(agent, 'search', **args, offset=first['next_offset'])
+    assert last['next_offset'] is None and not last['truncated']
+    assert first['matches'] + last['matches'] == [
+        {'path': 'res://code/' + name, 'line': 2, 'snippet': '2: Unsupported('} for name in ('A.cs', 'B.CS')]
+    all_hits = result(agent, 'search', query='Unsupported(', exclude_rel_prefixes=['code_extra/'])
+    assert {r['path'] for r in all_hits['matches']} == {
+        'res://code/A.cs', 'res://code/B.CS', 'res://code/wrapper.gd'}
+
+
 def test_search_pages_do_not_skip_or_duplicate_groups(project):
     args = dict(query='écho', context_lines=0, max_results=1,
                 include_rel_prefixes=['actors/'], only_exts=['.GD'])

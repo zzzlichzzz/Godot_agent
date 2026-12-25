@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "before_commit": "992de26f06e7ca1e9ffe16c5088e8c76097572fa",
+  "reference": {
+    "commit": "ba0535d4dec43c32750e601a6ca86e377abc6af3",
+    "path": "godot_agent/python/godot_tools/scene_deps.py",
+    "sha256": "dbd502afeca7fa2fe97d49a995438c551d313d1713e6591865ab2bf3b053067b",
+    "bytes": 19866
+  },
+  "capture": "tools.capture_native_semantics.extract; frozen independent native extractor",
+  "script_facts": [
+    {
+      "path": "editor/native/agent_entry.gd",
+      "bytes": 27501,
+      "sha256": "a5e8cdadb6757402e2fa2ee65c47b0ab8f9ed8145000c54322d974423a908b07",
+      "LF": 582,
+      "CRLF": 510,
+      "handlers": [
+        "_on_menu_id",
+        "_on_fs_files_moved",
+        "_on_fs_folder_moved"
+      ],
+      "custom_signals": [],
+      "connected": {
+        "_on_menu_id": true,
+        "_on_fs_files_moved": true,
+        "_on_fs_folder_moved": true
+      }
+    },
+    {
+      "path": "editor/native/agent_instructions.gd",
+      "bytes": 9783,
+      "sha256": "222cc1b53e03159cab7ca1bb73e89c5c31d65ca1f490152d84e489de323e838d",
+      "LF": 249,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    }
+  ]
+}

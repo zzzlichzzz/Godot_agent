@@ -394,6 +394,11 @@ def check_gdscript():
     if all((ROOT/name).is_file() and hashlib.sha256((ROOT/name).read_bytes()).hexdigest() == record[0]
            for name, record in server_launch_sites.items()):
         native_sites.update(server_launch_sites)
+    # ADR-0150: the same script resolves the installed sibling, builds the fixed
+    # --agent-instructions argv and launches it on a worker without a shell.
+    native_sites['editor/native/agent_instructions.gd'] = (
+        '222cc1b53e03159cab7ca1bb73e89c5c31d65ca1f490152d84e489de323e838d',
+        {r'OS\.create_process': (3171,)})
     for base in GD_ROOTS:
         for path in files(base, ".gd"):
             data = path.read_bytes(); text = data.decode("utf-8", "replace")
