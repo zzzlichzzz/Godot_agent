@@ -10,7 +10,8 @@
       "subdir": {
         "type": "string",
         "default": "res://",
-        "maxLength": 1024
+        "maxLength": 1024,
+        "description": "Project directory: scripts/player/ or res://scripts/player. Returns res:// paths."
       },
       "max_depth": {
         "type": "integer",

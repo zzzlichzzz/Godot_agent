@@ -58,7 +58,8 @@ def test_args_schema_is_the_documented_surface():
     schema = SPEC.args
     assert schema["required"] == ["path"]
     assert schema["additionalProperties"] is False
-    assert set(schema["properties"]) == {"path", "names"}
+    assert set(schema["properties"]) == {"path", "names", "format"}
+    assert schema["properties"]["format"]["enum"] == ["full", "code"]
     assert schema["properties"]["names"]["items"] == {"type": "string"}
     assert schema["properties"]["names"]["default"] == []
 

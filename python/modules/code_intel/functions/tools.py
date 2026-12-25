@@ -39,6 +39,8 @@ FUNCTIONS = ToolSpec(
                 "description": ("Имена функций для извлечения тел. Пустой список — "
                                 "режим списка имён."),
             },
+            "format": {"type": "string", "enum": ["full", "code"],
+                       "description": "MCP: full JSON or code only in request order. Lists, missing names and errors stay JSON."},
         },
         "required": ["path"],
         "additionalProperties": False,

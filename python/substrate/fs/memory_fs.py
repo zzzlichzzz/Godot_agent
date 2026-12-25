@@ -19,6 +19,9 @@ class MemoryFileSystem:
     def list_files(self):
         return sorted(self._files)
 
+    def list_files_filtered(self, accept):
+        return [row['path'] for row in self.list_entries(accept=accept) if row['type'] == 'file']
+
     def list_entries(self, subdir="", accept=None, directories=()):
         """Same primitive; explicit empty dirs belong to this new API only."""
         dirs = set(directories)

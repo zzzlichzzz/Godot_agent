@@ -1,5 +1,6 @@
 """Resolve and enumerate through the existing project-text filesystem port."""
 from python.kernel.errors import AppError
+from python.kernel.paths import normalize_rel
 from python.kernel.schema import validate
 from .domain import core
 from .tools import TREE
@@ -26,9 +27,25 @@ def call(tool, args, ctx):
     return _build(args, ctx, public=True)
 
 
+def _project_dir(value):
+    # A real directory named res is addressed as res/foo or res://res/foo.
+    suffix = value[6:] if value.startswith('res://') else value.removeprefix('res//')
+    suffix = suffix.replace('\\', '/')
+    if suffix in ('', '.', './'):
+        return 'res://'
+    if '..' in suffix.split('/'):
+        raise AppError('denied', 'Путь вне проекта отклонен: ' + value)
+    rel = normalize_rel(suffix)
+    if rel is None or ':' in rel:
+        raise AppError('invalid_input', 'Укажите каталог внутри проекта, например scripts/player/ или res://scripts/player/')
+    return 'res://' + rel
+
+
 def _build(args, ctx, *, public=False):
     fs = ctx.port("project_text_fs")
     path = args.get("subdir") or "res://"
+    if public:
+        path = _project_dir(path)
     depth = args.get("max_depth", 3 if public else 8)
     try:
         base = fs.resolve(path, ctx.path_policy, tree=True)

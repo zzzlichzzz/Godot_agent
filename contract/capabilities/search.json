@@ -66,6 +66,23 @@
         "minimum": 64,
         "maximum": 16000,
         "description": "Optional character cap per snippet. If context crowds out the first hit, show the matching line first; omitted text may be marked with … ."
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "full",
+          "compact"
+        ],
+        "description": "MCP: full JSON or compact text only, grouped by file. Modern default: text + structuredContent."
+      },
+      "include_function": {
+        "type": "boolean",
+        "description": "Label GDScript hits with an enclosing function where known. On by default for compact text."
+      },
+      "metrics": {
+        "type": "boolean",
+        "default": false,
+        "description": "Scan the entire selection for local timings and matching line counts before grouping/paging."
       }
     },
     "required": [
@@ -92,6 +109,30 @@
             "snippet": {
               "type": "string",
               "description": "Строки окна с номерами."
+            },
+            "function": {
+              "type": "string",
+              "description": "Enclosing GDScript function for the first hit, if known."
+            },
+            "other_hits": {
+              "type": "array",
+              "description": "Additional visible GDScript hits in the same window.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "line"
+                ],
+                "properties": {
+                  "line": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "function": {
+                    "type": "string"
+                  }
+                }
+              }
             }
           },
           "required": [
@@ -113,6 +154,55 @@
         ],
         "minimum": 0,
         "description": "With offset: start of next page, or null."
+      },
+      "metrics": {
+        "type": "object",
+        "properties": {
+          "elapsed_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "enumerate_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "read_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "match_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "prepare_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "files_scanned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "files_matched": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "matches": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "elapsed_ms",
+          "enumerate_ms",
+          "read_ms",
+          "match_ms",
+          "prepare_ms",
+          "files_scanned",
+          "files_matched",
+          "matches"
+        ],
+        "additionalProperties": false,
+        "description": "Module timings and counts before pagination."
       }
     },
     "required": [

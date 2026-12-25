@@ -12,7 +12,8 @@ TREE = ToolSpec(
         f"max_entries: 1–{MAX_FILES} files (default 200). If truncated, query smaller subdirs "
         "separately or reduce max_depth; only_exts filters the output."),
     args={"type": "object", "properties": {
-        "subdir": {"type": "string", "default": "res://", "maxLength": 1024},
+        "subdir": {"type": "string", "default": "res://", "maxLength": 1024,
+                   "description": "Project directory: scripts/player/ or res://scripts/player. Returns res:// paths."},
         "max_depth": {"type": "integer", "minimum": 0, "maximum": 12, "default": 3,
                       "description": "0 lists only files directly in subdir."},
         "max_entries": {"type": "integer", "minimum": 1, "maximum": MAX_FILES, "default": 200,

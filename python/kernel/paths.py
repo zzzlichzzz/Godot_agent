@@ -90,6 +90,12 @@ class PathPolicy:
     def can_read(self, rel):
         return not self.deny_reason(rel)
 
+    def can_descend(self, rel):
+        """A closed parent of the opted-in agent may lead to its allowed subtree."""
+        return self.can_read(rel) or bool(
+            self.agent_py_allowed and self.is_addon(rel) and normalize_rel(rel) == rel
+            and os.path.normcase(self._agent_rel).startswith(os.path.normcase(rel + '/')))
+
     def protected_override_candidate(self, rel):
         """Deny-only integrity check, never permission to return or modify a script."""
         return (normalize_rel(rel) == rel and rel.endswith('.gd') and not self.can_read(rel)

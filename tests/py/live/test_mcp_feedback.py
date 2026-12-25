@@ -68,6 +68,47 @@ def test_code_mode_read_series_and_project_root(mcp):
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_player_navigation_outputs_and_freshness(mcp):
+    client, project = mcp
+    player = project / 'scripts/player'
+    (player / 'movement').mkdir(parents=True)
+    main = player / 'player.gd'
+    source = '# move_and_slide()\nfunc tick():\n\tmove_and_slide()\n\tmove_and_slide()\n'
+    main.write_bytes(source.replace('\n', '\r\n').encode('utf-8-sig'))
+    (player / 'movement/run.gd').write_bytes(b'func run():\n    move_and_slide()\n')
+    (player / 'move.cs').write_bytes(b'// move_and_slide()')
+    (project / 'scripts/other.gd').write_bytes(b'# move_and_slide()')
+    before = physical(project)
+    opts = dict(max_depth=3, only_exts=['.gd'])
+    expected = ok(client, 'tree', subdir='res://scripts/player', **opts)
+    assert expected['count'] == 2 and not expected['truncated']
+    for subdir in ('scripts/player/', 'scripts/player', 'res//scripts/player/', 'res://scripts/player/'):
+        assert ok(client, 'tree', subdir=subdir, **opts) == expected
+    assert call(client, 'tree', subdir='../other')['kind'] == 'denied'
+    assert call(client, 'tree', subdir='scripts/absent')['kind'] == 'not_found'
+    args = dict(query='move_and_slide()', only_exts=['.gd'], context_lines=0, include_rel_prefixes=['scripts/player/'])
+    original = ok(client, 'search', **args)
+    assert len(original['matches']) == 4
+    init = client.rpc('initialize', protocolVersion='2025-11-25', capabilities={}, clientInfo={'name':'probe','version':'1'})
+    assert init['protocolVersion'] == '2025-11-25'
+    reply = client.rpc('tools/call', name='search', arguments=args)
+    text = reply['content'][0]['text']
+    assert text.count('res://') == 2 and text.count('move_and_slide()') == 4 and 'tick' in text and 'run' in text
+    assert reply['structuredContent']['result'] == ok(client, 'search', **args, format='full', include_function=True)
+    assert original == ok(client, 'search', **args, format='full')
+    report = ok(client, 'search', **args, format='full', metrics=True)['metrics']
+    assert (report['matches'], report['files_scanned'], report['files_matched']) == (4, 2, 2)
+    code = dict(path='scripts/player/player.gd', names=['tick'], format='code')
+    assert client.rpc('tools/call', name='functions', arguments=code)['content'][0]['text'] == source.rstrip()
+    assert physical(project) == before
+    main.write_bytes(b'func tick(): pass\n')
+    after = physical(project)
+    page = client.rpc('tools/call', name='search', arguments=dict(args, format='compact', offset=0))
+    assert 'player.gd' not in page['content'][0]['text'] and 'next_offset=null' in page['content'][0]['text']
+    assert len(ok(client, 'search', **args, format='full')['matches']) == 1 and physical(project) == after
+
+
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 def test_search_csharp_declaration_and_gdscript_call(mcp):
     client, project = mcp
     signature = 'public Grid Unsupported(Grid blocks, Vector3[] cut, Vector3[] faces)'

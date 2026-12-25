@@ -34,6 +34,12 @@ class ProjectTextFileSystem:
         suffix = path[6:].replace("\\", "/")
         if suffix.startswith("/") or (len(suffix) > 1 and suffix[1] == ":"):
             raise AppError("invalid_input", "Абсолютный путь запрещён")
+        if tree and '..' not in suffix.split('/'):
+            requested = '/'.join(part for part in suffix.split('/') if part not in ('', '.'))
+            if policy.is_history(requested):
+                raise AppError('denied', 'Доступ к служебной папке истории запрещён.')
+            if requested and not policy.can_read(requested):
+                raise AppError('denied', 'Путь отклонён политикой доступа (read): ' + path)
         try:
             rel = self._relative(os.path.join(self.root, suffix))
         except (ValueError, OSError):

@@ -95,7 +95,27 @@ def is_candidate(query, rel):
     return file_extension(rel) in query.extensions
 
 
+def descend(query, rel):
+    """Keep both ancestors and descendants of an included directory, on component boundaries."""
+    prefix = rel + '/'
+    if noisy_dir(prefix) or prefix.startswith(query.exclude_prefixes):
+        return False
+    return (not query.include_prefixes or prefix.startswith(query.include_prefixes)
+            or any(root.startswith(prefix) for root in query.include_prefixes))
+
+
+def find(query, text):
+    lines = split_lines(text)
+    haystack = [line.lower() for line in lines] if query.case_insensitive else lines
+    hits = [[n for n, line in enumerate(haystack) if key in line] for key in query.keys]
+    return lines, haystack, hits
+
+
 def match_file(query, rel, text, counts, *, skip=0):
+    return collect(query, rel, find(query, text), counts, skip=skip)
+
+
+def collect(query, rel, found, counts, *, skip=0, hit_groups=None):
     """Совпадения одного файла: `(rows, stop, truncated)`.
 
     `stop` — квоту набрали все подстроки, обход можно прекращать (одиночный
@@ -106,15 +126,14 @@ def match_file(query, rel, text, counts, *, skip=0):
     """
     if not query.needles:
         return [], False, False
-    lines = split_lines(text)
-    haystack = [line.lower() for line in lines] if query.case_insensitive else lines
+    lines, haystack, by_key = found
     rows = []
     truncated = False
     path = RES_PREFIX + rel
     for index, needle in enumerate(query.keys):
         if counts[index] >= query.max_results:
             continue
-        hits = [number for number, line in enumerate(haystack) if needle in line]
+        hits = by_key[index]
         if not hits:
             continue
         for group in _group(hits, query.context_lines):
@@ -122,6 +141,8 @@ def match_file(query, rel, text, counts, *, skip=0):
             if skip < counts[index]:
                 rows.append({"path": path, "line": group[0] + 1,
                              "snippet": snippet(lines, group, query, haystack[group[0]], needle)})
+                if hit_groups is not None:
+                    hit_groups.append(group)
             if counts[index] >= query.max_results:
                 truncated = True
                 if all(count >= query.max_results for count in counts):
@@ -135,10 +156,11 @@ def _group(hits, context_lines):
 
     При `context_lines=0` склейки нет: разница между соседними строками больше окна.
     """
-    groups = []
+    group = []
     for number in hits:
-        if groups and context_lines > 0 and number - groups[-1][-1] <= context_lines:
-            groups[-1].append(number)
-        else:
-            groups.append([number])
-    return groups
+        if group and number - group[-1] > context_lines:
+            yield group
+            group = []
+        group.append(number)
+    if group:
+        yield group

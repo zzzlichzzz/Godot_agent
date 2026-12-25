@@ -89,6 +89,23 @@ def test_both_loops_use_the_same_navigation_and_snapshot(client,tool):
 
 
 @pytest.mark.parametrize('tool', ['chat', 'assistant_turn'])
+def test_list_files_accepts_project_relative_subdir(client, tool):
+    _, project, _ = client
+    folder = project / 'scripts/player'
+    folder.mkdir(parents=True)
+    (folder / 'move.gd').write_bytes(b'extends Node\n')
+    (folder / 'move.cs').write_bytes(b'class Move {}')
+    actions = [dict(action='list_files', max_depth=3, only_exts=['.gd'], **params)
+               for params in ({'subdir': 'scripts/player/'}, {'dir': 'res://scripts/player'})]
+    agent, gateway, project = with_packets(client, [packet(a) for a in actions] + [packet()])
+    before = physical(project)
+    assert agent.call(tool, dict(text='Покажи папку игрока.'))['ok']
+    first, second = [json.loads(s.split('\n', 2)[1])[0] for s, _ in gateway.sent[1:]]
+    assert first == second and first['children'][0]['path'] == 'res://scripts/player/move.gd'
+    assert first['count'] == 1 and physical(project) == before
+
+
+@pytest.mark.parametrize('tool', ['chat', 'assistant_turn'])
 def test_search_project_returns_csharp_declaration_only_on_request(client, tool):
     _, project, _ = client
     signature = 'public Grid Unsupported(Grid blocks, Vector3[] cut, Vector3[] faces)'

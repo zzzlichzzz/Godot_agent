@@ -101,3 +101,6 @@ class GodotFiles:
 
     def list_entries(self, subdir='', accept=None): return self.list_entries_bounded(subdir,accept,None)[0]
     def list_files(self): return [r['path'] for r in self.list_entries() if r['type']=='file']
+
+    def list_files_filtered(self, accept):
+        return [row['path'] for row in self.list_entries(accept=accept) if row['type'] == 'file']

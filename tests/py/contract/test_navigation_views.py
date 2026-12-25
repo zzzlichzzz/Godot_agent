@@ -1,0 +1,220 @@
+"""User-visible results, per-call metrics and traversal budgets for navigation."""
+import json
+
+import pytest
+
+from python.channels.mcp.server import McpServer
+from python.kernel.paths import PathPolicy
+from python.kernel.schema import validate
+from python.modules.project_text.search import app
+from python.modules.project_text.search.tools import SEARCH
+from python.runtime.bootstrap import build_agent
+from python.runtime.context import ModuleContext
+from python.substrate.fs.godot_io import GodotFiles
+from python.substrate.fs.memory_fs import MemoryFileSystem
+
+
+@pytest.fixture
+def game(tmp_path):
+    project = tmp_path / 'game'
+    for name, text in {
+        'project.godot': 'config_version=5',
+        'scripts/player/main.gd': '# HIT\nfunc walk():\n\tmove() # HIT\n\tmove() # HIT\n\tpass\nfunc jump():\n\tpass # HIT\n',
+        'scripts/player/movement/run.gd': '## note\n@rpc\nfunc run():\n\tpass # HIT\n\nstatic func other(): pass\n',
+        'scripts/player/Player.cs': 'class Player {} // HIT',
+        'res/scripts/player/root.gd': 'pass',
+        'scripts/player_old/old.gd': 'pass',
+        'addons/forbidden/other.gd': '# HIT',
+        '.agent_history/old.gd': '# HIT',
+    }.items():
+        file = project / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(text.replace('\n', '\r\n').encode('utf-8-sig'))
+    return build_agent(project, 'test', state_dir=tmp_path / 'state')
+
+
+def rpc(server, method, **params):
+    return server.handle(dict(jsonrpc='2.0', id=7, method=method, params=params))['result']
+
+
+def view(server, tool='search', **args):
+    reply = rpc(server, 'tools/call', name=tool, arguments=args)
+    assert not reply['isError'], reply
+    return reply, reply['content'][0]['text']
+
+
+PLAYER = 'scripts/player/'
+QUERY = dict(query='HIT', include_rel_prefixes=[PLAYER], only_exts=['.gd'], context_lines=0)
+
+
+@pytest.mark.parametrize('limits', [{}, {'max_depth': 0}, {'max_entries': 1}, {'only_exts': ['.cs']}])
+def test_tree_forms_preserve_paths_order_depth_and_limits(game, limits):
+    options = dict(dict(max_depth=3, only_exts=['.gd']), **limits)
+    expected = game.call('tree', dict(options, subdir='res://' + PLAYER))
+    assert expected['ok'] and expected['result']['path'] == 'res://scripts/player'
+    for prefix in ('', 'res://', 'res//', './'):
+        for suffix in (PLAYER, PLAYER.rstrip('/'), 'scripts\\player'):
+            assert game.call('tree', dict(options, subdir=prefix + suffix)) == expected
+    for root in ('', '.', './', 'res//'):
+        assert game.call('tree', {'subdir': root}) == game.call('tree', {})
+    real = game.call('tree', {'subdir': 'res/' + PLAYER})
+    assert real['result']['children'][0]['path'] == 'res://res/scripts/player/root.gd'
+    assert real == game.call('tree', {'subdir': 'res://res/' + PLAYER})
+    assert game.call('tree', {'subdir': 'scripts/missing'})['kind'] == 'not_found'
+
+
+@pytest.mark.parametrize('version', ['2025-06-18', '2025-11-25'])
+def test_compact_default_and_explicit_full_machine_results(game, version):
+    server = McpServer(game)
+    init = rpc(server, 'initialize', protocolVersion=version, capabilities={})
+    assert init['protocolVersion'] == version and 'structuredContent' in init['instructions']
+    reply, text = view(server, **QUERY)
+    assert text.count('res://') == 2 and text.count('HIT') == 5
+    assert text.count('main.gd') == 1 and '3: \tmove() # HIT' in text and 'walk' in text and 'jump' in text
+    assert reply['structuredContent'] == game.call('search', dict(QUERY, include_function=True))
+    full, raw = view(server, **QUERY, format='full')
+    assert json.loads(raw) == game.call('search', QUERY) and 'structuredContent' not in full
+    brief, plain = view(server, **QUERY, format='compact')
+    assert plain == text and 'structuredContent' not in brief
+    # Changing protocol resets the connection's default, including after a malformed version.
+    for version in ('2024-11-05', 'unknown', None, []):
+        assert rpc(server, 'initialize', protocolVersion=version)['protocolVersion'] == '2024-11-05'
+        assert view(server, **QUERY) == (full, raw)
+        assert view(server, **QUERY, format='compact') == (brief, plain)
+
+
+def test_overlapping_windows_clipping_and_pages(game):
+    server = McpServer(game)
+    query = dict(QUERY, context_lines=2, format='compact', offset=0, max_results=2)
+    _, page = view(server, **query)
+    assert page.count('main.gd') == 1 and all(page.count(str(i) + ': ') == 1 for i in range(1, 8))
+    assert 'walk' in page and 'jump' in page and 'next_offset=2' in page and 'truncated' in page
+    _, page = view(server, **dict(query, offset=2))
+    assert 'main.gd' not in page and 'run.gd' in page and 'next_offset=null' in page
+    _, page = view(server, **dict(query, offset=3))
+    assert 'No matches' in page and 'next_offset=null' in page
+    _, page = view(server, **dict(query, snippet_chars=64, include_function=False))
+    assert '…' in page and '3: \tmove() # HIT' in page
+    assert '5: \tpass' in page and page.count('5: ') == 1 and '[walk]' not in page
+    assert 'truncated' in view(server, **QUERY, format='compact', max_results=1)[1]
+
+
+def test_functions_code_order_missing_and_list_fallback(game):
+    server = McpServer(game)
+    path = PLAYER + 'movement/run.gd'
+    args = dict(path=path, names=['other', 'run'])
+    expected = game.call('functions', args)
+    assert json.loads(view(server, 'functions', **args)[1]) == expected
+    code = 'static func other(): pass\n\n## note\n@rpc\nfunc run():\n\tpass # HIT'
+    assert view(server, 'functions', **args, format='code')[1] == code
+    rpc(server, 'initialize', protocolVersion='2025-11-25')
+    reply, text = view(server, 'functions', **args)
+    assert text == code and reply['structuredContent'] == expected
+    assert json.loads(view(server, 'functions', **args, format='full')[1]) == expected
+    for names in ([], ['missing'], ['run', 'missing']):
+        query = dict(path=path, names=names)
+        for extra in ({}, {'format': 'code'}):
+            assert json.loads(view(server, 'functions', **query, **extra)[1]) == game.call('functions', query)
+    assert json.loads(view(server, 'functions', path=path, format='code')[1])['result']['names'] == ['run', 'other']
+
+
+@pytest.mark.parametrize('tool,args', [('search', dict(QUERY, metrics=1)), ('search', dict(QUERY, format='code')),
+    ('search', dict(QUERY, include_function='yes')), ('functions', dict(format='compact', path='x.gd')),
+    ('functions', dict(format='code', path='addons/forbidden/other.gd', names=['f']))])
+def test_errors_are_always_json(game, tool, args):
+    server = McpServer(game)
+    rpc(server, 'initialize', protocolVersion='2025-11-25')
+    reply = rpc(server, 'tools/call', name=tool, arguments=args)
+    assert reply['isError'] and 'structuredContent' not in reply
+    payload = json.loads(reply['content'][0]['text'])
+    assert not payload['ok'] and payload['kind'] in ('denied', 'invalid_input')
+
+
+def test_metrics_exact_before_grouping_offset_and_quota(game, tmp_path):
+    query = dict(QUERY, offset=1, max_results=1, context_lines=2)
+    expected = game.call('search', query)['result']
+    assert 'metrics' not in expected and expected['next_offset'] == 2
+    result = game.call('search', dict(query, metrics=True))['result']
+    assert not validate(result, SEARCH.result)
+    data = result.pop('metrics')
+    assert result == expected and data['matches'] == 5 and data['files_matched'] == data['files_scanned'] == 2
+    assert set(data) == {'elapsed_ms', 'enumerate_ms', 'read_ms', 'match_ms', 'prepare_ms',
+                         'files_scanned', 'files_matched', 'matches'}
+    assert all(type(v) in (int, float) and v >= 0 for v in data.values())
+    assert data['elapsed_ms'] + 0.01 >= sum(data[key] for key in ('enumerate_ms','read_ms','match_ms','prepare_ms'))
+    (tmp_path / 'game' / PLAYER / 'main.gd').write_bytes(b'# changed')
+    query.update(metrics=True)
+    assert game.call('search', query)['result']['metrics']['matches'] == 1
+    assert game.call('search', dict(query, query=' '))['result']['metrics']['files_scanned'] == 0
+    assert 'files_scanned' in view(McpServer(game), **query, format='compact')[1]
+
+
+def test_filter_before_recursive_godot_operations(tmp_path, monkeypatch):
+    # Exercise the production walker's ordering and pruning without a timing threshold.
+    fs = GodotFiles(tmp_path)
+    ops = []
+    def operation(op, rel='', **fields):
+        ops.append((op, rel))
+        folders = {'': ['scripts', 'addons', '.godot', 'art'], 'scripts': ['player', 'player_old'],
+                   'scripts/player': ['ignore', 'node_modules', '.hidden']}
+        if op == 'list':
+            children = [(name, True) for name in folders.get(rel, [])]
+            if rel == 'scripts/player':
+                children += [('a.gd', False), ('b.cs', False)]
+            return children, len(children), False
+        assert op == 'read'
+        return 'SElU'  # b'HIT'
+    monkeypatch.setattr(fs, '_op', operation)
+    ctx = ModuleContext('cli', ports={'fs': fs}, path_policy=PathPolicy(tmp_path))
+    args = dict(QUERY, include_rel_prefixes=[PLAYER, PLAYER+'ignore', 'res://scripts/player'],
+                exclude_rel_prefixes=[PLAYER+'ignore/'])
+    assert app.call('search', args, ctx)['matches'][0]['path'] == 'res://scripts/player/a.gd'
+    assert ops == [('list',''), ('list','scripts'), ('list','scripts/player'), ('read','scripts/player/a.gd')]
+    ops.clear()
+    assert app.call('search', dict(args, only_exts=[]), ctx)['matches'] == [] and not ops
+
+
+def test_pruning_allows_only_the_named_self_edit_subtree(tmp_path):
+    agent = 'addons/group/agent'
+    files = {path: 'HIT' for path in [agent + '/a.py', 'addons/group/other/b.py', '.agent_history/n.gd']}
+    policy = PathPolicy(tmp_path, allow_self_edit=True, agent_dir=tmp_path / agent)
+    ctx = ModuleContext('test', ports={'fs': MemoryFileSystem(files)}, path_policy=policy)
+    rows = app.call('search', {'query': 'HIT'}, ctx)['matches']
+    assert [row['path'] for row in rows] == ['res://' + agent + '/a.py']
+
+
+def test_enclosing_function_comes_from_each_real_gdscript_hit(game, tmp_path):
+    text = '''# func false_name(): HIT
+var note = """
+func fake():
+    HIT
+"""
+static func first(
+        value: String = "HIT"
+) -> void:
+    # HIT
+    print("HIT")
+# HIT
+func second(): pass # HIT
+var top = "HIT"
+class Inner:
+    func third():
+        var data = """
+func still_not_a_function(): HIT
+"""
+        print(data) # HIT
+    const END = "HIT"
+'''
+    folder = tmp_path / 'game/functions'
+    folder.mkdir()
+    (folder / 'source.gd').write_bytes(text.encode('utf-8-sig'))
+    (folder / 'other.cs').write_bytes(b'func invented():\n    HIT')
+    opts = dict(query='HIT', include_function=True, include_rel_prefixes=['functions'])
+    rows = game.call('search', dict(opts, context_lines=0))['result']['matches']
+    assert [(r['line'], r.get('function')) for r in rows] == [
+        (2, None), (1, None), (4, None), (7, 'first'), (9, 'first'), (10, 'first'),
+        (11, None), (12, 'second'), (13, None), (17, 'third'), (19, 'third'), (20, None)]
+    grouped = game.call('search', dict(opts, context_lines=3))['result']
+    assert not validate(grouped, SEARCH.result)
+    hits = [hit for row in grouped['matches'] for hit in [row, *row.get('other_hits', [])]]
+    assert [(r['line'], r.get('function')) for r in hits] == [(r['line'], r.get('function')) for r in rows]

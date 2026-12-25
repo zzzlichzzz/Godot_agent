@@ -1,10 +1,9 @@
 """Validate and dispatch text search through the file system port."""
 
-from dataclasses import replace
-
 from python.kernel.errors import AppError
 from python.kernel.paths import normalize_rel
 from .domain import core
+from .scan import search
 from .settings import SEARCH_MAX_CONTEXT_LINES, SEARCH_MAX_RESULTS
 
 TOOL = "search"
@@ -27,13 +26,8 @@ def call(tool, args, ctx):
         snippet_chars=args.get("snippet_chars"),
     )
     _check_ranges(query)
-    offset = args.get("offset")
-    scan = query if offset is None else replace(query, max_results=offset + query.max_results + 1)
-    rows, truncated = _scan(ctx, scan, skip=offset or 0) if query.needles else ([], False)
-    if offset is None:
-        return {"matches": rows, "truncated": truncated}
-    return {"matches": rows[:query.max_results], "truncated": truncated,
-            "next_offset": offset + query.max_results if truncated else None}
+    return search(ctx, query, args.get('offset'), metrics=args.get('metrics', False),
+                  details=args.get('include_function', args.get('format') == 'compact'))
 
 
 def _include_prefixes(values):
@@ -56,25 +50,3 @@ def _check_ranges(query):
         raise AppError("invalid_input",
                        "context_lines вне диапазона 0..%d" % SEARCH_MAX_CONTEXT_LINES,
                        hint="Контекст нужен для чтения, а не для обхода файла")
-
-
-def _scan(ctx, query, *, skip):
-    fs = ctx.port("fs")
-    policy = ctx.path_policy
-    counts = [0] * len(query.needles)
-    rows = []
-    truncated = False
-    for rel in fs.list_files():
-        if not policy.can_read(rel) or not core.is_candidate(query, rel):
-            continue
-        try:
-            text = fs.read_text(rel)
-        except OSError:
-            # Нечитаемый файл не ломает выдачу: эталон его просто пропускает.
-            continue
-        file_rows, stop, hit_quota = core.match_file(query, rel, text, counts, skip=skip)
-        rows.extend(file_rows)
-        truncated = truncated or hit_quota
-        if stop:
-            return rows, True
-    return rows, truncated

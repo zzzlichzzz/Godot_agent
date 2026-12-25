@@ -41,6 +41,14 @@ class DiskFileSystem:
                 found.append(rel)
         return found
 
+    def list_files_filtered(self, accept):
+        # Keep os.walk's files-before-subtrees order, with the pointer-safe walker.
+        def order(path):
+            *folders, name = path.split('/')
+            return folders, name
+        return sorted((row['path'] for row in self.list_entries(accept=accept)
+                       if row['type'] == 'file'), key=order)
+
     def read_text(self, rel_path):
         path = self._resolve(rel_path)
         if os.path.getsize(path) > self._max_bytes:

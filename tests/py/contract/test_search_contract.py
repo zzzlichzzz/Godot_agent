@@ -50,7 +50,10 @@ def test_args_schema_is_the_documented_surface():
     assert schema["additionalProperties"] is False
     assert set(schema["properties"]) == {"query", "max_results", "context_lines",
                                          "exclude_rel_prefixes", "case_insensitive",
-                                         "include_rel_prefixes", "only_exts", "offset", "snippet_chars"}
+                                         "include_rel_prefixes", "only_exts", "offset", "snippet_chars",
+                                         "format", "include_function", "metrics"}
+    assert schema["properties"]["format"]["enum"] == ["full", "compact"]
+    assert schema["properties"]["metrics"]["default"] is False
     assert schema["properties"]["max_results"]["minimum"] == 1
     assert schema["properties"]["context_lines"]["minimum"] == 0
     assert schema["properties"]["exclude_rel_prefixes"]["items"] == {"type": "string"}
@@ -59,7 +62,9 @@ def test_args_schema_is_the_documented_surface():
 def test_result_schema_pins_matches_and_truncated():
     schema = SPEC.result
     assert schema["required"] == ["matches", "truncated"]
-    assert set(schema["properties"]) == {"matches", "truncated", "next_offset"}
+    assert set(schema["properties"]) == {"matches", "truncated", "next_offset", "metrics"}
+    assert set(schema["properties"]["matches"]["items"]["properties"]) == {
+        "path", "line", "snippet", "function", "other_hits"}
     assert schema["additionalProperties"] is False
     item = schema["properties"]["matches"]["items"]
     assert item["required"] == ["path", "line", "snippet"]

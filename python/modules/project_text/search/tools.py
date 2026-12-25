@@ -8,6 +8,10 @@ from python.kernel.tool_spec import ToolSpec
 
 from .settings import SEARCH_MAX_CONTEXT_LINES, SEARCH_MAX_RESULTS
 
+_METRICS = {**{key: {'type': 'number', 'minimum': 0} for key in (
+    'elapsed_ms', 'enumerate_ms', 'read_ms', 'match_ms', 'prepare_ms')},
+    **{key: {'type': 'integer', 'minimum': 0} for key in ('files_scanned', 'files_matched', 'matches')}}
+
 SEARCH = ToolSpec(
     name="search",
     description=(
@@ -59,6 +63,12 @@ SEARCH = ToolSpec(
                 "description": "Number of matching groups to skip. Start at 0 for exact pagination."},
             "snippet_chars": {"type": "integer", "minimum": 64, "maximum": 16000,
                 "description": "Optional character cap per snippet. If context crowds out the first hit, show the matching line first; omitted text may be marked with … ."},
+            "format": {"type": "string", "enum": ["full", "compact"],
+                "description": "MCP: full JSON or compact text only, grouped by file. Modern default: text + structuredContent."},
+            "include_function": {"type": "boolean",
+                "description": "Label GDScript hits with an enclosing function where known. On by default for compact text."},
+            "metrics": {"type": "boolean", "default": False,
+                "description": "Scan the entire selection for local timings and matching line counts before grouping/paging."},
         },
         "required": ["query"],
         "additionalProperties": False,
@@ -74,6 +84,10 @@ SEARCH = ToolSpec(
                         "path": {"type": "string", "description": "res:// путь файла."},
                         "line": {"type": "integer", "description": "Номер первой строки с совпадением в группе (1-based)."},
                         "snippet": {"type": "string", "description": "Строки окна с номерами."},
+                        "function": {"type": "string", "description": "Enclosing GDScript function for the first hit, if known."},
+                        "other_hits": {"type": "array", "description": "Additional visible GDScript hits in the same window.",
+                            "items": {"type": "object", "additionalProperties": False, "required": ["line"],
+                                      "properties": {"line": {"type": "integer", "minimum": 1}, "function": {"type": "string"}}}},
                     },
                     "required": ["path", "line", "snippet"],
                     "additionalProperties": False,
@@ -85,6 +99,8 @@ SEARCH = ToolSpec(
             },
             "next_offset": {"type": ["integer", "null"], "minimum": 0,
                             "description": "With offset: start of next page, or null."},
+            "metrics": {"type": "object", "properties": _METRICS, "required": list(_METRICS),
+                        "additionalProperties": False, "description": "Module timings and counts before pagination."},
         },
         "required": ["matches", "truncated"],
         "additionalProperties": False,

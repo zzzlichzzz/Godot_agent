@@ -12,8 +12,8 @@ from typing import Protocol, Sequence, runtime_checkable
 class FileSystem(Protocol):
     """Чтение проекта для поиска: обход файлов и текст файла."""
 
-    def list_files(self) -> Sequence[str]:
-        """Относительные пути файлов проекта через `/`, в порядке обхода."""
+    def list_files_filtered(self, accept) -> Sequence[str]:
+        """Пути в порядке list_files; accept({path, type}) проверяется до спуска."""
 
     def read_text(self, rel_path: str) -> str:
         """Текст файла (BOM и кодировку снимает адаптер, переводы строк — домен)."""
