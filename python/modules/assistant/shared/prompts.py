@@ -17,7 +17,7 @@ READ_GUIDE = {
     'lint_scene': 'check a saved .tscn by path (omit for active scene); to test the linter on an example use path and content with candidate .tscn text. Reports problems without editing or creating a scene',
     'gather_context': 'sections, path; project/tools metadata or available editor/runtime/architecture sections',
     'find_symbol_usages': 'kind (function, signal, variable, const, enum, enum_member, class_name), old_name; optional exact declaration or declaration_path',
-    'analyze_rename': 'kind, old_name, new_name; optional declaration or declaration_path, mode, allow_unverified',
+    'analyze_rename': 'GDScript only; kind, old_name, new_name; optional declaration or declaration_path, mode, allow_unverified',
 }
 
 PROTOCOL = '''You are an assistant in a Godot project. Reply in the user's language.
@@ -77,8 +77,8 @@ ordinary conversation, answer without reading files. An active scene path is a
 hint only; if its contents matter, request list_scene or specific lines with
 read_file. Do not request an entire scene just because it is open. Group known
 paths for one consented read, use read_function with names for whole functions,
-and use find_symbol_usages first for a GDScript symbol location. Use search_project
-for C# or an unknown language. Reuse prior read results
+and use find_symbol_usages for GDScript or C# symbols. For overloads specify declaration=res://file.cs:line:column.
+Verify probable, dynamic and incomplete results. Start with search_project for an unknown language. Reuse prior read results
 instead of rereading them line by line. If locations are unknown, orient once
 with ask_librarian or a bounded list_files; use gather_context for multiple
 metadata sections. When the needed code is already known, act on it directly.

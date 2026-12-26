@@ -1,5 +1,5 @@
 # modules/code_intel/shared/symbol_index.py - индекс символов по файлам проекта.
-"""S2 поиска использований: проект -> разбор каждого `.gd` (R-02, R-11).
+"""Одноразовый индекс GDScript с отдельным разбором C# для чтения (R-02, R-11).
 
 Эталон строил снимок через `minilich/ml_project_index.semantic_snapshot`:
 кэш на диске, `numpy`, обучение. Сюда перенесён только СМЫСЛ снимка — «файлы,
@@ -12,34 +12,37 @@ sha256 и семантические факты»; кэша нет, индекс
 
 import hashlib
 
-from python.formats import gdscript
+from python.formats import csharp, gdscript
+from python.formats.csharp import symbols
 
 #: Индексируются только скрипты: сцены и данные разбирает другой формат.
 SCRIPT_EXT = ".gd"
 RES_PREFIX = "res://"
 
 
-def build(fs, policy, *, scenes=False):
+def build(fs, policy, *, scenes=False, include_cs=False):
     """Индекс проекта: `{"files": [...], "skipped": [...]}`.
 
     Элемент файла: `path` (`res://`), `rel`, `sha256`, `text`, `declarations`,
     `references`, `strings`, `parent_path`, `parent_class`. Объявления
-    получают `path` и `sha256` файла — по ним locator находит единственное
-    совпадение, не зная про индекс.
+    GDScript получают `path` и `sha256` файла. Для `include_cs` отдельные
+    `csharp` и `cs_failed` хранят деревья C# и ошибки разбора до конца запроса.
     """
     files, skipped, scene_texts = [], [], {}
+    extensions = (SCRIPT_EXT, '.cs') if include_cs else (SCRIPT_EXT,)
+    cs, failed = [], {}
     if policy and hasattr(fs, 'list_entries'):
         def accept(row):
             rel=row['path']
             if row['type']=='dir':
                 return policy.can_read(rel) or (rel=='addons' and policy.allow_self_edit)
-            return policy.can_read(rel) and (rel.lower().endswith(SCRIPT_EXT) or scenes and rel.endswith('.tscn'))
+            return policy.can_read(rel) and (rel.lower().endswith(extensions) or scenes and rel.endswith('.tscn'))
         paths=(r['path'] for r in fs.list_entries('',accept) if r['type']=='file')
     else:
         paths=fs.list_files()
     for rel in paths:
         scene = scenes and str(rel).endswith('.tscn')
-        if not scene and not str(rel).lower().endswith(SCRIPT_EXT):
+        if not scene and not str(rel).lower().endswith(extensions):
             continue
         if policy is not None and policy.deny_reason(rel):
             skipped.append(rel)
@@ -51,8 +54,17 @@ def build(fs, policy, *, scenes=False):
             skipped.append(rel)
             continue
         if scene: scene_texts[RES_PREFIX+rel] = text
+        elif rel.lower().endswith('.cs'):
+            try:
+                cs.append(symbols.index(text, RES_PREFIX + rel))
+            except csharp.ParserUnavailable:
+                failed[RES_PREFIX + rel] = 'unavailable'
+            except csharp.IncompleteSource:
+                failed[RES_PREFIX + rel] = 'invalid_input'
         else: files.append(_entry(rel, text))
     index = {"files": files, "skipped": skipped}
+    if include_cs:
+        index.update(csharp=cs, cs_failed=failed)
     if scenes: index['scenes'] = scene_texts
     return index
 
@@ -80,7 +92,7 @@ def _entry(rel, text):
 def declarations(index):
     """Все объявления проекта одним списком (по нему ищет locator)."""
     found = []
-    for entry in index["files"]:
+    for entry in index["files"] + index.get('csharp', []):
         found.extend(entry["declarations"])
     return found
 

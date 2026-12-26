@@ -191,8 +191,15 @@ def test_search_csharp_declaration_and_gdscript_call(mcp):
     both = ok(client, 'search', query='Unsupported(')
     assert sorted((row['path'], row['line']) for row in both['matches']) == [(cs, 3), (gd, 3)]
     assert not both['truncated']
-    # A .gd caller does not make the C# declaration visible to the GDScript index.
-    assert call(client, 'usages', kind='function', old_name='Unsupported')['kind'] == 'not_found'
+    args = dict(kind='function', old_name='Unsupported')
+    symbol = ok(client, 'usages', **args)
+    assert symbol['declaration'] == cs + ':3:17'
+    assert [(r['path'],r['line'],r['column'],r['confidence']) for r in symbol['usages']] == [
+        (cs,3,17,'proven'), (gd,3,17,'probable')]
+    assert ok(client, 'usages', declaration_path=cs, **args) == symbol
+    card = ok(client, 'usages', declaration=cs+':3:17', function_context=True, **args)['function_context']
+    assert card['body'] == '    ' + signature + '\n    { return blocks; }'
+    assert call(client, 'analyze_rename', new_name='Other', declaration=cs+':3', **args)['kind']=='invalid_input'
     caller = ok(client, 'usages', kind='function', old_name='run', declaration_path=gd)
     assert any(row['link'] == 'declaration' and row['path'] == gd and row['line'] == 2
                for row in caller['usages'])

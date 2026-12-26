@@ -16,6 +16,8 @@ from python.formats.gdscript.method_guards import NOTE, pairs
 from python.kernel.errors import AppError
 from python.modules.code_intel.shared import bound_names, symbol_index
 
+from .mixed import attach as attach_cs, cross_references, place as usage_place
+
 from .evidence import (owner_shadows_name, reference_in_other_scope,
                        reference_is_safe, super_method, token_neighbors, unverified_reason)
 
@@ -41,7 +43,7 @@ DECL_KINDS = {"class_name", "class", "function", "signal", "variable",
               "constant", "enum", "enum_member", "parameter"}
 
 IDENTIFIER = re.compile(r"^[^\W\d]\w*$", re.U)
-LOCATOR = re.compile(r"^(res://.+\.gd):(\d+)(?::(\d+))?$")
+LOCATOR = re.compile(r"^(res://.+\.(?i:gd|cs)):(\d+)(?::(\d+))?$")
 
 #: Перед какими API строка с именем символа — реальная ссылка, а не текст.
 #: Вывод из сигнатур Godot, а не догадка; `print("Player")` сюда не входит.
@@ -87,26 +89,28 @@ class Query(object):
 
 def build_query(kind, old_name, new_name, declaration):
     """Проверить запрос по правилам эталона; ошибки — `invalid_input`."""
-    kind_text, name = validate_symbol(kind, old_name)
+    path, line, column = parse_locator(declaration)
+    kind_text, name = validate_symbol(kind, old_name, allow_cs=path.lower().endswith('.cs'))
     new_text = str(new_name or "").strip()
     if new_text and (not IDENTIFIER.match(new_text) or new_text in KEYWORDS):
         raise AppError("invalid_input",
                        "new_name не является допустимым идентификатором GDScript",
                        hint="new_name нужен только analyze_rename: для поиска его можно не передавать")
-    path, line, column = parse_locator(declaration)
     return Query(kind_text, name, new_text, declaration, path, line, column)
 
 
-def validate_symbol(kind, old_name):
+def validate_symbol(kind, old_name, *, allow_cs=False):
     kind_text = str(kind or "").strip()
     name = str(old_name or "").strip()
     if kind_text not in KINDS:
         raise AppError("invalid_input",
                        "kind должен быть одним из: %s" % ", ".join(sorted(KINDS)),
                        hint="Вид символа берётся из объявления")
-    if not IDENTIFIER.match(name) or name in KEYWORDS:
+    if allow_cs:
+        name = name.removeprefix('@')
+    if not IDENTIFIER.match(name) or (not allow_cs and name in KEYWORDS):
         raise AppError("invalid_input",
-                       "old_name не является допустимым идентификатором GDScript",
+                       "old_name не является допустимым идентификатором",
                        hint="Имя символа — как в объявлении, без кавычек")
     return kind_text, name
 
@@ -147,7 +151,7 @@ def parse_locator(declaration):
     match = LOCATOR.match(raw)
     if not match:
         raise AppError("invalid_input",
-                       "declaration должен иметь вид res://path.gd:line[:column]",
+                       "declaration должен иметь вид res://path.gd:line[:column] или res://path.cs:line[:column]",
                        hint="Строка объявления — из search или functions")
     line = int(match.group(2))
     column = int(match.group(3)) if match.group(3) else None
@@ -171,6 +175,10 @@ def locate(declarations, query):
                   and (query.column is None or item.get("column") == query.column)]
     if len(candidates) == 1:
         return candidates[0]
+    if len(candidates)>1 and query.path.lower().endswith('.cs'):
+        locators = ', '.join('%s:%d:%d' % (query.path, query.line, d['column']) for d in candidates[:8])
+        raise AppError('invalid_input', 'Несколько объявлений на строке: '+locators,
+                       hint='Уточните колонку имени в declaration.')
     available = sorted({item.get("name") for item in declarations
                         if item.get("path") == query.path
                         and item.get("kind") in DECL_KINDS and item.get("name")})
@@ -226,15 +234,16 @@ def classify_string_reference(tokens, start):
     return DYNAMIC_STRING_CALLS.get(call["value"])
 
 
-def find(index, query, *, with_context=False):
-    """Места использования символа: список, счётчики и эхо запроса."""
+def require_source(index, path):
+    failed = index.get('cs_failed', {})
+    if path in failed or (path is None and failed):
+        reason = failed.get(path) or ('unavailable' if 'unavailable' in failed.values() else 'invalid_input')
+        raise AppError(reason, 'Разбор C# недоступен.' if reason=='unavailable' else 'В области поиска есть неполный код C#.',
+                       hint='Уточните declaration или declaration_path. Для проверки текста используйте search и read.')
+
+
+def _gd_places(index, query, target_entry, declaration):
     declarations = [item for entry in index["files"] for item in entry["declarations"]]
-    declaration = locate(declarations, query)
-    target_entry = next((entry for entry in index["files"]
-                         if entry["path"] == query.path), None)
-    if target_entry is None:
-        raise AppError("not_found", "файл объявления не попал в индекс: %s"
-                       % query.path)
     target_class = symbol_index.class_name_for(target_entry)
     subclass_paths = symbol_index.subclasses(index, query.path, target_class)
     all_target_classes = {target_class} if target_class else set()
@@ -244,9 +253,7 @@ def find(index, query, *, with_context=False):
             sub_class = symbol_index.class_name_for(sub_entry)
             if sub_class:
                 all_target_classes.add(sub_class)
-    usages = [{"path": declaration["path"], "line": declaration.get("line"),
-               "column": declaration.get("column") or 1, "link": "declaration",
-               "confidence": "proven", "note": None}]
+    usages = []
     resolve_super = (super_method(index, query.old_name) if query.kind == "function"
                      and declaration["owner"] == "script" else None)
     for entry in index["files"]:
@@ -297,6 +304,21 @@ def find(index, query, *, with_context=False):
         for path,text in bound_names.sources(index,owners):
             usages.extend(dict(path=path,line=l,column=c,link=link,confidence='proven',note=None)
                           for l,c,link in bound_names.places(path,text,query.kind,query.old_name,owners))
+    return usages
+
+
+def find(index, query, *, with_context=False):
+    """Места использования символа: список, счётчики и эхо запроса."""
+    require_source(index, query.path)
+    declaration = locate(symbol_index.declarations(index), query)
+    csharp = 'node' in declaration
+    entries = index['csharp'] if csharp else index['files']
+    target_entry = next(entry for entry in entries if entry['path']==query.path)
+    usages = [usage_place(query.path, declaration, 'declaration')]
+    if not csharp:
+        usages.extend(_gd_places(index, query, target_entry, declaration))
+    if index.get('csharp'):
+        usages.extend(cross_references(index, declaration))
     usages.sort(key=lambda item: (item["path"], item["line"], item["column"]))
     by_link = {}
     for place in usages:
@@ -307,6 +329,10 @@ def find(index, query, *, with_context=False):
             "proven_count": sum(1 for item in usages if item["confidence"] == "proven"),
             "probable_count": sum(1 for item in usages if item["confidence"] == "probable"),
              "dynamic_count": sum(1 for item in usages if item["confidence"] == "dynamic")}
+    if index.get('cs_failed') or ('csharp' in index and index.get('skipped')):
+        result['incomplete'] = True
+    if with_context and csharp:
+        return attach_cs(result, target_entry, declaration)
     if with_context:
         from .function_context import attach
         return attach(result, target_entry, declaration)

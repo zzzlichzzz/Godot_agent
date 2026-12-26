@@ -75,7 +75,8 @@ def test_method_lookup_waits_for_the_declaration_language():
     agent = RecordingAgent()
     guide = McpServer(agent).handle(dict(jsonrpc='2.0', id=1, method='initialize'))['result']['instructions']
     assert 'language is unknown' in guide and 'start with search alone' in guide
-    assert 'usages or analyze_rename only for symbols declared in GDScript' in guide
+    assert 'usages for GDScript and C#' in guide and 'declaration=res://file.cs:line:column' in guide
+    assert 'analyze_rename only for symbols declared in GDScript' in guide and 'incomplete' in guide
     assert 'C#' in guide and 'comments' in guide and 'omit format' in guide
     assert not agent.calls
 

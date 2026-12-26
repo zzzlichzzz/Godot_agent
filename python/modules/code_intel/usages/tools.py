@@ -47,8 +47,8 @@ USAGE_REQUIRED = ["kind", "old_name", "new_name", "declaration", "usages",
 USAGES = ToolSpec(
     name="usages",
     description=(
-        "Ищет объявление символа GDScript (.gd) и ссылки на него. Для C#, методов движка "
-        "или если язык объявления неизвестен, сначала вызовите только search по имени. "
+        "Ищет объявления GDScript и C# и ссылки из обоих языков и сцен. Для методов движка "
+        "или если язык неизвестен, сначала вызовите search по имени. Для перегрузок уточните declaration. "
         "Вход — вид символа "
         "(`function`, `signal`, `variable`, `const`, `enum`, "
         "`enum_member`, `class_name`) и его имя. Отдаёт места с координатами, "
@@ -62,8 +62,8 @@ USAGES = ToolSpec(
         "type": "object",
         "properties": {
             "kind": KIND_ARG,
-            "old_name": OLD_NAME_ARG,
-            "declaration": DECLARATION_ARG,
+            "old_name": {"type":"string", "description":"Имя символа GDScript или C#. Для сигнала BrokenEventHandler укажите Broken."},
+            "declaration": {"type":"string", "description":"Точное место имени: res://file.cs:line[:column] или res://file.gd:line[:column]."},
             "declaration_path": DECLARATION_PATH_ARG,
             "function_context": {"type":"boolean", "description":"Для kind=function: тело, используемые члены скрипта и ограниченный список мест. Счётчики учитывают все найденные ссылки."},
             "new_name": {
@@ -75,7 +75,8 @@ USAGES = ToolSpec(
         "required": ["kind", "old_name"],
         "additionalProperties": False,
     },
-    result={"type": "object", "properties": dict(USAGE_FIELDS,function_context=FUNCTION_CONTEXT),
+    result={"type": "object", "properties": dict(USAGE_FIELDS, function_context=FUNCTION_CONTEXT,
+            incomplete={"type":"boolean", "description":"Часть источников недоступна, могут отсутствовать ссылки."}),
             "required": USAGE_REQUIRED, "additionalProperties": False},
     effects="read",
     idempotent=True,
@@ -103,10 +104,10 @@ RENAME_REQUIRED = ["kind", "old_name", "new_name", "declaration",
 ANALYZE_RENAME = ToolSpec(
     name="analyze_rename",
     description=(
-        "Предпросмотр переименования: что и где изменится. Вход — вид символа, "
+        "Предпросмотр переименования в GDScript. Ссылки из C# проверяйте через usages отдельно. Вход — вид символа, "
         "старое и НОВОЕ имя, необязательный locator, плюс `mode` (`strict` по "
-        "умолчанию) и `allow_unverified`. Отдаёт тот же список мест, что "
-        "`usages`, и дополнительно `affected_paths` (доказанные места и, при "
+        "умолчанию) и `allow_unverified`. Отдаёт места в GDScript и сценах, "
+        "`affected_paths` (доказанные места и, при "
         "allow_unverified, вероятные), `risks` (строки `path:line [link, confidence] — причина` для "
         "вероятных и динамических ссылок) и разобранный locator. Ничего не пишет "
         "и ничего не применяет. Риски требуют проверки, даже если место включено в план."

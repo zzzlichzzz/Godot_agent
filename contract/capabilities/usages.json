@@ -3,7 +3,7 @@
   "module_id": "code_intel.usages",
   "capability_id": "code_intel.usages",
   "tool_name": "usages",
-  "description": "Ищет объявление символа GDScript (.gd) и ссылки на него. Для C#, методов движка или если язык объявления неизвестен, сначала вызовите только search по имени. Вход — вид символа (`function`, `signal`, `variable`, `const`, `enum`, `enum_member`, `class_name`) и его имя. Отдаёт места с координатами, типом связи (`declaration`, `call`, `member`, `identifier`, `type`, `string`, `callable`, `signal`, `scene_connection`) и уверенностью: `proven` — связь доказана, `probable` — вероятна (в `note` причина, чего не хватает, чаще всего аннотации типа), `dynamic` — ссылка по строковому литералу. Ничего не меняет: можно уточнить объявление через declaration или declaration_path.",
+  "description": "Ищет объявления GDScript и C# и ссылки из обоих языков и сцен. Для методов движка или если язык неизвестен, сначала вызовите search по имени. Для перегрузок уточните declaration. Вход — вид символа (`function`, `signal`, `variable`, `const`, `enum`, `enum_member`, `class_name`) и его имя. Отдаёт места с координатами, типом связи (`declaration`, `call`, `member`, `identifier`, `type`, `string`, `callable`, `signal`, `scene_connection`) и уверенностью: `proven` — связь доказана, `probable` — вероятна (в `note` причина, чего не хватает, чаще всего аннотации типа), `dynamic` — ссылка по строковому литералу. Ничего не меняет: можно уточнить объявление через declaration или declaration_path.",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -22,11 +22,11 @@
       },
       "old_name": {
         "type": "string",
-        "description": "Имя символа (идентификатор GDScript)."
+        "description": "Имя символа GDScript или C#. Для сигнала BrokenEventHandler укажите Broken."
       },
       "declaration": {
         "type": "string",
-        "description": "Точный locator `res://path.gd:line[:column]`. Без него требуется одно совпадение по виду и имени в видимых скриптах."
+        "description": "Точное место имени: res://file.cs:line[:column] или res://file.gd:line[:column]."
       },
       "declaration_path": {
         "type": "string",
@@ -181,6 +181,10 @@
           "omitted_usages"
         ],
         "additionalProperties": false
+      },
+      "incomplete": {
+        "type": "boolean",
+        "description": "Часть источников недоступна, могут отсутствовать ссылки."
       }
     },
     "required": [

@@ -29,18 +29,24 @@ def call(tool, args, ctx):
     if with_context and args['kind']!='function':
         raise AppError('invalid_input','function_context применим только к функциям.')
     index = None
+    def snapshot(kind):
+        return symbol_index.build(ctx.port('fs'), ctx.path_policy, scenes=kind in ('function','signal'),
+                                  include_cs=tool == TOOL)
     if 'declaration' in args:
         if 'declaration_path' in args:
             raise AppError('invalid_input', 'укажите либо declaration, либо declaration_path')
         locator = args['declaration']
     else:
-        kind, name = core.validate_symbol(args['kind'], args['old_name'])
         scope = args.get('declaration_path')
+        allow_cs = tool == TOOL and (scope is None or scope.lower().endswith('.cs'))
+        kind, name = core.validate_symbol(args['kind'], args['old_name'], allow_cs=allow_cs)
         if scope is not None:
-            if not scope.startswith(RES_PREFIX) or not scope.endswith('.gd'):
-                raise AppError('invalid_input', 'declaration_path должен иметь вид res://path.gd')
+            if not scope.startswith(RES_PREFIX) or not scope.lower().endswith(('.gd', '.cs')):
+                raise AppError('invalid_input', 'declaration_path должен указывать на скрипт res:// в .gd или .cs')
             scope = RES_PREFIX + _check_policy(scope, ctx)
-        index = symbol_index.build(ctx.port('fs'), ctx.path_policy, scenes=kind in ('function','signal'))
+            if tool == RENAME and scope.lower().endswith('.cs'):
+                raise AppError('invalid_input', 'analyze_rename пока поддерживает только GDScript.')
+        index = snapshot(kind)
         locator = infer_locator(index, kind, name, scope, ctx.path_policy)
     if tool == RENAME:
         query = core.build_rename_query(
@@ -50,8 +56,10 @@ def call(tool, args, ctx):
         query = core.build_query(args.get("kind"), args.get("old_name"), args.get("new_name"), locator)
     _check_policy(query.path, ctx)
     if index is None:
-        index = symbol_index.build(ctx.port("fs"), ctx.path_policy, scenes=query.kind in ('function','signal'))
+        index = snapshot(query.kind)
     if tool == RENAME:
+        if query.path.lower().endswith('.cs'):
+            raise AppError('invalid_input', 'analyze_rename пока поддерживает только GDScript.')
         return core.analyze(index, query)
     result = core.find(index, query, with_context=with_context)
     return bounded(result) if with_context else result

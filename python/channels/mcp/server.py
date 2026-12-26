@@ -17,8 +17,9 @@ METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
 GUIDE = PRIORITY + "\n\n" + (
     "When a symbol's language is unknown, start with search alone for its name across file types. "
-    "Wait for the results. Use usages or analyze_rename only for symbols declared in GDScript (.gd). "
-    "For C# or engine methods, use search and inspect the matching lines. A .gd caller can call a C# method. "
+    "Wait for the results. Use usages for GDScript and C# references. Disambiguate overloads with "
+    "declaration=res://file.cs:line:column. Check probable/dynamic links and incomplete results against source. "
+    "Use analyze_rename only for symbols declared in GDScript; check C# callers separately. For engine methods use search. "
     "Distinguish declarations, calls and comments. "
     "Use ask for GDScript gameplay descriptions in Russian or English (ledge grab, ladder climb, "
     "block removal, saving poses). Specify animation when wanted. Verify candidates against source. "

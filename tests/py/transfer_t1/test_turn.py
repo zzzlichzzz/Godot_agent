@@ -120,6 +120,24 @@ def test_csharp_overloads_by_read_function(client, tool):
 
 
 @pytest.mark.parametrize('tool', ['chat', 'assistant_turn'])
+def test_csharp_context_and_mixed_references(client, tool):
+    _, project, _ = client
+    (project / 'Calc.cs').write_bytes(b'class Calc { int Size; int Count() => Size; }')
+    (project / 'caller.gd').write_bytes(b'func run(calc): return calc.Count()\n')
+    action = dict(action='inspect_function', path='res://Calc.cs', name='Count')
+    agent, gateway, project = with_packets(client, [packet(action), packet()])
+    before = physical(project)
+    answer = agent.call(tool, dict(text='Где вызывают Count и как он устроен?'))
+    assert answer['ok'] and physical(project) == before and len(gateway.sent) == 2
+    assert 'int Count()' not in gateway.sent[0][1]
+    item = json.loads(gateway.sent[1][0].split('\n', 2)[1])[0]
+    assert item['function_context']['body'] == 'int Count() => Size;'
+    assert [d['name'] for d in item['function_context']['members']] == ['Size']
+    assert [(p['path'], p['confidence']) for p in item['usages']] == [
+        ('res://Calc.cs', 'proven'), ('res://caller.gd', 'probable')]
+
+
+@pytest.mark.parametrize('tool', ['chat', 'assistant_turn'])
 def test_search_project_returns_csharp_declaration_only_on_request(client, tool):
     _, project, _ = client
     signature = 'public Grid Unsupported(Grid blocks, Vector3[] cut, Vector3[] faces)'
