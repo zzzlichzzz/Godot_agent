@@ -11,10 +11,16 @@ from tests.py.transfer_t1.test_write import client, physical
 
 
 @pytest.mark.parametrize('approve', [False, True])
-def test_panel_asks_before_returning_gameplay_evidence(client, cold_tf6, monkeypatch, approve):
+@pytest.mark.parametrize('language', ['gd', 'cs'])
+def test_panel_asks_before_returning_gameplay_evidence(client, cold_tf6, monkeypatch, approve, language):
     http, headers, state, root, app = _setup_browser_chat(client, cold_tf6, monkeypatch, 'aistudio')
     cid = app.extensions['native_references'].state.STATE['current_chat_id']
-    (root / 'ladder.gd').write_text('func ascendLadder():\n    velocity.y = 4\n', encoding='utf-8')
+    if language == 'gd':
+        (root / 'ladder.gd').write_text('func ascendLadder():\n    velocity.y = 4\n', encoding='utf-8')
+        symbol, evidence = 'ascendLadder', 'L2: velocity.y = 4'
+    else:
+        (root / 'ladder.cs').write_text('class Motor { void AscendLadder(){\n    Velocity = Vector3.Up;\n} }')
+        symbol, evidence = 'AscendLadder', 'L2: Velocity = Vector3.Up;'
     before = physical(root)
     sent = []
     request = dict(action='ask_librarian', query='Как герой взбирается по стремянке?', budget_chars=500)
@@ -32,11 +38,11 @@ def test_panel_asks_before_returning_gameplay_evidence(client, cold_tf6, monkeyp
         return response.json
 
     ticket = post('/chat', prompt='Найди механику подъёма')['read_request']
-    assert len(sent) == 1 and 'ascendLadder' not in sent[0]
+    assert len(sent) == 1 and symbol not in sent[0] and evidence not in sent[0]
     assert post('/chat/read/decision', approved=approve, request_id=ticket['id'])['state'] == 'final'
     assert physical(root) == before
     if approve:
         result = json.loads(sent[1].split('\n')[1])[0]
-        assert 'res://ladder.gd:1 ascendLadder' in result and 'L2: velocity.y = 4' in result
+        assert f'res://ladder.{language}:1 {symbol}' in result and evidence in result
     else:
         assert len(sent) == 1

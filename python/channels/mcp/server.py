@@ -21,7 +21,7 @@ GUIDE = PRIORITY + "\n\n" + (
     "declaration=res://file.cs:line:column. Check probable/dynamic links and incomplete results against source. "
     "Use analyze_rename only for symbols declared in GDScript; check C# callers separately. For engine methods use search. "
     "Distinguish declarations, calls and comments. "
-    "Use ask for GDScript gameplay descriptions in Russian or English (ledge grab, ladder climb, "
+    "Use ask for GDScript and C# gameplay descriptions in Russian or English (ledge grab, ladder climb, "
     "block removal, saving poses). Specify animation when wanted. Verify candidates against source. "
     "MCP 2025-06-18 and 2025-11-25 defaults: compact text for search, code only for functions when all "
     "requested names are found. For ordinary lookups omit format and keep the two default context lines. "

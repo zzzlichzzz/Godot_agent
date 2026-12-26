@@ -2,7 +2,7 @@
 from collections import defaultdict
 
 from python.formats import gdscript
-from python.formats.csharp.references import references
+from python.formats.csharp.references import bound_type, references
 from python.formats.csharp.symbols import TYPES, container, value
 from python.modules.code_intel.shared import bound_names
 
@@ -32,29 +32,13 @@ def _owner_paths(declarations, target):
             and container(d['node'], TYPES) is None and (d['partial'] or d['path']==target['path'])}
 
 
-def _bound_type(ref, types):
-    # Only exclude an unrelated type if it has a competing declaration.
-    # Unresolved types, aliases and inherited members stay uncertain.
-    receiver = ref['typed'] if ref['typed'] is not None else ref['receiver']
-    receiver = receiver.removeprefix('global::').rstrip('?')
-    scope = ref['owner']
-    while scope:
-        if scope + '.' + receiver in types:
-            return scope + '.' + receiver
-        scope = scope.rpartition('.')[0]
-    if receiver in types:
-        return receiver
-    choices = {item for item in types if item.endswith('.' + receiver)}
-    return next(iter(choices)) if len(choices)==1 else None
-
-
 def _match(ref, target, competitors, types, path):
     kind, owner = target['kind'], target['owner']
     role, receiver = ref['context'], ref['receiver']
     condition = 'Выбор ветви #if неизвестен.' if target['conditional'] or ref['conditional'] else None
     if target['node'].type == 'constructor_declaration':
         if ref['constructor'] and _arity_ok(target, ref['count']):
-            resolved = _bound_type(dict(ref, typed=ref['type_position']), types)
+            resolved = bound_type(dict(ref, typed=ref['type_position']), types)
             if resolved in (None, owner):
                 return 'call', 'Вызов конструктора; тип и перегрузку нужно проверить.'
         return None
@@ -67,7 +51,7 @@ def _match(ref, target, competitors, types, path):
     if kind in ('class_name', 'enum'):
         if role == 'call' or (role != 'type' and receiver):
             return None
-        scope_type = _bound_type(dict(ref, typed=ref['type_position'] or ref['name']), types)
+        scope_type = bound_type(dict(ref, typed=ref['type_position'] or ref['name']), types)
         if scope_type and scope_type != target['qualified']:
             return None
         return role, 'Имя типа; ссылка не проверена компилятором.'
@@ -82,7 +66,7 @@ def _match(ref, target, competitors, types, path):
             return None
         return 'member', 'Имя Godot; требуется проверить сгенерированный член.'
     if receiver not in ('', 'this'):
-        resolved = _bound_type(ref, types)
+        resolved = bound_type(ref, types)
         if resolved and resolved != owner and resolved in competitors:
             return None
         return role, 'Получатель или перегрузка не подтверждены компилятором.'
@@ -216,7 +200,7 @@ def cross_references(index, target):
                 if hit:
                     yield place(entry['path'], ref, *hit)
             elif ref['receiver'] and (ref['context'] in ('member','call')):
-                if _bound_type(ref, types) not in competitors:
+                if bound_type(ref, types) not in competitors:
                     yield place(entry['path'], ref, ref['context'], 'Возможная связь C# с GDScript; тип не подтверждён.')
     if not cs_target or target.get('local'):
         return

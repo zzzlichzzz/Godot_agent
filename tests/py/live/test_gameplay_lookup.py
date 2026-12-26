@@ -47,6 +47,36 @@ CASES = [
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_mixed_gameplay_and_exact_csharp_context(mcp):
+    client, root = mcp
+    guide = client.rpc('initialize', protocolVersion='2025-11-25', capabilities={},
+                       clientInfo={'name': 'mixed', 'version': '1'})['instructions']
+    script = '''public partial class Motor : CharacterBody3D {
+    bool TryGrabLedge(bool jumping) => jumping && ray.IsColliding();
+    void ClimbLadder() => MoveAndSlide();
+    void Show() => animation.Play("ladder_climb");
+    void RemoveBlock() => tiles.Erase(id);
+    void SavePoses() => file.StoreVar(poses);
+    void Other() => GD.Print("TryGrabLedge() ");
+}'''
+    (root / 'Motor.cs').write_bytes(script.replace('\n', '\r\n').encode('utf-8-sig'))
+    (root / 'play.gd').write_text('func step(actor):\n    return actor.TryGrabLedge(true)\n')
+    before = physical(root)
+    for (query, _, _), (n, symbol) in zip(CASES, [(2, 'TryGrabLedge'), (3, 'ClimbLadder'), (4, 'Show'),
+                                                  (2, 'TryGrabLedge'), (5, 'RemoveBlock'), (6, 'SavePoses')], strict=True):
+        answer = ok(client, 'ask', query=query, budget_chars=400)
+        assert f'res://Motor.cs:{n} {symbol}' in answer and f'L{n}: {script.splitlines()[n-1].strip()}' in answer
+        assert len(answer) <= 400 and 'Other' not in answer
+        if n == 2:
+            assert answer.index('Motor.cs:2') < answer.index('play.gd:1')
+    card = ok(client, 'ask', query='Motor.TryGrabLedge')
+    assert 'Motor.cs:2' in card and 'play.gd:2' in card and 'Motor.cs:7' not in card
+    assert 'ClimbLadder' in ok(client, 'ask', query='res://Motor.cs')
+    assert call(client, 'ask', query='res://addons/other/Motor.cs')['kind'] == 'denied'
+    assert physical(root) == before and 'GDScript and C# gameplay' in guide
+
+
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 def test_reported_gameplay_queries_and_live_changes(mcp):
     client, root = mcp
     client.rpc('initialize', protocolVersion='2025-11-25', capabilities={}, clientInfo={'name': 'probe', 'version': '1'})

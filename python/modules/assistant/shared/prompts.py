@@ -12,7 +12,7 @@ READ_GUIDE = {
     'read_function': 'path (.gd or .cs); names (or single name); omit names to list functions. C# returns all overloads in file order',
     'inspect_function': 'name; optional path or exact declaration. For a function and its context use this ONE read: body, project call sites (with confidence), referenced script members, constants and methods',
     'search_project': 'query (literal); max_results, context_lines, snippet_chars, case_insensitive, include_rel_prefixes, exclude_rel_prefixes, only_exts; pass next_offset as offset',
-    'ask_librarian': 'query (code terms or a Russian/English gameplay description, e.g. захват уступа or ladder climb; mention animation if wanted), budget_chars. Check candidate source lines before diagnosing',
+    'ask_librarian': 'query (GDScript or C# name, Type.Method, script path, or a Russian/English gameplay description, e.g. захват уступа or ladder climb; mention animation if wanted), budget_chars. Check candidate source lines before diagnosing',
     'list_scene': 'path (alias scene), max_chars',
     'lint_scene': 'check a saved .tscn by path (omit for active scene); to test the linter on an example use path and content with candidate .tscn text. Reports problems without editing or creating a scene',
     'gather_context': 'sections, path; project/tools metadata or available editor/runtime/architecture sections',

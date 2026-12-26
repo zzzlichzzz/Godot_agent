@@ -96,6 +96,21 @@ def _reference(entry, node):
                 owner=qualified(node.parent, entry['namespace']))
 
 
+def bound_type(ref, types):
+    """Resolve a receiver against known declarations; aliases and ambiguity stay open."""
+    receiver = ref['typed'] if ref['typed'] is not None else ref['receiver']
+    receiver = receiver.removeprefix('global::').rstrip('?')
+    scope = ref['owner']
+    while scope:
+        if scope + '.' + receiver in types:
+            return scope + '.' + receiver
+        scope = scope.rpartition('.')[0]
+    if receiver in types:
+        return receiver
+    choices = {item for item in types if item.endswith('.' + receiver)}
+    return next(iter(choices)) if len(choices) == 1 else None
+
+
 def references(entry, names, root=None):
     """Limit work and memory to the requested spellings. Ignore comments and arbitrary strings."""
     for node in walk(root or entry['root']):

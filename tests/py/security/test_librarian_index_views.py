@@ -54,3 +54,29 @@ def test_stable_read_identity_preserves_policy_and_removes_all_snapshot_bytes(tm
         with project_view(project, addon, stable_index=True):
             pytest.fail('stable read identity without an index must be refused')
     assert script.read_text() == 'extends Control\n'
+
+
+def test_csharp_supplement_is_limited_to_the_current_authorized_read(tmp_path):
+    from types import SimpleNamespace
+    from python.substrate.context.librarian_index import SupplementalScripts
+    from python.substrate.fs.project_view import project_view
+    project = tmp_path / 'project'
+    addon = project / 'addons' / 'godot_agent'
+    addon.mkdir(parents=True)
+    for rel in ('addons/godot_agent/Own.cs', 'addons/Other.cs', '.hidden.cs', 'A.cs', 'Z.cs'):
+        (project / rel).write_bytes(b'class Sample {}')
+    scripts = SupplementalScripts(SimpleNamespace(SKIP_DIRS=set(), MAX_FILES=4), None)
+    (project / 'B.cs').write_bytes(b' ' * (scripts.max_bytes + 1))
+    (project / 'C.cs').write_bytes(b'\xff')
+    (project / 'D.cs').write_bytes(b'\x00')
+    options = dict(indexed=True, stable_index=True, suffixes={'.gd'})
+    with project_view(project, addon, **options) as plain:
+        assert not list(Path(plain).rglob('*.cs'))
+    with project_view(project, addon, supplement=scripts, **options) as view:
+        assert view == plain and not list(Path(view).rglob('*.cs'))
+        assert scripts.incomplete and scripts.files[1] == ('B.cs', None)
+        assert list(scripts.scripts(4)) == [('A.cs', 'class Sample {}'), ('B.cs', None), ('C.cs', None), ('D.cs', None)]
+    assert not Path(view).exists()
+    with pytest.raises(AppError):
+        with project_view(project, addon, action={'action': 'patch_file'}, supplement=scripts):
+            pytest.fail('write preparation must not accept supplemental script reads')

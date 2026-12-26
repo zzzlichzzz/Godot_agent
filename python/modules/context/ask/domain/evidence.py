@@ -2,8 +2,10 @@
 from itertools import groupby
 from typing import NamedTuple
 
+from python.formats.csharp import IncompleteSource, ParserUnavailable
 from python.formats.gdscript.tokens import tokenize
 
+from .csharp_evidence import functions as cs_functions
 from .core import LIMITS
 from .terms import concepts, possible_source, words
 
@@ -150,11 +152,22 @@ def _select(facts, required, visual, airborne):
                   for n, code in list(selected.items())[:4])
 
 
-def candidates(text, required, visual, jump):
+def _methods(text, cs):
+    if cs:
+        for line, name, visual_class, rows, conditional in cs_functions(text):
+            facts = []
+            for n, raw, parts, playback in rows:
+                parts = _statement_words(parts)
+                facts.append(Fact(n, raw.strip(), parts, concepts(parts), playback))
+            yield line, name, visual_class, facts, conditional
+        return
     for _, line, name, visual_class, rows in _functions(text):
-        if not _implemented(rows):
-            continue
-        facts = list(_facts(rows))
+        if _implemented(rows):
+            yield line, name, visual_class, list(_facts(rows)), False
+
+
+def candidates(text, required, visual, jump, cs=False):
+    for line, name, visual_class, facts, conditional in _methods(text, cs):
         if not facts or facts[0].number != line or not required <= set().union(*(r.terms for r in facts)):
             continue
         all_words = set().union(*(r.parts for r in facts))
@@ -181,42 +194,51 @@ def candidates(text, required, visual, jump):
         score = 5 * int(jump and bool(airborne)) + len(named & required) + int(motion)
         if visual:
             score += int('animation' in named or 'play' in words(name))
-        yield score, line, name, _select(facts if visual else activity, required, visual, airborne)
+        yield score, line, name, _select(facts if visual else activity, required, visual, airborne), conditional
 
 
 def describe(terms, budget, sources, incomplete):
-    """Rank authorized GDScript within this read only. Never infer a root cause."""
+    """Rank permitted source within this read only. Never infer a root cause."""
     visual = 'animation' in terms
     required = terms - {'animation', 'jump'}
     limit = LIMITS['fragments']
     best = []
     animation_only = False
+    languages = set()
     for path, text in sources:
+        cs = path.lower().endswith('.cs')
+        languages.add('C#' if cs else 'GDScript')
         if text is None:
             incomplete = True
             continue
         if not possible_source(required, text):
             continue
-        for hit in candidates(text, required, visual, 'jump' in terms):
-            if hit is None:
-                animation_only = True
-                continue
-            score, line, name, evidence = hit
-            best.append((-score, path, line, name, evidence))
-            best.sort()
-            del best[limit + 1:]
+        try:
+            for hit in candidates(text, required, visual, 'jump' in terms, cs):
+                if hit is None:
+                    animation_only = True
+                    continue
+                score, line, name, evidence, conditional = hit
+                best.append((-score, path, line, name, evidence, conditional))
+                best.sort()
+                del best[limit + 1:]
+        except (IncompleteSource, ParserUnavailable):
+            incomplete = True
 
     heading = 'Анимация' if visual else 'Механика'
-    lines = [heading + ' · возможные места в GDScript:']
+    label = ' и '.join(sorted(languages, reverse=True)) or 'GDScript'
+    lines = [heading + f' · возможные места в {label}:']
     if not best:
-        lines = ['В проверенных функциях GDScript недостаточно данных для такого запроса.']
+        lines = [f'В проверенных функциях {label} недостаточно данных для такого запроса.']
         if animation_only:
             lines.append('Найдена только анимация. Реализация управления не подтверждена.')
     if incomplete:
         lines.append('Проверена только часть исходников.')
+    if any(row[-1] for row in best):
+        lines.append('Активные ветви #if не определены.')
     tail = '… Показаны не все результаты.'
     remaining = max(LIMITS['budget_chars_min'], budget) - len('\n'.join(lines)) - len(tail) - 1
-    for index, (_, path, line, name, evidence) in enumerate(best):
+    for index, (_, path, line, name, evidence, _) in enumerate(best):
         head = f'res://{path}:{line} {name}'
         if index == limit or len(head) + 1 > remaining:
             lines.append(tail)

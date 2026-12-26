@@ -5,6 +5,8 @@ The shared lock protects legacy data/history overrides and cache-migration suppr
 """
 import hashlib
 from contextlib import nullcontext
+from functools import partial
+from itertools import chain
 import os
 from pathlib import Path
 from threading import RLock
@@ -52,6 +54,7 @@ def _named(query, rows):
 
 class LibrarianRead:
     project_view = None
+    supports_csharp = True
 
     def view(self, **options):
         return self.project_view(self._project,self.addon_dir,**options) if self.project_view else nullcontext(self._project)
@@ -78,7 +81,8 @@ class LibrarianRead:
                 raise AppError("denied", "хранилище ask должно оставаться вне проекта и внутри профиля")
 
     def answer(self, query: str, budget_chars: int = 8000, *, allow_addons: bool = False,
-               allow_self_edit: bool = False, target: str | None = None, lookup=None) -> str:
+               allow_self_edit: bool = False, target: str | None = None, lookup=None, reference=None,
+               file_match=None) -> str:
         if not os.path.isdir(self._project):
             raise AppError("not_found", "корень проекта не найден")
         self._guard_storage()
@@ -106,22 +110,32 @@ class LibrarianRead:
                     raise AppError("denied", "хранилище профиля ask недоступно")
                 self._guard_storage()
                 from python.substrate.fs.project_view import view_addon
-                from .ml_project_index import EXTS
-                with self.view(allow_addons=allow_addons,allow_self_edit=allow_self_edit,indexed=True,suffixes=EXTS | {'.godot'},stable_index=True) as root:
+                from . import ml_project_index as index
+                from .librarian_index import refresh, SupplementalScripts
+                cs = SupplementalScripts(index, file_match) if lookup or reference else None
+                with self.view(allow_addons=allow_addons, allow_self_edit=allow_self_edit,
+                               indexed=True, suffixes=index.EXTS | {'.godot'}, stable_index=True,
+                               supplement=cs) as root:
                     if self.project_view:
-                        from .librarian_index import refresh
                         self._index_state = refresh(root, self._index_state)
                     policy = dict(addon_dir=view_addon(root, self._project, self.addon_dir),
                                   allow_addons=allow_addons, allow_self_edit=allow_self_edit)
-                    if lookup is not None:
-                        from . import ml_project_index as index
+                    if lookup is not None or (cs and cs.files):
                         data = index._load_index(root)
                         rows = data.get('files', [])
-                        if not _named(query, rows):
-                            incomplete = bool(data.get('truncated') or len(rows) > index.MAX_FILES)
-                            text = lookup(_scripts(root, rows, librarian, index, policy), incomplete)
-                            librarian._log_query(root, dict(query=query, result='gameplay', chars=len(text)))
-                            return text
+                        gameplay = lookup is not None and not _named(query, rows)
+                        if gameplay or (reference and cs.files):
+                            gd = [] if file_match else [r for r in rows if r.get('path', '').lower().endswith('.gd')]
+                            count = max(0, index.MAX_FILES - len(gd))
+                            incomplete = cs.incomplete or len(cs.files) > count or (
+                                not file_match and bool(data.get('truncated') or len(rows) > index.MAX_FILES))
+                            csharp = partial(cs.scripts, count)
+                            sources = chain(_scripts(root, gd, librarian, index, policy), csharp())
+                            text = lookup(sources, incomplete) if gameplay else reference(sources, incomplete, csharp)
+                            if text is not None:
+                                kind = 'gameplay' if gameplay else 'csharp'
+                                librarian._log_query(root, dict(query=query, result=kind, chars=len(text)))
+                                return text
                     return librarian.answer(root, query, budget_chars=budget_chars, **policy)
             finally:
                 ml_data._BASE_OVERRIDE = previous

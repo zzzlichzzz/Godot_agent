@@ -47,10 +47,14 @@ def exact_inputs(action):
 
 
 @contextmanager
-def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edit=False, indexed=False, suffixes=None, stable_index=False):
+def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edit=False, indexed=False,
+                 suffixes=None, stable_index=False, supplement=None):
+    if supplement is not None and not stable_index:
+        raise AppError('invalid_input', 'Дополнительные исходники допустимы только для чтения индекса')
     if stable_index and (not indexed or action is not None):
         raise AppError('invalid_input', 'Стабильная идентичность допустима только для полного read-снимка индекса')
     fs = GodotFiles(root, MAX_BYTES)
+    extra = GodotFiles(root, supplement.max_bytes) if supplement is not None else None
     policy = PathPolicy(root, allow_addons, allow_self_edit, addon)
     inputs = exact_inputs(action)
     if action and action.get('action') == 'rename_symbol': suffixes={'.gd','.uid','.tscn','.tres','.godot'} if action.get('kind')!='class_name' else None
@@ -61,9 +65,14 @@ def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edi
         if inputs is None:
             def accept(row):
                 rel = row['path']
-                return (not any(s.casefold() in {'.godot','.git','.agent_history','__pycache__','node_modules'} for s in rel.split('/'))
-                        and (policy.can_read(rel) or (rel=='addons' and allow_self_edit))
-                        and (row['type']=='dir' or suffixes is None or Path(rel).suffix.lower() in suffixes))
+                if any(s.casefold() in {'.godot','.git','.agent_history','__pycache__','node_modules'} for s in rel.split('/')):
+                    return False
+                if not policy.can_read(rel):
+                    return row['type']=='dir' and rel=='addons' and allow_self_edit
+                if row['type']=='dir' or suffixes is None or Path(rel).suffix.lower() in suffixes:
+                    return True
+                # A supplemental source never enters the native tree or its persisted index.
+                return supplement is not None and supplement.accept(rel)
             rows,cut=fs.list_entries_bounded('',accept,60000)
             if cut: raise AppError('unavailable','Снимок проекта превышает лимит обхода')
         else:
@@ -88,6 +97,18 @@ def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edi
             rel=row['path']; dest=base/rel
             if indexed and not stable_index: fingerprint.update(rel.encode()+b'\0'+row['type'].encode()+b'\0')
             if row['type']=='dir': dest.mkdir(parents=True,exist_ok=True); continue
+            if supplement is not None and suffixes is not None and dest.suffix.lower() not in suffixes:
+                if supplement.full:
+                    supplement.incomplete = True
+                    continue
+                try:
+                    body = extra.read_raw(rel)
+                except OSError:
+                    body = None
+                total += len(body) if body is not None else 0
+                if total>256*1024*1024: raise AppError('unavailable','Снимок проекта превышает лимит байтов')
+                supplement.add(rel, body)
+                continue
             data=fs.read_raw(rel); total+=len(data)
             if indexed and not stable_index: fingerprint.update(hashlib.sha256(data).digest())
             if total>256*1024*1024: raise AppError('unavailable','Снимок проекта превышает лимит байтов')
