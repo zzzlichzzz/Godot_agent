@@ -4,7 +4,6 @@ from base64 import b64decode
 from collections import OrderedDict
 import errno
 import os
-from pathlib import Path
 from queue import Empty
 import shutil
 import stat
@@ -60,12 +59,15 @@ class GodotFiles:
 
     def _op(self, op, rel='', **fields):
         # OS-level reparse checks supplement DirAccess.is_link (not all Windows reparse tags are links).
-        path = Path(self.project_root)
+        path = self.project_root
         if rel and (normalize_rel(rel) != rel or ':' in rel): raise PermissionError(errno.EACCES,'неверный путь')
-        for part in ('', *rel.split('/')):
-            if getattr(os.path,'isreserved',lambda _:False)(part): raise PermissionError(errno.EACCES,'reserved project path')
-            path = path / part
-            try: info = path.lstat()
+        reserved = getattr(os.path, 'isreserved', None)
+        parts = rel.split('/') if rel else ()
+        for part in ('', *parts):  # Check the root itself, then each fresh prefix.
+            if part:
+                if reserved and reserved(part): raise PermissionError(errno.EACCES,'reserved project path')
+                path = os.path.join(path, part)
+            try: info = os.lstat(path)
             except FileNotFoundError: break
             if not (stat.S_ISREG(info.st_mode) or stat.S_ISDIR(info.st_mode)) or getattr(info,'st_file_attributes',0) & 0x400:
                 raise PermissionError(errno.EACCES,'linked project path')

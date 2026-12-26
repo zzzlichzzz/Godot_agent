@@ -1,0 +1,12 @@
+{
+  "editor/core/project_file_io.gd": {
+    "before": [3790, "9b6f5986b420bd61b441728910bc044ef05abfca238ccf80783427e724c154a8"],
+    "after": [3926, "c1e6d094350fea193fc1a9848133344953a407f2341ae1f54493391919be1db4"],
+    "reverse": [
+      [2, 4, ""],
+      [11, 13, ""],
+      [31, 31, "\t\tvar parent := DirAccess.open(current)\n\t\tif parent != null and parent.is_link(part): return \"\"\n"],
+      [32, 33, ""]
+    ]
+  }
+}

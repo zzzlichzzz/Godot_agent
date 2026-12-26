@@ -1,12 +1,16 @@
 extends SceneTree
 ## Private, framed stdio primitives. The inspected project is never run or imported.
 
+var _links: DirAccess
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() != 1 or not args[0].is_absolute_path():
 		quit(2)
 		return
 	var root := args[0].replace("\\", "/").simplify_path()
+	# Use a filesystem DirAccess in the isolated project. Check absolute paths afresh.
+	_links = DirAccess.open(ProjectSettings.globalize_path("res://"))
 	while true:
 		var header := OS.read_buffer_from_stdin(4)
 		if header.size() != 4: break
@@ -25,9 +29,8 @@ func _path(root: String, rel: String) -> String:
 	var current := root
 	for part in rel.split("/"):
 		if part in ["", ".", ".."]: return ""
-		var parent := DirAccess.open(current)
-		if parent != null and parent.is_link(part): return ""
 		current = current.path_join(part)
+		if _links == null or _links.is_link(current): return ""
 	return current
 
 func _perform(root: String, r: Dictionary) -> Dictionary:
