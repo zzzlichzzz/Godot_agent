@@ -10,6 +10,7 @@ from pathlib import Path
 from threading import RLock
 
 from python.kernel.errors import AppError
+from python.kernel.paths import normalize_rel
 
 _LOCK = RLock()
 
@@ -19,6 +20,34 @@ def _contains(root, path):
         return os.path.commonpath((root, path)) == root
     except ValueError:
         return False
+
+
+def _scripts(root, rows, librarian, index, policy):
+    """Read only current, permitted index members in the private Godot snapshot."""
+    for row in rows[:index.MAX_FILES]:
+        rel = row.get('path') if isinstance(row, dict) else None
+        if not isinstance(rel, str) or not rel.lower().endswith('.gd') or normalize_rel(rel) != rel:
+            continue
+        if any(part.startswith('.') or part in index.SKIP_DIRS for part in rel.split('/')):
+            continue
+        if not librarian.can_read_project_path(rel, root, **policy):
+            continue
+        try:
+            text, cut = librarian.read_project_file(root, 'res://' + rel, max_chars=200000)
+        except OSError:
+            yield rel, None
+        else:
+            yield rel, None if cut else text
+
+
+def _named(query, rows):
+    """A single word can be an exact symbol or a filename in this project."""
+    word = query.strip().casefold()
+    if not word.isidentifier():
+        return False
+    return any(Path(row['path']).stem.casefold() == word or
+               any(s.split(':', 1)[-1].casefold() == word for s in row.get('symbols', ()))
+               for row in rows)
 
 
 class LibrarianRead:
@@ -49,7 +78,7 @@ class LibrarianRead:
                 raise AppError("denied", "хранилище ask должно оставаться вне проекта и внутри профиля")
 
     def answer(self, query: str, budget_chars: int = 8000, *, allow_addons: bool = False,
-               allow_self_edit: bool = False, target: str | None = None) -> str:
+               allow_self_edit: bool = False, target: str | None = None, lookup=None) -> str:
         if not os.path.isdir(self._project):
             raise AppError("not_found", "корень проекта не найден")
         self._guard_storage()
@@ -82,9 +111,18 @@ class LibrarianRead:
                     if self.project_view:
                         from .librarian_index import refresh
                         self._index_state = refresh(root, self._index_state)
-                    return librarian.answer(root, query, budget_chars=budget_chars,
-                        addon_dir=view_addon(root,self._project,self.addon_dir), allow_addons=allow_addons,
-                        allow_self_edit=allow_self_edit)
+                    policy = dict(addon_dir=view_addon(root, self._project, self.addon_dir),
+                                  allow_addons=allow_addons, allow_self_edit=allow_self_edit)
+                    if lookup is not None:
+                        from . import ml_project_index as index
+                        data = index._load_index(root)
+                        rows = data.get('files', [])
+                        if not _named(query, rows):
+                            incomplete = bool(data.get('truncated') or len(rows) > index.MAX_FILES)
+                            text = lookup(_scripts(root, rows, librarian, index, policy), incomplete)
+                            librarian._log_query(root, dict(query=query, result='gameplay', chars=len(text)))
+                            return text
+                    return librarian.answer(root, query, budget_chars=budget_chars, **policy)
             finally:
                 ml_data._BASE_OVERRIDE = previous
                 history_manager._STORAGE_OVERRIDE = previous_history

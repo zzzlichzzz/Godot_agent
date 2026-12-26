@@ -16,6 +16,8 @@ INVALID_REQUEST = -32600
 METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602
 GUIDE = PRIORITY + "\n\n" + (
+    "Use ask for GDScript gameplay descriptions in Russian or English (ledge grab, ladder climb, "
+    "block removal, saving poses). Specify animation when wanted. Verify candidates against source. "
     "MCP 2025-06-18 and 2025-11-25 defaults: compact text for search, code only for functions when all "
     "requested names are found. Use format=full for JSON (result.matches or result.functions). "
     "Function lists, missing names, errors and older protocol defaults use JSON. Check ok before using result. "

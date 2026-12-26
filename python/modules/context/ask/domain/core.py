@@ -1,4 +1,4 @@
-"""Pure public request policy; the frozen native engine owns ranking/formatting."""
+"""Public ask request policy shared by native references and gameplay descriptions."""
 from python.kernel.errors import AppError
 
 DEFAULT_BUDGET = 8000
