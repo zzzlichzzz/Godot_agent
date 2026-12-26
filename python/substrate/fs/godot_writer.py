@@ -2,7 +2,6 @@
 from base64 import b64encode
 import errno
 import os
-import tempfile
 from .atomic_write import AtomicFileWriter
 from .godot_io import GodotFiles, MAX_BYTES
 
@@ -61,14 +60,10 @@ class GodotWriter(AtomicFileWriter):
 
     def _publish(self,rel,data,exclusive):
         if len(data)>MAX_BYTES: raise OSError(errno.EFBIG,'file too large')
-        self.files.exists(rel); path=self._resolve(rel); parent=os.path.dirname(path)
-        fd,temp=tempfile.mkstemp(prefix='.agent-stage-',dir=parent); os.close(fd)
-        try:
-            staged=os.path.relpath(temp,self.project_root).replace(os.sep,'/')
-            if not self.files._op('stage',staged,data=b64encode(data).decode('ascii')): raise OSError(errno.EIO,'short write')
-            with open(temp,'rb+') as f: os.fsync(f.fileno())
-            if exclusive: os.link(temp,path)
-            else: os.replace(temp,path)
-        finally:
-            if os.path.exists(temp): os.remove(temp)
-        self._fsync_dir(parent); return path
+        self.files.exists(rel)
+        path = self._resolve(rel)
+        with self._staged_file(path, exclusive=exclusive) as (temp, _):
+            staged = os.path.relpath(temp, self.project_root).replace(os.sep, '/')
+            if not self.files._op('stage', staged, data=b64encode(data).decode('ascii')):
+                raise OSError(errno.EIO, 'short write')
+        return path

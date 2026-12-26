@@ -28,6 +28,8 @@ func wait_result(ui):
 func snapshot(label):
     var path := "res://AGENTS.md"
     print(label, ":", FileAccess.get_sha256(path) if FileAccess.file_exists(path) else "absent")
+    if OS.get_name() != "Windows" and FileAccess.file_exists(path):
+        print("MODE_", label, ":", FileAccess.get_unix_permissions(path))
 
 func run():
     for i in 10: await get_tree().process_frame
@@ -93,6 +95,8 @@ def test_offer_decline_retry_and_undo(isolated_native_project, before):
     path = project / 'AGENTS.md'
     if before is not None:
         path.write_bytes(before)
+        if os.name == 'posix':
+            path.chmod(0o640)
     (project / 'CLAUDE.md').write_bytes(b'private')
     import_native_project(project, env, godot)
     result = subprocess.run([godot, '--headless', '--path', str(project), '--editor'], env=env,
@@ -106,5 +110,9 @@ def test_offer_decline_retry_and_undo(isolated_native_project, before):
                      'APPLIED:' + final, 'RESTORED:' + original, 'CHAT_IDLE:true'):
         assert expected in log, log
     assert (path.read_bytes() if path.exists() else None) == before
+    if os.name == 'posix' and before is not None:
+        for phase in ('BEFORE', 'DECLINED', 'APPLIED', 'RESTORED'):
+            assert f'MODE_{phase}:{0o640}' in log.splitlines(), log
+        assert path.stat().st_mode & 0o7777 == 0o640
     assert (project / 'CLAUDE.md').read_bytes() == b'private'
     assert not list(project.parent.rglob('godot_agent_instructions_*.json'))

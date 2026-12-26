@@ -1,4 +1,5 @@
 """C.22 substrate primitives: raw transfers and actual NTFS casing."""
+import os
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,57 @@ from python.substrate.fs.atomic_write import AtomicFileWriter
 def files(root):
     return {p.relative_to(root).as_posix(): p.read_bytes()
             for p in root.rglob("*") if p.is_file()}
+
+
+def test_replacement_preserves_access_bits_and_fails_before_publication(tmp_path, monkeypatch):
+    target = tmp_path / 'existing.gd'
+    target.write_bytes(b'initial')
+    if os.name == 'posix':
+        target.chmod(0o750)
+    mode = target.stat().st_mode
+    writer = AtomicFileWriter(tmp_path)
+    writer.write_raw(target.name, b'updated')
+    assert target.read_bytes() == b'updated' and target.stat().st_mode == mode
+
+    def fail(*_):
+        raise PermissionError('refused before replace')
+
+    monkeypatch.setattr(os, 'fchmod' if os.name == 'posix' else 'fsync', fail)
+    with pytest.raises(PermissionError, match='refused before replace'):
+        writer.write_raw(target.name, b'not published')
+    assert files(tmp_path) == {target.name: b'updated'}
+    assert target.stat().st_mode == mode
+
+
+def test_stage_is_private_and_exclusive_publish_keeps_existing_file(tmp_path):
+    target = tmp_path / 'owned.gd'
+    target.write_bytes(b'original')
+    writer = AtomicFileWriter(tmp_path)
+    with pytest.raises(FileExistsError):
+        with writer._staged_file(str(target), exclusive=True) as (temp, handle):
+            if os.name == 'posix':
+                assert os.stat(temp).st_mode & 0o077 == 0
+            handle.write(b'new')
+    assert files(tmp_path) == {target.name: b'original'}
+
+
+if os.name == 'posix':
+    def test_unconfirmed_mode_and_foreign_stage_are_not_published(tmp_path, monkeypatch):
+        target = tmp_path / 'owned.gd'
+        target.write_bytes(b'original')
+        target.chmod(0o640)
+        writer = AtomicFileWriter(tmp_path)
+        with monkeypatch.context() as patch:
+            patch.setattr(os, 'fchmod', lambda fd, mode: None)
+            with pytest.raises(PermissionError):
+                writer.write_raw(target.name, b'refused')
+        assert files(tmp_path) == {target.name: b'original'}
+        with pytest.raises(PermissionError):
+            with writer._staged_file(str(target)) as (temp, handle):
+                handle.write(b'new')
+                os.unlink(temp)
+                Path(temp).write_bytes(b'foreign')
+        assert files(tmp_path) == {target.name: b'original', Path(temp).name: b'foreign'}
 
 
 @pytest.mark.parametrize("raw", [b"", b"\x00\xff", b"\xef\xbb\xbfBOM\r\n",
@@ -35,7 +87,6 @@ def test_move_refuses_occupied_destination_without_effect(tmp_path):
 
 
 def test_leaf_case_move_is_direct_and_inverse_restores_actual_name(tmp_path, monkeypatch):
-    import os
     (tmp_path / "hero.gd").write_bytes(b"\xef\xbb\xbfraw\r\n")
     writer = AtomicFileWriter(tmp_path)
     replace, calls = os.replace, []

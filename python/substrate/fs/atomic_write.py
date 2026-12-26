@@ -8,6 +8,9 @@
 import errno
 import hashlib
 import os
+import stat
+import tempfile
+from contextlib import contextmanager
 
 from python.kernel.paths import normalize_rel
 
@@ -135,21 +138,51 @@ class AtomicFileWriter(object):
         directory = os.path.dirname(path) or self._root
         if not os.path.isdir(directory):
             raise FileNotFoundError(errno.ENOENT, "каталог файла не найден")
-        temp = os.path.join(directory, ".%s.agent-tmp" % os.path.basename(path))
-        try:
-            with open(temp, "wb") as handle:
-                handle.write(data)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temp, path)
-        finally:
-            if os.path.exists(temp):
-                try:
-                    os.remove(temp)
-                except OSError:
-                    pass
-        self._fsync_dir(directory)
+        with self._staged_file(path) as (_, handle):
+            handle.write(data)
         return path
+
+    @contextmanager
+    def _staged_file(self, path, *, exclusive=False):
+        """Stage privately; only publish our own, fully synced file."""
+        directory = os.path.dirname(path)
+        fd, temp = tempfile.mkstemp(prefix=".agent-stage-", dir=directory)
+        owned = os.fstat(fd)
+        try:
+            with os.fdopen(fd, "rb+") as handle:
+                yield temp, handle
+                handle.flush()
+                if os.name == 'posix' and not exclusive:
+                    self._preserve_permissions(fd, path)
+                os.fsync(fd)
+            current = os.lstat(temp)
+            if current.st_nlink != 1 or not os.path.samestat(owned, current):
+                raise PermissionError(errno.EACCES, 'staged file changed')
+            if exclusive:
+                os.link(temp, path)
+            else:
+                os.replace(temp, path)
+        finally:
+            try:
+                if os.path.samestat(owned, os.lstat(temp)):
+                    os.remove(temp)
+            except FileNotFoundError:
+                pass
+        self._fsync_dir(directory)
+
+    @staticmethod
+    def _preserve_permissions(fd, path):
+        """Preserve current rwx on the staged inode, including when undoing an edit."""
+        target = os.lstat(path)
+        staged = os.fstat(fd)
+        if (not stat.S_ISREG(target.st_mode) or staged.st_nlink != 1
+                or (target.st_uid, target.st_gid) != (staged.st_uid, staged.st_gid)):
+            raise PermissionError(errno.EACCES, 'cannot safely preserve file permissions')
+        # Never transfer setuid, setgid or sticky bits to newly written contents.
+        mode = target.st_mode & 0o777
+        os.fchmod(fd, mode)
+        if stat.S_IMODE(os.fstat(fd).st_mode) != mode:
+            raise PermissionError(errno.EACCES, 'file permissions not preserved')
 
     @staticmethod
     def _fsync_dir(directory):

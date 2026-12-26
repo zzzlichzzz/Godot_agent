@@ -98,6 +98,23 @@ def test_modified_block_and_later_edits_are_never_overwritten(setup):
     assert failure.value.kind == 'conflict' and path.read_bytes() == edited
 
 
+def test_replacement_and_undo_keep_current_file_permissions(setup):
+    path, call, _ = setup
+    original = b'\xef\xbb\xbf# Project rules\r\n'
+    path.write_bytes(original)
+    if os.name == 'posix':
+        path.chmod(0o640)
+    before = path.stat().st_mode
+    plan = call()
+    assert call('apply', plan, approved=True)['state'] == 'COMMITTED'
+    assert path.stat().st_mode == before
+    if os.name == 'posix':
+        path.chmod(0o600)  # A later restriction belongs to the user, including on undo.
+    restricted = path.stat().st_mode
+    assert call('rollback', plan, approved=True)['state'] == 'ROLLED_BACK'
+    assert path.read_bytes() == original and path.stat().st_mode == restricted
+
+
 @pytest.mark.parametrize('data', [b'\xff\xfeA', b'hi\x00x', b'<!-- godot-agent:mcp:start -->',
                                   b'<!-- godot-agent:mcp:end -->', b'<!-- GODOT-AGENT:MCP:start'])
 def test_ambiguous_or_damaged_text_does_not_get_a_plan(setup, data):
