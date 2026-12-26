@@ -47,7 +47,9 @@ USAGE_REQUIRED = ["kind", "old_name", "new_name", "declaration", "usages",
 USAGES = ToolSpec(
     name="usages",
     description=(
-        "Ищет, где объявлен символ и где он используется. Вход — вид символа "
+        "Ищет объявление символа GDScript (.gd) и ссылки на него. Для C#, методов движка "
+        "или если язык объявления неизвестен, сначала вызовите только search по имени. "
+        "Вход — вид символа "
         "(`function`, `signal`, `variable`, `const`, `enum`, "
         "`enum_member`, `class_name`) и его имя. Отдаёт места с координатами, "
         "типом связи (`declaration`, `call`, `member`, `identifier`, `type`, "

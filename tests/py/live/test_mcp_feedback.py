@@ -141,10 +141,18 @@ def test_search_csharp_declaration_and_gdscript_call(mcp):
     assert ok(client, 'search', query='Unsupported(', only_exts=['.cs'], context_lines=0) == declaration
     both = ok(client, 'search', query='Unsupported(')
     assert sorted((row['path'], row['line']) for row in both['matches']) == [(cs, 3), (gd, 3)]
-    assert not both['truncated'] and physical(project) == before
+    assert not both['truncated']
+    # A .gd caller does not make the C# declaration visible to the GDScript index.
+    assert call(client, 'usages', kind='function', old_name='Unsupported')['kind'] == 'not_found'
+    caller = ok(client, 'usages', kind='function', old_name='run', declaration_path=gd)
+    assert any(row['link'] == 'declaration' and row['path'] == gd and row['line'] == 2
+               for row in caller['usages'])
+    assert physical(project) == before
     assert 'Godot Agent MCP first' in guide and 'C#' in guide
-    search = next(tool for tool in client.rpc('tools/list')['tools'] if tool['name'] == 'search')
-    assert '.cs' in search['description']
+    assert 'start with search alone' in guide and 'declared in GDScript' in guide
+    descriptions = {tool['name']: tool['description'] for tool in client.rpc('tools/list')['tools']}
+    assert '.cs' in descriptions['search']
+    assert all(term in descriptions['usages'] for term in ('GDScript', 'C#', 'search'))
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
