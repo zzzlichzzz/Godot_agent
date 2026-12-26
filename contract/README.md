@@ -1,10 +1,24 @@
-# contract/
+# Контракты Godot Agent
 
-Единственный источник правды по протоколу (R-05, R-15).
+Для поиска владельца инструмента откройте `capabilities/<имя>.json` и найдите
+`module_id`. Например, [`search`](capabilities/search.json) объявлен в
+[`project_text.search`](../python/modules/project_text/search/).
 
-- `editor_verbs.json` - словарь примитивов моста (R-14);
-- `errors.json` - допустимые коды ошибок (R-15);
-- `capabilities/*.json` - схемы возможностей.
+Меняйте `ToolSpec` в модуле. [Схемы для клиентов](capabilities/) генерируются
+из этих описаний. В корне репозитория выполните:
 
-Схемы генерируются `tools/gen_contract.py` из дескрипторов модулей.
-Руками не правятся: расхождение схемы и кода - дефект.
+```sh
+python tools/gen_contract.py --write
+python tools/gen_contract.py --check
+```
+
+Остальные файлы ведутся отдельно:
+
+- [`editor_verbs.json`](editor_verbs.json) описывает примитивы модульного моста.
+  `--check` сверяет их с пометками `# verb:` в GDScript.
+- [`errors.json`](errors.json) перечисляет виды ошибок. В Python их определяют
+  `KINDS` и `AppError` в [`kernel/errors.py`](../python/kernel/errors.py).
+- [`network_allow.json`](network_allow.json) и [`browser_stealth.json`](browser_stealth.json)
+  участвуют в [статических проверках безопасности](../docs/security/invariants.md).
+
+[Архитектура контракта](../docs/adr/0006-kontrakt-istochnik-i-artefakt.md) · [Примеры вызовов](../docs/clients.md)

@@ -1,41 +1,36 @@
 # Сопровождение Godot Agent
 
-Для установки и первого чата начните с [README проекта](../README.md). Этот указатель — для тех, кто исправляет агент и проверяет, что соседние функции продолжают работать.
+Для установки и первого чата начните с [README проекта](../README.md).
+Для проверки кандидата 0.13.0 откройте [план и контрольные суммы](plan-v0.13.0.md),
+[открытые проверки](PROGRESS.md) и [чек-лист владельца](release-manual-checklist.md).
+Ссылки на тесты, инструменты разработки, правила и отчёты CI рассчитаны на
+полную копию [репозитория](https://github.com/zzzlichzzz/Godot_agent/tree/release/0.13.0).
 
 | Что нужно сделать | Где искать |
 |---|---|
 | Найти работающую точку входа и владельца бага | [Карта архитектуры](architecture.md), [инструкция для агента](../AGENTS.md) |
 | Изменить модуль, инструмент или запись | [Правила проекта](../RULES.md), [решения об архитектуре](adr/), [принятые отклонения](deviations.md) |
-| Разработать функцию, подготовить релиз параллельно и выбрать проверки | [Разработка и приёмка: ветки, quick / patch / full / release](development.md) |
-| Установить полный пакет или обновить аддон | [Релизы, обновления и bundled MCP](releases.md) |
+| Выбрать ветку и проверки для изменения | [Разработка и приёмка](development.md), [тесты по областям](../tests/README.md), [инструменты](../tools/README.md) |
+| Установить или обновить аддон | [Релизы, обновления и MCP без Python](releases.md) |
 | Проверить границу прав | [Модель угроз](security/threat-model.md), [инварианты с проверками](security/invariants.md), [ограничения браузерного режима](security/browser-stealth.md) |
 | Разобрать конкретный ход | [Логи панели](panel-diagnostics.md), [сценарии ручной перепроверки](d137-retest.md) |
 | Разобрать HTTP-отказ и восстановление после ошибки модели | [Поведение HTTP API](http-resilience.md) |
-| Продолжить незавершённое | [План 0.13.0](plan-v0.13.0.md), [открытые проверки](PROGRESS.md) |
 | Посмотреть идеи для следующих версий | [Планы развития](future.md) |
 | Воспроизвести вызов вне дока | [CLI, MCP и HTTP](clients.md), [схемы инструментов](../contract/capabilities/) |
 
 ## Проверка исправления
 
-Для нового функционала, быстрого локального цикла и строгого допуска в `main`
-или релиз используйте [разработку и приёмку](development.md)
-([ADR-0106](adr/0106-staged-verification.md)). Например:
+Запускайте команды из корня аддона с зависимостями из [конфигурации CI](../.github/workflows/linux-server.yml).
+Для живых проверок нужны соответствующие программы: Godot, собранный сервер
+или Chrome с совместимым ChromeDriver. Пример для обработки чата:
 
 ```powershell
 python tools/verify.py quick --module assistant.write --test tests/py/panel_tf/test_model_command_feedback.py
 ```
 
-Прямой `selfcheck` ниже остаётся диагностикой одного владельца; он не является
-полным кроссплатформенным допуском в `main` или релиз.
-
-Команды запускаются из корня аддона. Для тестов нужен `pytest`; для живых проверок — соответствующая среда (редактор Godot, собранный сервер или Chrome с совместимым ChromeDriver). Зависимости Python для сборки и их версии указаны в [рабочем процессе сборки](../.github/workflows/linux-server.yml). Например, для изменения в обработке чата:
-
-```powershell
-python -m pip install pytest
-python tools/selfcheck.py assistant.write
-```
-
-`selfcheck` проверяет слои, размеры, контракт, безопасность, тесты и корпус выбранного модуля. Для диагностики отдельной причины: `python tools/lint_arch.py`, `python tools/check_limits.py`, `python tools/gen_contract.py --check`, `python tools/security_audit.py`. Воспроизведение одного вызова: `python tools/probe.py <tool> --project <project> --args-file <args.json>`.
+Для диагностики одного модуля: `python tools/selfcheck.py assistant.write`.
+Для воспроизведения одного вызова: `python tools/probe.py <tool> --project <project> --args-file <args.json>`.
+Условия `quick`, `patch`, `full` и `release` описаны в [порядке приёмки](development.md).
 
 Проверяйте тот путь, на котором был баг: для маршрута панели — `tests/py/panel_tf/`, для редактора и браузера — `tests/py/live/`. Локальная страница в настоящем Chrome проверяет разбор ответа; она не доказывает доступность сайта провайдера. Для записи проверяйте байты до согласия, после применения и после отката на временном проекте.
 
@@ -43,6 +38,11 @@ python tools/selfcheck.py assistant.write
 
 ## Если нужен старый материал
 
-Закрытые протоколы исправлений и сборок, ранее накопившиеся в `PROGRESS.md`, доступны в [снимке f62e1e5 перед этой очисткой](https://github.com/zzzlichzzz/Godot_agent/blob/f62e1e50676b006eb2f4f7e938eab14f74c4295f/docs/PROGRESS.md). Это история, не текущая очередь; незавершённое остаётся в [открытых проверках](PROGRESS.md).
+В [журнале до очистки 26 декабря](https://github.com/zzzlichzzz/Godot_agent/blob/ebd3456cbb9755c748da361a2e302472398ed23f/docs/PROGRESS.md)
+сохранены все прогоны, включая неудачные, прежние блокеры и решения владельца.
+Это история, не текущая очередь. Открыть локально без переключения ветки:
+`git show ebd3456c:docs/PROGRESS.md`. [Более ранний журнал](https://github.com/zzzlichzzz/Godot_agent/blob/f62e1e50676b006eb2f4f7e938eab14f74c4295f/docs/PROGRESS.md).
 
-[Карта старых тестов](tests-map.md) сохранена без удаления строк: это учёт покрытия, а не очередь задач. Планы, листы механик, прежние ADR и подробные журналы доступны в [снимке перед очисткой](https://github.com/zzzlichzzz/Godot_agent/tree/e0e0758bd58da147c0f8eca818fde26f3514fcca/docs). Почему повседневная работа больше не требует листа переноса — [ADR-0101](adr/0101-maintenance-documentation.md).
+[Карта старых тестов](tests-map.md) — учёт покрытия, а не очередь задач.
+Планы, листы механик и прежние ADR доступны в [снимке периода переноса](https://github.com/zzzlichzzz/Godot_agent/tree/e0e0758bd58da147c0f8eca818fde26f3514fcca/docs).
+Правила ведения открытых проверок — [ADR-0101](adr/0101-maintenance-documentation.md).
