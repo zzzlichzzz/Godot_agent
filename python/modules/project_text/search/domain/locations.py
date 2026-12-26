@@ -1,6 +1,7 @@
-"""Best-effort GDScript hit locations; avoid attributing text inside literals to fake declarations."""
+"""Best-effort GDScript and C# hit locations for the visible result window."""
 from itertools import groupby
 
+from python.formats import csharp
 from python.formats.gdscript.tokens import tokenize
 
 
@@ -62,10 +63,44 @@ def _owners(text, lines, wanted):
     return {} if stack else owners
 
 
-def annotate(text, lines, rows, groups):
+def _cs_owners(text, lines, wanted, query):
+    if len(text) > MAX_LEX_CHARS:
+        return {}
+    try:
+        _, methods = csharp.methods(text)
+    except (csharp.ParserUnavailable, csharp.IncompleteSource):
+        return {}
+    if not methods:
+        return {}
+    # One label per line. Require all occurrences to lie inside the same method,
+    # including on single-line classes and around nested local functions.
+    key = query.keys[0]
+    owners, active = {}, []
+    index = offset = 0
+    for number, line in enumerate(lines):
+        if number in wanted:
+            folded = line.lower() if query.case_insensitive else line
+            if len(folded) == len(line):  # case conversion can expand Unicode characters
+                start = offset + len(line[:folded.find(key)].encode('utf-8'))
+                end = offset + len(line[:folded.rfind(key) + len(key)].encode('utf-8'))
+                while index < len(methods) and methods[index].node.start_byte <= start:
+                    active.append(methods[index])
+                    index += 1
+                while active and active[-1].end_byte <= start:
+                    active.pop()
+                if (active and end <= active[-1].end_byte
+                        and (index == len(methods) or methods[index].node.start_byte >= end)):
+                    owners[number] = active[-1].name
+        offset += len(line.encode('utf-8')) + 1
+    return owners
+
+
+def annotate(text, lines, rows, groups, cs_query=None):
     # A clipped window must not expand into an unbounded list of hidden hits.
     visible = [group[:row['snippet'].count('\n') + 1] for row, group in zip(rows, groups)]
-    owners = _owners(text, lines, {i for group in visible for i in group})
+    wanted = {i for group in visible for i in group}
+    owners = (_cs_owners(text, lines, wanted, cs_query) if cs_query is not None
+              else _owners(text, lines, wanted))
     for row, group in zip(rows, visible):
         if group[0] in owners:
             row['function'] = owners[group[0]]

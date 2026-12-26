@@ -9,7 +9,7 @@ from . import app
 
 MODULE = ModuleSpec(
     id="code_intel.functions",
-    description="Список объявленных функций .gd и тела запрошенных имён.",
+    description="Функции GDScript и методы C#: список имён и код по имени.",
     provides_tools=("functions",),
     requires_ports=("fs",),
     capabilities=("code_intel.functions",),

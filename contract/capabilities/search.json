@@ -77,7 +77,7 @@
       },
       "include_function": {
         "type": "boolean",
-        "description": "Label GDScript hits with an enclosing function where known. On by default for compact text."
+        "description": "Label hits with a GDScript function or C# method where known. On by default for compact text."
       },
       "metrics": {
         "type": "boolean",
@@ -112,11 +112,11 @@
             },
             "function": {
               "type": "string",
-              "description": "Enclosing GDScript function for the first hit, if known."
+              "description": "Enclosing GDScript function or C# method for the first hit, if known."
             },
             "other_hits": {
               "type": "array",
-              "description": "Additional visible GDScript hits in the same window.",
+              "description": "Additional visible GDScript or C# hits in the same window.",
               "items": {
                 "type": "object",
                 "additionalProperties": false,

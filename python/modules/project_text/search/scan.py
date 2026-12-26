@@ -46,10 +46,13 @@ def search(ctx, query, offset, *, metrics, details):
             matched += int(bool(count))
         if truncated:
             continue  # Only metrics need the rest of the selection.
-        groups = [] if details and core.file_extension(rel) == '.gd' else None
+        extension = core.file_extension(rel) if details else ''
+        groups = [] if extension in ('.gd', '.cs') else None
         batch, stop, truncated = core.collect(scan, rel, found, counts, skip=offset or 0, hit_groups=groups)
-        if groups:
-            locations.annotate(text, found[0], batch, groups)
+        if groups and len(rows) < query.max_results:
+            # The extra row used to determine next_offset isn't part of the displayed page.
+            visible = batch[:query.max_results - len(rows)]
+            locations.annotate(text, found[0], visible, groups, query if extension == '.cs' else None)
         rows.extend(batch)
         if stop and not metrics:
             break

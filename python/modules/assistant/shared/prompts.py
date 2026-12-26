@@ -9,7 +9,7 @@ from .read_actions import READ_ACTIONS, available
 READ_GUIDE = {
     'list_files': 'subdir (alias dir), max_depth, max_entries, only_exts',
     'read_file': 'path or paths (1–5; exact repeats returned once); max_chars; start_line/end_line (1-based); for disjoint lines of ONE path use ranges:[[2,5],[90,100]] (up to 5, no offset); pass next_offset as offset for one selection; past EOF yields an empty page',
-    'read_function': 'path; names (or single name); omit names to list functions',
+    'read_function': 'path (.gd or .cs); names (or single name); omit names to list functions. C# returns all overloads in file order',
     'inspect_function': 'name; optional path or exact declaration. For a function and its context use this ONE read: body, project call sites (with confidence), referenced script members, constants and methods',
     'search_project': 'query (literal); max_results, context_lines, snippet_chars, case_insensitive, include_rel_prefixes, exclude_rel_prefixes, only_exts; pass next_offset as offset',
     'ask_librarian': 'query (code terms or a Russian/English gameplay description, e.g. захват уступа or ladder climb; mention animation if wanted), budget_chars. Check candidate source lines before diagnosing',
@@ -77,7 +77,8 @@ ordinary conversation, answer without reading files. An active scene path is a
 hint only; if its contents matter, request list_scene or specific lines with
 read_file. Do not request an entire scene just because it is open. Group known
 paths for one consented read, use read_function with names for whole functions,
-and use find_symbol_usages first for a symbol location. Reuse prior read results
+and use find_symbol_usages first for a GDScript symbol location. Use search_project
+for C# or an unknown language. Reuse prior read results
 instead of rereading them line by line. If locations are unknown, orient once
 with ask_librarian or a bounded list_files; use gather_context for multiple
 metadata sections. When the needed code is already known, act on it directly.

@@ -40,6 +40,8 @@ def test_build_http_exe_collects_selenium_submodules(tmp_path, monkeypatch):
     cmd = captured[0]
     pairs = list(zip(cmd, cmd[1:]))
     assert ('--collect-submodules', 'selenium') in pairs
+    for name in ('tree-sitter', 'tree-sitter-c-sharp'):
+        assert ('--copy-metadata', name) in pairs
     for name in ('editor/core/project_file_io.gd', 'editor/native/agent_api_export.gd'):
         assert ('--add-data', str(ROOT / name) + os.pathsep + str(Path(name).parent)) in pairs
 

@@ -119,6 +119,55 @@ def test_player_navigation_outputs_and_freshness(mcp, version):
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_csharp_method_navigation_and_freshness(mcp):
+    client, project = mcp
+    path = 'res://Motor.cs'
+    body = '''using Godot;
+public partial class Motor : CharacterBody3D
+{
+    public bool TryGrabLedge(bool isJumping, RayCast3D ledge)
+    {
+        if (!isJumping || !ledge.IsColliding()) return false;
+        Velocity = Vector3.Zero;
+        return true;
+    }
+
+    public int Combine(int x, int y) => x + y;
+    public string Combine(
+        string x, string y)
+    {
+        string example = "} // public void Phantom() {}";
+        return x + y;
+    }
+}
+'''
+    script = project / 'Motor.cs'
+    script.write_bytes(body.replace('\n', '\r\n').encode('utf-8-sig'))
+    before = physical(project)
+    client.rpc('initialize', protocolVersion='2025-11-25')
+    assert ok(client, 'functions', path=path)['names'] == ['TryGrabLedge', 'Combine', 'Combine']
+    rows = ok(client, 'functions', path=path, names=['Combine', 'TryGrabLedge', 'Phantom'])
+    assert rows['missing'] == ['Phantom']
+    assert [(f['start_line'], f['end_line']) for f in rows['functions']] == [(11, 11), (12, 17), (4, 9)]
+    for row in rows['functions']:
+        assert row['snippet'] == '\n'.join(body.splitlines()[row['start_line']-1:row['end_line']])
+    code = client.rpc('tools/call', name='functions', arguments=dict(path=path, names=['Combine']))
+    assert code['content'][0]['text'] == '\n\n'.join(r['snippet'] for r in rows['functions'][:2])
+    args = dict(query='IsColliding', format='full', include_function=True)
+    hit, = ok(client, 'search', **args)['matches']
+    assert (hit['line'], hit['function']) == (6, 'TryGrabLedge') and len(hit['snippet'].splitlines()) == 5
+    assert call(client, 'functions', path='res://addons/other/Motor.cs')['kind'] == 'denied'
+    assert before == physical(project)
+    stat = script.stat()
+    script.write_bytes(script.read_bytes().replace(b'TryGrabLedge', b'TryHoldLedge'))
+    os.utime(script, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    after = physical(project)
+    assert ok(client, 'functions', path=path)['names'][0] == 'TryHoldLedge'
+    assert ok(client, 'search', **args)['matches'][0]['function'] == 'TryHoldLedge'
+    assert after == physical(project)
+
+
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 def test_search_csharp_declaration_and_gdscript_call(mcp):
     client, project = mcp
     signature = 'public Grid Unsupported(Grid blocks, Vector3[] cut, Vector3[] faces)'

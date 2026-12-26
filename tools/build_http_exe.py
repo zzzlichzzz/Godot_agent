@@ -16,6 +16,7 @@ def main():
     import PyInstaller  # Availability check only. Never installs/downloads dependencies.
     work.mkdir(parents=True)
     command=['--onefile','--noupx','--collect-submodules','selenium',
+        '--copy-metadata','tree-sitter','--copy-metadata','tree-sitter-c-sharp',  # includes MIT licenses
         '--name','godot_agent_server','--distpath',str(work/'dist' if args.candidate else ROOT/'python/dist'),
         '--workpath',str(work/'work'),'--specpath',str(work),'--paths',str(ROOT)]
     for path in sorted((ROOT/'python').rglob('*.py')):
