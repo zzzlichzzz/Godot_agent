@@ -81,3 +81,34 @@ def test_reported_gameplay_queries_and_live_changes(mcp):
     assert 'res://new.gd:1 go' in ok(client, 'ask', query=CASES[2][0])
     new.rename(root / 'moved.gd')
     assert 'res://moved.gd:1 go' in ok(client, 'ask', query=CASES[2][0])
+
+
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_gameplay_candidates_ignore_ui_before_and_after_game_code(mcp):
+    client, root = mcp
+    client.rpc('initialize', protocolVersion='2025-11-25', capabilities={}, clientInfo={'name': 'probe', 'version': '1'})
+    (root / 'menu.gd').write_text('''extends Control
+func submit(field):
+    var question = field.text.strip_edges()
+    field.grab_focus()
+func reset(field):
+    field.set_block_signals(true)
+    field.clear()
+func highlight(block: String, output):
+    output.clear()
+    output.text = block.strip_edges()
+''', encoding='utf-8')
+    for state in ('absent', 'added', 'removed'):
+        for name, text in SCRIPTS.items():
+            if state == 'added':
+                (root / name).write_text(text, encoding='utf-8')
+            elif state == 'removed':
+                (root / name).unlink()
+        before = physical(root)
+        for query, location, name in CASES:
+            answer = ok(client, 'ask', query=query)
+            paths = [line for line in answer.splitlines() if line.startswith('res://')]
+            assert paths == ([f'res://{location} {name}'] if state == 'added' else []), (state, query, answer)
+            if state != 'added':
+                assert 'недостаточно' in answer
+        assert physical(root) == before

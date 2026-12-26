@@ -14,6 +14,9 @@ _LITERAL_CALLS = _PLAY | _INPUT
 _MOTION = {'velocity', 'move', 'translate', 'position', 'colliding', 'impulse', 'acceleration'}
 _WORLD = {'voxel', 'voxels', 'grid', 'cell', 'terrain', 'tile', 'tiles'}
 _COMBAT = {'defense', 'defence', 'shield', 'parry', 'attack', 'armor', 'damage'}
+# Splitting these Godot identifiers would turn text, focus and signal operations
+# into evidence for an edge, a grab or a block. Keep other identifiers on the line.
+_NON_GAMEPLAY = {'break', 'strip_edges', 'grab_focus', 'grab_click_focus', 'set_block_signals'}
 
 
 class Fact(NamedTuple):
@@ -78,6 +81,14 @@ def _functions(text):
         yield current
 
 
+def _statement_words(parts):
+    # A bare clear() may reset an unrelated widget. Require a target in the
+    # same statement, e.g. blocks.clear(), clearBlock() or grid.clear_cell().
+    if 'clear' in parts and not parts & _WORLD and 'block' not in concepts(parts):
+        return parts - {'clear'}
+    return parts
+
+
 def _facts(rows):
     # A literal is evidence only as a direct input, node or animation argument.
     # Arbitrary strings (log messages, documentation, etc.) do not count.
@@ -85,11 +96,15 @@ def _facts(rows):
     last = ''
     for n, raw, row in rows:
         parts = set()
+        statement = set()
         playback = False
         for t in row:
             value = t['value']
-            if t['kind'] == 'identifier' and value != 'break':
-                parts.update(words(value))
+            if t['kind'] == 'identifier' and value not in _NON_GAMEPLAY:
+                statement.update(words(value))
+            elif value == ';':
+                parts.update(_statement_words(statement))
+                statement.clear()
             elif value == '(':
                 calls.append(last)
                 playback |= last in _PLAY
@@ -99,9 +114,10 @@ def _facts(rows):
                 calls[-1] = ''
             elif t['kind'] == 'string' and calls and calls[-1] in _LITERAL_CALLS and '\n' not in value:
                 playback |= calls[-1] in _PLAY
-                parts.update(words(value))
+                statement.update(words(value))
             if value != '&':
                 last = value
+        parts.update(_statement_words(statement))
         terms = concepts(parts)
         visual = playback or 'animation' in terms or 'play' in parts
         if parts & {'audio', 'sound', 'sfx'} and 'animation' not in terms:

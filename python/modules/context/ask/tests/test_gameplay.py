@@ -56,6 +56,32 @@ def test_no_unsupported_evidence(query, script):
     assert 'res://' not in ask(query, script)
 
 
+@pytest.mark.parametrize('query,body', [
+    ('Захват уступа', 'var text = input.text.strip_edges()\n    input.grab_focus()'),
+    ('Захват уступа', 'if ledge.is_colliding(): button.grab_focus()'),
+    ('Захват уступа', 'var grab = input.text.strip_edges()'),
+    ('Удалить блок', 'edit.set_block_signals(true)\n    edit.clear()'),
+    ('Удалить блок', 'edit.set_block_signals(true)\n    remove_child(edit)'),
+    ('Удалить блок', 'clear()\n    var changed_block = text.strip_edges()'),
+    ('Удалить блок', 'highlight.clear(); label.text = block'),
+    ('Удалить блок', 'var code_block = editor.selection\n    output.clear()'),
+])
+def test_ui_operations_are_not_gameplay_evidence(query, body):
+    assert 'res://' not in ask(query, f'func update():\n    {body}\n')
+
+
+@pytest.mark.parametrize('query,body', [
+    ('Захват уступа', 'button.grab_focus()\n    if $EdgeProbe.is_colliding(): grab()'),
+    ('Захват уступа', 'grab_ledge(input.text.strip_edges())'),
+    ('Удалить блок', 'edit.set_block_signals(true)\n    blocks.clear()'),
+    ('Удалить блок', 'var picked_block = ray.target\n    grid.clear_cell(picked_block.pos)'),
+    ('Удалить блок', 'clearBlock(target)'),
+])
+def test_relevant_action_survives_ui_code_in_the_same_function(query, body):
+    answer = ask(query, f'func update():\n    {body}\n')
+    assert 'res://unit.gd:1 update' in answer and body.splitlines()[-1].strip() in answer
+
+
 def test_motion_and_animation_can_share_a_function_without_sharing_proof():
     script = '''func go_up_ladder():
     climb_speed = 3
