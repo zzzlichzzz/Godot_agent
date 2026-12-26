@@ -3,7 +3,7 @@
   "module_id": "project_text.search",
   "capability_id": "project_text.search",
   "tool_name": "search",
-  "description": "Find literal text inside permitted files, including GDScript (.gd) and C# (.cs). Use tree for filenames. result.matches is an array grouped by nearby lines. Use include_rel_prefixes and only_exts to narrow the search; set offset=0 to page, then reuse next_offset and the same query/filters.",
+  "description": "Find literal text inside permitted files, including GDScript (.gd) and C# (.cs). Use tree for filenames. MCP 2025-06-18 and 2025-11-25 default to compact text. With format=full, result.matches is an array grouped by nearby lines. Use include_rel_prefixes and only_exts to narrow the search; set offset=0 to page, then reuse next_offset and the same query/filters.",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -73,7 +73,7 @@
           "full",
           "compact"
         ],
-        "description": "MCP: full JSON or compact text only, grouped by file. Modern default: text + structuredContent."
+        "description": "MCP: compact text grouped by file or full JSON (legacy default)."
       },
       "include_function": {
         "type": "boolean",

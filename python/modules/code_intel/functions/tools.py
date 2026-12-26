@@ -16,7 +16,9 @@ FUNCTIONS = ToolSpec(
         "Путь path обязателен и должен указывать на GDScript-файл (.gd). Показывает функции GDScript-файла. "
         "Без `names` или с [] — только `result.names` (массив строк): "
         "имена всех объявленных функций в порядке объявления (включая `_ready`/"
-        "`_process` и `static func`, дубли повторяются). С непустым `names` — массив `result.functions`: "
+        "`_process` и `static func`, дубли повторяются). Если все запрошенные имена найдены, "
+        "MCP 2025-06-18 и 2025-11-25 по умолчанию возвращают только код. "
+        "С `format=full` и непустым `names` — массив `result.functions`: "
         "тело каждой запрошенной функции дословно, с номерами строк (1-based) и "
         "прилегающими сверху `#`-комментариями и `@`-аннотациями; имена, которых "
         "нет, возвращаются в `result.missing`. Разбор индентационный, не AST: `func`, "
@@ -40,7 +42,7 @@ FUNCTIONS = ToolSpec(
                                 "режим списка имён."),
             },
             "format": {"type": "string", "enum": ["full", "code"],
-                       "description": "MCP: full JSON or code only in request order. Lists, missing names and errors stay JSON."},
+                       "description": "MCP: code in request order or full JSON (legacy default). Lists, missing names and errors stay JSON."},
         },
         "required": ["path"],
         "additionalProperties": False,

@@ -2,6 +2,8 @@
 import json
 from itertools import groupby
 
+TEXT_DEFAULTS = {'search': 'compact', 'functions': 'code'}
+
 
 def _window(rows):
     # Two context windows may overlap. Prefer a focused hit to a context line,
@@ -50,19 +52,15 @@ def _compact(result):
     return '\n'.join(parts)
 
 
-def tool_response(name, args, payload, *, modern):
+def tool_response(name, args, payload):
     failed = not payload.get('ok')
     text = None
-    if not failed and args.get('format') != 'full' and (modern or 'format' in args):
+    if not failed and name in TEXT_DEFAULTS and args.get('format') == TEXT_DEFAULTS[name]:
         result = payload['result']
         if name == 'search':
             text = _compact(result)
         elif name == 'functions' and result.get('functions') and not result['missing']:
             text = '\n\n'.join(item['snippet'] for item in result['functions'])
-    reply = {'isError': failed}
     if text is None:
         text = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
-    elif 'format' not in args:
-        reply['structuredContent'] = payload
-    reply['content'] = [{'type': 'text', 'text': text}]
-    return reply
+    return {'isError': failed, 'content': [{'type': 'text', 'text': text}]}

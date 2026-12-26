@@ -68,7 +68,8 @@ def test_code_mode_read_series_and_project_root(mcp):
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
-def test_player_navigation_outputs_and_freshness(mcp):
+@pytest.mark.parametrize('version', ['2025-06-18', '2025-11-25'])
+def test_player_navigation_outputs_and_freshness(mcp, version):
     client, project = mcp
     player = project / 'scripts/player'
     (player / 'movement').mkdir(parents=True)
@@ -89,21 +90,30 @@ def test_player_navigation_outputs_and_freshness(mcp):
     args = dict(query='move_and_slide()', only_exts=['.gd'], context_lines=0, include_rel_prefixes=['scripts/player/'])
     original = ok(client, 'search', **args)
     assert len(original['matches']) == 4
-    init = client.rpc('initialize', protocolVersion='2025-11-25', capabilities={}, clientInfo={'name':'probe','version':'1'})
-    assert init['protocolVersion'] == '2025-11-25'
+    init = client.rpc('initialize', protocolVersion=version, capabilities={}, clientInfo={'name':'probe','version':'1'})
+    assert init['protocolVersion'] == version
     reply = client.rpc('tools/call', name='search', arguments=args)
     text = reply['content'][0]['text']
     assert text.count('res://') == 2 and text.count('move_and_slide()') == 4 and 'tick' in text and 'run' in text
-    assert reply['structuredContent']['result'] == ok(client, 'search', **args, format='full', include_function=True)
+    assert reply == {'isError': False, 'content': [{'type': 'text', 'text': text}]}
+    assert reply == client.rpc('tools/call', name='search', arguments=dict(args, format='compact'))
+    detailed = ok(client, 'search', **args, format='full', include_function=True)
+    assert [r.get('function') for r in detailed['matches']].count('tick') == 2
     assert original == ok(client, 'search', **args, format='full')
     report = ok(client, 'search', **args, format='full', metrics=True)['metrics']
     assert (report['matches'], report['files_scanned'], report['files_matched']) == (4, 2, 2)
-    code = dict(path='scripts/player/player.gd', names=['tick'], format='code')
-    assert client.rpc('tools/call', name='functions', arguments=code)['content'][0]['text'] == source.rstrip()
+    code = dict(path='scripts/player/player.gd', names=['tick'])
+    named = client.rpc('tools/call', name='functions', arguments=code)
+    assert named == {'isError': False, 'content': [{'type': 'text', 'text': source.rstrip()}]}
+    assert named == client.rpc('tools/call', name='functions', arguments=dict(code, format='code'))
+    assert ok(client, 'functions', **code, format='full')['functions'][0]['snippet'] == source.rstrip()
+    assert ok(client, 'functions', path=code['path'])['names'] == ['tick']
+    assert ok(client, 'functions', path=code['path'], names=['tick', 'missing'])['missing'] == ['missing']
     assert physical(project) == before
     main.write_bytes(b'func tick(): pass\n')
     after = physical(project)
-    page = client.rpc('tools/call', name='search', arguments=dict(args, format='compact', offset=0))
+    page = client.rpc('tools/call', name='search', arguments=dict(args, offset=0))
+    assert page == client.rpc('tools/call', name='search', arguments=dict(args, format='compact', offset=0))
     assert 'player.gd' not in page['content'][0]['text'] and 'next_offset=null' in page['content'][0]['text']
     assert len(ok(client, 'search', **args, format='full')['matches']) == 1 and physical(project) == after
 

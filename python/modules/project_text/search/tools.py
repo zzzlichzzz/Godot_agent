@@ -16,7 +16,8 @@ SEARCH = ToolSpec(
     name="search",
     description=(
         "Find literal text inside permitted files, including GDScript (.gd) and C# (.cs). "
-        "Use tree for filenames. result.matches is an array grouped "
+        "Use tree for filenames. MCP 2025-06-18 and 2025-11-25 default to compact text. "
+        "With format=full, result.matches is an array grouped "
         "by nearby lines. Use include_rel_prefixes and only_exts to narrow the search; "
         "set offset=0 to page, then reuse next_offset and the same query/filters."
     ),
@@ -64,7 +65,7 @@ SEARCH = ToolSpec(
             "snippet_chars": {"type": "integer", "minimum": 64, "maximum": 16000,
                 "description": "Optional character cap per snippet. If context crowds out the first hit, show the matching line first; omitted text may be marked with … ."},
             "format": {"type": "string", "enum": ["full", "compact"],
-                "description": "MCP: full JSON or compact text only, grouped by file. Modern default: text + structuredContent."},
+                "description": "MCP: compact text grouped by file or full JSON (legacy default)."},
             "include_function": {"type": "boolean",
                 "description": "Label GDScript hits with an enclosing function where known. On by default for compact text."},
             "metrics": {"type": "boolean", "default": False,

@@ -67,15 +67,18 @@ def test_tree_forms_preserve_paths_order_depth_and_limits(game, limits):
 def test_compact_default_and_explicit_full_machine_results(game, version):
     server = McpServer(game)
     init = rpc(server, 'initialize', protocolVersion=version, capabilities={})
-    assert init['protocolVersion'] == version and 'structuredContent' in init['instructions']
+    assert init['protocolVersion'] == version
     reply, text = view(server, **QUERY)
     assert text.count('res://') == 2 and text.count('HIT') == 5
     assert text.count('main.gd') == 1 and '3: \tmove() # HIT' in text and 'walk' in text and 'jump' in text
-    assert reply['structuredContent'] == game.call('search', dict(QUERY, include_function=True))
+    assert reply == {'isError': False, 'content': [{'type': 'text', 'text': text}]}
+    assert 'format=full' in init['instructions'] and 'structuredContent' not in init['instructions']
+    detailed = dict(QUERY, include_function=True)
+    assert json.loads(view(server, **detailed, format='full')[1]) == game.call('search', detailed)
     full, raw = view(server, **QUERY, format='full')
     assert json.loads(raw) == game.call('search', QUERY) and 'structuredContent' not in full
     brief, plain = view(server, **QUERY, format='compact')
-    assert plain == text and 'structuredContent' not in brief
+    assert (reply, text) == (brief, plain)
     # Changing protocol resets the connection's default, including after a malformed version.
     for version in ('2024-11-05', 'unknown', None, []):
         assert rpc(server, 'initialize', protocolVersion=version)['protocolVersion'] == '2024-11-05'
@@ -83,10 +86,30 @@ def test_compact_default_and_explicit_full_machine_results(game, version):
         assert view(server, **QUERY, format='compact') == (brief, plain)
 
 
+def test_default_search_keeps_pagination_metrics_and_explicit_options(game):
+    server = McpServer(game)
+    rpc(server, 'initialize', protocolVersion='2025-11-25')
+    query = dict(QUERY, max_results=2, include_function=False)
+    for offset in (0, 2, 5):
+        args = dict(query, offset=offset)
+        reply, text = view(server, **args)
+        assert (reply, text) == view(server, **args, format='compact')
+        assert 'structuredContent' not in reply and 'metrics:' not in text and '[walk]' not in text
+        assert 'next_offset=' in text
+    assert text == 'No matches\ntruncated=false next_offset=null'
+    reply, text = view(server, **query, offset=0, metrics=True)
+    assert 'structuredContent' not in reply and text.count('metrics: ') == 1
+    assert json.loads(text.split('metrics: ')[1])['matches'] == 5
+
+
 def test_overlapping_windows_clipping_and_pages(game):
     server = McpServer(game)
-    query = dict(QUERY, context_lines=2, format='compact', offset=0, max_results=2)
-    _, page = view(server, **query)
+    rpc(server, 'initialize', protocolVersion='2025-06-18')
+    query = dict(QUERY, context_lines=2, offset=0, max_results=2)
+    reply = rpc(server, 'tools/call', name='search', arguments=query)
+    assert 'format' not in query
+    explicit, page = view(server, **query, format='compact')
+    assert reply == explicit
     assert page.count('main.gd') == 1 and all(page.count(str(i) + ': ') == 1 for i in range(1, 8))
     assert 'walk' in page and 'jump' in page and 'next_offset=2' in page and 'truncated' in page
     _, page = view(server, **dict(query, offset=2))
@@ -99,27 +122,37 @@ def test_overlapping_windows_clipping_and_pages(game):
     assert 'truncated' in view(server, **QUERY, format='compact', max_results=1)[1]
 
 
-def test_functions_code_order_missing_and_list_fallback(game):
+@pytest.mark.parametrize('version', ['2025-06-18', '2025-11-25'])
+def test_functions_code_order_missing_and_list_fallback(game, version):
     server = McpServer(game)
     path = PLAYER + 'movement/run.gd'
     args = dict(path=path, names=['other', 'run'])
     expected = game.call('functions', args)
     assert json.loads(view(server, 'functions', **args)[1]) == expected
     code = 'static func other(): pass\n\n## note\n@rpc\nfunc run():\n\tpass # HIT'
-    assert view(server, 'functions', **args, format='code')[1] == code
-    rpc(server, 'initialize', protocolVersion='2025-11-25')
+    explicit = view(server, 'functions', **args, format='code')
+    assert explicit[1] == code
+    rpc(server, 'initialize', protocolVersion=version)
     reply, text = view(server, 'functions', **args)
-    assert text == code and reply['structuredContent'] == expected
+    assert (reply, text) == explicit
+    assert reply == {'isError': False, 'content': [{'type': 'text', 'text': code}]}
     assert json.loads(view(server, 'functions', **args, format='full')[1]) == expected
     for names in ([], ['missing'], ['run', 'missing']):
         query = dict(path=path, names=names)
         for extra in ({}, {'format': 'code'}):
             assert json.loads(view(server, 'functions', **query, **extra)[1]) == game.call('functions', query)
-    assert json.loads(view(server, 'functions', path=path, format='code')[1])['result']['names'] == ['run', 'other']
+    listing = view(server, 'functions', path=path)
+    assert listing == view(server, 'functions', path=path, format='code')
+    assert json.loads(listing[1])['result']['names'] == ['run', 'other']
+    rpc(server, 'initialize', protocolVersion='2024-11-05')
+    assert json.loads(view(server, 'functions', **args)[1]) == expected
+    assert view(server, 'functions', **args, format='code') == explicit
 
 
 @pytest.mark.parametrize('tool,args', [('search', dict(QUERY, metrics=1)), ('search', dict(QUERY, format='code')),
-    ('search', dict(QUERY, include_function='yes')), ('functions', dict(format='compact', path='x.gd')),
+    ('search', dict(QUERY, include_function='yes')), ('search', dict(QUERY, format=None)),
+    ('functions', dict(path='addons/forbidden/other.gd', names=['f'])),
+    ('functions', dict(format='compact', path='x.gd')),
     ('functions', dict(format='code', path='addons/forbidden/other.gd', names=['f']))])
 def test_errors_are_always_json(game, tool, args):
     server = McpServer(game)
