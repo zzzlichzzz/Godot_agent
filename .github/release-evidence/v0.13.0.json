@@ -1,0 +1,1330 @@
+{
+  "schema": 1,
+  "version": "0.13.0",
+  "status": "verified_candidate_pending_owner_manual_acceptance",
+  "packaging_source_commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+  "native_binary_source_commit": "92961610c04f4c29ead253ab7c2f5e37d33f26d6",
+  "source_sha256_excluding_dist": "f559fabc7734adc45cdbdc9abf1f4e842997b6def41d57cffb9b16700f7c78fc",
+  "patch_behavior_sha256": "ff8c15006793bd05e9b50d5dd5c3f4664e4c4f1470d89f76fa3bd0934edaab3b",
+  "native_binaries": {
+    "windows-x86_64": {
+      "path": "python/dist/godot_agent_server.exe",
+      "git_mode": "100644",
+      "sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4"
+    },
+    "linux-x86_64": {
+      "path": "python/dist/godot_agent_server",
+      "git_mode": "100755",
+      "sha256": "13d17cd3ac98f95012dc1bc2ea82bb29ea2ffb69a2d542b817d331dfcb510d80"
+    }
+  },
+  "full_receipt": {
+    "run_id": 51871847213,
+    "head_sha": "92961610c04f4c29ead253ab7c2f5e37d33f26d6",
+    "conclusion": "success",
+    "html_url": "https://github.com/zzzlichzzz/Godot_agent/actions/runs/51871847213",
+    "artifacts": [
+      {
+        "id": 17885750774,
+        "name": "windows-verification-evidence",
+        "sha256": "23d19586f8c051f0bc67c108c1ebc29578197741816b2339205e1efac74f8cc5",
+        "official_digest_verified": true
+      },
+      {
+        "id": 17885261837,
+        "name": "windows-server-candidate",
+        "sha256": "d24c7dee4962cc2339b3a72de097a5199eaa711da9f156f02063de2bcf7fc824",
+        "official_digest_verified": true
+      },
+      {
+        "id": 17885066503,
+        "name": "linux-verification-evidence",
+        "sha256": "8cef385036f43472f8b53f4cdb2c57d91efca45f2b72764c8ae70c6d5167f0a3",
+        "official_digest_verified": true
+      },
+      {
+        "id": 17884149120,
+        "name": "linux-x86_64-server",
+        "sha256": "27efbc681d2eb9ac08211a51e1686c497875440aa39103bd3aa8f82bc19cf1e7",
+        "official_digest_verified": true
+      }
+    ],
+    "job_logs": [
+      {
+        "id": 160370679617,
+        "name": "Linux full verification / build-and-test",
+        "conclusion": "success",
+        "path": "job-160370679617.log",
+        "sha256": "1566fa46eb8eb87831ff9b809ff820fb5405a0c16d782e88cc9b5945e00f22bb",
+        "digest_kind": "local"
+      },
+      {
+        "id": 160370679939,
+        "name": "Windows full verification",
+        "conclusion": "success",
+        "path": "job-160370679939.log",
+        "sha256": "477cc4c6f66768d3efb869cc7a5918fd79779a0891b19c7eccbf9707d5c95e21",
+        "digest_kind": "local"
+      },
+      {
+        "id": 160398596052,
+        "name": "Strict verification",
+        "conclusion": "success",
+        "path": "job-160398596052.log",
+        "sha256": "12c55ce1b807061fff039ac826a0daae422a531eb0a69da6cb22506a033f7da7",
+        "digest_kind": "local"
+      }
+    ],
+    "strict_job_id": 160398596052,
+    "reports": {
+      "windows": {
+        "report_sha256": "2b7fb6b06eebd93daf34e3f0b752ecc4672a642c445a97d452f7e2767012e6cd",
+        "job_id": 160370679939,
+        "checks": 78,
+        "native_complete": true,
+        "offline": 13446,
+        "live": 256,
+        "server_sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4"
+      },
+      "linux": {
+        "report_sha256": "2775fbaadf004d74d827b8e5ebd59b80aaacf7b63fc2917495ef77c91d104e09",
+        "job_id": 160370679617,
+        "checks": 78,
+        "native_complete": true,
+        "offline": 13433,
+        "live": 255,
+        "server_sha256": "13d17cd3ac98f95012dc1bc2ea82bb29ea2ffb69a2d542b817d331dfcb510d80",
+        "additional_junit_cases": {
+          "full-release.xml": 1,
+          "tests.xml": 21
+        }
+      }
+    }
+  },
+  "release_receipt": {
+    "run_id": 51881536994,
+    "head_sha": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+    "conclusion": "success",
+    "html_url": "https://github.com/zzzlichzzz/Godot_agent/actions/runs/51881536994",
+    "artifacts": [
+      {
+        "id": 17889085075,
+        "name": "linux-x86_64-server",
+        "sha256": "cf7e5d02b58cab74f2961e93b52fc4b5516cb61677a642a116c74a6af83f90cd",
+        "official_digest_verified": true
+      },
+      {
+        "id": 17888611409,
+        "name": "linux-verification-evidence",
+        "sha256": "722b13af90e60e29389e7d21086bf94c41e9c7043b6b6e265039a8156181d6d0",
+        "official_digest_verified": true
+      },
+      {
+        "id": 17887963511,
+        "name": "windows-verification-evidence",
+        "sha256": "64baaac9111b05f57ac95cb8806208f60800b4a6504b54e551f9298b4679cc83",
+        "official_digest_verified": true
+      }
+    ],
+    "job_logs": [
+      {
+        "id": 160401775090,
+        "name": "Windows release verification",
+        "conclusion": "success",
+        "path": "job-160401775090.log",
+        "sha256": "ceea0b78cee08655cbe977af5e22c9d04ce8881b3a3c3fc85c7db1cde47d0085",
+        "digest_kind": "local"
+      },
+      {
+        "id": 160401775436,
+        "name": "Linux release verification / build-and-test",
+        "conclusion": "success",
+        "path": "job-160401775436.log",
+        "sha256": "083cfff5bfc8ded72617ff43c776608c8598842c7126592a63d033d7fd8eb9fd",
+        "digest_kind": "local"
+      },
+      {
+        "id": 160424764587,
+        "name": "Strict verification",
+        "conclusion": "success",
+        "path": "job-160424764587.log",
+        "sha256": "667662df3adb26c82f00d2061fc938255e0a0f8836e9091ba05f3c31ec49b91b",
+        "digest_kind": "local"
+      }
+    ],
+    "strict_job_id": 160424764587,
+    "reports": {
+      "windows": {
+        "report_sha256": "9d3964653a21537e99cd69470e3774090a74e2d8d255070c0da25b1b0a5217ed",
+        "job_id": 160401775090,
+        "checks": 78,
+        "native_complete": true,
+        "offline": 13446,
+        "live": 256,
+        "server_sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4"
+      },
+      "linux": {
+        "report_sha256": "0180b090649fcace8b241e6ac219f3cc2f35564ecf205658458d81e4bc36e4e0",
+        "job_id": 160401775436,
+        "checks": 78,
+        "native_complete": true,
+        "offline": 13433,
+        "live": 255,
+        "server_sha256": "13d17cd3ac98f95012dc1bc2ea82bb29ea2ffb69a2d542b817d331dfcb510d80",
+        "additional_junit_cases": {
+          "full-release.xml": 1,
+          "tests.xml": 21
+        }
+      }
+    }
+  },
+  "archives": [
+    {
+      "name": "godot-agent-v0.13.0-windows-x86_64.zip",
+      "platform": "windows-x86_64",
+      "manual": false,
+      "files": 1103,
+      "size": 33149906,
+      "uid_sidecars": 125,
+      "sha256": "8d136dd110434abdf51bf610648d87124ddfd3562444fcaa7d41e6b6baa8c52e",
+      "manifest_sha256": "a02e74877ab30620c42faf0a5440f87070caae609661ded38676dc6cdfd1ba8c",
+      "checksum_sha256": "eddd5e0ff7a76677510341a0a118a9a843e484126ae99f50ab9fe2f185704500"
+    },
+    {
+      "name": "godot-agent-v0.13.0-windows-x86_64-manual.zip",
+      "platform": "windows-x86_64",
+      "manual": true,
+      "files": 1104,
+      "size": 33150117,
+      "uid_sidecars": 126,
+      "sha256": "7c626950f237efed472103ec54889d3d2ac4b6d026d94c0f9fe1d570a4df87ab",
+      "manifest_sha256": "064eb568dd5716d68e0185850641eb2805900e6a989db8a760682bd1185c535e",
+      "checksum_sha256": "3cc2c3f8687552c4b70a5e64bc6b3f772d034fa91f0875333bb4e92b05c40a4e"
+    },
+    {
+      "name": "godot-agent-v0.13.0-linux-x86_64.zip",
+      "platform": "linux-x86_64",
+      "manual": false,
+      "files": 1103,
+      "size": 43488991,
+      "uid_sidecars": 125,
+      "sha256": "c2c603ece48d6c818d102f8ec9789d54158e20b98a3de10c0a8a1f91c6a776e2",
+      "manifest_sha256": "5695b8b4812c04b3f9b4d21f5067f13000e0e203a01b9d30b206b1e20fa406df",
+      "checksum_sha256": "0b3f456bafe2e25555242288d57f53becdaf3c68386f75752c1826b6802da277"
+    },
+    {
+      "name": "godot-agent-v0.13.0-linux-x86_64-manual.zip",
+      "platform": "linux-x86_64",
+      "manual": true,
+      "files": 1104,
+      "size": 43489202,
+      "uid_sidecars": 126,
+      "sha256": "a0e097b996ca5bff7a739f88343e230de4a9d580945b24c3dbcf392c850338a8",
+      "manifest_sha256": "3c5d6fa10291dba8360a34e7af199685dd94a743fe7273608d51302dc2516201",
+      "checksum_sha256": "64802a16b3fb5f1ca1009b7b9dd8220e864db116ecace21ba1a1712eba3795d1"
+    }
+  ],
+  "validation_helpers_sha256": {
+    "0130-strict/ci.py": "3b57c6d24af105b9d1ecfff53c4223914ed87543e5f6c9beba53b007de3c42bb",
+    "0130-strict/verify_native.py": "d1cee488b92dd1b4419d07a521981573817c7535015a5f7c111d40380bd91df4",
+    "0130-strict/qualify.py": "7da63710f228f8e5104d0e648d3550d261007a73667b9118f18236262ff7d3bb",
+    "0130-strict/windows.py": "8cd6cc6d53d1bacd8cd6f6bd3ef071a6654dba60d14a4aeeed60983c8cb4d28a",
+    "0130-strict/compare.py": "3d406214db28a70d2286b63ea7db94fb75d5965c0d8aefd256663c7f90bff344",
+    "0130-strict/packages.py": "6f46c7b42809c62d6442744357ae98f6cde0de89e04ff94d8781cd9a7b403813",
+    "0130-strict/manual.py": "b6e5b93491d3f5fa3cae30055aed2509c618b28d95726f65db955cf2b48f0083",
+    "0130-strict/replace.py": "25b1671c7b567fea382dd277a795e4b2928ceedcef8471a3a4c29951c72bb9b8",
+    "0130-strict/client.py": "2c83ad2b44353bcb85f428da84189ba7718a241cbb1b4e2c369d6cb231c9dcc3",
+    "0130-strict/client_sdk.py": "c5485df51df3fedd4da941aa3c52954440d0820924b1ab239b22e902a0de4a8d",
+    "0130-strict/baseline.py": "fd990cd67a3efd3bb625e0afafe5d1463cfafeac408676b736d61044f8079163",
+    "0130-strict/payloads.py": "de1b5e6c618daf111a7edb484abb4c8d8c05adb752d57e37a4bdbf566ac66b9f",
+    "0130-strict/scope.py": "ceb47e15595c44365550526a3ac666d6fef1bfbe56dfd0151ab266c8bf6e9d99",
+    "0130-strict/main-preview.py": "916191785edce552e41850944ca2f35ce661012b544079855bbbd039e5f4ba2a",
+    "0130-strict/wire.py": "b5aa8849b0453e0e9a794a2c9899fb1377834ab41cba67eaa2243d4157a8ea92",
+    "0130-strict/owner-kit.py": "cea8b0759114c70958356ee34154b521fe03dce4b0bffe9619b5eb3a46afe529",
+    "0130-strict/examples.py": "cd394b9a19a6bcb613fd44af5bb3a194b4bd075bc18ee856823946757df7c3e8",
+    "0130-strict/evidence.py": "9fa21085d8e55db2f83c2b6e07c49d57b511f469681659a9233b91836a23f095",
+    "0130-strict/binding.py": "b54f0d2027b85d0bad0a6922fd4ffedbd1942cdf464231e3b42152801aedab7f",
+    "0130-strict/mutation.py": "b8204f548cbae8ea2b89205d76bba12bb23c2193e4fa3b387ec1ee983bc9c43d",
+    "0130-strict/review.py": "367135c5b9d7d5999aa2f30d500a616e0c9ebc480244c960423e11333934e0db",
+    "0130-strict/install_report.py": "4a3d48e9f7933eb00813e58c16f2dc6aad161b65991eb73c2a3641dc66ba8f25",
+    "0130-strict/final_report.py": "3611c04e5168286fd4438bc6cd35342b5c25bbdeffe93e50bdc158d944b56ce5",
+    "0130-linux/boot.py": "65d403d80067c47c2994a4727e6fc582b0ed4eeaff84bea2992f6f04a65c10bf",
+    "0130-linux/guest.py": "c5a31aa51e0dfee6ba58ccff9b97fbfeb7f539a10114cb42ed5aba5714c87028",
+    "0130-linux/guest_test.py": "717c5176c4010ff87e8b0b2f9b1ff28ccf24d30d8303aa3d0987893a138dd1b4",
+    "0130-linux/guide.py": "1623fec771cb1bef62450c73ff201cd2e7095b173fb5b1961841c2d899c81205",
+    "0130-linux/guide_test.py": "ea703a12049eccd608a6a0d2fea04c82a49572f6f0522dee015d624a382fc7c3",
+    "0130-linux/modes.py": "058cd675997eb58013ba208c42385ad26188b8903073124080cc4d72e71015dc",
+    "0130-linux/modes_test.py": "cabc7f651a1e154da1942cff3ac296f5c81151950c69ad47261e5e88edbcb0c0",
+    "0130-linux/access_tests.py": "27727e84806458e4ac2da1ca9f75d80024d6fcc17e68cef0c184c516aa79ff1f",
+    "0130-linux/access_guest.py": "8b6e27338d540348e6ae316999aa7b914da3445235d0979a4f287c2856f0387f",
+    "nav_bench.py": "13be4a8dd7a730142c8dd95be0c0b3b36836c30279cbde91b2bcc39ddaa8c871",
+    "0130-gui.py": "61eec145dc221eb10871333f10153837f760f69b840831a82ccfc620a80ab9f2",
+    "accept_installed.py": "d737fd26c1077f6eb58bad31c8d770aad627f6f4374876db8636e2abd9c85f18",
+    "0130-ci/installed.py": "b70d5b60199e5eee04c7c6f533fd330f593f070215c351503863db370cf18f92",
+    "0130-ci/native.py": "34de1f90c57cbbe9fb73e902252d8d9bf7bba0fbfd74f67ca0e3eedb14df2abb",
+    "0130-ci/collect_ci.py": "62ab446a374cba127e8ec804d4abc9070e9f91beb271619980be94f95ddb1866",
+    "ci-gzip/archive_checks.py": "0c12b71ff5ba2423e50d56bf731a176d53f716db28634f50d33d4fcc70b36f8b"
+  },
+  "local_checks": {
+    "independent_archive_builds": 2,
+    "all_payload_bytes_equal_git_blobs": true,
+    "manifest_zip_modes_and_uid": true,
+    "windows": {
+      "setup": {
+        "cases": 13,
+        "states": [
+          "PREPARED",
+          "USER_CONFIRMED",
+          "APPLYING",
+          "EFFECT_INTENT",
+          "RECEIPT",
+          "COMMITTED",
+          "ROLLING_BACK",
+          "RESTORED",
+          "ROLLED_BACK"
+        ],
+        "restored": true,
+        "chat_idle": true
+      },
+      "numeric": {
+        "godot": "4.8 Mono",
+        "edit_scene": true,
+        "project_command": true,
+        "zero_overrides": true,
+        "stale_plan": true,
+        "invalid_plan_command": true,
+        "rejection": true,
+        "restart": true,
+        "rollback": true
+      },
+      "gui": {
+        "launches": 2,
+        "approved_append": true,
+        "suppressed_after_restart": true,
+        "exact_undo": true,
+        "chat_idle": true
+      },
+      "live": {
+        "cases": [
+          "test_offer_decline_retry_and_undo[create]",
+          "test_offer_decline_retry_and_undo[append]",
+          "test_search_csharp_declaration_and_gdscript_call[installed-exe]",
+          "test_player_navigation_outputs_and_freshness[installed-exe]",
+          "test_functions_rejects_missing_path_but_reads_eight_requested_functions[installed-exe]",
+          "test_numeric_exports_in_scene_dependency[installed-exe]",
+          "test_plugin_enable_and_api_export_responsiveness"
+        ],
+        "startup": {
+          "classes": 1480,
+          "enable_ms": 825.377,
+          "encode_ms": 93.085,
+          "encoded_bytes": 363424,
+          "export_ms": 249.646,
+          "server_pid_exists": false,
+          "update_helper_started": true,
+          "worst_frame_ms": 11.135
+        },
+        "background_stages": {
+          "helper_copy_ms": 7986.851,
+          "helper_create_ms": 11526.34
+        }
+      },
+      "compare": {
+        "old_sha256": "136c51a40beb26f28e038287dbdcc447f63e2eb8d24eeaf0ef77e791571a0121",
+        "files": 154,
+        "checked": {
+          "search": 97,
+          "pages": 11,
+          "metrics": 80,
+          "tree": 15,
+          "functions": 4,
+          "mutations": 3
+        },
+        "unchanged": true,
+        "baseline_commit": "4cf6154c43028adf54068d5ad97000a026135f17"
+      },
+      "bench": {
+        "medians_ms": {
+          "stdio": 23.249,
+          "rg": 21.221,
+          "owner": 21.319
+        },
+        "stdio_ms": [
+          213.285,
+          23.366,
+          23.22,
+          22.853,
+          23.249,
+          23.524
+        ],
+        "tokens": {
+          "search_args": 31,
+          "matches": 120,
+          "search_text": 62,
+          "search_all_mcp": 231,
+          "functions_args": 22,
+          "functions_default": 838,
+          "functions_full": 976,
+          "functions_code": 838,
+          "search_full": 133,
+          "search_compact": 62
+        },
+        "catalog": {
+          "all": 14295,
+          "search": 542
+        },
+        "metrics": {
+          "elapsed_ms": 22.3029,
+          "enumerate_ms": 4.069,
+          "read_ms": 17.9563,
+          "match_ms": 0.0832,
+          "prepare_ms": 0.1944,
+          "files_scanned": 12,
+          "files_matched": 1,
+          "matches": 4
+        },
+        "fixture_files": 414,
+        "warm_samples": 5,
+        "server_before_sha256": "136c51a40beb26f28e038287dbdcc447f63e2eb8d24eeaf0ef77e791571a0121",
+        "before_medians_ms": {
+          "stdio": 2086.089,
+          "rg": 29.846,
+          "owner": 2355.542
+        },
+        "before_tokens": {
+          "search_args": 31,
+          "matches": 120,
+          "search_text": 159,
+          "search_all_mcp": 184,
+          "functions_args": 22,
+          "functions_default": 988
+        },
+        "directory_calls_before_after": [
+          809,
+          3
+        ],
+        "series": {
+          "before": {
+            "protocol": "2024-11-05",
+            "godot_calls_per_search": {
+              "list": 809,
+              "read": 12
+            },
+            "ms": {
+              "owner": [
+                2701.514,
+                2210.017,
+                8901.927,
+                6013.7,
+                2355.542,
+                1919.493
+              ],
+              "stdio": [
+                2553.369,
+                1673.374,
+                2086.089,
+                2242.649,
+                1923.79,
+                2397.682
+              ],
+              "rg": [
+                34.355,
+                568.026,
+                23.24,
+                29.846,
+                1187.023,
+                23.493
+              ]
+            }
+          },
+          "candidate": {
+            "protocol": "2025-11-25",
+            "godot_calls_per_search": {
+              "list": 3,
+              "read": 12
+            },
+            "ms": {
+              "owner": [
+                505.824,
+                21.106,
+                20.932,
+                21.454,
+                21.319,
+                21.419
+              ],
+              "stdio": [
+                213.285,
+                23.366,
+                23.22,
+                22.853,
+                23.249,
+                23.524
+              ],
+              "rg": [
+                37.528,
+                25.301,
+                23.657,
+                21.221,
+                19.948,
+                20.32
+              ]
+            }
+          }
+        }
+      },
+      "code_mode": {
+        "kind": "observations_transcribed_from_explicit_code_mode_calls",
+        "client": "OpenCode 2.4.3",
+        "server_sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4",
+        "client_protocol_setting": "legacy",
+        "server_priority_received": [
+          "tree",
+          "search",
+          "functions",
+          "usages",
+          "scene",
+          "read"
+        ],
+        "catalog_tools": 35,
+        "serialized_descriptor_characters": {
+          "all": 50658,
+          "search_item": 2175
+        },
+        "fixture_files": 414,
+        "query": {
+          "query": "move_and_slide()",
+          "include_rel_prefixes": [
+            "scripts/player/"
+          ],
+          "only_exts": [
+            ".gd"
+          ],
+          "context_lines": 0
+        },
+        "comparison": "sequential_alternating_order_identical_disposable_copies",
+        "concurrent_package_checks": true,
+        "elapsed_ms_date_now": [
+          194,
+          24,
+          23,
+          22,
+          26,
+          27
+        ],
+        "warm_median_ms": 24,
+        "baseline": {
+          "commit": "4cf6154c43028adf54068d5ad97000a026135f17",
+          "server_sha256": "136c51a40beb26f28e038287dbdcc447f63e2eb8d24eeaf0ef77e791571a0121",
+          "lines": [
+            115,
+            161,
+            173,
+            201
+          ],
+          "elapsed_ms_date_now": [
+            1554,
+            1306,
+            1369,
+            1309,
+            1419,
+            1480
+          ],
+          "warm_median_ms": 1369,
+          "runtime_registration_removed": true,
+          "project_unchanged_by_mcp": true
+        },
+        "lines": [
+          115,
+          161,
+          173,
+          201
+        ],
+        "function_hints": [
+          null,
+          "step",
+          "step",
+          "settle"
+        ],
+        "default_is_object": true,
+        "compact_is_string": true,
+        "exact_function_code_lines": 47,
+        "function_order_preserved": true,
+        "partial_result_missing_reported": true,
+        "tree_equivalent_three_forms": true,
+        "tree_count": 12,
+        "parent_traversal": "denied",
+        "page_offset": 2,
+        "returned_page_lines": [
+          173,
+          201
+        ],
+        "metrics_matches_before_paging": 4,
+        "lines_after_external_change": [
+          115,
+          173,
+          201
+        ],
+        "changed_line_found": 161,
+        "added_csharp_declaration_and_filtered_search_line": 3,
+        "unfiltered_also_found_gdscript": true,
+        "runtime_registration_removed": true,
+        "project_unchanged_by_mcp": true
+      },
+      "manual_install": {
+        "commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+        "rehearsal": false,
+        "platform": "windows-x86_64",
+        "archive_sha256": "7c626950f237efed472103ec54889d3d2ac4b6d026d94c0f9fe1d570a4df87ab",
+        "installed_executable_sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4",
+        "verified_files": 1104,
+        "verified_uids": 126,
+        "godot": "4.6.3.stable.official.7d41c59c4",
+        "editor_phases": [
+          "import",
+          "decline",
+          "create",
+          "undo"
+        ],
+        "declined_no_change": true,
+        "suppressed_after_restart": true,
+        "approved_create": true,
+        "approved_exact_undo": true,
+        "neighboring_rules_kept": true,
+        "chat_idle": true,
+        "read_only_stdio_navigation": true,
+        "renamed_cyrillic_addon": true,
+        "cached_update_test": "synthetic_metadata",
+        "review_closed_without_install": true,
+        "decline_persisted_across_restart": true,
+        "manual_review_still_possible": true
+      },
+      "upgrade": {
+        "source": "0.12.1",
+        "source_archive_sha256": "577a11c0e591804db25d3e259845494f1336a69c5c035c5bd99be8e249a039ed",
+        "helper_sha256": "4c462d74c82b71efb7cfd7ac8acadfb79a4af6d10c61c039313cf5e78b8f48b1",
+        "target": "0.13.0",
+        "archive_sha256": "8d136dd110434abdf51bf610648d87124ddfd3562444fcaa7d41e6b6baa8c52e",
+        "installed_executable_sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4",
+        "changed_files": 52,
+        "preview_no_effects": true,
+        "approval_required_for_apply_and_rollback": true,
+        "approved_apply": true,
+        "approved_rollback": true,
+        "kept_custom_files_and_root_uid": true,
+        "exact_snapshot_restored": true,
+        "restored_files": 1096,
+        "files_after_apply": 1111,
+        "digest": "69348dd8dac31111a8aca42d1d9d4865b2bdacc6a4bde86c2fdef4ed95039ed9",
+        "public_download": false,
+        "refused_stale_apply": true,
+        "refused_foreign_rollback": true,
+        "upgraded_mcp_verified": true
+      },
+      "protocol_compatibility": {
+        "commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+        "exe_sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4",
+        "protocols": [
+          {
+            "requested": "2024-11-05",
+            "negotiated": "2024-11-05",
+            "tool_calls": 22,
+            "default_structured": false,
+            "errors_checked": 4,
+            "notification_silent": true,
+            "read_only": true
+          },
+          {
+            "requested": "2025-06-18",
+            "negotiated": "2025-06-18",
+            "tool_calls": 22,
+            "default_structured": true,
+            "errors_checked": 4,
+            "notification_silent": true,
+            "read_only": true
+          },
+          {
+            "requested": "2025-11-25",
+            "negotiated": "2025-11-25",
+            "tool_calls": 22,
+            "default_structured": true,
+            "errors_checked": 4,
+            "notification_silent": true,
+            "read_only": true
+          },
+          {
+            "requested": "unsupported",
+            "negotiated": "2024-11-05",
+            "tool_calls": 22,
+            "default_structured": false,
+            "errors_checked": 4,
+            "notification_silent": true,
+            "read_only": true
+          }
+        ],
+        "separate_processes": true
+      },
+      "stdio_scope_comparison": {
+        "fixture_files": 414,
+        "query": "_character.move_and_slide()",
+        "only_exts": [
+          ".gd"
+        ],
+        "context_lines": 0,
+        "expected_lines": [
+          161,
+          173,
+          201
+        ],
+        "servers": {
+          "before": {
+            "commit": "4cf6154c43028adf54068d5ad97000a026135f17",
+            "sha256": "136c51a40beb26f28e038287dbdcc447f63e2eb8d24eeaf0ef77e791571a0121",
+            "protocol": "2024-11-05"
+          },
+          "after": {
+            "commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+            "sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4",
+            "protocol": "2025-11-25"
+          }
+        },
+        "measurements": {
+          "project": {
+            "include_rel_prefixes": null,
+            "ms": {
+              "before": [
+                1917.357,
+                1456.58,
+                1457.407,
+                1485.101,
+                1424.654,
+                1433.928
+              ],
+              "after": [
+                1032.098,
+                868.781,
+                887.807,
+                929.301,
+                877.647,
+                871.242
+              ]
+            },
+            "metrics": {
+              "elapsed_ms": 867.0122,
+              "enumerate_ms": 540.2242,
+              "read_ms": 322.8758,
+              "match_ms": 0.8051,
+              "prepare_ms": 3.1071,
+              "files_scanned": 213,
+              "files_matched": 1,
+              "matches": 3
+            },
+            "warm_medians_ms": {
+              "before": 1456.58,
+              "after": 877.647
+            }
+          },
+          "subdir": {
+            "include_rel_prefixes": [
+              "scripts/player/"
+            ],
+            "ms": {
+              "before": [
+                1126.151,
+                1138.277,
+                1116.702,
+                1130.063,
+                1128.272,
+                1148.045
+              ],
+              "after": [
+                18.205,
+                17.288,
+                18.804,
+                17.278,
+                17.435,
+                17.072
+              ]
+            },
+            "metrics": {
+              "elapsed_ms": 17.5622,
+              "enumerate_ms": 3.4746,
+              "read_ms": 13.6333,
+              "match_ms": 0.0617,
+              "prepare_ms": 0.3926,
+              "files_scanned": 12,
+              "files_matched": 1,
+              "matches": 3
+            },
+            "warm_medians_ms": {
+              "before": 1130.063,
+              "after": 17.288
+            }
+          }
+        },
+        "snapshot_unchanged": true
+      },
+      "known_startup_scene_limitation": {
+        "4.6.3": {
+          "cases": 16,
+          "unchanged": true,
+          "report_sha256": "dfafd08a643d852f31e43a4dea14249b2b765edb2973ab3c7a1afd932997da43",
+          "target_is_startup_scene": "scene_open",
+          "other_or_no_startup_scene": "prepared_then_rejected",
+          "reproduced_on_published_0_12_1_without_exports": true
+        },
+        "4.8 Mono": {
+          "cases": 16,
+          "unchanged": true,
+          "report_sha256": "e09f945e364420169b46e76b9ec7daa6a137426ebc782a499e3ff31a48d8a4b5",
+          "target_is_startup_scene": "scene_open",
+          "other_or_no_startup_scene": "prepared_then_rejected",
+          "reproduced_on_published_0_12_1_without_exports": true
+        }
+      },
+      "token_costs": {
+        "encoding": "o200k_base",
+        "fixture_files": 414,
+        "serialization": "compact_json_utf8_no_jsonrpc_envelope",
+        "baseline_commit": "4cf6154c43028adf54068d5ad97000a026135f17",
+        "commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+        "servers": {
+          "before": {
+            "sha256": "136c51a40beb26f28e038287dbdcc447f63e2eb8d24eeaf0ef77e791571a0121",
+            "protocol": "2024-11-05",
+            "tools": {
+              "search": {
+                "default": {
+                  "arguments": 31,
+                  "text": 159,
+                  "result": 184
+                }
+              },
+              "functions": {
+                "default": {
+                  "arguments": 22,
+                  "text": 988,
+                  "result": 1053
+                }
+              }
+            }
+          },
+          "after": {
+            "sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4",
+            "protocol": "2025-11-25",
+            "tools": {
+              "search": {
+                "default": {
+                  "arguments": 31,
+                  "text": 62,
+                  "result": 231,
+                  "structured_content": 146
+                },
+                "full": {
+                  "arguments": 35,
+                  "text": 133,
+                  "result": 158
+                },
+                "compact": {
+                  "arguments": 35,
+                  "text": 62,
+                  "result": 82
+                }
+              },
+              "functions": {
+                "default": {
+                  "arguments": 22,
+                  "text": 838,
+                  "result": 1925,
+                  "structured_content": 976
+                },
+                "full": {
+                  "arguments": 26,
+                  "text": 976,
+                  "result": 1041
+                },
+                "code": {
+                  "arguments": 26,
+                  "text": 838,
+                  "result": 946
+                }
+              }
+            }
+          }
+        },
+        "unchanged": true
+      },
+      "manual_replacement": {
+        "commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+        "source_archive_sha256": "577a11c0e591804db25d3e259845494f1336a69c5c035c5bd99be8e249a039ed",
+        "archive_sha256": "7c626950f237efed472103ec54889d3d2ac4b6d026d94c0f9fe1d570a4df87ab",
+        "installed_executable_sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4",
+        "godot": "4.8.stable.mono.official.6b1d9928d",
+        "prior": "0.12.1",
+        "new": "0.13.0",
+        "editor_phases": [
+          "prior",
+          "replace",
+          "undo"
+        ],
+        "backup_outside_project": true,
+        "previous_root_uid_resolved": true,
+        "existing_godot_cache_retained": true,
+        "foreign_edit_preserved_on_stale_confirmation": true,
+        "approved_append_after_fresh_preview": true,
+        "exact_undo_after_restart": true,
+        "unchanged_game_script_and_uid": true,
+        "chat_idle": true
+      },
+      "documentation_examples": {
+        "commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+        "executable_sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4",
+        "inputs": {
+          "cs": [
+            "search",
+            {
+              "query": "Unsupported(",
+              "only_exts": [
+                ".cs"
+              ]
+            }
+          ],
+          "signature": [
+            "search",
+            {
+              "query": "public Grid Unsupported(Grid blocks, Vector3[] cut, Vector3[] faces)",
+              "context_lines": 0
+            }
+          ],
+          "tree": [
+            "tree",
+            {
+              "subdir": "scripts/player/",
+              "max_depth": 3,
+              "only_exts": [
+                ".gd"
+              ]
+            }
+          ],
+          "compact": [
+            "search",
+            {
+              "query": "move_and_slide()",
+              "include_rel_prefixes": [
+                "scripts/player/"
+              ],
+              "only_exts": [
+                ".gd"
+              ],
+              "context_lines": 0,
+              "format": "compact",
+              "offset": 0
+            }
+          ],
+          "metrics": [
+            "search",
+            {
+              "query": "move_and_slide()",
+              "include_rel_prefixes": [
+                "scripts/player/"
+              ],
+              "only_exts": [
+                ".gd"
+              ],
+              "context_lines": 0,
+              "offset": 0,
+              "max_results": 2,
+              "metrics": true,
+              "format": "full"
+            }
+          ],
+          "functions": [
+            "functions",
+            {
+              "path": "scripts/player/player.gd",
+              "names": [
+                "step",
+                "settle"
+              ],
+              "format": "code"
+            }
+          ],
+          "step": [
+            "functions",
+            {
+              "path": "scripts/player/player.gd",
+              "names": [
+                "step"
+              ],
+              "format": "code"
+            }
+          ]
+        },
+        "client_config_matches_kit": true,
+        "project_unchanged": true,
+        "protocol": "2025-11-25"
+      },
+      "python_sdk": {
+        "commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+        "executable_sha256": "2eb9d6055a66d387a8c62afbc6c76ac6b40dce56182d28fb1e5d6f14de4197c4",
+        "python_mcp_sdk": "2.2.0",
+        "jsonschema": "4.26.0",
+        "sessions": [
+          {
+            "mode": "auto",
+            "negotiated": "2025-11-25",
+            "calls": 14,
+            "schema_count": 35,
+            "server_info_version": "0.1.0",
+            "instructions": true,
+            "structured": true,
+            "explicit_text": true,
+            "partial_json": true,
+            "denied": true,
+            "empty_and_paged_after_error": true
+          },
+          {
+            "mode": "legacy",
+            "negotiated": "2025-11-25",
+            "calls": 14,
+            "schema_count": 35,
+            "server_info_version": "0.1.0",
+            "instructions": true,
+            "structured": true,
+            "explicit_text": true,
+            "partial_json": true,
+            "denied": true,
+            "empty_and_paged_after_error": true
+          }
+        ],
+        "unchanged": true
+      }
+    },
+    "linux": {
+      "config": {
+        "mode": "exercise",
+        "commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+        "old": "f37168f1240ebcc543934a167d3c7b8315562d643eca662ff1263b5b95856aeb",
+        "old_server": "f08bf5fb84e026d2766195b2f72f0e4a57f312fe604b3b92211c5cc6faaceb6d",
+        "clean": "a0e097b996ca5bff7a739f88343e230de4a9d580945b24c3dbcf392c850338a8",
+        "server": "13d17cd3ac98f95012dc1bc2ea82bb29ea2ffb69a2d542b817d331dfcb510d80",
+        "update": "c2c603ece48d6c818d102f8ec9789d54158e20b98a3de10c0a8a1f91c6a776e2"
+      },
+      "guest_uid": 1000,
+      "system": "Linux",
+      "kernel": "6.12.117+deb13-amd64",
+      "arch": "x86_64",
+      "python": "3.11.18",
+      "godot": "4.6.3.stable.official.7d41c59c4",
+      "changes": 52,
+      "prior": "0.12.1",
+      "new": "0.13.0",
+      "source_files": 1089,
+      "clean_files": 1104,
+      "update_files": 1103,
+      "stored_files": 1109,
+      "restored_files": 1094,
+      "digest": "40003f2e2a32aca0dbdeae26ea4d0eb2cbf3fa24f0886e65c599cc6eb938675f",
+      "approval_required": true,
+      "preview_no_effects": true,
+      "approved_update": true,
+      "approved_rollback": true,
+      "exact_bytes_and_modes_restored": true,
+      "kept_custom_files_and_uid": true,
+      "server_mode": "0755",
+      "mcp_clean_and_updated": {
+        "mcp_calls": 10,
+        "protocol": "2025-11-25",
+        "catalog": 35,
+        "unchanged": true,
+        "protected": true
+      },
+      "public_download": false,
+      "emulator": "QEMU emulator version 11.2.0 (v11.2.0-12142-g6a538989ad)",
+      "emulator_sha256": "c685be563d0e139596a8aa9ddb6be7236e205ab104b89a69a7798d1b319d11bc",
+      "guest_inputs": {
+        "linux": "14159c607ad9762133db41e479dafecde1d6a5fe715a8d65d292a3262e4b6bed",
+        "python.tar.gz": "5f30d27b1b62ad31d6a229d8da25a8d331fecde5ee64f8aef0ed53be0dadd0a3",
+        "godot.zip": "d0bc2113065e481c9c2c2b2c37daa4e8be3fe9e27f0ab9ab0b6096e9a37907f3",
+        "libc6.deb": "b59b0625cd1a791375d40dab23a4d5d3d0641e3d0a773501becdc3725b7f99cf",
+        "libgcc-s1.deb": "3c71917b490d1a17aed43196a2787a256ecf060526cdb20216a74bedc061b150",
+        "zlib1g.deb": "8c27c342230503b73dfde629642c3b352e87b554e06d60cf58772f236a305ceb",
+        "libstdc++6.deb": "ab1fa05837aa7a92aae748fd07a18a35f7d18bb4a71c4724fe2bbf0e32089de0",
+        "dash.deb": "a8902cb6d8650134764a25fb80aec8589d858ef71ece1680a62e84816c37bb04"
+      },
+      "network": false,
+      "host_drives": false,
+      "instructions": {
+        "config": {
+          "mode": "instructions",
+          "commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+          "clean": "a0e097b996ca5bff7a739f88343e230de4a9d580945b24c3dbcf392c850338a8",
+          "server": "13d17cd3ac98f95012dc1bc2ea82bb29ea2ffb69a2d542b817d331dfcb510d80"
+        },
+        "guest_uid": 1000,
+        "system": "Linux",
+        "kernel": "6.12.117+deb13-amd64",
+        "arch": "x86_64",
+        "python": "3.11.18",
+        "godot": "4.6.3.stable.official.7d41c59c4",
+        "calls": 17,
+        "manual_files": 1104,
+        "create_and_delete": true,
+        "append_bom_crlf": true,
+        "append_mode": "0644",
+        "private_create": "0600",
+        "second_apply_and_manual_restriction": [
+          "0640",
+          "0600"
+        ],
+        "stale_apply": true,
+        "conflicting_undo": true,
+        "approval_required": true,
+        "separate_processes": true,
+        "suppressed_repeat": true,
+        "journal_order": true,
+        "chat_idle": true,
+        "restored_bytes_and_modes": true,
+        "network": false,
+        "host_drives": false
+      },
+      "source_modes": {
+        "before": {
+          "commit": "1c85dcf865dab0543e14574ebe2bc82bc2db5734",
+          "config": {
+            "mode": "source_before",
+            "writers": {
+              "python/substrate/fs/godot_writer.py": "a73110ea53e5ce68ddccde0d5fe70d25eb5e2a3e23e508090d42a7e32ff9e0ed",
+              "python/substrate/fs/atomic_write.py": "abe4fb591312fba7a861f2c0cba1d715c46a3599a10b4b3ed1b1732521498bef"
+            }
+          },
+          "guest_uid": 1000,
+          "system": "Linux",
+          "kernel": "6.12.117+deb13-amd64",
+          "arch": "x86_64",
+          "python": "3.11.18",
+          "godot": "4.6.3.stable.official.7d41c59c4",
+          "results": {
+            "test": [
+              [
+                "0o644",
+                "0o644",
+                "0o644"
+              ],
+              [
+                "0o640",
+                "0o644",
+                "0o644"
+              ],
+              [
+                "0o600",
+                "0o644",
+                "0o644"
+              ],
+              [
+                "0o750",
+                "0o644",
+                "0o644"
+              ],
+              [
+                "0o664",
+                "0o644",
+                "0o644"
+              ]
+            ],
+            "cli": [
+              [
+                "0o644",
+                "0o600",
+                "0o600"
+              ],
+              [
+                "0o640",
+                "0o600",
+                "0o600"
+              ],
+              [
+                "0o600",
+                "0o600",
+                "0o600"
+              ],
+              [
+                "0o750",
+                "0o600",
+                "0o600"
+              ],
+              [
+                "0o664",
+                "0o600",
+                "0o600"
+              ]
+            ]
+          },
+          "negative_control": true,
+          "checked_failure_and_later_mode_change": false,
+          "network": false,
+          "host_drives": false
+        },
+        "final": {
+          "commit": "92961610c04f4c29ead253ab7c2f5e37d33f26d6",
+          "config": {
+            "mode": "source_final",
+            "writers": {
+              "python/substrate/fs/godot_writer.py": "cb8a3b3c13112b9e651d475f9f1691fd734080c3d8439c82249683139a4fbd52",
+              "python/substrate/fs/atomic_write.py": "782ec5ab6ef3609f7ae2f11e9b56e5113286ac5c93c1e45f3e4c89884ed7639f"
+            }
+          },
+          "guest_uid": 1000,
+          "system": "Linux",
+          "kernel": "6.12.117+deb13-amd64",
+          "arch": "x86_64",
+          "python": "3.11.18",
+          "godot": "4.6.3.stable.official.7d41c59c4",
+          "results": {
+            "test": [
+              [
+                "0o644",
+                "0o644",
+                "0o644"
+              ],
+              [
+                "0o640",
+                "0o640",
+                "0o640"
+              ],
+              [
+                "0o600",
+                "0o600",
+                "0o600"
+              ],
+              [
+                "0o750",
+                "0o750",
+                "0o750"
+              ],
+              [
+                "0o664",
+                "0o664",
+                "0o664"
+              ]
+            ],
+            "cli": [
+              [
+                "0o644",
+                "0o644",
+                "0o644"
+              ],
+              [
+                "0o640",
+                "0o640",
+                "0o640"
+              ],
+              [
+                "0o600",
+                "0o600",
+                "0o600"
+              ],
+              [
+                "0o750",
+                "0o750",
+                "0o750"
+              ],
+              [
+                "0o664",
+                "0o664",
+                "0o664"
+              ]
+            ]
+          },
+          "negative_control": false,
+          "checked_failure_and_later_mode_change": true,
+          "network": false,
+          "host_drives": false
+        }
+      },
+      "permission_regressions": {
+        "config": {
+          "mode": "access_tests",
+          "source": "92961610c04f4c29ead253ab7c2f5e37d33f26d6",
+          "prior": "1c85dcf865dab0543e14574ebe2bc82bc2db5734",
+          "source_sha256": "f559fabc7734adc45cdbdc9abf1f4e842997b6def41d57cffb9b16700f7c78fc",
+          "inputs": {
+            "tests/py/security/test_project_instructions.py": "0041f4736d29e17f8a4f524ff4ecf1596215af477d22ebbaeb11601bff1d7156",
+            "tests/py/integration/test_file_refactor_transfer_primitives.py": "4d8611a498fb19825c6d11f5d7ede87a53e638375f2ce37c996e3badb7346f06",
+            "python/substrate/fs/atomic_write.py": "782ec5ab6ef3609f7ae2f11e9b56e5113286ac5c93c1e45f3e4c89884ed7639f",
+            "python/substrate/fs/godot_writer.py": "cb8a3b3c13112b9e651d475f9f1691fd734080c3d8439c82249683139a4fbd52"
+          },
+          "old_writers": {
+            "python/substrate/fs/atomic_write.py": "abe4fb591312fba7a861f2c0cba1d715c46a3599a10b4b3ed1b1732521498bef",
+            "python/substrate/fs/godot_writer.py": "a73110ea53e5ce68ddccde0d5fe70d25eb5e2a3e23e508090d42a7e32ff9e0ed"
+          }
+        },
+        "guest_uid": 1000,
+        "system": "Linux",
+        "kernel": "6.12.117+deb13-amd64",
+        "arch": "x86_64",
+        "python": "3.11.18",
+        "godot": "4.6.3.stable.official.7d41c59c4",
+        "pytest": "9.1.1",
+        "passes": [
+          4,
+          4
+        ],
+        "old_failures": [
+          110,
+          23
+        ],
+        "rollback_failure": 115,
+        "tests": [
+          "tests/py/security/test_project_instructions.py::test_replacement_and_undo_keep_current_file_permissions",
+          "tests/py/integration/test_file_refactor_transfer_primitives.py::test_replacement_preserves_access_bits_and_fails_before_publication",
+          "tests/py/integration/test_file_refactor_transfer_primitives.py::test_stage_is_private_and_exclusive_publish_keeps_existing_file",
+          "tests/py/integration/test_file_refactor_transfer_primitives.py::test_unconfirmed_mode_and_foreign_stage_are_not_published"
+        ],
+        "unchanged": true,
+        "rollback_fault_in_memory": true,
+        "network": false,
+        "host_drives": false
+      }
+    },
+    "regression_sensitivity": {
+      "commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+      "source_sha256": "f559fabc7734adc45cdbdc9abf1f4e842997b6def41d57cffb9b16700f7c78fc",
+      "in_memory_only": true,
+      "clean_before_and_after": true,
+      "passing_before": 11,
+      "expected_assertions_triggered": 11,
+      "passing_after": 11,
+      "faults": {
+        "omit_cs": "tests/py/contract/test_project_text_navigation.py::test_csharp_search_filters_pages_and_permissions:54",
+        "tree_legacy_path": "tests/py/contract/test_navigation_views.py::test_tree_forms_preserve_paths_order_depth_and_limits[limits0]:57",
+        "ignore_pruning": "tests/py/contract/test_navigation_views.py::test_filter_before_recursive_godot_operations:172",
+        "count_page_only": "tests/py/contract/test_navigation_views.py::test_metrics_exact_before_grouping_offset_and_quota:140",
+        "drop_function": "tests/py/contract/test_navigation_views.py::test_enclosing_function_comes_from_each_real_gdscript_hit:214",
+        "drop_compact": "tests/py/contract/test_navigation_views.py::test_compact_default_and_explicit_full_machine_results[2025-11-25]:72",
+        "reverse_functions": "tests/py/contract/test_navigation_views.py::test_functions_code_order_missing_and_list_fallback:109",
+        "lose_claude_warning": "tests/py/security/test_project_instructions.py::test_only_append_after_confirmation_and_reverse_exact_bytes[None]:45",
+        "undo_no_effect": "tests/py/security/test_project_instructions.py::test_only_append_after_confirmation_and_reverse_exact_bytes[original]:68",
+        "wrong_stale_kind": "tests/py/security/test_project_instructions.py::test_decline_and_stale_or_foreign_confirmation:85",
+        "wrong_conflict_kind": "tests/py/security/test_project_instructions.py::test_modified_block_and_later_edits_are_never_overwritten:98"
+      }
+    },
+    "owner_kit": {
+      "commit": "863130c4a8c53ec48500c5adc24f6989653b35d8",
+      "files": 1132,
+      "manifest_sha256": "6ac9dd95b51a3e8b735d7177a32fd155b46139560a0cfa1789a11efc28db3a20",
+      "uid_sidecars": 132,
+      "engines": [
+        "4.6.3",
+        "4.8 Mono"
+      ],
+      "disabled_by_default": true,
+      "scene_runs": true,
+      "navigation": true,
+      "numeric_preview_and_refusal": true
+    }
+  },
+  "manual_acceptance": "pending_owner",
+  "unscripted_client_tool_choice": "unverified",
+  "public_updater_download": "not_published",
+  "published": false
+}
