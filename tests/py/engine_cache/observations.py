@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 from tests.path_links import is_junction
+from tests.py.runtime_import_scope import runtime_import_scope
 import re
 import shutil
 import socket
@@ -89,15 +90,14 @@ def guarded(function):
 def references(sandbox,native=None):
     sandbox = sandbox.resolve()
     assert sandbox != ROOT and ROOT not in sandbox.parents
-    saved = dict(sys.modules)
     tree = ast.parse((ROOT/'python/substrate/llm/runtime_bindings.py').read_text(encoding='utf-8'))
     bindings = ast.literal_eval(next(node.value for node in tree.body if isinstance(node,ast.Assign) and any(isinstance(target,ast.Name) and target.id=='BINDINGS' for target in node.targets)))
     cleared = set(TARGETS.values()) | {'python.substrate.project.project_tools','python.substrate.project.project_settings_actions','python.substrate.llm.runtime_bindings'}
-    for name in {*TARGETS, *(name for name,_ in bindings), *cleared}:
-        sys.modules.pop(name,None)
     def denied(*args,**kwargs):
         raise AssertionError('engine-cache observation forbids all network')
-    try:
+    with runtime_import_scope():
+        for name in {*TARGETS, *(name for name,_ in bindings), *cleared}:
+            sys.modules.pop(name,None)
         with patch.dict(os.environ,{'GODOT_AGENT_CONFIG_DIR':str(sandbox/'config')},clear=True), patch.object(socket,'getaddrinfo',denied), patch.object(socket.socket,'connect',denied), patch.object(socket.socket,'connect_ex',denied):
             if native is None:
                 binding = import_module('python.substrate.llm.runtime_bindings')
@@ -126,9 +126,6 @@ def references(sandbox,native=None):
             storage = modules['history_manager']
             with patch.object(storage,'uuid',SimpleNamespace(uuid4=lambda:SimpleNamespace(hex=f'{next(ids):012x}'+'0'*20))), patch.object(storage,'time',SimpleNamespace(time=lambda:next(ticks))):
                 yield modules, data_source
-    finally:
-        sys.modules.clear()
-        sys.modules.update(saved)
 
 def observe(case,sandbox):
     from tests.py.engine_cache.history_operations import run_history

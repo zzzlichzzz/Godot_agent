@@ -86,6 +86,8 @@ jobs:
           --test tests/py/security/test_browser_b1_guards.py
           --test tests/py/panel_tf/test_chrome_autodetect.py
           --test tests/py/editor_t1/test_native_gd_security.py
+          --test tests/py/editor_t1/test_structural_overlay.py::test_new_native_observer_restores_process_registry
+          --test tests/py/engine_cache/test_reference_scope.py
           --test tests/py/security/test_project_separator_identity.py
           --test tests/py/security/test_scan_root_aliases.py
           --test tests/py/security/test_scan_root_alias_isolation.py

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import pytest
 from python.kernel.errors import AppError
+from tests.py.runtime_import_scope import runtime_import_scope
 
 ROOT = Path(__file__).resolve().parents[3]
 BASE = b'[gd_resource type="StandardMaterial3D" format=3 uid="uid://cyncsb"]\n\n[resource]\n'
@@ -132,9 +133,7 @@ def test_default_composition_injects_one_overlay(tmp_path):
     assert ports['native_planner']._node_order is parent_first
 
 def test_native_reparent_without_ordering_service_fails_closed(setup):
-    import sys
-    from unittest.mock import patch
-    with patch.dict(sys.modules):
+    with runtime_import_scope():
         from python.substrate.assistant.native_planner import NativePlanner
         _, project, state, _ = setup
         before = {p: p.read_bytes() for p in project.rglob('*') if p.is_file()}
@@ -145,9 +144,7 @@ def test_native_reparent_without_ordering_service_fails_closed(setup):
         assert before == {p: p.read_bytes() for p in project.rglob('*') if p.is_file()}
 
 def test_native_planner_returns_file_list_not_overlay_tuple(setup):
-    import sys
-    from unittest.mock import patch
-    with patch.dict(sys.modules):
+    with runtime_import_scope():
         from python.substrate.assistant.native_planner import NativePlanner
         adapter, project, state, calls = setup
         planner = NativePlanner(project, state, ROOT, engine_overlay=adapter)
@@ -158,7 +155,10 @@ def test_native_planner_returns_file_list_not_overlay_tuple(setup):
 def test_new_native_observer_restores_process_registry(setup):
     import ast
     import sys
+    from importlib import import_module
     from unittest.mock import patch
+    llm = import_module('python.substrate.llm')
+    context = import_module('python.substrate.context')
     paths = ('python/substrate/llm/runtime_bindings.py', 'python/substrate/assistant/native_bindings.py')
     names = ['minilich', 'minilich.ml_data', 'minilich.ml_project_index']
     for path in paths:
@@ -169,8 +169,10 @@ def test_new_native_observer_restores_process_registry(setup):
     with patch.dict(sys.modules):
         for name in names: sys.modules.pop(name,None)
         before = dict(sys.modules)
+        cached = vars(llm).get('runtime_bindings'), vars(context).get('runtime_parent')
         test_native_planner_returns_file_list_not_overlay_tuple(setup)
         assert sys.modules == before
+        assert (vars(llm).get('runtime_bindings'), vars(context).get('runtime_parent')) == cached
 
 def test_stale_original_after_engine_is_a_conflict(setup):
     adapter, project, state, calls = setup

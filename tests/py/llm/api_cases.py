@@ -12,6 +12,8 @@ import sys
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from tests.py.runtime_import_scope import runtime_import_scope
+
 ROOT = Path(__file__).resolve().parents[3]
 CORPUS = ROOT / 'fixtures/corpus/llm/api'
 SOURCES = (
@@ -78,7 +80,7 @@ def references(sandbox, native=None):
 
     with ExitStack() as stack:
         stack.enter_context(patch.dict(os.environ, {'GODOT_AGENT_CONFIG_DIR': str(sandbox / 'config')}, clear=True))
-        stack.enter_context(patch.dict(sys.modules))
+        stack.enter_context(runtime_import_scope())
         stack.enter_context(patch.object(socket, 'getaddrinfo', resolve))
         stack.enter_context(patch.object(socket.socket, 'connect', connect))
         stack.enter_context(patch.object(socket.socket, 'connect_ex', connect_ex))
