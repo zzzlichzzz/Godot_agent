@@ -7,6 +7,7 @@ const AgentPanelPart2 = preload("agent_panel_part2.gd")
 const AgentPanelPart3 = preload("agent_panel_part3.gd")
 const AgentPanelPart4 = preload("agent_panel_part4.gd")
 const AgentPanelPart5 = preload("agent_panel_part5.gd")
+const AgentPanelRequestState = preload("agent_panel_request_state.gd")
 
 @onready var chat_log: RichTextLabel = $VBoxContainer/ChatLog
 @onready var input_field: TextEdit = $VBoxContainer/HBoxContainer/InputField
@@ -834,6 +835,14 @@ func _escape_bbcode(text: String) -> String:
 # split_gd: тело — agent_panel_part1.gd
 func _set_ui_busy(busy: bool) -> void:
 	AgentPanelPart1._set_ui_busy(self, busy)
+
+
+func _begin_request(kind: String) -> void:
+	AgentPanelRequestState.begin(self, kind)
+
+
+func _finish_request() -> String:
+	return AgentPanelRequestState.finish(self)
 
 
 # split_gd: тело — agent_panel_part1.gd

@@ -21,6 +21,7 @@ def test_read_buttons_badge_pause_and_chat_reset(isolated_native_project):
     run('--import')
     (project / 'probe.gd').write_text('''extends SceneTree
 const Consent = preload("res://addons/godot_agent/editor/native/agent_read_consent.gd")
+const RequestState = preload("res://addons/godot_agent/editor/native/agent_panel_request_state.gd")
 class Transport:
     var calls := []
     func request(url, _headers, method, body):
@@ -34,6 +35,8 @@ var _pending_request_kind := ""
 var _active_chat_turn := ""
 var http_request := Transport.new()
 func _set_ui_busy(flag): _is_network_busy = flag
+func _begin_request(kind): RequestState.begin(self, kind)
+func _finish_request(): return RequestState.finish(self)
 func _policy_json(body): return JSON.stringify(body)
 func _json_headers(): return []
 func _init(): call_deferred("journey")

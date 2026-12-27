@@ -65,6 +65,14 @@ def test_invalid_input_before_snapshot(args):
     assert caught.value.kind == 'invalid_input' and cache.calls == 0
 
 
+@pytest.mark.parametrize('path', ['res://Player.cs', 'res://Player.CS', 'res://notes.txt'])
+def test_non_gd_path_is_refused_before_snapshot(path):
+    cache = Cache()
+    with pytest.raises(AppError) as caught:
+        app.call('api_check', {'path': path, 'content': 'class Player {}'}, context(cache))
+    assert caught.value.kind == 'invalid_input' and cache.calls == 0
+
+
 def test_unknown_tool_before_snapshot():
     cache = Cache()
     with pytest.raises(AppError) as caught:

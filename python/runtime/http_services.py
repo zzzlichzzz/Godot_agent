@@ -102,6 +102,8 @@ def build_http_agent(project,state,session,refs=None):
     from python.substrate.assistant.interactive_gateway import InteractiveGateway
     from python.substrate.llm.api import chat_store
     ports=default_ports(project,'cli',state_dir=state/'rebuild_state')
+    session.journal=ports["journal"]
+    session.project_writer=ports["writer"]
     def selected():
         explicit,_=session.turn_context.get()
         chat_id=explicit or (refs.state.STATE.get('current_chat_id') if refs is not None else None)

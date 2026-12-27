@@ -153,3 +153,18 @@ def test_no_api_module_keeps_gd_checked_and_discloses_fallback():
     result = call({'path': 'res://x.gd'}, FS(raw=b'extends Node2D\n'), (gd,))
     assert result['checked'] is True and result['kinds'] == ['gd']
     assert result['unavailable'][0] == {'kind': 'api', 'reason': 'no_module'}
+
+
+def test_csharp_is_explicitly_unchecked_even_if_a_checker_is_registered():
+    from python.modules.verification.shared.check_kind import CheckKind
+    calls = []
+    def csharp(text, path, ctx):
+        calls.append((text, path))
+        return {'problems': [], 'auto_fixable': False}
+    fs = FS(raw=b'public partial class Player {')
+    result = call({'path': 'res://Player.cs'}, fs,
+                  (CheckKind('cs', ('.cs',), csharp),))
+    assert result['checked'] is False and result['kinds'] == []
+    assert 'расширение .cs не проверяется' in result['unchecked_reason']
+    assert calls == []
+    assert fs.calls == [('is_file', 'Player.cs'), ('read_raw', 'Player.cs')]

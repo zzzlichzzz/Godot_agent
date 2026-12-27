@@ -127,5 +127,7 @@ def split(action,policy):
             stages.append(item)
     flush()
     if count>30:raise AppError('invalid_input','Смешанный пакет содержит более 30 действий.')
+    from python.kernel.csharp_transfer import guard_csharp_action
+    for stage in stages:guard_csharp_action(stage)
     for path in paths(stages):project_path(path,policy)
     return stages

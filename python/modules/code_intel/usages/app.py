@@ -55,11 +55,11 @@ def call(tool, args, ctx):
     else:
         query = core.build_query(args.get("kind"), args.get("old_name"), args.get("new_name"), locator)
     _check_policy(query.path, ctx)
+    if tool == RENAME and query.path.lower().endswith('.cs'):
+        raise AppError('invalid_input', 'analyze_rename пока поддерживает только GDScript.')
     if index is None:
         index = snapshot(query.kind)
     if tool == RENAME:
-        if query.path.lower().endswith('.cs'):
-            raise AppError('invalid_input', 'analyze_rename пока поддерживает только GDScript.')
         return core.analyze(index, query)
     result = core.find(index, query, with_context=with_context)
     return bounded(result) if with_context else result

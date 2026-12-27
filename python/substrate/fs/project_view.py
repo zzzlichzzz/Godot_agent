@@ -48,7 +48,7 @@ def exact_inputs(action):
 
 @contextmanager
 def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edit=False, indexed=False,
-                 suffixes=None, stable_index=False, supplement=None):
+                 suffixes=None, stable_index=False, supplement=None, pre_read=None):
     if supplement is not None and not stable_index:
         raise AppError('invalid_input', 'Дополнительные исходники допустимы только для чтения индекса')
     if stable_index and (not indexed or action is not None):
@@ -88,6 +88,8 @@ def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edi
                     for parent in Path(rel).parents:
                         if parent!=Path('.') and fs.is_dir(parent.as_posix()):
                             rows.append(dict(path=parent.as_posix(),type='dir')); break
+        if pre_read is not None:
+            pre_read(tuple(row['path'] for row in rows if row['type'] == 'file'))
         total=0; fingerprint=hashlib.sha256(str(Path(root).resolve()).encode()) if indexed else None
         if stable_index:
             scope = [allow_addons, allow_self_edit, str(Path(addon).resolve()),

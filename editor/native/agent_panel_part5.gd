@@ -134,8 +134,7 @@ static func _on_safe_node_rename_preview(panel) -> void:
 		"node_path": node_p,
 		"new_name": new_n,
 	})
-	panel._pending_request_kind = "safe_node_rename_preview"
-	panel._set_ui_busy(true)
+	panel._begin_request("safe_node_rename_preview")
 	panel.http_request.set_http_proxy("", 0)
 	var err = panel.http_request.request(REFACTOR_NODE_PREVIEW_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))
 	if err != OK:
@@ -172,8 +171,7 @@ static func _on_safe_node_rename_apply(panel) -> void:
 	})
 	# ЗАДАЧА 3: пока плагин сам переименовывает, перехват подавлен.
 	panel._node_rename_suppress += 1
-	panel._pending_request_kind = "safe_node_rename_apply"
-	panel._set_ui_busy(true)
+	panel._begin_request("safe_node_rename_apply")
 	panel.http_request.set_http_proxy("", 0)
 	var err = panel.http_request.request(REFACTOR_NODE_APPLY_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))
 	if err != OK:

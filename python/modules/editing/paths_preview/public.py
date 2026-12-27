@@ -3,8 +3,8 @@ from . import ports
 from .domain import directory, internal, refs
 
 
-def snapshot(fs, policy, old, is_directory):
-    return ports.read_project(fs, policy, old, is_directory)
+def snapshot(fs, policy, old, is_directory, existing_paths=None):
+    return ports.read_project(fs, policy, old, is_directory, existing_paths)
 
 
 def decode_raw(raw):

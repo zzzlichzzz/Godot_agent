@@ -28,22 +28,23 @@ def snapshot(ctx, request):
     except PermissionError:
         raise AppError("invalid_input", "Путь вне проекта отклонен: %s" % old) from None
     directory = core.validate(old, new, source_file, source_exists, target_exists, case)
-    for path in (old, new):
-        try:
-            funnel.guard_transfer(ctx, path[6:], path[6:])
-        except AppError:
-            if directory and path.casefold().startswith("res://addons/godot_agent"):
-                message = "Directory relocation protected by current access policy (overlaps Godot Agent): %s"
-            else:
-                message = "Путь защищён текущей политикой доступа: %s"
-            raise AppError("denied", message % path) from None
+    try:
+        funnel.guard_transfer(ctx, old[6:], new[6:], check_csharp=False)
+    except AppError as error:
+        path = "res://" + error.details["path"]
+        raise AppError("denied", (
+            "Directory relocation protected by current access policy (overlaps Godot Agent): "
+            if directory and path.casefold().startswith("res://addons/godot_agent")
+            else "Путь защищён текущей политикой доступа: ") + path) from None
     if not directory:
         for suffix, word in ((".import", "ассет"), (".uid", "файл")):
             if old.lower().endswith(suffix) and writer.is_file(old[6:-len(suffix)]):
                 message = ("Не следует переименовывать файл %s напрямую. Переименуйте сам %s (%s), "
                            "и его %s обновится автоматически.")
                 raise AppError("invalid_input", message % (suffix, word, old[:-len(suffix)], suffix))
-    documents, existing, unsafe = paths_preview.snapshot(ctx.port("paths_fs"), ctx.path_policy, old, directory)
+    existing_paths = (paths_fs := ctx.port("paths_fs")).list_files()
+    funnel.guard_transfer(ctx, old, new, files=existing_paths if directory else ())
+    documents, existing, unsafe = paths_preview.snapshot(paths_fs, ctx.path_policy, old, directory, existing_paths)
     candidates = sorted(path for path in documents if path.startswith(old + "/")) if directory else [old]
     owners = {path: new + path[len(old):] for path in candidates if not path.lower().endswith((".uid", ".import"))}
     imports = {path: new + path[len(old):] for path in candidates if path.lower().endswith(".import")}

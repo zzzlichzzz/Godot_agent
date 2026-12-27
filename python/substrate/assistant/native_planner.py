@@ -54,8 +54,15 @@ class NativePlanner(LibrarianRead):
         return dict(prepared,parents=sorted(parents,key=lambda p:(p.count('/'),p)))
 
     def _prepare(self,action,*,allow_addons=False,allow_self_edit=False):
+        from python.kernel.csharp_transfer import guard_csharp_action, guard_csharp_transfer
+        transfers = guard_csharp_action(action)
+        def check_transferred_files(files):
+            for old, new in transfers:
+                guard_csharp_transfer(old, new, files)
         kwargs=dict(allow_addons=allow_addons,allow_self_edit=allow_self_edit,addon_dir=self.addon_dir)
-        with self._references(), self.view(action=action,allow_addons=allow_addons,allow_self_edit=allow_self_edit) as root:
+        with self._references(), self.view(action=action,allow_addons=allow_addons,
+                                           allow_self_edit=allow_self_edit,
+                                           pre_read=check_transferred_files if transfers else None) as root:
             kwargs['addon_dir']=view_addon(root,self._project,self.addon_dir)
             try:
                 kind=action['action']

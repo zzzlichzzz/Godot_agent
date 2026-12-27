@@ -7,7 +7,7 @@ from .turn_control import TurnControl
 
 class HttpSession:
     def __init__(self):
-        self.lock=threading.RLock();self.pending=None;self.last_receipt=None
+        self.lock=threading.RLock();self.pending=None;self.last_receipt=None;self.journal=None
         self.editor_snapshot={};self.busy=False;self.turn_context=ContextVar('http_chat_turn',default=(None,None))
         self.approved_read=ContextVar('http_approved_read',default=None);self.ticket=None;self.progress={}
         self.transcript_writer=None;self.pending_chat=None

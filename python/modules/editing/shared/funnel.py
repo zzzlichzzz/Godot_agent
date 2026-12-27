@@ -1,10 +1,7 @@
-"""Shared validate/preflight → backup → intent → effect → receipt → inverse.
-
-All project effects and their recovery use this funnel (ADR-0005/0016).
-Filesystem IO is supplied by ports; no second journal or executor exists.
-"""
+"""Shared editing funnel via ports; sole WAL/executor for validation, backup, intent, effects and recovery (ADR-0005/0016)."""
 from python.kernel.errors import AppError
 from python.kernel.paths import normalize_rel
+from python.kernel.csharp_transfer import guard_csharp_transfer
 
 from . import plan_log, script_edits, directory_steps
 
@@ -19,8 +16,10 @@ def guard_path(ctx, rel):
     return rel
 
 
-def guard_transfer(ctx, src, dest):
+def guard_transfer(ctx, src, dest, *, check_csharp=True, files=()):
     """Operation-aware policy; generic guard_path deliberately stays unchanged."""
+    if check_csharp:
+        guard_csharp_transfer(src, dest, files)
     policy = ctx.path_policy
     agent = (getattr(policy, "_agent_rel", "") or "").casefold()
     for rel in (src, dest):
@@ -32,8 +31,7 @@ def guard_transfer(ctx, src, dest):
                                  or agent.startswith(lower + "/"))))
         reason = "transfer защищён" if protected else policy.deny_reason(path) if policy else ""
         if reason:
-            raise AppError("denied", "перенос %s закрыт: %s" % (rel, reason),
-                           details={"path": rel, "reason": reason})
+            raise AppError("denied", "перенос %s закрыт: %s" % (rel, reason), details={"path": rel, "reason": reason})
     return src, dest
 
 

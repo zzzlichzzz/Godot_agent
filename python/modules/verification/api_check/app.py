@@ -23,6 +23,8 @@ def call(tool, args, ctx):
     reason = ctx.path_policy.deny_reason(rel)
     if reason:
         raise AppError('denied', reason)
+    if not rel.lower().endswith('.gd'):
+        raise AppError('invalid_input', 'api_check принимает только исходный текст .gd')
     content = args['content']
     try:
         size = len(content.encode('utf-8'))

@@ -222,8 +222,14 @@ func _confirm(plan: Dictionary, undo: bool) -> void:
 			"Remove the Godot Agent block and restore the previous AGENTS.md?")
 		dialog.ok_button_text = _t("Откатить", "Undo")
 	else:
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(0, 190)
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		dialog.add_child(scroll)
 		var column := VBoxContainer.new()
-		dialog.add_child(column)
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(column)
 		var description := Label.new()
 		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(description)
@@ -239,11 +245,11 @@ func _confirm(plan: Dictionary, undo: bool) -> void:
 		preview.editable = false
 		preview.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 		preview.text = plan.addition
-		preview.custom_minimum_size = Vector2(0, 180)
-		preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		preview.custom_minimum_size = Vector2(0, 132)
+		preview.size_flags_vertical = Control.SIZE_FILL
 		column.add_child(preview)
 		dialog.canceled.connect(_start.bind("decline", plan), CONNECT_ONE_SHOT)
 	dialog.confirmed.connect(_start.bind("rollback" if undo else "apply", plan), CONNECT_ONE_SHOT)
 	add_child(dialog)
-	dialog.popup_centered_clamped(Vector2i(620, 200) if undo else Vector2i(750, 560))
+	dialog.popup_centered_clamped(Vector2i(520, 180) if undo else Vector2i(680, 360))
 	dialog.get_cancel_button().grab_focus()

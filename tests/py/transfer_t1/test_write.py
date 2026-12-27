@@ -127,3 +127,20 @@ def test_effect_failure_compensates_all_previous_steps(client,monkeypatch):
     before=physical(project);plan=ok(agent,'assistant_plan',{'action':DATA['cases'][8]['action']})
     answer=agent.call('assistant_confirm',dict(plan_id=plan['plan_id'],digest=plan['digest'],approved=True))
     assert not answer['ok'] and count[0]>=2 and physical(project)==before
+
+def test_csharp_text_transaction_preview_confirm_and_exact_rollback(client):
+    agent,project,_=client
+    original=b'\xef\xbb\xbfusing Godot;\r\nclass Player : Node {\r\n\tvoid Step() {}\r\n}\r\n'
+    (project/'Player.cs').write_bytes(original)
+    before=physical(project)
+    action={'action':'transaction','operations':[{
+        'action':'patch_file','path':'res://Player.cs','search':'void Step()',
+        'replace':'void Advance()'}]}
+    plan=ok(agent,'assistant_plan',{'action':action})
+    assert physical(project)==before
+    receipt=ok(agent,'assistant_confirm',{
+        'plan_id':plan['plan_id'],'digest':plan['digest'],'approved':True})
+    assert (project/'Player.cs').read_bytes()==b'using Godot;\nclass Player : Node {\n\tvoid Advance() {}\n}\n'
+    rollback=ok(agent,'assistant_rollback',{
+        'plan_id':plan['plan_id'],'entry_id':receipt['entry_id']})
+    assert rollback['state']=='ROLLED_BACK' and physical(project)==before

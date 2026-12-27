@@ -20,13 +20,14 @@ def completed_alias(writer, old, new, expected):
 
 def snapshot(ctx, old, new, directory):
     writer = ctx.port("writer")
-    for path in (old, new):
-        try:
-            funnel.guard_transfer(ctx, path[6:], path[6:])
-        except AppError:
-            raise AppError("denied", "Путь защищён текущей политикой доступа: %s" % path) from None
+    try:
+        funnel.guard_transfer(ctx, old[6:], new[6:], check_csharp=False)
+    except AppError as error:
+        raise AppError("denied", "Путь защищён текущей политикой доступа: res://%s" % error.details["path"]) from None
     directory = directory or (writer.exists(new[6:]) and writer.is_dir(new[6:]))
-    docs, existing, unsafe = paths_preview.snapshot(ctx.port("paths_fs"), ctx.path_policy, new, True)
+    existing_paths = (paths_fs := ctx.port("paths_fs")).list_files()
+    funnel.guard_transfer(ctx, old, new, files=existing_paths if directory else ())
+    docs, existing, unsafe = paths_preview.snapshot(paths_fs, ctx.path_policy, new, True, existing_paths)
     prefix = new.rstrip("/") + "/"
     anchors = ({old + "/" + rel[len(prefix[6:]):]: "res://" + rel for rel in sorted(existing)
                 if rel.startswith(prefix[6:])} if directory else

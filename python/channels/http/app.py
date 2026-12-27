@@ -12,7 +12,7 @@ from python.runtime.panel_services import PanelServices
 
 from .session import HttpSession
 
-def create_app(project_root,state_dir,agent=None,native_routes=True):
+def create_app(project_root,state_dir,agent=None,native_routes=True,project_writer=None):
     configure_chrome_env();project=Path(project_root).resolve();state=Path(state_dir).resolve()
     auth=ProjectAuth(project,state);app=Flask(__name__);app.json=WireJSON(app);auth.install(app)
     session=HttpSession()
@@ -20,8 +20,9 @@ def create_app(project_root,state_dir,agent=None,native_routes=True):
     if agent is None:agent=build_http_agent(project,state,session,refs)
     app.extensions.update(godot_agent=agent,godot_session=session)
     if refs:native_fields.bind(app,refs,session)
-    services=PanelServices(project,state)
-    register_chat_routes(app,agent,session,services.preview_diffs)
+    services=PanelServices(project,state,journal=getattr(session,"journal",None),
+                           writer=project_writer or getattr(session,"project_writer",None))
+    register_chat_routes(app,agent,session,services.preview_diffs,services.rollback_preview)
     register_panel_routes(app,agent,session,services);register_project_routes(app,agent,session,services)
     @app.get('/health')
     def health():return jsonify(ok=True,name='Godot_Agent_Server',write_confirmation_required=True,provider_live_verified=False)

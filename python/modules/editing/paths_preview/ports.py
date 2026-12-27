@@ -20,7 +20,7 @@ def metadata(fs, path):
         raise AppError("invalid_input", "Путь вне проекта отклонен: %s" % path) from None
 
 
-def read_project(fs, policy, old, is_directory):
+def read_project(fs, policy, old, is_directory, existing_paths=None):
     documents, existing, unsafe = {}, set(), set()
     if not is_directory:
         try:
@@ -32,7 +32,7 @@ def read_project(fs, policy, old, is_directory):
         except OSError as exc:
             raise AppError("invalid_input", str(exc.strerror or exc)) from None
         documents[old] = {"text": text, "bom": bom}
-    for rel in fs.list_files():
+    for rel in fs.list_files() if existing_paths is None else existing_paths:
         try:
             if fs.is_file(rel):
                 existing.add(rel)

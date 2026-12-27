@@ -372,8 +372,7 @@ static func _auto_check_log(panel) -> void:
 		"addon_dir": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),
 	}
 	panel.http_request.set_http_proxy("", 0)
-	panel._pending_request_kind = "check_log"
-	panel._set_ui_busy(true)
+	panel._begin_request("check_log")
 	var err = panel.http_request.request(CHECK_LOG_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
 	if err != OK:
 		panel._set_ui_busy(false)

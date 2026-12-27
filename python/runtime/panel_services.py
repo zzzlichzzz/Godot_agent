@@ -1,4 +1,5 @@
 """IO ports for panel adapters; native references stay byte-exact and scoped."""
+import re
 from importlib import import_module
 from pathlib import Path
 from python.kernel.errors import AppError
@@ -6,9 +7,15 @@ from python.formats.tscn import parent_first
 from python.substrate.panel_state import ExternalPanelState
 
 class PanelServices:
-    def __init__(self,project,state):
+    def __init__(self,project,state,journal=None,writer=None):
         from python.substrate.assistant.native_planner import NativePlanner
         self.project=str(project);self.state=Path(state)
+        if journal is None:
+            from python.runtime.config import journal_dir
+            from python.substrate.store.journal import FileJournal
+            journal=FileJournal(journal_dir('cli',self.state))
+        self.journal=journal
+        self.writer=writer
         self.reader=NativePlanner(project,self.state/'rebuild_state',Path(__file__).parents[2])
         self.files=ExternalPanelState(state,project)
         self._mirror=None;self._mirror_target=None;self._reload_fences={}
@@ -70,6 +77,138 @@ class PanelServices:
             render=import_module('python.substrate.project.project_tools').build_diff_preview
             return [dict(path=row['path'], **(render(row['before'],row['after']) or {})) for row in deltas]
 
+    def rollback_preview(self, entry_id):
+        if not isinstance(entry_id, str) or not entry_id:
+            return None
+        plan_id, separator, ordinal = entry_id.rpartition('#')
+        if (
+            not separator
+            or re.fullmatch(r'[a-zA-Z0-9_-]{1,100}', plan_id) is None
+            or re.fullmatch(r'[0-9]{1,10}', ordinal) is None
+            or int(ordinal) < 1
+        ):
+            return None
+        entries = self.journal.read(plan_id)
+        if not entries:
+            return None
+        from python.kernel.wal_log import state_of
+        if state_of(entries) != 'COMMITTED':
+            return None
+        if any(row.get('state') == 'ROLLED_BACK' and row.get('entry_id') == entry_id for row in entries):
+            return None
+        prepared = next((row for row in entries if row.get('state') == 'PREPARED'), None)
+        if not isinstance(prepared, dict):
+            return None
+        detail = prepared.get('detail') if isinstance(prepared.get('detail'), dict) else {}
+        committed = next((row for row in reversed(entries)
+                          if row.get('state') == 'COMMITTED'
+                          and isinstance(row.get('result'), dict)
+                          and row['result'].get('entry_id') == entry_id), None)
+        if committed is None:
+            return None
+        result = committed['result']
+        plan = prepared.get('plan') if isinstance(prepared.get('plan'), dict) else {}
+        receipts = result.get('receipts') if isinstance(result.get('receipts'), list) else []
+        blocked = self._rollback_post_state_changed(plan, receipts)
+        applied = result.get('applied') if isinstance(result.get('applied'), list) else []
+        paths = [row['path'] for row in applied
+                 if isinstance(row, dict) and isinstance(row.get('path'), str)]
+        if not paths:
+            paths = [row['step_id'] for row in receipts
+                     if isinstance(row, dict) and isinstance(row.get('step_id'), str)]
+        action = detail.get('action') if isinstance(detail.get('action'), dict) else {}
+        package = detail.get('package') if isinstance(detail.get('package'), dict) else {}
+        stages = package.get('stages') if isinstance(package.get('stages'), list) else []
+        package_ids = package.get('ids') if isinstance(package.get('ids'), list) else []
+        chain_total = len(stages) if len(stages) > 1 else 0
+        return dict(id=entry_id, type=action.get('action', ''), path=paths[0] if paths else '',
+                    paths=paths, chat_title='', ts=committed.get('finished_at', ''), blocked=blocked,
+                    chain_id=package_ids[0] if chain_total and package_ids else '',
+                    chain_total=chain_total)
+
+    def _rollback_post_state_changed(self, plan, receipts):
+        if not receipts or self.writer is None:
+            return True
+        import hashlib
+        fs = self.writer
+        steps = {step.get('target'): step for step in plan.get('steps', []) if isinstance(step, dict)}
+        for receipt in receipts:
+            if not isinstance(receipt, dict):
+                return True
+            target = receipt.get('step_id')
+            step = steps.get(target)
+            if not isinstance(target, str) or not isinstance(step, dict):
+                return True
+            operation = step.get('op')
+            if operation == 'mkdir':
+                proof = receipt.get('applied_hash')
+                if not target.startswith('res://') or not isinstance(proof, str) or not proof:
+                    return True
+                names = set()
+                for child in receipts:
+                    if not isinstance(child, dict):
+                        return True
+                    child_target = child.get('step_id')
+                    child_step = steps.get(child_target)
+                    if not isinstance(child_target, str) or not isinstance(child_step, dict):
+                        return True
+                    child_operation = child_step.get('op')
+                    if child_operation not in ('mkdir', 'create', 'move'):
+                        continue
+                    child_payload = child_step.get('payload') if isinstance(child_step.get('payload'), dict) else {}
+                    child_path = child_payload.get('dest') if child_operation == 'move' else child_target
+                    if not isinstance(child_path, str) or not child_path.startswith('res://'):
+                        return True
+                    parent, _, name = child_path.rpartition('/')
+                    if parent == target:
+                        names.add(name)
+                try:
+                    if (fs.actual_rel(target[6:]) != target[6:]
+                            or not fs.directory_contains_only(target[6:], proof, names)):
+                        return True
+                except OSError:
+                    return True
+                continue
+            dest = step.get('payload', {}).get('dest') if isinstance(step.get('payload'), dict) else None
+            if operation == 'dir_case':
+                if (not isinstance(dest, str) or not target.startswith('res://')
+                        or not dest.startswith('res://')):
+                    return True
+                source_rel, dest_rel = target[6:], dest[6:]
+                if source_rel == dest_rel or source_rel.casefold() != dest_rel.casefold():
+                    return True
+                try:
+                    if not fs.same_directory(source_rel, dest_rel) or fs.actual_rel(dest_rel) != dest_rel:
+                        return True
+                except OSError:
+                    return True
+                continue
+            current_path = dest if operation == 'move' and isinstance(dest, str) else target
+            if not current_path.startswith('res://'):
+                return True
+            try:
+                current = fs.read_raw(current_path[6:])
+            except FileNotFoundError:
+                current = None
+            except OSError:
+                return True
+            current_hash = hashlib.sha256(current).hexdigest() if current is not None else ''
+            applied_hash = receipt.get('applied_hash', '')
+            expected_hash = step.get('expected_hash', plan.get('expected', {}).get(target, ''))
+            if current_hash in (applied_hash, expected_hash):
+                continue
+            if operation == 'move':
+                try:
+                    source = fs.read_raw(target[6:])
+                except FileNotFoundError:
+                    source = None
+                except OSError:
+                    return True
+                source_hash = hashlib.sha256(source).hexdigest() if source is not None else ''
+                if source_hash == expected_hash and current is None:
+                    continue
+            return True
+        return False
     def describe(self,action):
         from python.substrate.fs.project_view import project_view
         with self.reader._references(), project_view(self.project,self.reader.addon_dir) as root:

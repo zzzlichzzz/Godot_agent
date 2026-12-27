@@ -18,6 +18,10 @@ const PLAN_ROLLBACK_CHAIN_URL = AgentServer.URL_CHAT_PLAN_ROLLBACK_CHAIN
 # Коды, после которых повтор бессмысленен: сервер отклонил запрос окончательно.
 # Проверяется ОДИН раз для всех видов, а не в каждой копии отдельно.
 const FINALIZE_TERMINAL_CODES := [400, 403, 409, 410, 413]
+const AgentPanelRollback = preload("agent_panel_rollback.gd")
+
+static func _response_requires_project_scan(kind: String) -> bool:
+	return kind not in ['chat', 'read_decision', 'continuation', 'api_cache_status', 'rollback_preview']
 
 static func _hide_plan_stop_button(panel) -> void:
 	if panel._plan_stop_button:
@@ -28,8 +32,7 @@ static func _on_plan_stop_pressed(panel) -> void:
 	if panel._plan_stop_button: panel._plan_stop_button.disabled = true
 	var headers = panel._json_headers()
 	panel.http_request.set_http_proxy("", 0)
-	panel._pending_request_kind = "plan_stop"
-	panel._set_ui_busy(true)
+	panel._begin_request("plan_stop")
 	var err = panel.http_request.request(PLAN_STOP_URL, headers, HTTPClient.METHOD_POST, panel._policy_json({}))
 	if err != OK:
 		panel._log_error(panel._t("err_plan_step"))
@@ -118,8 +121,7 @@ static func _send_plan_rollback_chain_request(panel, force: bool) -> void:
 	var body = {"chain_id": panel._plan_rollback_chain_id, "force": force}
 	panel._plan_rollback_force_next = false
 	panel.http_request.set_http_proxy("", 0)
-	panel._pending_request_kind = "plan_rollback_chain"
-	panel._set_ui_busy(true)
+	panel._begin_request("plan_rollback_chain")
 	var err = panel.http_request.request(PLAN_ROLLBACK_CHAIN_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
 	if err != OK:
 		panel._log_error(panel._t("err_rollback"))
@@ -188,8 +190,7 @@ static func _on_rollback_pressed(panel, entry_id: String = "") -> void:
 	# чата было это изменение), чтобы не откатить вслепую чужую работу.
 	var headers = panel._json_headers()
 	panel.http_request.set_http_proxy("", 0)
-	panel._pending_request_kind = "rollback_preview"
-	panel._set_ui_busy(true)
+	panel._begin_request("rollback_preview")
 	var body := {}
 	if entry_id != "":
 		body["entry_id"] = entry_id
@@ -205,8 +206,7 @@ static func _send_rollback_request(panel, force: bool) -> void:
 		body["entry_id"] = panel._rollback_entry_id
 	panel._rollback_force_next = false
 	panel.http_request.set_http_proxy("", 0)
-	panel._pending_request_kind = "rollback"
-	panel._set_ui_busy(true)
+	panel._begin_request("rollback")
 	var err = panel.http_request.request(ROLLBACK_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
 	if err != OK:
 		panel._log_error(panel._t("err_rollback"))
@@ -257,8 +257,7 @@ static func _on_check_log_pressed(panel) -> void:
 		"addon_dir": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),
 	}
 	panel.http_request.set_http_proxy("", 0)
-	panel._pending_request_kind = "check_log"
-	panel._set_ui_busy(true)
+	panel._begin_request("check_log")
 	var err = panel.http_request.request(CHECK_LOG_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
 	if err != OK:
 		panel._log_error(panel._t("err_log_req"))
@@ -275,8 +274,7 @@ static func _check_api_cache_freshness(panel) -> void:
 		"addon_dir": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),
 		"godot_version": Engine.get_version_info().get("string", ""),
 	}
-	panel._pending_request_kind = "api_cache_status"
-	panel._set_ui_busy(true)
+	panel._begin_request("api_cache_status")
 	var err = panel.http_request.request(API_CACHE_STATUS_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
 	if err != OK:
 		panel._set_ui_busy(false)
@@ -325,8 +323,7 @@ static func _export_api_to_server(panel, silent: bool) -> void:
 		"classes_gzip_base64": encoded,
 		"godot_version": Engine.get_version_info().get("string", ""),
 	}
-	panel._pending_request_kind = "api_export"
-	panel._set_ui_busy(true)
+	panel._begin_request("api_export")
 	var err = panel.http_request.request(API_EXPORT_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
 	if err != OK:
 		panel._log_error(panel._t("api_export_err"))
@@ -335,8 +332,7 @@ static func _export_api_to_server(panel, silent: bool) -> void:
 static func _request_write_report(panel, ticket: Dictionary, legacy_rename: bool) -> void:
 	if ticket.get("chat_id") != panel._current_chat_id: return
 	panel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()
-	panel._pending_request_kind = "rename_report" if legacy_rename else "write_report"
-	panel._set_ui_busy(true)
+	panel._begin_request("rename_report" if legacy_rename else "write_report")
 	var payload := ticket.duplicate()
 	payload["turn_id"] = panel._active_chat_turn
 	var route := "/rename/report" if legacy_rename else "/report"
@@ -350,8 +346,7 @@ static func _request_write_report(panel, ticket: Dictionary, legacy_rename: bool
 static func _request_continuation(panel, ticket: Dictionary) -> void:
 	if ticket.get("chat_id") != panel._current_chat_id: return
 	panel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()
-	panel._pending_request_kind = "continuation"
-	panel._set_ui_busy(true)
+	panel._begin_request("continuation")
 	panel._view.add_system("Продолжаю исходную задачу после подтверждённого шага…")
 	var payload := ticket.duplicate()
 	payload["turn_id"] = panel._active_chat_turn
@@ -364,8 +359,7 @@ static func _request_continuation(panel, ticket: Dictionary) -> void:
 
 static func _on_request_completed(panel, result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
 	if panel._link: panel._link.report_availability(result, response_code)
-	panel._set_ui_busy(false)
-	var kind = panel._pending_request_kind
+	var kind = panel._finish_request()
 	var response_str = body.get_string_from_utf8()
 	# Вызываем JSON.parse_string только при успешном соединении и непустом теле ответа —
 	# иначе (например, когда сервер ещё не поднялся и соединение отказано/без тела)
@@ -408,7 +402,7 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 		# файлов здесь нет, взять его неоткуда, поэтому единственный честный
 		# вариант — пересчитать проект. Везде, где сервер отдаёт changed_paths,
 		# полный скан заменён точечным обновлением (см. _refresh_changed_paths).
-		if kind not in ["chat", "read_decision", "continuation"]:
+		if _response_requires_project_scan(kind):
 			EditorInterface.get_resource_filesystem().scan()
 
 		if json.has("site_mismatch") and bool(json.get("site_mismatch", false)):
@@ -635,65 +629,8 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 			panel._last_pending_action_paths = PackedStringArray()
 			return
 
-		if kind == "rollback_preview":
-			if bool(json.get("found", false)):
-				if bool(json.get("blocked", false)):
-					# Тот же файл агент правил позже. Откатывать через эти
-					# правки нельзя — потерялась бы их работа. Объясняем и
-					# НЕ предлагаем подтверждение: тут нечего подтверждать.
-					panel._view.add_warning(str(json.get("description", "")))
-					panel._view.scroll_to_end(true)
-					panel._rollback_entry_id = ""
-					return
-				# Расширение одиночного отката до ВСЕЙ цепочки плана возможно
-				# ТОЛЬКО когда адрес не указан (кнопка «откатить последнее» в
-				# дополнительных настройках). При клике по карточке сообщения
-				# адрес есть, и пользователь ждёт отката именно этого шага —
-				# раньше здесь молча откатывался весь план целиком.
-				var pv_chain := str(json.get("chain_id", ""))
-				var pv_chain_total := int(json.get("chain_total", 0))
-				if panel._rollback_entry_id == "" and pv_chain != "" and pv_chain_total > 1:
-					panel._show_plan_rollback_dialog(pv_chain, panel._t("plan_rb_step_desc") % [pv_chain_total, pv_chain_total])
-				else:
-					panel._show_rollback_dialog(str(json.get("description", "")))
-			else:
-				# Откатывать нечего — это ответ на нажатие кнопки, поэтому
-				# прокручиваем принудительно: иначе человек, читавший историю
-				# выше, решит, что кнопка отката просто не сработала.
-				panel._view.add_system(panel._t("rb_gone") if bool(json.get("gone", false)) else panel._t("rb_nothing"))
-				panel._view.scroll_to_end(true)
-				panel._rollback_entry_id = ""
-			return
-
-		if kind == "rollback":
-			var msg = str(json.get("message", panel._t("rollback_done")))
-			panel._view.add_success(panel._t("success_prefix") + msg)
-			panel._note_autoload_removed(json)
-			if bool(json.get("requires_editor_restart", false)):
-				panel._view.add_warning("Перезапустите редактор Godot, чтобы восстановленные настройки проекта полностью применились.")
-			# Синхронизируем откаченные файлы с открытыми вкладками. Иначе
-			# вкладка показывает ДО-откатный текст, и Godot может позже
-			# молча пересохранить его ПОВЕРХ результата отката.
-			var paths = json.get("paths")
-			if paths is Array:
-				for p in paths:
-					if FileAccess.file_exists(str(p)):
-						panel._sync_open_script_with_disk(str(p))
-						panel._auto_reload_changed_scene(str(p))
-					else:
-						# Откат удалил созданный файл — закрываем его вкладку,
-						# иначе Godot держит «призрака» и может пересохранить файл обратно.
-						panel._close_ghost_script_tab(str(p))
-			# Подсвечиваем восстановленный после отката блок (или гасим старое).
-			var rb_path = json.get("changed_path")
-			var rb_block = json.get("changed_block")
-			if rb_path != null and rb_block != null and str(rb_block) != "":
-				if panel._hl: panel._hl.apply(str(rb_path), str(rb_block))
-			else:
-				if panel._hl: panel._hl.clear()
-			panel._maybe_prompt_project_reload(json)
-			await panel.get_tree().process_frame
-			panel._scroll_chat_to_end()
+		if kind in ["rollback_preview", "rollback"]:
+			await AgentPanelRollback.handle_success(panel, kind, json)
 			return
 
 		if kind == "check_log":
@@ -1079,28 +1016,9 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 		var err_msg = panel._t("srv_no_reply")
 		if json and json.has("error") and json["error"] != null:
 			err_msg = str(json["error"])
-		# Сервер просит подтвердить откат повторным нажатием кнопки.
-		# v40: раньше здесь всегда выставлялся _rollback_force_next (флаг одиночного
-		# отката), даже для отката всей цепочки плана (kind == "plan_rollback_chain") — а его
-		# никто не читал, потому кнопка «Откатить» (одиночный откат) тут не задействована, а
-		# диалог отката цепоци всё равно снова посылал force=false и молча падал снова и снова
-		# (внешне выглядело как «нажал и ничего не произошло»). Теперь для plan_rollback_chain
-		# ставится свой собственный флаг _plan_rollback_force_next, и диалог подтверждения показывается
-		# ещё раз, чтобы следующее подтверждение ушло с force=true.
-		if json != null and json.get("needs_force") == true:
-			if kind == "plan_rollback_chain":
-				panel._plan_rollback_force_next = true
-				panel._view.add_warning(panel._t("plan_rb_needs_force"))
-				panel._show_plan_rollback_dialog(panel._plan_rollback_chain_id, panel._t("plan_rb_force_desc"))
-				await panel.get_tree().process_frame
-				panel._scroll_chat_to_end()
-				return
-			panel._rollback_force_next = true
-			# Запоминаем, ДЛЯ КАКОГО адреса взведён force. Раньше флаг был
-			# общим: нажатие кнопки отката у любого другого сообщения тут же
-			# уходило с force=true — без предпросмотра и без подтверждения — и
-			# перезаписывало ручные правки пользователя в другом файле.
-			panel._rollback_force_entry_id = panel._rollback_entry_id
+		if kind in ["rollback", "plan_rollback_chain"]:
+			await AgentPanelRollback.handle_error(panel, kind, json, response_code, err_msg)
+			return
 		panel._log_error((panel._t("srv_error") % str(response_code)) + err_msg)
 
 static func _log_error(panel, msg: String) -> void:

@@ -46,6 +46,10 @@ def call(tool, args, ctx):
         if len(raw) > READ_TEXT_MAX_BYTES:
             raise AppError('invalid_input', 'файл больше лимита чтения')
         text = decode_source(raw)
+        if ext == '.cs':
+            # No C# verification owner is authorized in this release. Keep the
+            # unsupported result explicit even if a future contribution opts in.
+            return core.assemble(path, ext, [], requested)
         contributions = ctx.registry.contributions('verify')
         selected = core.select(ext, requested, contributions, core.builtins(json.loads))
         reports = [(c.name, c.lint(text, path, ctx)) for c in selected]

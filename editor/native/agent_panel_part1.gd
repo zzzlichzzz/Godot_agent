@@ -172,8 +172,7 @@ static func _send_runtime_result(panel, status: String, snapshot) -> void:
 		"status": status,
 		"snapshot": snapshot if snapshot is Dictionary else {},
 	}
-	panel._pending_request_kind = "runtime_result"
-	panel._set_ui_busy(true)
+	panel._begin_request("runtime_result")
 	var err = panel.http_request.request(RUNTIME_RESULT_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))
 	if err != OK:
 		panel._log_error("Не удалось передать runtime snapshot серверу")
@@ -223,8 +222,7 @@ static func _send_runtime_check_result(panel, status: String, result_value) -> v
 static func _send_pending_runtime_check_result(panel) -> void:
 	if panel._pending_runtime_check_result_body.is_empty() or panel._is_network_busy:
 		return
-	panel._pending_request_kind = "runtime_check_result"
-	panel._set_ui_busy(true)
+	panel._begin_request("runtime_check_result")
 	var error = panel.http_request.request(RUNTIME_CHECK_RESULT_URL, panel._json_headers(), HTTPClient.METHOD_POST,
 		panel._policy_json(panel._pending_runtime_check_result_body))
 	if error != OK:
@@ -832,8 +830,7 @@ static func _on_reinit_pressed(panel) -> void:
 	})
 	var headers = panel._json_headers()
 	panel.http_request.set_http_proxy("", 0)
-	panel._pending_request_kind = "init"
-	panel._set_ui_busy(true)
+	panel._begin_request("init")
 	panel.http_request.request(INIT_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
 
 static func _on_send_pressed(panel) -> void:
@@ -867,8 +864,7 @@ static func _send_chat_raw(panel, prompt: String, ignore_mismatch: bool) -> void
 	if ignore_mismatch:
 		body["ignore_site_mismatch"] = true
 	panel.http_request.set_http_proxy("", 0)
-	panel._pending_request_kind = "chat"
-	panel._set_ui_busy(true)
+	panel._begin_request("chat")
 	var err = panel.http_request.request(CHAT_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
 	if err != OK:
 		panel._active_chat_turn = ""
@@ -984,8 +980,7 @@ static func _send_confirm_request(panel, approved: bool) -> void:
 		panel._view.add_system(panel._t("errs_sending"))
 		var log_headers = panel._json_headers()
 		panel.http_request.set_http_proxy("", 0)
-		panel._pending_request_kind = "chat"
-		panel._set_ui_busy(true)
+		panel._begin_request("chat")
 		var log_err = panel.http_request.request(SEND_LOG_URL, log_headers, HTTPClient.METHOD_POST, panel._policy_json({}))
 		if log_err != OK:
 			panel._log_error(panel._t("err_send_report"))
@@ -1014,8 +1009,7 @@ static func _send_confirm_request(panel, approved: bool) -> void:
 		body["editor_semantic_hash"] = panel._pending_resource_semantic_hash
 		body["dependency_fingerprint"] = panel._pending_resource_dependency_fingerprint
 	panel.http_request.set_http_proxy("", 0)
-	panel._pending_request_kind = "confirm"
-	panel._set_ui_busy(true)
+	panel._begin_request("confirm")
 	var err = panel.http_request.request(CONFIRM_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
 	if err != OK:
 		panel._log_error(panel._t("err_send_confirm"))
@@ -1058,8 +1052,7 @@ static func _send_pending_finalize(panel, kind: String) -> void:
 	if panel._is_network_busy:
 		panel._schedule_finalize_retry(kind)
 		return
-	panel._pending_request_kind = kind + "_finalize"
-	panel._set_ui_busy(true)
+	panel._begin_request(kind + "_finalize")
 	panel._finalize_retries[kind] = int(panel._finalize_retries.get(kind, 0)) + 1
 	var err = panel.http_request.request(
 		EDITOR_ACTION_RESULT_URL, panel._json_headers(), HTTPClient.METHOD_POST,
@@ -1207,8 +1200,7 @@ static func _request_plan_step(panel) -> void:
 	if panel._is_network_busy: return
 	var headers = panel._json_headers()
 	panel.http_request.set_http_proxy("", 0)
-	panel._pending_request_kind = "plan_step"
-	panel._set_ui_busy(true)
+	panel._begin_request("plan_step")
 	var err = panel.http_request.request(PLAN_STEP_URL, headers, HTTPClient.METHOD_POST, panel._policy_json({}))
 	if err != OK:
 		panel._log_error(panel._t("err_plan_step"))
