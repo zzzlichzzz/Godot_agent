@@ -248,7 +248,7 @@ def test_scene_plan_schema_and_preview(mcp):
 
         assert kind in schema['properties']['action']['enum'], 'MCP does not describe the payload for ' + kind
         operations = schema['properties']['operations']
-        assert operations['maxItems'] == 30
+        assert operations['maxItems'] == 64
         assert operations['minItems'] == 0
         variants = operations['items']['oneOf']
         assert sum(s.get('properties', {}).get('op', {}).get('enum') == ['reparent_node']
@@ -260,6 +260,39 @@ def test_scene_plan_schema_and_preview(mcp):
         assert set(ops['instantiate_scene']['required']) == {'op', 'name', 'parent', 'source_scene'}
         assert any(s.get('properties', {}).get('action', {}).get('enum') == ['patch_file']
                    for s in variants)
+
+    large_edit = ok(client, 'assistant_plan', action=dict(
+        action='edit_scene', scene='res://base.tscn', operations=[
+            dict(op='add_node', parent='.', name='EditPart%02d' % i, type='Marker2D')
+            for i in range(21)]))
+    assert large_edit['state'] == 'PREPARED'
+    assert 'name="EditPart20"' in large_edit['diffs'][0]['after']
+    assert physical(project) == before
+
+    boundary = ok(client, 'assistant_plan', action=dict(
+        action='create_scene', scene='res://large.tscn', root=dict(name='Large', type='Node2D'),
+        operations=[dict(op='add_node', parent='.', name='Part%02d' % i, type='Marker2D')
+                    for i in range(64)]))
+    assert boundary['state'] == 'PREPARED'
+    assert 'name="Part63"' in boundary['diffs'][0]['after']
+    assert physical(project) == before
+
+    receipt = ok(client, 'assistant_confirm', plan_id=boundary['plan_id'],
+                 digest=boundary['digest'], approved=True)
+    assert receipt['state'] == 'COMMITTED'
+    committed = physical(project)
+    assert committed['large.tscn'] != before.get('large.tscn')
+    assert 'name="Part63"' in committed['large.tscn'].decode('utf-8')
+    rollback = ok(client, 'assistant_rollback', plan_id=boundary['plan_id'],
+                  entry_id=receipt['entry_id'])
+    assert rollback['state'] == 'ROLLED_BACK' and physical(project) == before
+
+    over_limit = call(client, 'assistant_plan', action=dict(
+        action='create_scene', scene='res://too_many.tscn', root=dict(name='TooMany', type='Node2D'),
+        operations=[dict(op='add_node', parent='.', name='Extra%02d' % i, type='Marker2D')
+                    for i in range(65)]))
+    assert over_limit['kind'] == 'invalid_input', over_limit
+    assert physical(project) == before
 
     reparent = ok(client, 'assistant_plan', action=dict(action='edit_scene', scene='res://base.tscn', operations=[
         dict(op='reparent_node', node='First', new_parent='Group', keep_global_transform=False),

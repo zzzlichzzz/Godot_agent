@@ -57,6 +57,24 @@ def test_feedback_then_new_proposal_still_needs_consent(client,cold_tf6,monkeypa
     assert physical(client[1])==before
 
 
+def test_scene_operation_typo_gets_one_reproposal_before_consent(client,cold_tf6,monkeypatch):
+    project=client[1]
+    (project/'editable.tscn').write_bytes(
+        b'[gd_scene format=3]\n\n[node name="Root" type="Node2D"]\n')
+    bad=dict(action='edit_scene',scene='res://editable.tscn',operations=[
+        dict(op='add_nod',parent='.',name='Marker',type='Marker2D')])
+    corrected=dict(action='edit_scene',scene='res://editable.tscn',operations=[
+        dict(op='add_node',parent='.',name='Marker',type='Marker2D')])
+    session,post,sent=conversation(client,cold_tf6,monkeypatch,[bad,corrected])
+    before=physical(project)
+    response=post('/chat',prompt='Добавь Marker2D в сцену',max_turns=3)
+    assert response.status_code==200 and response.json.get('pending_confirmation'),response.json
+    assert len(sent)==2 and 'Проверь только поле op' in sent[1] and 'add_node' in sent[1]
+    assert response.json['preview']['diffs'][0]['path']=='res://editable.tscn'
+    assert 'name="Marker"' in response.json['preview']['diffs'][0]['after']
+    assert session.ticket is None and physical(project)==before
+
+
 def test_two_unknown_names_end_only_this_turn(client,cold_tf6,monkeypatch):
     bad=dict(action='unavailable_fixture_operation',content='PRIVATE_FIXTURE')
     session,post,sent=conversation(client,cold_tf6,monkeypatch,[bad,bad,'Другой ответ.'])

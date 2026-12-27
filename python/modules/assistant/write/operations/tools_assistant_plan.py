@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from ...shared.file_proposals import OPERATIONS
 from ..domain.native_schema import ACTION
-from ..domain.packages import STRUCTURAL_LIMIT
+from ..domain.packages import SCENE_LIMIT, STRUCTURAL_LIMIT
 from .common_tool_defs import PLAN_RESULT, spec
 
 _BASE = spec('assistant_plan', 'Предпросмотр без записи. Передайте operations=[{"patch_file":{"path":"res://...",'
@@ -12,7 +12,8 @@ _BASE = spec('assistant_plan', 'Предпросмотр без записи. П
              'имеют плоскую форму {"action":"patch_file","path":"res://...",...} (до 30 операций). '
              'Текст patch_file.search должен встречаться ровно один раз. Для .tscn используйте create_scene/edit_scene. '
              'Для пакета нужны plan.steps, для одной команды — project_command.command. '
-             f'На структурное действие или шаг плана — до {STRUCTURAL_LIMIT} операций с полем op. '
+              f'Для create_scene/edit_scene — до {SCENE_LIMIT} операций с полем op; '
+              f'для edit_resource/edit_project_settings — до {STRUCTURAL_LIMIT}. '
              'Для instantiate_scene вызовите create_scene или edit_scene отдельно от plan. '
              'В set_node_property передайте value:null, чтобы очистить nullable-свойство, '
              'например material_override; для остальных значений используйте tagged форму. '

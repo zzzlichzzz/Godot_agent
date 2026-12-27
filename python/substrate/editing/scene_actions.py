@@ -19,7 +19,7 @@ class SceneActionError(ValueError):
     pass
 
 
-MAX_OPERATIONS = 20
+MAX_OPERATIONS = 64
 _OPERATION_NAMES = ('add_node', 'instantiate_scene', 'set_node_property', 'attach_script', 'connect_signal', 'reparent_node')
 _NODE_NAME_RE = re.compile(r"^[^./:@\"\\]+$")
 _MEMBER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")

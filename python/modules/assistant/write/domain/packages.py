@@ -8,6 +8,7 @@ from .core import validate_action
 FILES={'create_file','patch_file','move_file'}
 STRUCTURAL={'create_scene','edit_scene','edit_resource','edit_project_settings'}
 STRUCTURAL_LIMIT=20
+SCENE_LIMIT=64
 STRING={'type':'string','minLength':1,'maxLength':500}
 BOOL={'type':'boolean'}
 VALUE={'type':'object','properties':{'type':{'enum':['Nil','bool','int','float','String','StringName','NodePath',
@@ -108,10 +109,11 @@ def split(action,policy):
         else:
             flush()
             operations=item.get('operations')
-            if isinstance(operations,list) and len(operations)>STRUCTURAL_LIMIT:
-                raise AppError('invalid_input',f'Шаг {kind}: получено {len(operations)} операций, максимум {STRUCTURAL_LIMIT}.',
+            limit=SCENE_LIMIT if kind in ('create_scene','edit_scene') else STRUCTURAL_LIMIT
+            if isinstance(operations,list) and len(operations)>limit:
+                raise AppError('invalid_input',f'Шаг {kind}: {len(operations)} операций, максимум {limit}.',
                                hint='Разделите операции на несколько шагов. Для уже созданной сцены используйте edit_scene.')
-            fields=dict(action={'enum':[kind]},operations={'type':'array','minItems':0 if kind=='create_scene' else 1,'maxItems':STRUCTURAL_LIMIT})
+            fields=dict(action={'enum':[kind]},operations={'type':'array','minItems':0 if kind=='create_scene' else 1,'maxItems':limit})
             if kind in ('create_scene','edit_scene'):fields['scene']=STRING
             if kind=='create_scene':fields['root']=obj(dict(name=STRING,type=STRING),dict(script=STRING))
             if kind=='edit_resource':fields['resource']=STRING

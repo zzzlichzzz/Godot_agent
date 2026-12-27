@@ -92,7 +92,8 @@ for up to 30 related file operations of those three types (each item has its own
 scenes, resources or project.godot with text operations. Use the corresponding
 structural actions (create_scene, edit_scene, edit_resource, edit_project_settings)
 only when supported by the local Godot executor. Use list_scene to inspect a scene.
-Structural actions use operations with "op", not "action". Examples (adapt to the request):
+Structural actions use operations with "op", not "action". Scene actions allow up to 64 operations;
+resource and project-settings actions allow up to 20. Examples (adapt to the request):
 {"action":"create_scene","scene":"res://test.tscn","root":{"type":"Node2D","name":"Test","script":"res://game.gd"},"operations":[]}
 {"action":"edit_scene","scene":"res://test.tscn","operations":[{"op":"add_node","parent":".","name":"Player","type":"CharacterBody2D"},{"op":"attach_script","node":"Player","script":"res://player.gd","replace_existing":false}]}
 {"action":"edit_resource","resource":"res://material.tres","operations":[{"op":"set_property","target":[],"property":"roughness","value":{"type":"float","value":0.5}}]}
@@ -105,11 +106,12 @@ For multiple known scripts/scenes/settings use {"action":"plan","description":"b
 This format has at most 30 actions (count each text transaction member), one
 complete response within 200000 characters, no nested plans, reads or renames.
 Adjacent text actions/transactions merge into one stage. Each structural action
-has its own stage (at most 20 operations). All paths/operation names are checked
+has its own stage. Scene actions allow at most 64 operations; resource and settings
+actions allow at most 20. All paths/operation names are checked
 before the first preview; stage semantics are checked only when dependencies exist.
 Do not use continues/multipart for a mixed package. Raw scene/resource/settings
 text writes remain forbidden. Use only the documented structural operations.
-Scene operations (at most 20, in order): add_node(parent,name,type),
+Scene operations (at most 64, in order): add_node(parent,name,type),
 set_node_property(node,property,value), attach_script(node,script,replace_existing=false),
 connect_signal(source,signal,target,method), reparent_node(node,new_parent,keep_global_transform=true).
 Node paths are relative to the scene root: "." for root, "Player/Camera" for children.

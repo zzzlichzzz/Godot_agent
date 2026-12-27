@@ -86,6 +86,9 @@ REASONS=(
     (('Файл для patch_file не существует в overlay:', 'patch target does not exist'),'Файл для patch_file не существует на этом шаге. Проверь путь и порядок операций.'),
     (('Источник move_file не существует:', 'move source does not exist'),'Исходный файл для move_file не существует.'),
     (('Назначение move_file уже существует:', 'move destination already exists'),'Путь назначения move_file уже занят.'),
+    ('Неизвестная структурная операция:',
+     'Проверь только поле op. Для операций сцены допустимы add_node, instantiate_scene, '
+     'set_node_property, attach_script, connect_signal и reparent_node; сохрани остальные поля и значения.'),
     ('patch_file должен иметь одно точное совпадение:',PATCH),
     ('transaction должна содержать от 1 до','Поле operations должно быть непустым списком операций в пределах лимита transaction.'),
     (('Структурные сцены нельзя','new .tscn must','existing .tscn must','.tscn paths must'),'Для сцены .tscn используй create_scene или edit_scene.'),

@@ -1,6 +1,6 @@
 """Advertise native payloads; the native preparer still checks their semantics."""
 from ...shared.file_proposals import OPERATIONS, TEXT
-from .packages import BOOL, FILES, SCENE, SETTINGS, STRING, STRUCTURAL, STRUCTURAL_LIMIT, obj
+from .packages import BOOL, FILES, SCENE, SCENE_LIMIT, SETTINGS, STRING, STRUCTURAL, STRUCTURAL_LIMIT, obj
 
 
 def options(*values):
@@ -19,10 +19,10 @@ def choices(variants):
     return dict(type='object', oneOf=list(variants))
 
 
-def ops(variants, minimum=1):
+def ops(variants, minimum=1, maximum=STRUCTURAL_LIMIT):
     return array(choices(dict(schema, properties=dict(op=options(name), **schema['properties']),
                               required=['op', *schema['required']])
-                         for name, schema in variants.items()), STRUCTURAL_LIMIT, minimum)
+                         for name, schema in variants.items()), maximum, minimum)
 
 
 SUMMARY = {'summary': dict(type='string', maxLength=500)}
@@ -125,7 +125,7 @@ def node_refactor(name, **fields):
 
 def scene_action(name):
     create = name == 'create_scene'
-    fields = dict(scene=SCENE_PATH, operations=ops(SCENE_OPS, 0 if create else 1))
+    fields = dict(scene=SCENE_PATH, operations=ops(SCENE_OPS, 0 if create else 1, SCENE_LIMIT))
     if create:
         fields['root'] = ROOT
     example = dict(action=name, scene='res://example.tscn', operations=[
@@ -135,7 +135,7 @@ def scene_action(name):
     instance = dict(example, operations=[dict(op='instantiate_scene', parent='.', name='Player',
                                               source_scene='res://player.tscn')])
     return dict(tagged('action', name, fields, SUMMARY), examples=[example, instance],
-                description=('Структурный предпросмотр .tscn. instantiate_scene вставляет ссылку на существующую '
+                description=(f'Структурный предпросмотр .tscn: до {SCENE_LIMIT} операций. instantiate_scene вставляет ссылку на существующую '
                              'PackedScene при отдельном действии, не внутри смешанного пакета.'))
 
 
@@ -173,7 +173,8 @@ def _flatten_action_schema(variants):
         properties['operations'] = dict(
             type='array', minItems=0, maxItems=operation_max or 30,
             items=choices(tuple(operation_items)),
-            description=(f'Для структурного действия до {STRUCTURAL_LIMIT} операций с полем `op`; '
+            description=(f'Для create_scene/edit_scene до {SCENE_LIMIT} операций с полем `op`; '
+                         f'для edit_resource/edit_project_settings до {STRUCTURAL_LIMIT}; '
                          'для transaction до 30 операций с полем `action`.'))
     return dict(type='object', properties=properties, required=['action'], additionalProperties=False,
                 description=('Выберите одно действие. Для edit_scene нужны scene и operations, для create_scene '
@@ -183,7 +184,8 @@ def _flatten_action_schema(variants):
 
 STAGED_STEP = dict(type='object', required=['action'], properties={
     'action': options(*sorted(FILES | STRUCTURAL | {'transaction'}))},
-    description=(f'До {STRUCTURAL_LIMIT} операций на структурный шаг. Для instantiate_scene вызовите '
+    description=(f'До {SCENE_LIMIT} операций в create_scene/edit_scene и до {STRUCTURAL_LIMIT} в edit_resource/edit_project_settings. '
+                 'Для instantiate_scene вызовите '
                  'create_scene или edit_scene отдельно. В смешанном пакете transaction без checks, '
                  'edit_resource — только set_property, edit_project_settings — только %s; '
                  'wait_for_import недоступен. Для полного набора операций вызовите действие отдельно.')
