@@ -13,7 +13,7 @@ import shutil
 import socket
 import subprocess
 import sys
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -92,11 +92,31 @@ def subjects(sandbox, native=None):
     aliases = {name for name, _ in bindings} | set(TARGETS) | {'minilich',
         'minilich.ml_data', 'minilich.ml_project_index', 'godot_headless_validation'}
     canonical = {target for _, target in bindings} | set(TARGETS.values()) | {
-        'python.substrate.context.runtime_parent', 'python.substrate.context.ml_data',
+        'python.substrate.llm.runtime_bindings', 'python.substrate.context.runtime_parent',
+        'python.substrate.context.ml_data',
         'python.substrate.context.ml_project_index',
         'python.substrate.verification.godot_headless_validation'}
+    managed_names = aliases | canonical
+    def managed(name):
+        return name in managed_names or name.startswith('minilich.')
+    def cached(name):
+        return managed(name) or any(target.startswith(name+'.') for target in canonical)
+    def cached_children(module):
+        return {key: value for key, value in vars(module).items()
+                if isinstance(value, ModuleType) and cached(value.__name__)}
+    parent_names = set()
+    for name in managed_names:
+        while '.' in name:
+            name = name.rpartition('.')[0]
+            parent_names.add(name)
+    parents = {saved[name]: cached_children(saved[name]) for name in parent_names
+               if name in saved and isinstance(saved[name], ModuleType)}
+    for parent, children in parents.items():
+        for key, value in children.items():
+            if cached(value.__name__):
+                vars(parent).pop(key, None)
     for name in list(sys.modules):
-        if name in aliases or name in canonical or name == 'python.substrate.llm.runtime_bindings':
+        if managed(name):
             sys.modules.pop(name, None)
 
     def forbidden(*args, **kwargs):
@@ -163,6 +183,11 @@ def subjects(sandbox, native=None):
     finally:
         sys.modules.clear()
         sys.modules.update(saved)
+        for parent, children in parents.items():
+            for key, value in cached_children(parent).items():
+                if cached(value.__name__):
+                    vars(parent).pop(key, None)
+            vars(parent).update(children)
 
 
 def cases():
