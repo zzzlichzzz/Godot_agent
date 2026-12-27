@@ -138,5 +138,6 @@ def test_instructions_facts_match_the_independent_pinned_extractor():
     data = json.loads((model / 'mcp_instructions_script_facts/manifest.json').read_bytes())
     pin = json.loads((model / 'scene_deps/manifest.json').read_bytes())['reference']['files']['godot_tools/scene_deps.py']
     native = capture_tool.load_reference(read_source(capture_tool.REFERENCE_COMMIT, capture_tool.REFERENCE_PATH), pin)
-    assert data['script_facts'] == [capture_tool.extract(native, name, (ROOT / name).read_bytes(), ())
+    assert data['script_facts'] == [capture_tool.extract(native, name,
+                                    revision.before_panel_refactor(name, (ROOT / name).read_bytes()), ())
                                     for name in ('editor/native/agent_entry.gd', 'editor/native/agent_instructions.gd')]

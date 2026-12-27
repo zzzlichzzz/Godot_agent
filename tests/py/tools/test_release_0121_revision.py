@@ -55,6 +55,35 @@ def test_other_sources_are_never_normalized():
     assert revision.before_0121('other.py', raw) is raw
 
 
+def test_scene_plan_revision_reaches_the_existing_release_endpoint():
+    raw = (ROOT / revision.SCENE).read_bytes()
+    previous = revision._reverse(revision.SCENE_PLAN, revision.SCENE, raw,
+        'Unreviewed scene-plan source endpoint: ',
+        'Historical scene-plan source preimage drifted: ')
+    assert [len(previous), hashlib.sha256(previous).hexdigest()] == revision.SCENE_PLAN[revision.SCENE]['before']
+    assert [len(previous), hashlib.sha256(previous).hexdigest()] == revision.REVISIONS[revision.SCENE]['after']
+
+
+@pytest.mark.parametrize('mutation', ('endpoint', 'reverse', 'preimage', 'old'))
+def test_scene_plan_revision_refuses_drift_and_damaged_reverse_steps(mutation):
+    raw = (ROOT / revision.SCENE).read_bytes()
+    spec = copy.deepcopy(revision.SCENE_PLAN[revision.SCENE])
+    if mutation == 'endpoint':
+        raw += b'\n# unrelated\n'
+    elif mutation == 'reverse':
+        spec['reverse'][0][2] += '# unrelated historical bytes\n'
+    elif mutation == 'preimage':
+        spec['before'][1] = '0' * 64
+    else:
+        raw = revision._reverse(revision.SCENE_PLAN, revision.SCENE, raw,
+            'Unreviewed scene-plan source endpoint: ',
+            'Historical scene-plan source preimage drifted: ')
+    with pytest.raises(ValueError, match='endpoint|preimage'):
+        revision._reverse({revision.SCENE: spec}, revision.SCENE, raw,
+            'Unreviewed scene-plan source endpoint: ',
+            'Historical scene-plan source preimage drifted: ')
+
+
 @pytest.mark.parametrize('fact', [RESOURCE_FACT, next(f for f in json.loads((ROOT /
     'fixtures/corpus/scene_model/mcp_release_script_facts/manifest.json').read_bytes())['script_facts']
     if f['path'] == revision.SPATIAL)], ids=lambda f: f['path'])

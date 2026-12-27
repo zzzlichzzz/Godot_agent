@@ -1,5 +1,7 @@
 """Exact outer release proofs; retain every historical source and corpus pin."""
 import hashlib
+import json
+from pathlib import Path
 
 
 SCENE = 'python/substrate/editing/scene_actions.py'
@@ -8,6 +10,8 @@ OVERLAY = 'editor/core/structural_overlay.gd'
 RESOURCE = 'editor/native/agent_resource_executor.gd'
 SPATIAL = 'editor/core/scene_property_adapter.gd'
 BOOTSTRAP = 'python/runtime/bootstrap.py'
+ROOT = Path(__file__).resolve().parents[2]
+SCENE_PLAN = json.loads((ROOT / 'fixtures/corpus/scene_model/scene_plan_revision.json').read_bytes())
 REVISIONS = {
     BOOTSTRAP: {
         'before': [12991, '762b59374304cd5b7e5d66bb63ecf84b213d87de3ffdc94243ed617e1db753b2'],
@@ -88,15 +92,24 @@ REVISIONS = {
 
 
 def before_0121(path, raw):
-    if path not in REVISIONS:
+    raw = _reverse(SCENE_PLAN, path, raw,
+                   'Unreviewed scene-plan source endpoint: ',
+                   'Historical scene-plan source preimage drifted: ')
+    return _reverse(REVISIONS, path, raw,
+                    'Unreviewed release source endpoint: ',
+                    'Historical release source preimage drifted: ')
+
+
+def _reverse(revisions, path, raw, endpoint_error, preimage_error):
+    if path not in revisions:
         return raw
-    spec = REVISIONS[path]
+    spec = revisions[path]
     if [len(raw), hashlib.sha256(raw).hexdigest()] != spec['after']:
-        raise ValueError('Unreviewed release source endpoint: ' + path)
+        raise ValueError(endpoint_error + path)
     lines = raw.decode('utf-8').splitlines(keepends=True)
     for start, end, previous in reversed(spec['reverse']):
         lines[start:end] = [previous]
     previous = ''.join(lines).encode('utf-8')
     if [len(previous), hashlib.sha256(previous).hexdigest()] != spec['before']:
-        raise ValueError('Historical release source preimage drifted: ' + path)
+        raise ValueError(preimage_error + path)
     return previous

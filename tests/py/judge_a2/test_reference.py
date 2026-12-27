@@ -13,6 +13,7 @@ from .case_identity_capture import ALIASES, captured_case_identity, transport_ca
 from tests.py.mcp_release_revision import before_mcp_release
 from tests.py.patch_diagnostic_revision import before_patch_diagnostics
 from .mcp_diagnostic_revision import CASE as MCP_DIAGNOSTIC_CASE, transport_diagnostic
+from .scene_plan_revision import CASE_IDS as SCENE_PLAN_CASES, transport_scene_plan
 
 
 def pin(path):
@@ -69,6 +70,10 @@ def test_native_parity(case, tmp_path):
         native = actual
         actual = transport_case_metadata(case, native, source_separator=os.sep, target_separator='\\')
         assert transport_case_metadata(case, actual, source_separator='\\', target_separator=os.sep) == native
+    elif case['id'] in SCENE_PLAN_CASES:
+        current = actual
+        actual = transport_scene_plan(case, current, source='current', target='historical')
+        assert transport_scene_plan(case, actual, source='historical', target='current') == current
     elif case['id'] == MCP_DIAGNOSTIC_CASE['id']:
         current = actual
         actual = transport_diagnostic(case, current, source='current', target='historical')

@@ -9,7 +9,8 @@ import pytest
 from python.formats import gdscript
 from tests.py.frozen_capture_sources import read_source
 from .source_inputs import (
-    RESPONSIVENESS, SERVER_LAUNCH, _before_revision, before_release_workflow, before_server_launch,
+    RESPONSIVENESS, SERVER_LAUNCH, _before_revision, before_panel_refactor,
+    before_release_workflow, before_server_launch,
 )
 
 
@@ -64,7 +65,7 @@ def test_capture_is_reproducible_from_frozen_git_and_independent_reference():
 
 @pytest.mark.parametrize('fact', LAUNCH_MANIFEST['script_facts'], ids=lambda fact: fact['path'])
 def test_server_launch_current_facts_match_independent_reference(fact):
-    raw = (ROOT/fact['path']).read_bytes()
+    raw = before_panel_refactor(fact['path'], (ROOT/fact['path']).read_bytes())
     assert [len(raw), hashlib.sha256(raw).hexdigest()] == [fact['bytes'], fact['sha256']]
     assert (raw.count(b'\n'), raw.count(b'\r\n')) == (fact['LF'], fact['CRLF'])
     text = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
@@ -95,6 +96,7 @@ def test_server_launch_outer_proof_fails_closed(path, mutation, monkeypatch):
 
 def test_server_launch_capture_is_reproducible_from_frozen_git_and_independent_reference():
     from tools.capture_server_launch_inputs import capture
-    revisions, manifest = capture(read_source, lambda path: (ROOT/path).read_bytes())
+    revisions, manifest = capture(read_source, lambda path: before_panel_refactor(path,
+            (ROOT/path).read_bytes()))
     assert revisions == SERVER_LAUNCH
     assert manifest == LAUNCH_MANIFEST

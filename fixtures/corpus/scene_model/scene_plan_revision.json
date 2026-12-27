@@ -1,0 +1,21 @@
+{
+  "python/substrate/editing/scene_actions.py": {
+    "before": [
+      20224,
+      "669a6581226b3a4d10712c222ddfa8d16bff19f3809f84dfeb0c63b110a8398a"
+    ],
+    "after": [
+      20224,
+      "2e2e9ca15e10d9e1268f395a9ac94652e843c118625bf9e7ee5e7c3762bdc807"
+    ],
+    "reverse": [
+      [
+        21,
+        22,
+        "MAX_OPERATIONS = 20\n"
+      ]
+    ],
+    "before_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd",
+    "after_commit": "b71f44b03296b9e2e306f8071eecf9fa7b343b3f"
+  }
+}

@@ -1,0 +1,241 @@
+{
+  "editor/native/agent_panel.gd": {
+    "before": [
+      83481,
+      "52745e904356a9e1321ec7ca9f96a8ed5d5130eacae22863409f9d12eff5d374"
+    ],
+    "after": [
+      83719,
+      "d609f67323f95281429d93de42734f9f5413ce504b5933e24a99c6148dd0bee0"
+    ],
+    "reverse": [
+      [
+        9,
+        10,
+        ""
+      ],
+      [
+        837,
+        845,
+        ""
+      ]
+    ],
+    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
+  },
+  "editor/native/agent_panel_part1.gd": {
+    "before": [
+      64887,
+      "a4509480a05062093560eb9dc6a95fcaedbac8d2608139fe12a31d80c61b42d8"
+    ],
+    "after": [
+      64614,
+      "fa08c3899ef941eefca1a00f67b4f3ebaa9ca1c3aeea4a866b3251b152e593e9"
+    ],
+    "reverse": [
+      [
+        174,
+        175,
+        "\tpanel._pending_request_kind = \"runtime_result\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        224,
+        225,
+        "\tpanel._pending_request_kind = \"runtime_check_result\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        832,
+        833,
+        "\tpanel._pending_request_kind = \"init\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        866,
+        867,
+        "\tpanel._pending_request_kind = \"chat\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        982,
+        983,
+        "\t\tpanel._pending_request_kind = \"chat\"\n\t\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        1011,
+        1012,
+        "\tpanel._pending_request_kind = \"confirm\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        1054,
+        1055,
+        "\tpanel._pending_request_kind = kind + \"_finalize\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        1202,
+        1203,
+        "\tpanel._pending_request_kind = \"plan_step\"\n\tpanel._set_ui_busy(true)\n"
+      ]
+    ],
+    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
+  },
+  "editor/native/agent_panel_part2.gd": {
+    "before": [
+      68772,
+      "8be04b901bdd3a0f221d6907392af284e5296743758ce45a4e238feee9c0d535"
+    ],
+    "after": [
+      63088,
+      "956d2be9c71a52fdc89be5156a4ac4a5992b7004b8a47e4f723e05771e270c96"
+    ],
+    "reverse": [
+      [
+        20,
+        24,
+        ""
+      ],
+      [
+        34,
+        35,
+        "\tpanel._pending_request_kind = \"plan_stop\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        123,
+        124,
+        "\tpanel._pending_request_kind = \"plan_rollback_chain\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        192,
+        193,
+        "\tpanel._pending_request_kind = \"rollback_preview\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        208,
+        209,
+        "\tpanel._pending_request_kind = \"rollback\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        259,
+        260,
+        "\tpanel._pending_request_kind = \"check_log\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        276,
+        277,
+        "\tpanel._pending_request_kind = \"api_cache_status\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        325,
+        326,
+        "\tpanel._pending_request_kind = \"api_export\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        334,
+        335,
+        "\tpanel._pending_request_kind = \"rename_report\" if legacy_rename else \"write_report\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        348,
+        349,
+        "\tpanel._pending_request_kind = \"continuation\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        361,
+        362,
+        "\tpanel._set_ui_busy(false)\n\tvar kind = panel._pending_request_kind\n"
+      ],
+      [
+        404,
+        405,
+        "\t\tif kind not in [\"chat\", \"read_decision\", \"continuation\"]:\n"
+      ],
+      [
+        631,
+        633,
+        "\t\tif kind == \"rollback_preview\":\n\t\t\tif bool(json.get(\"found\", false)):\n\t\t\t\tif bool(json.get(\"blocked\", false)):\n\t\t\t\t\t# Тот же файл агент правил позже. Откатывать через эти\n\t\t\t\t\t# правки нельзя — потерялась бы их работа. Объясняем и\n\t\t\t\t\t# НЕ предлагаем подтверждение: тут нечего подтверждать.\n\t\t\t\t\tpanel._view.add_warning(str(json.get(\"description\", \"\")))\n\t\t\t\t\tpanel._view.scroll_to_end(true)\n\t\t\t\t\tpanel._rollback_entry_id = \"\"\n\t\t\t\t\treturn\n\t\t\t\t# Расширение одиночного отката до ВСЕЙ цепочки плана возможно\n\t\t\t\t# ТОЛЬКО когда адрес не указан (кнопка «откатить последнее» в\n\t\t\t\t# дополнительных настройках). При клике по карточке сообщения\n\t\t\t\t# адрес есть, и пользователь ждёт отката именно этого шага —\n\t\t\t\t# раньше здесь молча откатывался весь план целиком.\n\t\t\t\tvar pv_chain := str(json.get(\"chain_id\", \"\"))\n\t\t\t\tvar pv_chain_total := int(json.get(\"chain_total\", 0))\n\t\t\t\tif panel._rollback_entry_id == \"\" and pv_chain != \"\" and pv_chain_total > 1:\n\t\t\t\t\tpanel._show_plan_rollback_dialog(pv_chain, panel._t(\"plan_rb_step_desc\") % [pv_chain_total, pv_chain_total])\n\t\t\t\telse:\n\t\t\t\t\tpanel._show_rollback_dialog(str(json.get(\"description\", \"\")))\n\t\t\telse:\n\t\t\t\t# Откатывать нечего — это ответ на нажатие кнопки, поэтому\n\t\t\t\t# прокручиваем принудительно: иначе человек, читавший историю\n\t\t\t\t# выше, решит, что кнопка отката просто не сработала.\n\t\t\t\tpanel._view.add_system(panel._t(\"rb_gone\") if bool(json.get(\"gone\", false)) else panel._t(\"rb_nothing\"))\n\t\t\t\tpanel._view.scroll_to_end(true)\n\t\t\t\tpanel._rollback_entry_id = \"\"\n\t\t\treturn\n\n\t\tif kind == \"rollback\":\n\t\t\tvar msg = str(json.get(\"message\", panel._t(\"rollback_done\")))\n\t\t\tpanel._view.add_success(panel._t(\"success_prefix\") + msg)\n\t\t\tpanel._note_autoload_removed(json)\n\t\t\tif bool(json.get(\"requires_editor_restart\", false)):\n\t\t\t\tpanel._view.add_warning(\"Перезапустите редактор Godot, чтобы восстановленные настройки проекта полностью применились.\")\n\t\t\t# Синхронизируем откаченные файлы с открытыми вкладками. Иначе\n\t\t\t# вкладка показывает ДО-откатный текст, и Godot может позже\n\t\t\t# молча пересохранить его ПОВЕРХ результата отката.\n\t\t\tvar paths = json.get(\"paths\")\n\t\t\tif paths is Array:\n\t\t\t\tfor p in paths:\n\t\t\t\t\tif FileAccess.file_exists(str(p)):\n\t\t\t\t\t\tpanel._sync_open_script_with_disk(str(p))\n\t\t\t\t\t\tpanel._auto_reload_changed_scene(str(p))\n\t\t\t\t\telse:\n\t\t\t\t\t\t# Откат удалил созданный файл — закрываем его вкладку,\n\t\t\t\t\t\t# иначе Godot держит «призрака» и может пересохранить файл обратно.\n\t\t\t\t\t\tpanel._close_ghost_script_tab(str(p))\n\t\t\t# Подсвечиваем восстановленный после отката блок (или гасим старое).\n\t\t\tvar rb_path = json.get(\"changed_path\")\n\t\t\tvar rb_block = json.get(\"changed_block\")\n\t\t\tif rb_path != null and rb_block != null and str(rb_block) != \"\":\n\t\t\t\tif panel._hl: panel._hl.apply(str(rb_path), str(rb_block))\n\t\t\telse:\n\t\t\t\tif panel._hl: panel._hl.clear()\n\t\t\tpanel._maybe_prompt_project_reload(json)\n\t\t\tawait panel.get_tree().process_frame\n\t\t\tpanel._scroll_chat_to_end()\n"
+      ],
+      [
+        1018,
+        1021,
+        "\t\t# Сервер просит подтвердить откат повторным нажатием кнопки.\n\t\t# v40: раньше здесь всегда выставлялся _rollback_force_next (флаг одиночного\n\t\t# отката), даже для отката всей цепочки плана (kind == \"plan_rollback_chain\") — а его\n\t\t# никто не читал, потому кнопка «Откатить» (одиночный откат) тут не задействована, а\n\t\t# диалог отката цепоци всё равно снова посылал force=false и молча падал снова и снова\n\t\t# (внешне выглядело как «нажал и ничего не произошло»). Теперь для plan_rollback_chain\n\t\t# ставится свой собственный флаг _plan_rollback_force_next, и диалог подтверждения показывается\n\t\t# ещё раз, чтобы следующее подтверждение ушло с force=true.\n\t\tif json != null and json.get(\"needs_force\") == true:\n\t\t\tif kind == \"plan_rollback_chain\":\n\t\t\t\tpanel._plan_rollback_force_next = true\n\t\t\t\tpanel._view.add_warning(panel._t(\"plan_rb_needs_force\"))\n\t\t\t\tpanel._show_plan_rollback_dialog(panel._plan_rollback_chain_id, panel._t(\"plan_rb_force_desc\"))\n\t\t\t\tawait panel.get_tree().process_frame\n\t\t\t\tpanel._scroll_chat_to_end()\n\t\t\t\treturn\n\t\t\tpanel._rollback_force_next = true\n\t\t\t# Запоминаем, ДЛЯ КАКОГО адреса взведён force. Раньше флаг был\n\t\t\t# общим: нажатие кнопки отката у любого другого сообщения тут же\n\t\t\t# уходило с force=true — без предпросмотра и без подтверждения — и\n\t\t\t# перезаписывало ручные правки пользователя в другом файле.\n\t\t\tpanel._rollback_force_entry_id = panel._rollback_entry_id\n"
+      ]
+    ],
+    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
+  },
+  "editor/native/agent_panel_part3.gd": {
+    "before": [
+      63483,
+      "2df126c3b891d33b417d66a326b1a52f7d472a94b0c212d61c1ccd9d3cd25f57"
+    ],
+    "after": [
+      63449,
+      "6664b17c20404ff3585f588b88a80842ae2d743fa2a5eb56e643ab1e62e54f59"
+    ],
+    "reverse": [
+      [
+        374,
+        375,
+        "\tpanel._pending_request_kind = \"check_log\"\n\tpanel._set_ui_busy(true)\n"
+      ]
+    ],
+    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
+  },
+  "editor/native/agent_panel_part4.gd": {
+    "before": [
+      59146,
+      "ec0e29a3aab74b02d80e1169b34186eed12125ccd0b50dfb020f134600037cb8"
+    ],
+    "after": [
+      59078,
+      "9e6d96977b800ec99e060e73e5df7021168df5ec1dbd3f10a6c2bfb3d6201370"
+    ],
+    "reverse": [
+      [
+        626,
+        627,
+        "\tpanel._pending_request_kind = \"safe_rename_preview\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        661,
+        662,
+        "\tpanel._pending_request_kind = \"safe_rename_apply\"\n\tpanel._set_ui_busy(true)\n"
+      ]
+    ],
+    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
+  },
+  "editor/native/agent_instructions.gd": {
+    "before": [
+      9783,
+      "222cc1b53e03159cab7ca1bb73e89c5c31d65ca1f490152d84e489de323e838d"
+    ],
+    "after": [
+      10073,
+      "2061794fc1804a08d0dd8c99f79367ce8aa09037f0451a21340a44b223f933f4"
+    ],
+    "reverse": [
+      [
+        224,
+        229,
+        ""
+      ],
+      [
+        230,
+        232,
+        "\t\tdialog.add_child(column)\n"
+      ],
+      [
+        247,
+        249,
+        "\t\tpreview.custom_minimum_size = Vector2(0, 180)\n\t\tpreview.size_flags_vertical = Control.SIZE_EXPAND_FILL\n"
+      ],
+      [
+        253,
+        254,
+        "\tdialog.popup_centered_clamped(Vector2i(620, 200) if undo else Vector2i(750, 560))\n"
+      ]
+    ],
+    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
+  }
+}

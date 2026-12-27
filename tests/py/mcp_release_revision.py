@@ -9,17 +9,34 @@ ROOT = Path(__file__).resolve().parents[2]
 REVISIONS = json.loads((ROOT / 'fixtures/corpus/runtime/mcp_release_revision.json').read_bytes())
 DIAGNOSTICS = json.loads((ROOT / 'fixtures/corpus/runtime/mcp_diagnostics_revision.json').read_bytes())
 INSTRUCTIONS = json.loads((ROOT / 'fixtures/corpus/runtime/mcp_instructions_revision.json').read_bytes())
+PANEL_REFACTOR = json.loads((ROOT / 'fixtures/corpus/scene_model/panel_refactor_revision.json').read_bytes())
 
 
 def before_mcp_release(path, raw):
-    return _reverse(REVISIONS, path, before_diagnostics(path, raw))
+    return _before_mcp_release(path, raw, include_panel=True)
+
+
+def before_mcp_release_after_panel(path, raw):
+    """Continue the exact source chain after its caller has reversed panel refactoring."""
+    return _before_mcp_release(path, raw, include_panel=False)
+
+
+def _before_mcp_release(path, raw, *, include_panel):
+    return _reverse(REVISIONS, path, before_diagnostics(path, raw,
+        include_panel=include_panel))
 
 
 def before_instructions(path, raw):
     return _reverse(INSTRUCTIONS, path, raw)
 
 
-def before_diagnostics(path, raw):
+def before_panel_refactor(path, raw):
+    return _reverse(PANEL_REFACTOR, path, raw)
+
+
+def before_diagnostics(path, raw, *, include_panel=True):
+    if include_panel:
+        raw = before_panel_refactor(path, raw)
     raw = before_instructions(path, raw)
     if path in (BOOTSTRAP, SCENE, SPATIAL):
         raw = before_0121(path, raw)
