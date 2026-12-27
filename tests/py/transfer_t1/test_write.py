@@ -144,3 +144,17 @@ def test_csharp_text_transaction_preview_confirm_and_exact_rollback(client):
     rollback=ok(agent,'assistant_rollback',{
         'plan_id':plan['plan_id'],'entry_id':receipt['entry_id']})
     assert rollback['state']=='ROLLED_BACK' and physical(project)==before
+
+def test_csharp_file_creation_preview_confirm_and_exact_rollback(client):
+    agent,project,_=client
+    before=physical(project)
+    plan=ok(agent,'assistant_plan',{'action':{
+        'action':'create_file','path':'res://Player.cs',
+        'content':'using Godot;\r\nclass Player : Node {}\r\n'}})
+    assert physical(project)==before
+    receipt=ok(agent,'assistant_confirm',{
+        'plan_id':plan['plan_id'],'digest':plan['digest'],'approved':True})
+    assert (project/'Player.cs').read_bytes()==b'using Godot;\nclass Player : Node {}\n'
+    rollback=ok(agent,'assistant_rollback',{
+        'plan_id':plan['plan_id'],'entry_id':receipt['entry_id']})
+    assert rollback['state']=='ROLLED_BACK' and physical(project)==before

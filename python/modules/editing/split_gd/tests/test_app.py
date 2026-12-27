@@ -42,9 +42,9 @@ def context(fs, denied=()):
 
 @pytest.mark.parametrize('args,kind', [({}, 'invalid_input'), ({'path': False}, 'invalid_input'),
     ({'path': ''}, 'invalid_input'), ({'path': 'donor.gd'}, 'invalid_input'),
-    ({'path': 'res://donor.py'}, 'invalid_input'), ({'path': 'res://../donor.gd'}, 'denied'),
-    ({'path': 'res://a\x00.gd'}, 'denied'), ({'path': 'res://C:/a.gd'}, 'denied'),
-    ({'path': 'res://donor.gd', 'extra': 1}, 'invalid_input')])
+    ({'path': 'res://donor.py'}, 'invalid_input'), ({'path': 'res://Player.cs'}, 'invalid_input'),
+    ({'path': 'res://../donor.gd'}, 'denied'), ({'path': 'res://a\x00.gd'}, 'denied'),
+    ({'path': 'res://C:/a.gd'}, 'denied'), ({'path': 'res://donor.gd', 'extra': 1}, 'invalid_input')])
 def test_refusal_before_any_fs_access(args, kind):
     fs = Fs()
     with pytest.raises(AppError) as caught:

@@ -57,7 +57,7 @@ def context(tmp_path, fs, cache=None):
 
 
 @pytest.mark.parametrize('args', [{}, {'path': ''}, {'path': 1}, {'path': 'x.gd'},
-    {'path': 'res://x.txt'}, {'path': 'res://x.gd', 'groups': {}},
+    {'path': 'res://x.txt'}, {'path': 'res://Player.cs'}, {'path': 'res://x.gd', 'groups': {}},
     {'path': 'res://x.gd', 'groups': [{'module': 'part', 'funcs': 'alpha'}]},
     {'path': 'res://x.gd', 'target_lines': 99}, {'path': 'res://x.gd', 'target_lines': 5001},
     {'path': 'res://x.gd', 'target_lines': True}, {'path': 'res://x.gd', 'extra': 1}])
