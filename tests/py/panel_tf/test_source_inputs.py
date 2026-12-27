@@ -82,7 +82,9 @@ def test_collection_replays_every_source_identity_without_changing_extraction_go
         callspec=SimpleNamespace(params={'fact': fact}))
     hook.pytest_collection_modifyitems([item])
     updated = item.callspec.params['fact']
-    raw = historical_source(fact, (ROOT/fact['path']).read_bytes())
+    current = (ROOT/fact['path']).read_bytes()
+    current_identity = (len(current), hashlib.sha256(current).hexdigest())
+    raw = current if (updated['bytes'], updated['sha256']) == current_identity else historical_source(fact, current)
     assert (updated['bytes'], updated['sha256']) == (len(raw), hashlib.sha256(raw).hexdigest())
     assert fact == original
     assert {k:v for k,v in updated.items() if k not in ('bytes', 'sha256')} == {

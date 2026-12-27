@@ -164,8 +164,8 @@ def test_mixed_step_explains_its_own_limit_before_launch(mcp):
     client, project = mcp
     before = physical(project)
     op = dict(op='add_node', type='Control', parent='.', name='Editor')
-    step = dict(action='edit_scene', scene='res://scene.tscn', operations=[op] * 28)
+    step = dict(action='edit_scene', scene='res://scene.tscn', operations=[op] * 65)
     refused = call(client, 'assistant_plan', action=dict(action='plan', steps=[step]))
     assert refused['kind'] == 'invalid_input'
-    assert all(word in refused['message'] for word in ('edit_scene', '20', '28')) and refused['hint']
+    assert all(word in refused['message'] for word in ('edit_scene', '64', '65')) and refused['hint']
     assert physical(project) == before

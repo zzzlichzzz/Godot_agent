@@ -18,6 +18,8 @@ def maintenance_source(path):
         if revision is inputs.POST_D134_MAINTENANCE:
             return current
         current = inputs._before_revision(revision, path, current)
+        if revision is inputs.PANEL_REFACTOR:
+            current = inputs._before_revision(inputs.PANEL_HISTORY, path, current)
     raise AssertionError('Historical maintenance bridge is missing')
 
 

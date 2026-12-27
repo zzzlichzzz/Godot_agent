@@ -22,7 +22,7 @@ def test_updater_sources_preserve_the_entire_previous_proof_chain(path):
     assert inputs.before_updater(path, current) == original
     expected = original
     for revision in reversed(inputs.SOURCE_REVISIONS):
-        if revision is not inputs.UPDATER and revision is not inputs.PANEL_REFACTOR:
+        if revision not in (inputs.UPDATER, inputs.PANEL_REFACTOR):
             expected = inputs._before_revision(revision, path, expected)
     assert inputs.before_d128(path, current) == expected
 

@@ -1,8 +1,8 @@
 {
   "editor/native/agent_panel.gd": {
     "before": [
-      83481,
-      "52745e904356a9e1321ec7ca9f96a8ed5d5130eacae22863409f9d12eff5d374"
+      83660,
+      "bc891ee65b47d273565b77c6ca6fa7a37d690300e86d62223bbbd857f2f631f0"
     ],
     "after": [
       83719,
@@ -15,18 +15,63 @@
         ""
       ],
       [
-        837,
-        845,
+        74,
+        75,
+        "var _stop_button: Button = null\n"
+      ],
+      [
+        468,
+        470,
+        "\tif not send_button.pressed.is_connected(_on_send_pressed):\n\t\tsend_button.pressed.connect(_on_send_pressed)\n"
+      ],
+      [
+        630,
+        637,
+        "\t\tvar bar_old: HBoxContainer = $VBoxContainer/ChatsBar\n"
+      ],
+      [
+        638,
+        638,
+        "\t\t# v63: bez etogo dlinnoe nazvanie chata rastyagivaet svoyo minimalnoe\n\t\t# shirinu po vsey svoey dline, i kogda panel uzhe tsentra ekrana (dok v bok),\n\t\t# knopki sprava vytesnyayutsya za granitsu. Obrezaem tekst ellipsisom i dayom\n\t\t# emu neboljshoy garantirovanniy minimum vmesto estestvennoy shiriny teksta.\n\t\tif _chat_select is OptionButton:\n\t\t\t_chat_select.clip_text = true\n\t\t\t_chat_select.custom_minimum_size.x = 40.0\n"
+      ],
+      [
+        667,
+        668,
+        "\t\tvar bar := HBoxContainer.new()\n"
+      ],
+      [
+        671,
+        671,
+        "\t\t# v63: obrezaem dlinnye nazvaniya chata ellipsisom, chtoby knopki\n\t\t# spravsa za krayem paneli pri uzkoy panele ne vytesnyalisj.\n\t\t_chat_select.clip_text = true\n\t\t_chat_select.custom_minimum_size.x = 40.0\n"
+      ],
+      [
+        701,
+        707,
+        "\tvar chat_bar := $VBoxContainer/ChatsBar as HBoxContainer\n"
+      ],
+      [
+        839,
+        847,
         ""
+      ],
+      [
+        878,
+        880,
+        "func _show_stop_button() -> void:\n\tAgentPanelPart1._show_stop_button(self)\n"
+      ],
+      [
+        883,
+        885,
+        "func _hide_stop_button() -> void:\n\tAgentPanelPart1._hide_stop_button(self)\n"
       ]
     ],
-    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "before_commit": "e85adcae57c06b947c38513554c7ef5313798486",
     "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
   },
   "editor/native/agent_panel_part1.gd": {
     "before": [
-      64887,
-      "a4509480a05062093560eb9dc6a95fcaedbac8d2608139fe12a31d80c61b42d8"
+      65495,
+      "8cf7ec20701b589f517b7036ff2471be97ec9a0a19d921c58cdda0b92bbf753c"
     ],
     "after": [
       64614,
@@ -42,6 +87,56 @@
         224,
         225,
         "\tpanel._pending_request_kind = \"runtime_check_result\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        297,
+        298,
+        "\t\tT.style_button(panel.send_button, \"accent\", false)\n\t\tpanel.send_button.icon = T.icon(&\"ArrowRight\")\n"
+      ],
+      [
+        395,
+        397,
+        "\tpanel.send_button.disabled = busy or panel._reloading_page or panel._history_only or panel._needs_reopen or panel._server_down\n\tif panel._bar_btn_reload: panel._bar_btn_reload.disabled = panel.send_button.disabled\n"
+      ],
+      [
+        403,
+        403,
+        "\tpanel.send_button.text = panel._t(\"sending\") if busy else panel._t(\"send\")\n"
+      ],
+      [
+        410,
+        410,
+        "\t\tpanel._show_stop_button()\n"
+      ],
+      [
+        416,
+        416,
+        "\t\tpanel._hide_stop_button()\n"
+      ],
+      [
+        491,
+        492,
+        "\t\tpanel.send_button.disabled = panel._is_network_busy or panel._reloading_page or not running or panel._needs_reopen or panel._history_only\n\t\tif panel._bar_btn_reload: panel._bar_btn_reload.disabled = panel.send_button.disabled\n"
+      ],
+      [
+        504,
+        521,
+        "static func _show_stop_button(panel) -> void:\n\t# Кнопка «Стоп» для ОБЫЧНОЙ обработки запроса (не путать с остановкой плана).\n\tif panel._stop_button == null:\n\t\tpanel._stop_button = Button.new()\n\t\tpanel._stop_button.pressed.connect(panel._on_stop_pressed)\n\t\tif panel.send_button and panel.send_button.get_parent():\n\t\t\tpanel.send_button.get_parent().add_child(panel._stop_button)\n\t\telse:\n\t\t\tpanel.add_child(panel._stop_button)\n\t\t# Текст и иконка были захардкожены по-русски и не переводились.\n\t\tvar T = panel._T()\n\t\tif T:\n\t\t\tT.style_button(panel._stop_button, \"error\")\n\t\t\tpanel._stop_button.icon = T.first_icon([\"Stop\", \"Pause\"])\n\tpanel._stop_button.text = panel._t(\"stop_btn\")\n\tpanel._stop_button.tooltip_text = panel._t(\"stop_tip\")\n\tpanel._stop_button.visible = true\n\tpanel._stop_button.disabled = false\n"
+      ],
+      [
+        522,
+        528,
+        "static func _hide_stop_button(panel) -> void:\n\tif panel._stop_button:\n\t\tpanel._stop_button.visible = false\n"
+      ],
+      [
+        533,
+        536,
+        "\tif panel._stop_button:\n\t\tpanel._stop_button.disabled = true\n\t\tpanel._stop_button.text = panel._t(\"stopping\")\n"
+      ],
+      [
+        553,
+        553,
+        "\tif panel._link == null:\n\t\tif panel._stop_button:\n\t\t\tpanel._stop_button.disabled = false\n\t\t\tpanel._stop_button.text = panel._t(\"stop_btn\")\n\t\treturn\n\tvar stopped: bool = panel._link.post_now(\"chat_stop\", CHAT_STOP_URL, panel._policy_json({}))\n\tif not stopped:\n\t\tif panel._stop_button:\n\t\t\tpanel._stop_button.disabled = false\n\t\t\tpanel._stop_button.text = panel._t(\"stop_btn\")\n"
       ],
       [
         832,
@@ -74,7 +169,7 @@
         "\tpanel._pending_request_kind = \"plan_step\"\n\tpanel._set_ui_busy(true)\n"
       ]
     ],
-    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "before_commit": "e85adcae57c06b947c38513554c7ef5313798486",
     "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
   },
   "editor/native/agent_panel_part2.gd": {
@@ -163,8 +258,8 @@
   },
   "editor/native/agent_panel_part3.gd": {
     "before": [
-      63483,
-      "2df126c3b891d33b417d66a326b1a52f7d472a94b0c212d61c1ccd9d3cd25f57"
+      63294,
+      "8db4964d2769d2c86ec3f9d0ebd7157740e715c1e4e8897ecf0242a65976c9c8"
     ],
     "after": [
       63449,
@@ -175,21 +270,51 @@
         374,
         375,
         "\tpanel._pending_request_kind = \"check_log\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        418,
+        422,
+        "static func _on_short_stop_response(panel, _result: int, _code: int) -> void:\n\tif panel._stop_button:\n\t\tpanel._stop_button.disabled = false\n\t\tpanel._stop_button.text = panel._t(\"stop_btn\")\n"
+      ],
+      [
+        550,
+        555,
+        "\t\tpanel._manual_sign_in = panel._live_chat != \"\" and json.get(\"site_id\") == \"deepseek\"\n"
+      ],
+      [
+        894,
+        895,
+        "\tif panel.send_button and not panel._is_network_busy:\n\t\tpanel.send_button.text = panel._t(\"send\")\n"
       ]
     ],
-    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "before_commit": "e85adcae57c06b947c38513554c7ef5313798486",
     "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
   },
   "editor/native/agent_panel_part4.gd": {
     "before": [
-      59146,
-      "ec0e29a3aab74b02d80e1169b34186eed12125ccd0b50dfb020f134600037cb8"
+      58242,
+      "f47ac61a72e08fedf67a3a666c174b7f8b75b74a2195613f5bf4c3ede522657d"
     ],
     "after": [
       59078,
       "9e6d96977b800ec99e060e73e5df7021168df5ec1dbd3f10a6c2bfb3d6201370"
     ],
     "reverse": [
+      [
+        321,
+        330,
+        ""
+      ],
+      [
+        332,
+        334,
+        "\t\tpanel._update_dialog_progress.max_value = total\n"
+      ],
+      [
+        337,
+        343,
+        "\t\t\tpanel._update_dialog_status.text = panel._t(\"update_status_downloading\") % current\n\t\telif phase == \"extracting\":\n\t\t\tpanel._update_dialog_status.text = panel._t(\"update_status_extracting\")\n"
+      ],
       [
         626,
         627,
@@ -201,7 +326,55 @@
         "\tpanel._pending_request_kind = \"safe_rename_apply\"\n\tpanel._set_ui_busy(true)\n"
       ]
     ],
-    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "before_commit": "e85adcae57c06b947c38513554c7ef5313798486",
+    "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
+  },
+  "editor/native/agent_panel_part5.gd": {
+    "before": [
+      8721,
+      "0de9cf38485b464b090549269234dcb0a5c3b7c6e579f5f3f687714a9039da13"
+    ],
+    "after": [
+      8653,
+      "f4f511fdbd6b088a35b256499d5608a00cd836a0bb0deb5dbc83019522e0ceb0"
+    ],
+    "reverse": [
+      [
+        136,
+        137,
+        "\tpanel._pending_request_kind = \"safe_node_rename_preview\"\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        173,
+        174,
+        "\tpanel._pending_request_kind = \"safe_node_rename_apply\"\n\tpanel._set_ui_busy(true)\n"
+      ]
+    ],
+    "before_commit": "e85adcae57c06b947c38513554c7ef5313798486",
+    "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
+  },
+  "editor/native/agent_read_consent.gd": {
+    "before": [
+      6443,
+      "42e23102702c9434badb5de7baaa307ad1f1d2d292638e9cfa7db956e53d3f06"
+    ],
+    "after": [
+      6409,
+      "144f69b76271f615a64b4334531d2833accfbb556464e15d0baa79df0a4e59c1"
+    ],
+    "reverse": [
+      [
+        120,
+        120,
+        "\tpanel._pending_request_kind = \"read_decision\"\n"
+      ],
+      [
+        122,
+        123,
+        "\tpanel._set_ui_busy(true)\n"
+      ]
+    ],
+    "before_commit": "e85adcae57c06b947c38513554c7ef5313798486",
     "after_commit": "7401c9bef70d414bc02da91c623c8270cf7dd2bd"
   },
   "editor/native/agent_instructions.gd": {

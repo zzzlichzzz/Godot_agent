@@ -2,7 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
-from tests.py.mcp_release_revision import (DIAGNOSTICS, INSTRUCTIONS, PANEL_REFACTOR,
+from tests.py.mcp_release_revision import (DIAGNOSTICS, INSTRUCTIONS, PANEL_HISTORY, PANEL_REFACTOR,
     REVISIONS as MCP_RELEASE, before_mcp_release_after_panel, before_panel_refactor)
 from tests.py.release_0121_revision import OVERLAY, RESOURCE, REVISIONS as RELEASE_0121_SOURCES
 
@@ -29,7 +29,6 @@ CLASSDB = json.loads((_REVISIONS / 'classdb_revision.json').read_bytes())
 FILE_WALK = json.loads((_REVISIONS / 'file_walk_revision.json').read_bytes())
 OVERLAY_TREE = json.loads((_REVISIONS / 'overlay_tree_revision.json').read_bytes())
 CHAT_DOCK = json.loads((_REVISIONS / 'chat_dock_revision.json').read_bytes())
-PANEL_REFACTOR = json.loads((_REVISIONS / 'panel_refactor_revision.json').read_bytes())
 RELEASE_0121 = {path: RELEASE_0121_SOURCES[path] for path in (OVERLAY, RESOURCE)}
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
@@ -83,6 +82,7 @@ def before_release_workflow(path, current):
 def before_updater(path, current):
     """Reverse only the reviewed progress/shutdown overlay, preserving prior pins."""
     current = _before_revision(PANEL_REFACTOR, path, current)
+    current = _before_revision(PANEL_HISTORY, path, current)
     current = _before_revision(FILE_WALK, path, current)
     current = _before_revision(RELEASE_0121, path, current)
     current = _before_revision(CHAT_DOCK, path, current)
@@ -94,6 +94,10 @@ def before_updater(path, current):
 def before_d128(path, current):
     for revision in reversed(SOURCE_REVISIONS):
         current = _before_revision(revision, path, current)
+        if revision is PANEL_REFACTOR:
+            # The independent fact history starts at e85adcae; older source
+            # reconstruction continues through the exact 2572 parent snapshot.
+            current = _before_revision(PANEL_HISTORY, path, current)
     return current
 
 PATH='editor/core/resource_publication_observer.gd'

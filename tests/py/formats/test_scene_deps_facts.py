@@ -7,7 +7,7 @@ from python.formats import gdscript,tscn
 from tests.py.release_0121_revision import before_0121
 from tests.py.panel_tf.native_semantics import historical_source
 from tests.py.panel_tf.source_inputs import CHAT_DOCK, CLASSDB, FILE_WALK, OVERLAY_TREE, _before_revision, before_updater
-from tests.py.mcp_release_revision import before_diagnostics, before_instructions
+from tests.py.mcp_release_revision import before_diagnostics, before_instructions, before_panel_refactor
 
 ROOT=Path(__file__).resolve().parents[3]
 MANIFEST=json.loads((ROOT/'fixtures/corpus/scene_model/scene_deps/manifest.json').read_bytes())
@@ -18,6 +18,8 @@ MANIFEST['script_facts'] += json.loads((ROOT/'fixtures/corpus/scene_model/mainte
 MANIFEST['script_facts'] += [fact for fact in json.loads((ROOT/
     'fixtures/corpus/scene_model/responsiveness_script_facts/manifest.json').read_bytes())['script_facts']
     if fact['path'] == 'editor/native/agent_update_launch.gd']
+MANIFEST['script_facts'] += json.loads((ROOT/
+    'fixtures/corpus/scene_model/panel_refactor_script_facts/manifest.json').read_bytes())['script_facts']
 SERVER_LAUNCH_FACTS=json.loads((ROOT/
     'fixtures/corpus/scene_model/server_launch_script_facts/manifest.json').read_bytes())['script_facts']
 RELEASE_WORKFLOW_FACTS=json.loads((ROOT/
@@ -36,7 +38,7 @@ CHAT_DOCK_FACTS=json.loads((ROOT/
 
 @pytest.mark.parametrize('path', CHAT_DOCK)
 def test_chat_dock_revision_rejects_drift(path):
-    raw = (ROOT / path).read_bytes()
+    raw = before_panel_refactor(path, (ROOT / path).read_bytes())
     assert _before_revision(CHAT_DOCK, path, raw) != raw
     with pytest.raises(ValueError, match='source input'):
         _before_revision(CHAT_DOCK, path, raw + b' ')
@@ -46,7 +48,9 @@ def test_chat_dock_revision_rejects_drift(path):
 
 @pytest.mark.parametrize('fact',MANIFEST['script_facts'],ids=lambda c:c['path'])
 def test_handlers_and_code_facts_differential_all_gd(fact):
-    raw=historical_source(fact,(ROOT/fact['path']).read_bytes())
+    raw=(ROOT/fact['path']).read_bytes()
+    if [len(raw), hashlib.sha256(raw).hexdigest()] != [fact['bytes'], fact['sha256']]:
+        raw=historical_source(fact,raw)
     assert len(raw)==fact['bytes'] and hashlib.sha256(raw).hexdigest()==fact['sha256']
     source=raw.decode('utf-8',errors='replace').replace('\r\n','\n').replace('\r','\n')
     assert gdscript.handlers(source)==fact['handlers']
@@ -106,7 +110,7 @@ def test_current_release_workflow_has_independent_extraction_acceptance(fact):
 
 @pytest.mark.parametrize('fact',UPDATER_FACTS + CHAT_DOCK_FACTS,ids=lambda c:c['path'])
 def test_current_updater_has_independent_extraction_acceptance(fact):
-    raw=(ROOT/fact['path']).read_bytes()
+    raw=before_panel_refactor(fact['path'], (ROOT/fact['path']).read_bytes())
     assert len(raw)==fact['bytes'] and hashlib.sha256(raw).hexdigest()==fact['sha256']
     assert raw.count(b'\n')==fact['LF'] and raw.count(b'\r\n')==fact['CRLF']
     source=raw.decode('utf-8',errors='replace').replace('\r\n','\n').replace('\r','\n')
@@ -122,6 +126,8 @@ def test_current_mcp_release_has_independent_extraction_acceptance(fact):
         raw=before_diagnostics(fact['path'],raw)
     elif fact in DIAGNOSTIC_FACTS:
         raw=before_instructions(fact['path'],raw)
+    elif fact in INSTRUCTION_FACTS:
+        raw=before_panel_refactor(fact['path'],raw)
     assert len(raw)==fact['bytes'] and hashlib.sha256(raw).hexdigest()==fact['sha256']
     assert raw.count(b'\n')==fact['LF'] and raw.count(b'\r\n')==fact['CRLF']
     source=raw.decode('utf-8',errors='replace').replace('\r\n','\n').replace('\r','\n')

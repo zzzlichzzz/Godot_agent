@@ -1,0 +1,183 @@
+{
+  "editor/native/agent_panel.gd": {
+    "before": [
+      83481,
+      "52745e904356a9e1321ec7ca9f96a8ed5d5130eacae22863409f9d12eff5d374"
+    ],
+    "after": [
+      83660,
+      "bc891ee65b47d273565b77c6ca6fa7a37d690300e86d62223bbbd857f2f631f0"
+    ],
+    "reverse": [
+      [
+        73,
+        74,
+        "var _stop_requested: bool = false\n"
+      ],
+      [
+        467,
+        469,
+        "\tif not send_button.pressed.is_connected(_on_composer_pressed):\n\t\tsend_button.pressed.connect(_on_composer_pressed)\n"
+      ],
+      [
+        629,
+        630,
+        "\t\tvar bar_old: Container = $VBoxContainer/ChatsBar\n\t\tif bar_old is HBoxContainer:\n\t\t\tvar flow := HFlowContainer.new()\n\t\t\tbar_old.replace_by(flow)\n\t\t\tbar_old.queue_free()\n\t\t\tflow.name = \"ChatsBar\"\n\t\t\tbar_old = flow\n"
+      ],
+      [
+        631,
+        638,
+        ""
+      ],
+      [
+        667,
+        668,
+        "\t\tvar bar := HFlowContainer.new()\n"
+      ],
+      [
+        671,
+        675,
+        ""
+      ],
+      [
+        705,
+        706,
+        "\t# Clip only the closed selector. Keep full titles and IDs in the popup.\n\t_chat_select.fit_to_longest_item = false\n\t_chat_select.clip_text = true\n\t_chat_select.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS\n\t_chat_select.custom_minimum_size.x = 136.0\n\tvar chat_bar := $VBoxContainer/ChatsBar as HFlowContainer\n"
+      ],
+      [
+        869,
+        871,
+        "func _refresh_composer_button() -> void:\n\tAgentPanelPart1._refresh_composer_button(self)\n"
+      ],
+      [
+        874,
+        876,
+        "func _on_composer_pressed() -> void:\n\tAgentPanelPart1._on_composer_pressed(self)\n"
+      ]
+    ],
+    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "after_commit": "e85adcae57c06b947c38513554c7ef5313798486"
+  },
+  "editor/native/agent_panel_part1.gd": {
+    "before": [
+      64887,
+      "a4509480a05062093560eb9dc6a95fcaedbac8d2608139fe12a31d80c61b42d8"
+    ],
+    "after": [
+      65495,
+      "8cf7ec20701b589f517b7036ff2471be97ec9a0a19d921c58cdda0b92bbf753c"
+    ],
+    "reverse": [
+      [
+        299,
+        301,
+        "\t\tpanel._refresh_composer_button()\n"
+      ],
+      [
+        398,
+        400,
+        "\tif not busy: panel._stop_requested = false\n\tpanel._refresh_composer_button()\n"
+      ],
+      [
+        406,
+        407,
+        ""
+      ],
+      [
+        414,
+        415,
+        ""
+      ],
+      [
+        421,
+        422,
+        ""
+      ],
+      [
+        497,
+        499,
+        "\t\tpanel._refresh_composer_button()\n"
+      ],
+      [
+        511,
+        529,
+        "static func _refresh_composer_button(panel) -> void:\n\tvar button: Button = panel.send_button\n\tif button == null: return\n\tvar busy: bool = panel._is_network_busy\n\tvar cancellable: bool = busy and not panel._active_chat_turn.is_empty()\n\tvar blocked: bool = panel._reloading_page or panel._history_only or panel._needs_reopen or panel._server_down\n\tbutton.text = panel._t(\"stopping\" if panel._stop_requested else \"stop_btn\") if cancellable else panel._t(\"sending\" if busy else \"send\")\n\tbutton.tooltip_text = panel._t(\"stop_tip\") if cancellable else \"\"\n\t# Reopening is required for sending, not for stopping the turn already in flight.\n\tbutton.disabled = panel._server_down or panel._stop_requested if cancellable else busy or blocked\n\tbutton.size_flags_vertical = Control.SIZE_FILL\n\tvar T = panel._T()\n\tif T:\n\t\tbutton.custom_minimum_size.y = T.px(44)\n\t\tT.style_button(button, \"error\" if cancellable else \"accent\", false)\n\t\tbutton.icon = T.first_icon([\"Stop\", \"Pause\"]) if cancellable else T.icon(&\"ArrowRight\")\n\tif panel._bar_btn_reload: panel._bar_btn_reload.disabled = busy or blocked\n"
+      ],
+      [
+        530,
+        533,
+        "static func _on_composer_pressed(panel) -> void:\n\tif panel.send_button.disabled: return\n\tif panel._is_network_busy:\n\t\tpanel._on_stop_pressed()\n\telse:\n\t\tpanel._on_send_pressed()\n"
+      ],
+      [
+        538,
+        541,
+        "\tif not panel._is_network_busy or panel._active_chat_turn.is_empty() or panel._stop_requested: return\n\tpanel._stop_requested = true\n\tpanel._refresh_composer_button()\n"
+      ],
+      [
+        558,
+        568,
+        ""
+      ]
+    ],
+    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "after_commit": "e85adcae57c06b947c38513554c7ef5313798486"
+  },
+  "editor/native/agent_panel_part3.gd": {
+    "before": [
+      63483,
+      "2df126c3b891d33b417d66a326b1a52f7d472a94b0c212d61c1ccd9d3cd25f57"
+    ],
+    "after": [
+      63294,
+      "8db4964d2769d2c86ec3f9d0ebd7157740e715c1e4e8897ecf0242a65976c9c8"
+    ],
+    "reverse": [
+      [
+        419,
+        423,
+        "static func _on_short_stop_response(panel, result: int, code: int) -> void:\n\tif result != HTTPRequest.RESULT_SUCCESS or code != 200:\n\t\tpanel._stop_requested = false\n\tpanel._refresh_composer_button()\n"
+      ],
+      [
+        551,
+        552,
+        "\t\t# New/home DeepSeek pages stay quiet until explicit Send. A restored,\n\t\t# permanent conversation route is verified by /chats/open and may mirror\n\t\t# draft edits without submitting them.\n\t\tpanel._manual_sign_in = (panel._live_chat != \"\" and json.get(\"site_id\") == \"deepseek\"\n\t\t\tand not bool(json.get(\"live_input_ready\", false)))\n"
+      ],
+      [
+        891,
+        893,
+        "\tpanel._refresh_composer_button()\n"
+      ]
+    ],
+    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "after_commit": "e85adcae57c06b947c38513554c7ef5313798486"
+  },
+  "editor/native/agent_panel_part4.gd": {
+    "before": [
+      59146,
+      "ec0e29a3aab74b02d80e1169b34186eed12125ccd0b50dfb020f134600037cb8"
+    ],
+    "after": [
+      58242,
+      "f47ac61a72e08fedf67a3a666c174b7f8b75b74a2195613f5bf4c3ede522657d"
+    ],
+    "reverse": [
+      [
+        321,
+        321,
+        "\tvar statuses := {\n\t\t\"preparing_helper\": \"update_status_preparing\", \"checking_release\": \"update_status_checking\",\n\t\t\"connecting\": \"update_status_connecting\", \"verifying\": \"update_status_verifying\",\n\t\t\"awaiting_confirmation\": \"update_status_approval\", \"stopping_server\": \"update_status_stopping\",\n\t\t\"waiting_for_editor\": \"update_status_wait_editor\", \"waiting_for_runtime\": \"update_status_wait_runtime\",\n\t\t\"installing\": \"update_status_extracting\", \"extracting\": \"update_status_extracting\",\n\t\t\"rolling_back\": \"update_status_rollback\", \"completed\": \"update_status_result\",\n\t\t\"failed\": \"update_status_failed\",\n\t}\n"
+      ],
+      [
+        323,
+        324,
+        "\t\tpanel._update_dialog_progress.indeterminate = phase != \"downloading\" or total <= 0\n\t\tpanel._update_dialog_progress.max_value = maxi(total, 1)\n"
+      ],
+      [
+        327,
+        330,
+        "\t\t\tif total > 0:\n\t\t\t\tpanel._update_dialog_status.text = panel._t(\"update_status_download_bytes\") % [clampi(int(100.0 * current / total), 0, 100), current / 1048576.0, total / 1048576.0]\n\t\t\telse:\n\t\t\t\tpanel._update_dialog_status.text = panel._t(\"update_status_download_unknown\") % (current / 1048576.0)\n\t\telif statuses.has(phase):\n\t\t\tpanel._update_dialog_status.text = panel._t(statuses[phase])\n"
+      ]
+    ],
+    "before_commit": "2572b30f99cff5203c77c0ed8353117655fc6746",
+    "after_commit": "e85adcae57c06b947c38513554c7ef5313798486"
+  }
+}
