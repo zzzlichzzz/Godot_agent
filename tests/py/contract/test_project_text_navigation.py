@@ -10,6 +10,7 @@ def project(tmp_path):
     for name, text in {
         'project.godot': 'config_version=5\n',
         'actors/a.gd': 'écho\r\nline two\r\nécho\r\n',
+        'actors/README': 'écho\n',
         'actors/robot.cs': 'écho\r\nUnsupported()\r\n',
         'actors/nested/scene.tscn': '[gd_scene format=3]\n',
         'actors/a.md': 'écho\n',
@@ -70,7 +71,8 @@ def test_tree_and_search_accept_bare_extensions_without_broadening_filters(proje
     expected_tree = result(project, 'tree', subdir='res://actors', max_depth=2,
                            only_exts=['.cs'])
 
-    for extensions in (['cs'], ['.CS']):
+    assert expected_tree['count'] == 1 and len(expected_search['matches']) == 1
+    for extensions in (['cs'], ['.CS'], ['', 'Cs', '.cs']):
         assert result(project, 'search', query='Unsupported()',
                       include_rel_prefixes=['actors'], only_exts=extensions,
                       context_lines=0) == expected_search
@@ -83,13 +85,13 @@ def test_tree_and_search_accept_bare_extensions_without_broadening_filters(proje
         'res://actors/a.gd', 'res://actors/a.gd', 'res://actors/robot.cs']
     assert result(project, 'tree', subdir='res://actors', max_depth=2,
                   only_exts=['gd', 'cs'])['count'] == 2
-    for extensions in ([], ['unknown'], ['.csproj']):
+    for extensions in ([], [''], [' '], ['.'], ['unknown'], ['.csproj']):
         assert not result(project, 'search', query='écho', include_rel_prefixes=['actors'],
                           only_exts=extensions)['matches']
         assert result(project, 'tree', subdir='res://actors', max_depth=2,
                       only_exts=extensions)['count'] == 0
 
-    for malformed in ([None], ['.cs', None], 'cs', 7):
+    for malformed in (None, [None], ['.cs', None], 'cs', 7):
         assert project.call('search', dict(query='écho', only_exts=malformed))['kind'] == 'invalid_input'
         assert project.call('tree', dict(only_exts=malformed))['kind'] == 'invalid_input'
 

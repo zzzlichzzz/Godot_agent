@@ -88,7 +88,7 @@ def test_player_navigation_outputs_and_freshness(mcp, version, extension):
         assert ok(client, 'tree', subdir=subdir, **opts) == expected
     assert call(client, 'tree', subdir='../other')['kind'] == 'denied'
     assert call(client, 'tree', subdir='scripts/absent')['kind'] == 'not_found'
-    args = dict(query='move_and_slide()', only_exts=['.gd'], context_lines=0, include_rel_prefixes=['scripts/player/'])
+    args = dict(query='move_and_slide()', only_exts=extension, context_lines=0, include_rel_prefixes=['scripts/player/'])
     original = ok(client, 'search', **args)
     assert len(original['matches']) == 4
     init = client.rpc('initialize', protocolVersion=version, capabilities={}, clientInfo={'name':'probe','version':'1'})
@@ -117,6 +117,40 @@ def test_player_navigation_outputs_and_freshness(mcp, version, extension):
     assert page == client.rpc('tools/call', name='search', arguments=dict(args, format='compact', offset=0))
     assert 'player.gd' not in page['content'][0]['text'] and 'next_offset=null' in page['content'][0]['text']
     assert len(ok(client, 'search', **args, format='full')['matches']) == 1 and physical(project) == after
+
+
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_extension_filters_on_mixed_project(mcp):
+    client, project = mcp
+    for name in ('README', 'Actor.CS', 'walk.gd', 'levels/main.tscn', 'levels/other.cs',
+                 'addons/other/hidden.cs', '.godot/cache.cs', 'Actor.CS.uid'):
+        file = project / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(b'needle\n')
+    before = physical(project)
+    client.rpc('initialize', protocolVersion='2025-11-25')
+    query = dict(query='needle', format='full', context_lines=0)
+    for extensions in ([], [''], [' '], ['unknown']):
+        assert ok(client, 'tree', only_exts=extensions)['count'] == 0
+        assert not ok(client, 'search', only_exts=extensions, **query)['matches']
+    for tool, kwargs in (('tree', {}), ('search', query)):
+        assert call(client, tool, only_exts=['cs', None], **kwargs)['kind'] == 'invalid_input'
+
+    dotted = ['.cs', '.tscn']
+    mixed = ['', 'CS', '.cs', 'tscn']
+    tree = ok(client, 'tree', only_exts=dotted, max_entries=2)
+    assert tree['count'] == 2 and tree['truncated']
+    assert ok(client, 'tree', only_exts=mixed, max_entries=2) == tree
+    assert ok(client, 'tree', only_exts=mixed)['count'] == 3
+    paths = []
+    for offset in (0, 2):
+        page = dict(query, offset=offset, max_results=2)
+        full = ok(client, 'search', only_exts=dotted, **page)
+        assert ok(client, 'search', only_exts=mixed, **page) == full
+        assert full['next_offset'] == (2 if offset == 0 else None)
+        paths.extend(row['path'] for row in full['matches'])
+    assert paths == ['res://Actor.CS', 'res://levels/main.tscn', 'res://levels/other.cs']
+    assert physical(project) == before
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])

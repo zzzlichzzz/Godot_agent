@@ -68,6 +68,14 @@ def test_extension_filter_is_the_reference_set():
     assert not core.is_candidate(query, "tools/build.py")
 
 
+def test_only_exts_narrows_the_permitted_set_with_or_without_dots():
+    values = ["CS", ".cs", "gd", "", "py", ".csproj"]
+    assert core.build_query("x", only_exts=values).extensions == {".cs", ".gd"}
+    assert core.build_query("x", only_exts=values, agent_py_allowed=True).extensions == {".cs", ".gd", ".py"}
+    for malformed in ([], [""], ["."], [" "], ["unknown"], "cs", ["cs", None]):
+        assert not core.build_query("x", only_exts=malformed).extensions
+
+
 def test_agent_py_is_a_capability_not_an_extension():
     assert not core.is_candidate(core.build_query("x"), "tools/build.py")
     allowed = core.build_query("x", agent_py_allowed=True)

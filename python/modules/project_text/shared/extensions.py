@@ -2,14 +2,7 @@
 
 
 def normalize_only_exts(values):
-    """Return a closed extension filter, accepting ``cs`` and ``.cs`` alike.
-
-    Schema validation normally supplies a list of strings.  Keeping malformed
-    values in the resulting set would still be safe, but treating non-string
-    input as an empty filter makes direct domain calls fail closed as well.
-    In particular, ``None`` and an empty list never become an unrestricted
-    query.
-    """
+    """Only an omitted filter (None) leaves the permitted extensions unrestricted."""
     if values is None:
         return None
     if not isinstance(values, (list, tuple, set, frozenset)):
@@ -17,7 +10,9 @@ def normalize_only_exts(values):
     result = set()
     for value in values:
         if not isinstance(value, str):
-            continue
-        value = value.lower()
-        result.add("." + value if value.isalnum() else value)
+            return frozenset()
+        suffix = value.removeprefix(".")
+        # The tree represents extensionless files with ""; never select them by accident.
+        if suffix and suffix == suffix.strip():
+            result.add("." + suffix.lower())
     return frozenset(result)
