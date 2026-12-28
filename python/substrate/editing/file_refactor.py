@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Refactor file paths with automatic reference updates across GDScript, scenes, and project settings."""
+"""Refactor file paths across GDScript, C# loaders, scenes, resources and project settings."""
 
 import hashlib
 import os
@@ -16,6 +16,8 @@ from minilich import ml_project_index
 from project_tools import (MoveRecoveryError, _resolve_safe_path,
                            build_diff_preview, can_reference_project_path,
                            can_write_project_path)
+from python.kernel.csharp_transfer import guard_csharp_transfer
+from python.substrate.editing.rename_references import add_csharp_references, reference_patch
 
 
 _LOCKS = {}
@@ -265,7 +267,7 @@ def _assert_no_agent_tree_relocation(project_root, path, addon_dir):
 
 def prepare_directory_relocation(project_root, old_path, new_path,
                                  update_references=True, allow_addons=False,
-                                 allow_self_edit=False, addon_dir=None):
+                                 allow_self_edit=False, addon_dir=None, *, rewrite_csharp=None):
     """Analyze and prepare an atomic directory relocation with reference updates."""
     abs_old = _resolve_safe_path(project_root, old_path)
     abs_new = _resolve_safe_path(project_root, new_path)
@@ -314,6 +316,8 @@ def prepare_directory_relocation(project_root, old_path, new_path,
             rel_in_old = os.path.relpath(f_abs, abs_old).replace("\\", "/")
             f_old_godot = old_path.rstrip("/") + "/" + rel_in_old
             f_new_godot = new_path.rstrip("/") + "/" + rel_in_old
+            # The judge can prepare a refactor from an already materialized view.
+            guard_csharp_transfer(f_old_godot, f_new_godot, ())
             # Preflight every source and destination file before reading or
             # preparing any write.  Never silently omit a protected file from
             # a directory move.
@@ -559,26 +563,17 @@ def prepare_directory_relocation(project_root, old_path, new_path,
                             "После обновления ссылки в %s обнаружена синтаксическая ошибка: %s"
                             % (path, lint_errors[0])
                         )
-                diff = build_diff_preview(before_text, after_text)
-                diff["path"] = path
-                diff["action"] = "patch_file"
-                after_bytes = (b"\xef\xbb\xbf" if data["bom"] else b"") + after_text.encode("utf-8")
-
-                files_to_modify.append({
-                    "action": "patch_file",
-                    "path": path,
-                    "absolute": data["absolute"],
-                    "before_hash": _sha256(data["raw"]),
-                    "before_bytes": data["raw"],
-                    "after_bytes": after_bytes,
-                    "diff": diff,
-                    "occurrences": file_occurrences,
-                })
+                files_to_modify.append(reference_patch(data, after_text, file_occurrences))
                 total_refs += file_occurrences
+        count, csharp_sources = add_csharp_references(
+            files_to_modify, project_root, moved_files_map, allow_addons, allow_self_edit, addon_dir, rewrite_csharp,
+            directory=(old_no_slash, new_no_slash))
+        total_refs += count
 
     return {
         "action": "rename_file",
         "is_directory": True,
+        "csharp_sources": csharp_sources if update_references else None,
         "old_path": old_path,
         "new_path": new_path,
         "moved_files": moved_files_map,
@@ -590,7 +585,7 @@ def prepare_directory_relocation(project_root, old_path, new_path,
 
 def prepare_file_rename(project_root, old_godot_path, new_godot_path,
                         update_references=True, allow_addons=False,
-                        allow_self_edit=False, addon_dir=None):
+                        allow_self_edit=False, addon_dir=None, *, rewrite_csharp=None):
     """Analyze and prepare an atomic file or directory rename/move with reference updates.
     Returns a prepared transaction dictionary with diffs.
     """
@@ -607,7 +602,7 @@ def prepare_file_rename(project_root, old_godot_path, new_godot_path,
         return prepare_directory_relocation(
             project_root, old_path, new_path,
             update_references=update_references, allow_addons=allow_addons,
-            allow_self_edit=allow_self_edit, addon_dir=addon_dir
+            allow_self_edit=allow_self_edit, addon_dir=addon_dir, rewrite_csharp=rewrite_csharp
         )
 
     if not os.path.isfile(abs_old):
@@ -778,28 +773,18 @@ def prepare_file_rename(project_root, old_godot_path, new_godot_path,
                         % (ref["path"], lint_errors[0])
                     )
 
-            diff = build_diff_preview(before_text, after_text)
-            diff["path"] = ref["path"]
-            diff["action"] = "patch_file"
-            after_bytes_ref = (b"\xef\xbb\xbf" if ref["bom"] else b"") + after_text.encode("utf-8")
-
-            files_to_modify.append({
-                "action": "patch_file",
-                "path": ref["path"],
-                "absolute": ref["absolute"],
-                "before_hash": _sha256(ref["raw"]),
-                "before_bytes": ref["raw"],
-                "after_bytes": after_bytes_ref,
-                "diff": diff,
-                "occurrences": ref["occurrences"],
-            })
+            files_to_modify.append(reference_patch(ref, after_text, ref["occurrences"]))
             total_refs += ref["occurrences"]
+        count, csharp_sources = add_csharp_references(
+            files_to_modify, project_root, {old_path: new_path}, allow_addons, allow_self_edit, addon_dir, rewrite_csharp)
+        total_refs += count
 
     return {
         "action": "rename_file",
         "old_path": old_path,
         "new_path": new_path,
         "companion_script": companion_script,
+        "csharp_sources": csharp_sources if update_references else None,
         "update_references": update_references,
         "files": files_to_modify,
         "reference_count": total_refs,

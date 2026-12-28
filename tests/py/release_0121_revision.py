@@ -13,6 +13,15 @@ BOOTSTRAP = 'python/runtime/bootstrap.py'
 ROOT = Path(__file__).resolve().parents[2]
 SCENE_PLAN = json.loads((ROOT / 'fixtures/corpus/scene_model/scene_plan_revision.json').read_bytes())
 CSHARP_PATCH = {
+    BOOTSTRAP: {
+        'before': [13081, '525d58b9debf62c6c9ab5422c89d9395f08118cedb085ad02ba1a795249fdff0'],
+        'after': [13281, '440c6911133766670b90e085f4ec78304743b3daf3115d1ae977b14ee5a44748'],
+        'before_commit': 'f5242c971e830cd577b6a4e4f31cd5e95ed993b3',
+        'reverse': [
+            [97, 98, '    from python.runtime.rename_bindings import complete\n'],
+            [99, 101, ''],
+        ],
+    },
     TRANSACTION: {
         'before': [20306, 'd9006d2b0a567983d43e3e684131cd4301927466dfabcdddfe26c97331d49150'],
         'after': [20186, 'afa9d0dc709f7eff4d173bed2fc40448a70a413d29c5347e98b7abff86c54ed2'],

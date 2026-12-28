@@ -95,8 +95,10 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
         from python.substrate.engine.script_check import GodotScriptCheck
         ports['godot_script_check'] = GodotScriptCheck(project_root, state, AGENT_DIR,
                                                      os.environ.get('GODOT_AGENT_GODOT_BIN', ''))
-    from python.runtime.rename_bindings import complete
+    from python.runtime.rename_bindings import complete, rewrite_csharp
     ports['native_planner'].complete_bindings = complete
+    ports['native_planner'].rewrite_csharp = ports['librarian'].rewrite_csharp = rewrite_csharp
+    ports['writer'].check_csharp_sources = ports['native_planner'].check_csharp_sources
     ports['librarian'].file_issue = file_issue
     if profile != 'test':
         from python.runtime.rename_integrity import HierarchyGuard

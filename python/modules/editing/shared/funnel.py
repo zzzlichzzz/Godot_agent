@@ -94,6 +94,8 @@ def preflight(ctx, plan):
         if op in ("move", "dir_case"):
             dest = (step.get("payload") or {}).get("dest")
             guard_transfer(ctx, rel, script_edits.rel_of(dest))
+            if "csharp_sources" in step["payload"]:
+                writer.check_csharp_sources(step["payload"]["csharp_sources"], ctx.path_policy)
             transfers[dest] = target
             if op == "dir_case":
                 if index != len(steps) - 1:

@@ -12,6 +12,7 @@ from python.substrate.fs.project_view import view_addon
 
 class NativePlanner(LibrarianRead):
     complete_bindings = None
+    rewrite_csharp = None
     check_rename = None
     def __init__(self,project_root,state_dir,addon_dir,engine_overlay=None,node_order=None):
         super().__init__(project_root,state_dir,addon_dir)
@@ -34,6 +35,19 @@ class NativePlanner(LibrarianRead):
             finally:
                 data._BASE_OVERRIDE,history._STORAGE_OVERRIDE,cache._migrate_legacy_addon_cache=old
 
+    def check_csharp_sources(self, expected, policy):
+        """Recheck reference inputs under the apply lock, even for an initially empty set."""
+        from python.substrate.editing.rename_references import csharp_fingerprint
+        access = dict(allow_addons=policy.allow_addons, allow_self_edit=policy.allow_self_edit)
+        try:
+            with self.view(suffixes={'.cs'}, **access) as root:
+                addon = view_addon(root, self._project, self.addon_dir)
+                actual = csharp_fingerprint(root, dict(access, addon_dir=addon))
+        except (AppError, OSError):
+            raise AppError('stale_plan', 'Не удалось повторно проверить исходники C#.') from None
+        if actual != expected:
+            raise AppError('stale_plan', 'Состав или содержимое исходников C# изменились после предпросмотра.')
+
     def prepare(self,action,*,allow_addons=False,allow_self_edit=False):
         prepared=self._prepare(action,allow_addons=allow_addons,allow_self_edit=allow_self_edit)
         parents=set()
@@ -54,15 +68,12 @@ class NativePlanner(LibrarianRead):
         return dict(prepared,parents=sorted(parents,key=lambda p:(p.count('/'),p)))
 
     def _prepare(self,action,*,allow_addons=False,allow_self_edit=False):
-        from python.kernel.csharp_transfer import guard_csharp_action, guard_csharp_transfer
-        transfers = guard_csharp_action(action)
-        def check_transferred_files(files):
-            for old, new in transfers:
-                guard_csharp_transfer(old, new, files)
+        from python.kernel.csharp_transfer import transfer_pre_read
+        check_transferred_files = transfer_pre_read(action)
         kwargs=dict(allow_addons=allow_addons,allow_self_edit=allow_self_edit,addon_dir=self.addon_dir)
         with self._references(), self.view(action=action,allow_addons=allow_addons,
                                            allow_self_edit=allow_self_edit,
-                                           pre_read=check_transferred_files if transfers else None) as root:
+                                           pre_read=check_transferred_files) as root:
             kwargs['addon_dir']=view_addon(root,self._project,self.addon_dir)
             try:
                 kind=action['action']
@@ -71,6 +82,8 @@ class NativePlanner(LibrarianRead):
                     kind=action['action']
                 if kind in ('rename_file','rename_symbol'):
                     from .native_actions import refactor
+                    if kind=='rename_file':
+                        kwargs['rewrite_csharp']=self.rewrite_csharp
                     prepared = refactor(root,action,kwargs)
                     if kind=='rename_symbol' and self.check_rename:
                         self.check_rename(action,allow_addons=allow_addons,allow_self_edit=allow_self_edit)

@@ -8,6 +8,24 @@ from python.modules.code_intel.usages.domain.core import build_query, locate
 from python.substrate.fs.disk_fs import DiskFileSystem
 
 
+def rewrite_csharp(moves, *, directory):
+    """Keep loader bindings scoped to one native preview or write plan."""
+    from python.formats.csharp import IncompleteSource, ParserUnavailable
+    from python.formats.csharp.resource_paths import ResourcePathScan, UncertainPath
+    scan = ResourcePathScan(moves, directory=directory)
+
+    def rewrite(path, text):
+        try:
+            return scan.rewrite(text)
+        except ParserUnavailable:
+            raise AppError('unavailable', 'Для проверки ссылок недоступен анализатор C#: ' + path) from None
+        except IncompleteSource:
+            raise AppError('invalid_input', 'Не удалось полностью разобрать C#: ' + path) from None
+        except UncertainPath as exc:
+            raise AppError('invalid_input', 'Не удалось проверить путь C# в %s, %s.' % (path, exc)) from None
+    return rewrite
+
+
 def complete(root, action, prepared, policy):
     kind, old, new = action['kind'], action['old_name'], action['new_name']
     if kind not in ('function','signal'): return

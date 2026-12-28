@@ -210,12 +210,16 @@ class PanelServices:
             return True
         return False
     def describe(self,action):
+        from python.kernel.csharp_transfer import transfer_pre_read
         from python.substrate.fs.project_view import project_view
-        with self.reader._references(), project_view(self.project,self.reader.addon_dir) as root:
+        check = transfer_pre_read(action)
+        with self.reader._references(), project_view(self.project,self.reader.addon_dir,pre_read=check) as root:
             policy=dict(allow_addons=False,allow_self_edit=False,addon_dir=self.reader.addon_dir)
             if action['action']=='rename_file':
+                from python.runtime.rename_bindings import rewrite_csharp
                 native=import_module('python.substrate.editing.file_refactor').prepare_file_rename(
-                    root,action['old_path'],action['new_path'],update_references=action['update_references'],**policy)
+                    root,action['old_path'],action['new_path'],update_references=action['update_references'],
+                    rewrite_csharp=rewrite_csharp,**policy)
                 keys=('old_path','new_path','companion_script','is_directory','moved_files','reference_count','affected_paths')
                 result={key:native.get(key) for key in keys}
             else:

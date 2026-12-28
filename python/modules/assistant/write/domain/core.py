@@ -102,7 +102,11 @@ def compile_plan(files, action, policy, plan_id, parents=(), package=None):
         old='' if before is None else hashlib.sha256(before).hexdigest()
         expected[path]=old
         if path in moved_dest:step=None
-        elif path in moves:step=Step('move',path,{'dest':moves[path]},old,'move')
+        elif path in moves:
+            payload = {'dest': moves[path]}
+            if 'csharp_sources' in item:
+                payload['csharp_sources'] = item['csharp_sources']
+            step = Step('move', path, payload, old, 'move')
         elif after is None: step=Step('delete',path,{},old,'restore')
         elif before is None:
             try: text=after.decode('utf-8')

@@ -1,4 +1,6 @@
-"""Contrast supported GDScript path updates with the C# boundary over MCP."""
+"""Reference-aware file and directory renames through both MCP servers."""
+import json
+
 import pytest
 
 from .test_mcp_feedback import call, mcp, ok
@@ -9,50 +11,99 @@ pytestmark = pytest.mark.needs_live
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed'])
-def test_rename_file_in_mixed_project(mcp, tmp_path):
+@pytest.mark.parametrize('directory', [False, True], ids=['file', 'directory'])
+def test_rename_file_in_mixed_project(mcp, tmp_path, directory):
     client, project = mcp
     client.rpc('initialize', protocolVersion='2025-11-25')
     scripts = project / 'Scripts'
     scripts.mkdir()
-    (scripts / 'Hero.cs').write_bytes(b'using Godot;\npublic partial class Hero : Node {}\n')
-    (scripts / 'Hero.cs.uid').write_bytes(b'uid://bc0srd1urk0p9\n')
+    code = project / 'Code'
+    code.mkdir()
+    (code / 'Hero.cs').write_bytes(b'using Godot;\npublic partial class Hero : Node {}\n')
+    (code / 'Hero.cs.uid').write_bytes(b'uid://bc0srd1urk0p9\n')
     (scripts / 'Hero.gd').write_bytes(b'extends Node\n')
     (scripts / 'Hero.gd.uid').write_bytes(b'uid://bc0srd1urk0p7\n')
     (project / 'caller.gd').write_bytes(
         b'extends Node\nconst G = preload("res://Scripts/Hero.gd")\n'
-        b'const C = preload("res://Scripts/Hero.cs")\n')
-    (project / 'Caller.cs').write_bytes(
-        b'using Godot;\nclass Caller { void Use() { GD.Load<Script>("res://Scripts/Hero.gd");\n'
-        b'GD.Load<Script>("res://Scripts/Hero.cs"); } }\n')
+        b'const Rel = preload("./Scripts/Hero.gd")\nconst C = preload("res://Code/Hero.cs")\n')
+    caller = code / 'Caller.cs'
+    original = ('using Godot;\r\nclass Caller { void Use() { /* Путь */ GD.Load<Script>("res://Scripts/Hero.gd");\n'
+                'ResourceLoader.Load<Script>(@"Scripts/Hero.gd");\r\n'
+                'GD.Load<Script>("res://Code/Hero.cs"); } }\r\n').encode('utf-8-sig')
+    caller.write_bytes(original)
     (project / 'Main.tscn').write_bytes(
         b'[gd_scene format=3]\n\n[ext_resource type="Script" path="res://Scripts/Hero.gd" id="1"]\n'
-        b'[ext_resource type="Script" path="res://Scripts/Hero.cs" id="2"]\n\n'
+        b'[ext_resource type="Script" path="res://Code/Hero.cs" id="2"]\n\n'
         b'[node name="Root" type="Node"]\nscript = ExtResource("1")\n\n'
         b'[node name="C" type="Node" parent="."]\nscript = ExtResource("2")\n')
+    (project / 'Stats.tres').write_bytes(
+        b'[gd_resource type="Resource" format=3]\n[ext_resource type="Script" path="res://Scripts/Hero.gd" id="1"]\n'
+        b'[resource]\n')
     before = physical(project)
+    for unsupported in [dict(action='rename_file', old_path='res://Code/Hero.cs', new_path='res://Code/Champion.cs'),
+                        dict(action='rename_file', old_path='res://Code', new_path='res://Other'),
+                        dict(action='move_file', path='res://Code/Hero.cs', dest='res://Scripts/Hero.cs')]:
+        denied = call(client, 'assistant_plan', action=unsupported)
+        assert denied['kind'] == 'invalid_input' and 'C#' in denied['message']
+        assert 'result' not in denied and physical(project) == before
 
-    def rename(ext):
-        return dict(action='rename_file', old_path='res://Scripts/Hero.' + ext,
-                    new_path='res://Scripts/Champion.' + ext)
-
-    denied = call(client, 'assistant_plan', action=rename('cs'))
-    assert denied['kind'] == 'invalid_input' and 'C#' in denied['message']
-    assert 'result' not in denied and physical(project) == before
+    old, new = ('Scripts', 'Actors') if directory else ('Scripts/Hero.gd', 'Scripts/Champion.gd')
+    action = dict(action='rename_file', old_path='res://' + old, new_path='res://' + new)
+    caller.write_bytes(original.replace(b'@"Scripts/Hero.gd"', b'"Scripts/" + name'))
+    ambiguous = physical(project)
+    denied = call(client, 'assistant_plan', action=action)
+    assert denied['kind'] == 'invalid_input' and 'res://Code/Caller.cs' in denied['message'], denied
+    assert physical(project) == ambiguous
     assert not list((tmp_path / 'state').rglob('plan_*.jsonl'))
+    caller.write_bytes(original)
 
-    plan = ok(client, 'assistant_plan', action=rename('gd'))
-    assert plan['state'] == 'PREPARED' and physical(project) == before
+    target = 'Actors/Hero.gd' if directory else 'Scripts/Champion.gd'
     expected = before.copy()
-    for suffix in ('.gd', '.gd.uid'):
-        expected['Scripts/Champion' + suffix] = expected.pop('Scripts/Hero' + suffix)
-    for name in ('caller.gd', 'Main.tscn'):
-        expected[name] = before[name].replace(b'res://Scripts/Hero.gd', b'res://Scripts/Champion.gd')
+    for suffix in ('', '.uid'):
+        expected[target + suffix] = expected.pop('Scripts/Hero.gd' + suffix)
+    for name in ('caller.gd', 'Main.tscn', 'Stats.tres', 'Code/Caller.cs'):
+        expected[name] = before[name].replace(b'Scripts/Hero.gd', target.encode())
+    expected['caller.gd'] = expected['caller.gd'].replace(b'"./', b'"res://')
     changed = {name for name in before.keys() | expected.keys() if before.get(name) != expected.get(name)}
-    assert {row['path'] for row in plan['diffs']} == {'res://' + name for name in changed}
-    receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
+
+    def preview():
+        plan = ok(client, 'assistant_plan', action=action)
+        assert plan['state'] == 'PREPARED' and physical(project) == before
+        assert {row['path'] for row in plan['diffs']} == {'res://' + name for name in changed}
+        assert dict(path='res://Code/Caller.cs', before=original.decode(),
+                    after=expected['Code/Caller.cs'].decode()) in plan['diffs']
+        return dict(plan_id=plan['plan_id'], digest=plan['digest'])
+
+    assert ok(client, 'assistant_confirm', **preview(), approved=False)['state'] == 'REJECTED'
+    assert physical(project) == before
+    stale = preview()
+    caller.write_bytes(original + b'// external\n')
+    modified = physical(project)
+    assert call(client, 'assistant_confirm', **stale, approved=True)['kind'] == 'stale_plan'
+    assert physical(project) == modified
+    caller.write_bytes(original)
+    stale = preview()
+    shadow = code / 'Other.cs'
+    shadow.write_bytes(b'static class GD { public static void Load<T>(string path) {} }')
+    modified = physical(project)
+    assert call(client, 'assistant_confirm', **stale, approved=True)['kind'] == 'stale_plan'
+    assert physical(project) == modified
+    shadow.unlink()
+    plan = preview()
+    receipt = ok(client, 'assistant_confirm', **plan, approved=True)
     assert receipt['state'] == 'COMMITTED' and physical(project) == expected
-    # Current limitation: the C# literal still names the old GDScript file.
+    wal = next((tmp_path / 'state').rglob(plan['plan_id'] + '.jsonl'))
+    rows = [json.loads(line) for line in wal.read_text('utf-8').splitlines()]
+    states = [row['state'] for row in rows]
+    assert states.index('PREPARED') < states.index('USER_CONFIRMED') < states.index('EFFECT_INTENT')
+    assert any(r['state'] == 'EFFECT_INTENT' and r['target'] == 'res://Code/Caller.cs' for r in rows)
     hits = ok(client, 'search', query='res://Scripts/Hero.gd', only_exts=['cs'], format='full')
-    assert [row['path'] for row in hits['matches']] == ['res://Caller.cs']
-    undo = ok(client, 'assistant_rollback', plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    assert not hits['matches']
+    rollback = dict(plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    caller.write_bytes(expected['Code/Caller.cs'] + b'// external\n')
+    modified = physical(project)
+    assert call(client, 'assistant_rollback', **rollback)['kind'] == 'conflict'
+    assert physical(project) == modified
+    caller.write_bytes(expected['Code/Caller.cs'])
+    undo = ok(client, 'assistant_rollback', **rollback)
     assert undo['state'] == 'ROLLED_BACK' and physical(project) == before

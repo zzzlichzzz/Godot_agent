@@ -6,12 +6,16 @@ from python.substrate.context.librarian_read import LibrarianRead, _LOCK
 from .native_actions import nodes, refactor, NODE_REFACTORS
 
 
-def _refactor_judgment(result, root, policy):
+def _refactor_judgment(result, root, policy, rewrite_csharp):
     action=result.get('action') or {}; kind=action.get('action')
     if kind not in (*NODE_REFACTORS,'rename_file'):return result
     issues=result['blocking']
     if len(issues)!=1 or issues[0]['category']!='schema' or issues[0]['message']!='unknown action: '+kind:return result
     try:
+        if kind == 'rename_file':
+            from python.kernel.csharp_transfer import guard_csharp_action
+            guard_csharp_action(action)
+            policy = dict(policy, rewrite_csharp=rewrite_csharp)
         prepared=(nodes if kind in NODE_REFACTORS else refactor)(root,action,policy)
     except Exception as exc:
         return dict(result,blocking=[dict(issues[0],category='refactor',message=str(exc))])
@@ -43,6 +47,8 @@ def _patch_judgment(result, root, policy):
 
 
 class JudgeRead(LibrarianRead):
+    rewrite_csharp = None
+
     def _public_value(self, value, root):
         if isinstance(value, str):
             for prefix in (root.replace('\\', '\\\\')+'\\\\', root+'\\', root.replace('\\', '/')+'/'):
@@ -102,7 +108,8 @@ class JudgeRead(LibrarianRead):
                             action,message=invalid
                             return dict(result,action=action,acceptable=False,vote_eligible=False,score=0,
                                         blocking=[dict(severity='blocking',category='schema',message=message)])
-                        return _patch_judgment(_refactor_judgment(result,root,policy),root,policy)
+                        judged = _refactor_judgment(result, root, policy, self.rewrite_csharp)
+                        return _patch_judgment(judged, root, policy)
                     if multiple:
                         all_results=[(k,evaluate(t)) for k,t in value]
                         index,(key,best)=max(enumerate(all_results),key=lambda row:row[1][1]['score'])

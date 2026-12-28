@@ -13,6 +13,11 @@ class IncompleteSource(Exception):
 
 
 def parse(text):
+    return parse_bytes(normalize_newlines(text).encode('utf-8'))
+
+
+def parse_bytes(data):
+    """Use caller-provided UTF-8 offsets for byte-preserving edits."""
     # Keep discovery, GDScript and literal search independent of native bindings.
     try:
         from tree_sitter import Language, Parser
@@ -24,7 +29,6 @@ def parse(text):
         parser = Parser(language)
     except (ImportError, OSError, AttributeError, TypeError, ValueError) as exc:
         raise ParserUnavailable from exc
-    data = normalize_newlines(text).encode('utf-8')
     try:
         root = parser.parse(data).root_node
     except ValueError as exc:

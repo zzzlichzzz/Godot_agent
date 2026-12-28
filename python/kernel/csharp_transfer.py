@@ -116,3 +116,14 @@ def guard_csharp_transfer(old, new, files):
     ):
         raise AppError("invalid_input", "Перенос C# временно недоступен: ссылки не "
                        "синхронизируются автоматически.")
+
+
+def transfer_pre_read(action):
+    """Reject explicit transfers now and directory members before snapshot reads."""
+    transfers = guard_csharp_action(action)
+
+    def check(files):
+        for old, new in transfers:
+            guard_csharp_transfer(old, new, files)
+
+    return check if transfers else None

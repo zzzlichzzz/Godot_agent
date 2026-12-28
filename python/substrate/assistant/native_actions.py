@@ -31,6 +31,10 @@ def refactor(root,action,policy):
                 raw=uid.read_bytes();files.extend([dict(path=item['path']+'.uid',before_bytes=raw,after_bytes=None,move_to=item['dest']+'.uid'),
                                                   dict(path=item['dest']+'.uid',before_bytes=None,after_bytes=raw)])
         else:files.append(dict(path=item['path'],before_bytes=item['before_bytes'],after_bytes=item['after_bytes']))
+    if prepared.get('csharp_sources') is not None:
+        # One guard for all transfers, including directory moves and .uid companions.
+        first_move = next(item for item in files if item.get('move_to'))
+        first_move['csharp_sources'] = prepared['csharp_sources']
     move=prepared.get('file_rename')
     if move:
         source=move['from'];dest=move['to'];file=next((f for f in files if f['path']==source),None)

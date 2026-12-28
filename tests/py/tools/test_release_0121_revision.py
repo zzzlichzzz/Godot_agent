@@ -55,7 +55,8 @@ def test_other_sources_are_never_normalized():
     assert revision.before_0121('other.py', raw) is raw
 
 
-OUTER = [(revision.SCENE, revision.SCENE_PLAN), (revision.TRANSACTION, revision.CSHARP_PATCH)]
+OUTER = [(revision.SCENE, revision.SCENE_PLAN), (revision.TRANSACTION, revision.CSHARP_PATCH),
+         (revision.BOOTSTRAP, revision.CSHARP_PATCH)]
 
 
 @pytest.mark.parametrize('path, revisions', OUTER)

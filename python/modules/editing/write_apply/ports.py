@@ -1,13 +1,10 @@
-"""modules/editing/write_apply/ports.py - порты применения плана (ADR-0003, R-12).
-
-- `writer` — `ProjectWriter`: единственная запись в проект;
-- `journal` — WAL (`read`, `append`, `modified_at`, `path`);
-- `backups` — сырые байты до правки (`put`, `get`, `token`, `exists`);
-- `lock` — эксклюзивный лок проекта (`acquire`, `release`).
-"""
+"""Порты применения плана под блокировкой проекта (ADR-0003, R-12)."""
 
 
 class ProjectWriter(object):
+    def check_csharp_sources(self, expected, policy):
+        raise NotImplementedError
+
     def read_raw(self, rel):
         raise NotImplementedError
 
