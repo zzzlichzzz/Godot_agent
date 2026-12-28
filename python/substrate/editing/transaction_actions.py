@@ -12,6 +12,7 @@ import godot_headless_validation
 import history_manager
 from project_tools import (_resolve_safe_path, build_diff_preview,
                            can_write_project_path, sanitize_llm_text)
+from .transaction_text import patch_text_bytes
 
 MAX_OPERATIONS = 30
 MAX_CHECKS = 32
@@ -204,15 +205,13 @@ def prepare(project_root, action, allow_addons=False, addon_dir=None,
         elif kind == "patch_file":
             if item["after_bytes"] is None:
                 raise TransactionError("Файл для patch_file не существует в overlay: %s" % path)
-            try:
-                text = item["after_bytes"].decode("utf-8-sig").replace("\r\n", "\n")
-            except UnicodeDecodeError:
+            candidate, count = patch_text_bytes(item["after_bytes"], operation)
+            if count is None:
                 raise TransactionError("patch_file поддерживает только UTF-8: %s" % path)
-            if (count := text.count(operation["search"])) != 1:
+            if count != 1:
                 raise TransactionError("patch_file должен иметь одно точное совпадение: %s" % path,
                     hint="Текст search не найден. Прочитайте актуальный файл и составьте точный патч." if count == 0 else "Найдено несколько совпадений search. Добавьте уникальный контекст.",
                     details={"match_count": count, "path": path})
-            candidate = text.replace(operation["search"], operation["replace"], 1).encode("utf-8")
             if _text_equivalent(item["after_bytes"], candidate):
                 skipped_operation_count += 1
             else:

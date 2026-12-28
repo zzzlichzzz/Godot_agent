@@ -128,22 +128,55 @@ def test_effect_failure_compensates_all_previous_steps(client,monkeypatch):
     answer=agent.call('assistant_confirm',dict(plan_id=plan['plan_id'],digest=plan['digest'],approved=True))
     assert not answer['ok'] and count[0]>=2 and physical(project)==before
 
-def test_csharp_text_transaction_preview_confirm_and_exact_rollback(client):
+@pytest.mark.parametrize(('original', 'search', 'replacement', 'expected'), [
+    (
+        b'\xef\xbb\xbfusing Godot;\r\nclass Player : Node {\r\n\tvoid Step() {}\r\n}\r\n',
+        'void Step()', 'void Advance()',
+        b'\xef\xbb\xbfusing Godot;\r\nclass Player : Node {\r\n\tvoid Advance() {}\r\n}\r\n',
+    ),
+    (
+        b'class Player : Node {\n\tvoid Step() {}\n}\n',
+        'void Step() {}', 'void Advance() {\n\treturn;\n}',
+        b'class Player : Node {\n\tvoid Advance() {\n\treturn;\n}\n}\n',
+    ),
+    (
+        b'\xef\xbb\xbfclass Player : Node {\r\n\tvoid Step() {}\n}\r\n',
+        'void Step() {}', 'void Advance() {\n\treturn;\n}',
+        b'\xef\xbb\xbfclass Player : Node {\r\n\tvoid Advance() {\r\n\treturn;\r\n}\n}\r\n',
+    ),
+    (
+        b'class Player : Node {\r\tvoid Step() {}\r}\r',
+        'void Step() {}', 'void Advance() {\n\treturn;\n}',
+        b'class Player : Node {\r\tvoid Advance() {\r\treturn;\r}\r}\r',
+    ),
+])
+def test_csharp_text_transaction_preview_confirm_preserves_format_and_exact_rollback(
+        client, original, search, replacement, expected):
     agent,project,_=client
-    original=b'\xef\xbb\xbfusing Godot;\r\nclass Player : Node {\r\n\tvoid Step() {}\r\n}\r\n'
     (project/'Player.cs').write_bytes(original)
     before=physical(project)
     action={'action':'transaction','operations':[{
-        'action':'patch_file','path':'res://Player.cs','search':'void Step()',
-        'replace':'void Advance()'}]}
+        'action':'patch_file','path':'res://Player.cs','search':search,
+        'replace':replacement}]}
     plan=ok(agent,'assistant_plan',{'action':action})
     assert physical(project)==before
     receipt=ok(agent,'assistant_confirm',{
         'plan_id':plan['plan_id'],'digest':plan['digest'],'approved':True})
-    assert (project/'Player.cs').read_bytes()==b'using Godot;\nclass Player : Node {\n\tvoid Advance() {}\n}\n'
+    assert (project/'Player.cs').read_bytes()==expected
     rollback=ok(agent,'assistant_rollback',{
         'plan_id':plan['plan_id'],'entry_id':receipt['entry_id']})
     assert rollback['state']=='ROLLED_BACK' and physical(project)==before
+
+def test_csharp_text_transaction_rejects_non_utf8_without_changes(client):
+    agent,project,_=client
+    (project/'Player.cs').write_bytes(b'\xffclass Player {}')
+    before=physical(project)
+    answer=agent.call('assistant_plan',{'action':{
+        'action':'transaction','operations':[{
+            'action':'patch_file','path':'res://Player.cs','search':'Player',
+            'replace':'Avatar'}]}})
+    assert not answer['ok'] and 'UTF-8' in answer['message']
+    assert physical(project)==before
 
 def test_csharp_file_creation_preview_confirm_and_exact_rollback(client):
     agent,project,_=client
