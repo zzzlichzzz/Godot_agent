@@ -114,8 +114,13 @@ def guard_csharp_transfer(old, new, files):
     if any(path.casefold().endswith('.cs') for path in values) or any(
         path.casefold().endswith('.cs') and path.casefold().startswith(roots) for path in candidates
     ):
-        raise AppError("invalid_input", "Перенос C# временно недоступен: ссылки не "
-                       "синхронизируются автоматически.")
+        raise AppError(
+            'invalid_input',
+            'Агент не переносит файлы C# и каталоги с ними. Он не может проверить, '
+            'включит ли MSBuild файл по новому пути в сборку и совпадёт ли имя класса с именем файла.',
+            hint='При переименовании проверьте все объявления partial и ссылки на тип. '
+                 'Сверьте пути в сценах и коде, пересоберите проект и проверьте запуск узла в Godot .NET.',
+        )
 
 
 def transfer_pre_read(action):

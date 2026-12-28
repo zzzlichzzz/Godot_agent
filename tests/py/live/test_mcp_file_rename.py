@@ -41,11 +41,16 @@ def test_rename_file_in_mixed_project(mcp, tmp_path, directory):
         b'[resource]\n')
     before = physical(project)
     for unsupported in [dict(action='rename_file', old_path='res://Code/Hero.cs', new_path='res://Code/Champion.cs'),
+                        dict(action='rename_file', old_path='res://Code/Hero.cs', new_path='res://Code/Champion.cs',
+                             update_references=False),
                         dict(action='rename_file', old_path='res://Code', new_path='res://Other'),
                         dict(action='move_file', path='res://Code/Hero.cs', dest='res://Scripts/Hero.cs')]:
         denied = call(client, 'assistant_plan', action=unsupported)
         assert denied['kind'] == 'invalid_input' and 'C#' in denied['message']
+        assert 'MSBuild' in denied['message'] and 'класс' in denied['message']
+        assert 'partial' in denied['hint'] and 'тип' in denied['hint']
         assert 'result' not in denied and physical(project) == before
+        assert not list((tmp_path / 'state').rglob('plan_*.jsonl'))
 
     old, new = ('Scripts', 'Actors') if directory else ('Scripts/Hero.gd', 'Scripts/Champion.gd')
     action = dict(action='rename_file', old_path='res://' + old, new_path='res://' + new)

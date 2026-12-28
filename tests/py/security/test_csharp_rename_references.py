@@ -199,17 +199,28 @@ def test_judge_and_planner_agree_about_csharp_loader(client):
         assert physical(project) == initial and not list(state.rglob('plan_*.jsonl'))
 
 
-@pytest.mark.parametrize('suffix', ['/Hero.cs', ''])
-def test_judge_refuses_the_same_csharp_transfers_as_the_planner(client, suffix):
+@pytest.mark.parametrize('old,new', [
+    ('Code/Hero.cs', 'New/Hero.cs'),
+    ('Code/Hero.cs', 'Code/Champion.cs'),
+    ('Code', 'New'),
+])
+def test_judge_refuses_the_same_csharp_transfers_as_the_planner(client, old, new):
     agent, project, state = client
     (project / 'Code').mkdir()
     (project / 'Code/Hero.cs').write_bytes(b'using Godot; public partial class Hero : Node {}')
+    (project / 'Code/Hero.cs.uid').write_bytes(b'uid://bc0srd1urk0p9\n')
+    (project / 'Extra.cs').write_bytes(b'public partial class Hero { public static int PartMarker() => 1; }')
+    (project / 'Caller.cs').write_bytes(b'class Caller { int Use() => Hero.PartMarker(); }')
     initial = physical(project)
-    action = dict(action='rename_file', path='res://Code' + suffix, dest='res://New' + suffix)
+    action = dict(action='rename_file', path='res://' + old, dest='res://' + new)
     frame = '```agent_action\n' + json.dumps(action) + '\n```\n===DONE==='
     judged = ok(agent, 'judge', dict(full_text=frame))
     assert not judged['acceptable'] and 'C#' in str(judged['blocking']), judged
-    assert agent.call('assistant_plan', dict(action=action))['kind'] == 'invalid_input'
+    assert 'MSBuild' in str(judged['blocking'])
+    denied = agent.call('assistant_plan', dict(action=action))
+    assert denied['kind'] == 'invalid_input' and 'result' not in denied
+    assert 'MSBuild' in denied['message'] and 'класс' in denied['message']
+    assert 'partial' in denied['hint'] and 'тип' in denied['hint']
     assert physical(project) == initial and not list(state.rglob('plan_*.jsonl'))
 
 
