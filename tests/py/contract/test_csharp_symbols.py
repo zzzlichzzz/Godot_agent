@@ -201,6 +201,36 @@ class C {
     assert {n for (p,n) in other_types if p=='Foreign.cs'} == {7}
 
 
+def test_partial_type_and_static_calls_with_a_namesake_in_another_namespace(game, tmp_path):
+    (tmp_path/'Hero.cs').write_bytes(b'using Godot;\npublic partial class Hero : Node {}\n')
+    (tmp_path/'Extra.cs').write_bytes(b'public partial class Hero { public static string PartMarker() => "EXTRA_READY"; }\n')
+    (tmp_path/'Caller.cs').write_bytes(
+        b'using Godot;\nclass Caller { void Run() {\n'
+        b'    GD.Print(typeof(Hero).Name, typeof(Node).IsAssignableFrom(typeof(Hero)), Hero.PartMarker());\n} }\n')
+    (tmp_path/'Foreign.cs').write_bytes(
+        b'namespace Other {\n    public class Hero { public static string PartMarker() => "OTHER"; }\n'
+        b'    public static class Test { public static string Call() => Hero.PartMarker(); }\n}\n')
+    before = snapshot(tmp_path)
+    ambiguous = game.call('usages', dict(kind='class_name', old_name='Hero'))
+    assert ambiguous['kind'] == 'invalid_input' and 'declaration' in ambiguous['hint']
+
+    def sites(path, name='Hero', kind='class_name'):
+        result = lookup(game, name, kind, declaration_path='res://'+path)
+        return [(r['path'][6:], r['line'], r['column'], r['link'], r['confidence']) for r in result['usages']]
+
+    assert sites('Hero.cs') == sites('Extra.cs') == [
+        ('Caller.cs', 3, 21, 'type', 'probable'), ('Caller.cs', 3, 70, 'type', 'probable'),
+        ('Caller.cs', 3, 78, 'identifier', 'probable'), ('Extra.cs', 1, 22, 'declaration', 'proven'),
+        ('Hero.cs', 2, 22, 'declaration', 'proven')]
+    assert sites('Foreign.cs') == [
+        ('Foreign.cs', 2, 18, 'declaration', 'proven'), ('Foreign.cs', 3, 63, 'identifier', 'probable')]
+    assert sites('Extra.cs', 'PartMarker', 'function') == [
+        ('Caller.cs', 3, 83, 'call', 'probable'), ('Extra.cs', 1, 50, 'declaration', 'proven')]
+    assert sites('Foreign.cs', 'PartMarker', 'function') == [
+        ('Foreign.cs', 2, 46, 'declaration', 'proven'), ('Foreign.cs', 3, 68, 'call', 'probable')]
+    assert snapshot(tmp_path) == before
+
+
 def test_scopes_local_functions_and_keywords(game,tmp_path):
     text = '''class Local {
     int score;
