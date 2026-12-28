@@ -247,6 +247,26 @@ payload имеют SHA256 Linux `8819b2088212f6b8e48fb83863a17cd917c9c267f0f6cd7
 aggregate прошёл, `quick` пропущен для manual dispatch. Два предупреждения о переходе
 `actions/download-artifact@v4.3.0` с Node.js 20 на Node.js 24 не блокировали gate.
 
+Следующая проверенная граница этапа 4 — `scene_deps`: до исправления `.cs`
+отклонялся только после чтения файла. Теперь расширение проверяется до обращения
+к filesystem port, а `.gd`, `.tscn` и `.scn` остаются допустимыми. Регрессия
+проверяет, что C#-вход не вызывает порт; owner `quick` прошёл 50 выбранных тестов,
+177 проверок владельца и 40 тестов корпуса без пропусков. Исправление закоммичено
+как `f541487e`. Manual patch
+[#484](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52287284382)
+прошёл Linux, Windows и aggregate. Digest архивов совпал с GitHub (Linux
+`b856b2f2994e118a83ab36eaba706931e5c18feeee5b904d8a72b60d63b3dd00`, Windows
+`ec8296dc1c5adb3fedf06bf9688e7f4acb26d5bbb51e0357586cb87332bc87eb`); payload SHA256
+составил Linux `7d06924d6e7079ce4c9297b292d159246d056179a1454fd586d045a54f05e867`, Windows
+`fc00fe407bba65da4e33a90884d44309ff600924a4fa85f74994df60a9221385`. Установленный
+Windows EXE прошёл четыре C# live-проверки MCP для исходного и установленного серверов,
+а также packaged-server startup test. Серверы закоммичены как `a49e0d9e`, Linux mode
+`100755`. Reuse patch
+[#486](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52289648710)
+с `reuse_run_id=52287284382` прошёл на обеих платформах и aggregate; `quick` пропущен
+для manual dispatch. Результат закрывает только эту границу; решение по
+BOM/переводам строк и остальные mixed-project сценарии всё ещё открыты.
+
 ## 12. MCP и аргументы `assistant_plan` · 28 декабря
 
 Сверка 0.13.0 подтвердила, что ошибки аргументов в OpenCode оставляли пустую

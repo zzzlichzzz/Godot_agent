@@ -69,6 +69,22 @@ Linux и Windows; aggregate прошёл, `quick` пропущен как ожи
 Остались два неблокирующих предупреждения о переводе `actions/download-artifact@v4.3.0`
 на Node.js 24.
 
+Отдельная граница C# для `scene_deps`: `.cs` отклоняется до вызова filesystem port;
+`.gd`, `.tscn` и `.scn` остаются поддержанными входами. Исправление с регрессией
+закоммичено как `f541487e`. Owner `quick` для `scene_model.scene_deps` прошёл 50
+выбранных тестов, 177 проверок владельца и 40 тестов корпуса без пропусков. Manual
+patch [#484](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52287284382)
+и reuse [#486](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52289648710)
+прошли Linux, Windows и aggregate; `quick` пропущен ожидаемо для ручных запусков.
+Архивные digest #484 совпали с GitHub: Linux
+`b856b2f2994e118a83ab36eaba706931e5c18feeee5b904d8a72b60d63b3dd00`, Windows
+`ec8296dc1c5adb3fedf06bf9688e7f4acb26d5bbb51e0357586cb87332bc87eb`. Установленные
+payload SHA256: Linux `7d06924d6e7079ce4c9297b292d159246d056179a1454fd586d045a54f05e867`,
+Windows `fc00fe407bba65da4e33a90884d44309ff600924a4fa85f74994df60a9221385`; Linux
+сохраняет `100755`. Установленный Windows EXE прошёл четыре C# live-проверки MCP и
+проверку запуска packaged server. Коммит серверов: `a49e0d9e`. Этап 4 остаётся открытым для
+оценки текстовой нормализации и остальных mixed-project границ.
+
 ## MCP и `assistant_plan` · 28 декабря 2026
 
 Для [задачи 19](plan-v0.13.0.md#19-аргументы-assistant_plan-в-opencode) исправлены

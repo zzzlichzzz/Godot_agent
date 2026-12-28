@@ -1062,6 +1062,26 @@ with `reuse_run_id=52281440463` passed Linux, Windows and aggregate verification
 Stage 4 remains open for the text-format decision and the remaining mixed-project
 applicability checks.
 
+Отдельная проверка `scene_deps` нашла, что `.cs` читался до отказа по расширению.
+Теперь приложение отказывает для `.cs` до вызова filesystem port, сохраняя
+поддержку `.gd`, `.tscn` и `.scn`; unit-регрессия проверяет отсутствие доступа к
+проекту. `quick --module scene_model.scene_deps` прошёл 50 выбранных тестов,
+177 проверок владельца и 40 тестов корпуса без пропусков. Исправление закоммичено
+как `f541487e`. Manual patch [#484](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52287284382)
+с тестом `python/modules/scene_model/scene_deps/tests/test_app.py` прошёл на Linux,
+Windows и aggregate. Архивные digest: Linux
+`b856b2f2994e118a83ab36eaba706931e5c18feeee5b904d8a72b60d63b3dd00`, Windows
+`ec8296dc1c5adb3fedf06bf9688e7f4acb26d5bbb51e0357586cb87332bc87eb`; payload SHA256:
+Linux `7d06924d6e7079ce4c9297b292d159246d056179a1454fd586d045a54f05e867`, Windows
+`fc00fe407bba65da4e33a90884d44309ff600924a4fa85f74994df60a9221385`. Установленный
+Windows EXE прошёл четыре live-проверки MCP для исходного и установленного серверов,
+а также packaged-server startup check. Серверы
+зафиксированы коммитом `a49e0d9e` с Linux mode `100755`. Повторная проверка
+[#486](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52289648710)
+использовала `reuse_run_id=52287284382`; Linux, Windows и aggregate прошли,
+`quick` был пропущен для manual dispatch. Этап 4 остаётся открыт по указанным выше
+решениям о формате текста и смешанных проектах.
+
 ## 17. Расширения в `only_exts`
 
 26 декабря. В чате про `Player` первый вызов `tree` с `tscn` не показал сцен.
