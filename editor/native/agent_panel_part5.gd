@@ -134,11 +134,7 @@ static func _on_safe_node_rename_preview(panel) -> void:
 		"node_path": node_p,
 		"new_name": new_n,
 	})
-	panel._begin_request("safe_node_rename_preview")
-	panel.http_request.set_http_proxy("", 0)
-	var err = panel.http_request.request(REFACTOR_NODE_PREVIEW_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
-		panel._set_ui_busy(false)
+	if panel._request.send(panel, "safe_node_rename_preview", REFACTOR_NODE_PREVIEW_URL, body) != OK:
 		panel._safe_node_rename_status_label.text = "Ошибка сетевого запроса."
 
 static func _on_safe_node_rename_apply(panel) -> void:
@@ -171,10 +167,6 @@ static func _on_safe_node_rename_apply(panel) -> void:
 	})
 	# ЗАДАЧА 3: пока плагин сам переименовывает, перехват подавлен.
 	panel._node_rename_suppress += 1
-	panel._begin_request("safe_node_rename_apply")
-	panel.http_request.set_http_proxy("", 0)
-	var err = panel.http_request.request(REFACTOR_NODE_APPLY_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
-		panel._set_ui_busy(false)
+	if panel._request.send(panel, "safe_node_rename_apply", REFACTOR_NODE_APPLY_URL, body) != OK:
 		panel._node_rename_suppress = maxi(0, panel._node_rename_suppress - 1)
 		panel._safe_node_rename_status_label.text = "Ошибка отправки запроса на переименование узла."

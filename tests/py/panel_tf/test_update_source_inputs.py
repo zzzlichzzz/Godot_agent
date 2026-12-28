@@ -22,7 +22,7 @@ def test_updater_sources_preserve_the_entire_previous_proof_chain(path):
     assert inputs.before_updater(path, current) == original
     expected = original
     for revision in reversed(inputs.SOURCE_REVISIONS):
-        if revision not in (inputs.UPDATER, inputs.PANEL_REFACTOR):
+        if revision not in (inputs.UPDATER, inputs.PANEL_REFACTOR, inputs.PANEL_REQUESTS):
             expected = inputs._before_revision(revision, path, expected)
     assert inputs.before_d128(path, current) == expected
 
@@ -30,7 +30,7 @@ def test_updater_sources_preserve_the_entire_previous_proof_chain(path):
 @pytest.mark.parametrize('path', PATHS)
 @pytest.mark.parametrize('mutation', ('extra', 'same-size', 'newline', 'hunk', 'preimage'))
 def test_updater_proof_rejects_any_unreviewed_endpoint_or_reverse_hunk(path, mutation):
-    raw = (ROOT/path).read_bytes()
+    raw = inputs.before_panel_refactor(path, (ROOT/path).read_bytes())
     spec = copy.deepcopy(inputs.UPDATER)
     if mutation == 'extra':
         raw += b'# unrelated\n'

@@ -23,7 +23,9 @@ def test_read_buttons_badge_pause_and_chat_reset(isolated_native_project):
 const Consent = preload("res://addons/godot_agent/editor/native/agent_read_consent.gd")
 const RequestState = preload("res://addons/godot_agent/editor/native/agent_panel_request_state.gd")
 class Transport:
+    signal request_completed(result, code, headers, body)
     var calls := []
+    func set_http_proxy(host, port): assert(host == "" and port == 0)
     func request(url, _headers, method, body):
         assert(url.ends_with("/chat/read/decision") and method == HTTPClient.METHOD_POST)
         calls.append(JSON.parse_string(body))
@@ -31,12 +33,18 @@ class Transport:
 var _view
 var _current_chat_id := "chat-A"
 var _is_network_busy := false
-var _pending_request_kind := ""
-var _active_chat_turn := ""
+var _request := RequestState.new()
+var _chat_navigation_generation := 0
+var _link = null
 var http_request := Transport.new()
 func _set_ui_busy(flag): _is_network_busy = flag
-func _begin_request(kind): RequestState.begin(self, kind)
-func _finish_request(): return RequestState.finish(self)
+func _on_request_completed(kind, new_chat, result, code, _body):
+    assert(kind == "read_decision" and not new_chat and not _is_network_busy)
+    Consent.finish(self, result == OK and code == 200)
+func accept():
+    assert(_request.cancellable and _is_network_busy)
+    http_request.request_completed.emit(OK, 200, PackedStringArray(), PackedByteArray())
+    assert(not _request.cancellable and not _is_network_busy)
 func _policy_json(body): return JSON.stringify(body)
 func _json_headers(): return []
 func _init(): call_deferred("journey")
@@ -53,8 +61,7 @@ func click(index):
     assert(details.visible and JSON.parse_string(details.text).path == "res://hero.gd")
     assert(http_request.calls.size() == calls_before)
     card.find_child("Choices", true, false).get_child(index).pressed.emit()
-    _set_ui_busy(false)
-    Consent.finish(self, true)
+    accept()
 func journey():
     _view = load("res://addons/godot_agent/editor/native/agent_chat_view.gd").new()
     root.add_child(_view)
@@ -73,9 +80,9 @@ func journey():
     click(1)
     assert(_view.is_auto_approve() and _view._auto_bar != null)
     offer("auto")
-    assert(_active_chat_turn.length() == 32 and http_request.calls.back() == {"chat_id":"chat-A","request_id":"auto","approved":true,"turn_id":_active_chat_turn})
-    _set_ui_busy(false)
-    Consent.finish(self, true)
+    var turn: String = _request._active.turn
+    assert(turn.length() == 32 and http_request.calls.back() == {"chat_id":"chat-A","request_id":"auto","approved":true,"turn_id":turn})
+    accept()
     offer("eighth", true)
     assert(http_request.calls.size() == 4)
     click(0)
@@ -90,6 +97,10 @@ func journey():
     Consent.offer(self, {"chat_id":"chat-B", "id":"card", "action":{"action":"inspect_function","name":"hit","path":"res://hero.gd"}})
     var card = _view._chat_container.get_child(-1)
     assert(card.find_child("ReadTarget", true, false).text == "hit · res://hero.gd" and http_request.calls.size() == 6)
+    card.find_child("Choices", true, false).get_child(1).pressed.emit()
+    _chat_navigation_generation += 1
+    accept()
+    assert(not _view.is_auto_approve() and _view.get_meta("requested_grant") == "")
     print("READ_CONTROLS_OK")
     quit()
 ''', 'utf8')

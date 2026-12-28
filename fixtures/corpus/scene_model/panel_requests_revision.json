@@ -1,0 +1,538 @@
+{
+  "editor/native/agent_panel.gd": {
+    "before": [
+      83719,
+      "d609f67323f95281429d93de42734f9f5413ce504b5933e24a99c6148dd0bee0"
+    ],
+    "after": [
+      83121,
+      "5ad33c460b6cf7765a8f8e6feb2001c76112305375f3b9f7333d1ea584ea98d1"
+    ],
+    "reverse": [
+      [
+        55,
+        56,
+        "var _pending_request_kind: String = \"chat\"\n"
+      ],
+      [
+        74,
+        74,
+        "var _stop_requested: bool = false\n"
+      ],
+      [
+        228,
+        228,
+        "var _active_chat_turn: String = \"\"\nvar _new_after_turn: bool = false\n"
+      ],
+      [
+        256,
+        256,
+        "var _progress_inflight: bool = false\n"
+      ],
+      [
+        466,
+        466,
+        "\tif not http_request.request_completed.is_connected(_on_request_completed):\n\t\thttp_request.request_completed.connect(_on_request_completed)\n"
+      ],
+      [
+        833,
+        833,
+        "func _begin_request(kind: String) -> void:\n\tAgentPanelRequestState.begin(self, kind)\n\n\nfunc _finish_request() -> String:\n\treturn AgentPanelRequestState.finish(self)\n\n\n"
+      ],
+      [
+        875,
+        876,
+        "\tAgentPanelPart1._on_stop_pressed(self)\n"
+      ],
+      [
+        1226,
+        1229,
+        "func _on_request_completed(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:\n\tawait AgentPanelPart2._on_request_completed(self, result, response_code, headers, body)\n"
+      ],
+      [
+        1394,
+        1394,
+        "\n\n# split_gd: тело — agent_panel_part3.gd\nfunc _on_short_stop_response(_result: int, _code: int) -> void:\n\tAgentPanelPart3._on_short_stop_response(self, _result, _code)\n"
+      ]
+    ]
+  },
+  "editor/native/agent_panel_part1.gd": {
+    "before": [
+      64614,
+      "fa08c3899ef941eefca1a00f67b4f3ebaa9ca1c3aeea4a866b3251b152e593e9"
+    ],
+    "after": [
+      61659,
+      "672510a6602ce94e6ec7f6497b8865f6c998cd01fbb620867c71b138ff275aa6"
+    ],
+    "reverse": [
+      [
+        20,
+        20,
+        "const CHAT_STOP_URL = AgentServer.URL_CHAT_STOP\n"
+      ],
+      [
+        173,
+        174,
+        "\tpanel._begin_request(\"runtime_result\")\n\tvar err = panel.http_request.request(RUNTIME_RESULT_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n"
+      ],
+      [
+        178,
+        178,
+        "\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        220,
+        222,
+        "\tpanel._begin_request(\"runtime_check_result\")\n\tvar error = panel.http_request.request(RUNTIME_CHECK_RESULT_URL, panel._json_headers(), HTTPClient.METHOD_POST,\n\t\tpanel._policy_json(panel._pending_runtime_check_result_body))\n\tif error != OK:\n\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        388,
+        388,
+        "\tif not busy: panel._stop_requested = false\n"
+      ],
+      [
+        407,
+        407,
+        "\t\tpanel._progress_inflight = false\n"
+      ],
+      [
+        499,
+        500,
+        "\tvar cancellable: bool = busy and not panel._active_chat_turn.is_empty()\n"
+      ],
+      [
+        501,
+        502,
+        "\tbutton.text = panel._t(\"stopping\" if panel._stop_requested else \"stop_btn\") if cancellable else panel._t(\"sending\" if busy else \"send\")\n"
+      ],
+      [
+        504,
+        505,
+        "\tbutton.disabled = panel._server_down or panel._stop_requested if cancellable else busy or blocked\n"
+      ],
+      [
+        519,
+        519,
+        "\nstatic func _on_stop_pressed(panel) -> void:\n\t# Основной http_request занят самим запросом /chat — шлём остановку\n\t# отдельным одноразовым HTTPRequest. Сервер прервёт ожидание ответа,\n\t# и текущий запрос вернётся с пометкой [Остановлено].\n\tif not panel._is_network_busy or panel._active_chat_turn.is_empty() or panel._stop_requested: return\n\tpanel._stop_requested = true\n\tpanel._refresh_composer_button()\n\tif not panel._active_chat_turn.is_empty():\n\t\t# Progress/live input may occupy ServerLink's short-request slot.\n\t\tvar turn: String = panel._active_chat_turn\n\t\tvar stop := HTTPRequest.new()\n\t\tstop.timeout = 5\n\t\tpanel.add_child(stop)\n\t\tvar err := stop.request(CHAT_STOP_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json({\"turn_id\": turn}))\n\t\tvar delivered := false\n\t\tif err == OK:\n\t\t\tvar reply: Array = await stop.request_completed\n\t\t\tdelivered = reply[0] == HTTPRequest.RESULT_SUCCESS and reply[1] == 200\n\t\tstop.queue_free()\n\t\tif not delivered and panel._active_chat_turn == turn:\n\t\t\tpanel._new_after_turn = false\n\t\t\tpanel._on_short_stop_response(0, 0)\n\t\t\tpanel._log_error(\"Не удалось остановить ожидание. Повторите остановку.\")\n\t\treturn\n"
+      ],
+      [
+        790,
+        791,
+        "\tvar body = panel._policy_body({\n"
+      ],
+      [
+        795,
+        798,
+        "\t})\n\tvar headers = panel._json_headers()\n\tpanel.http_request.set_http_proxy(\"\", 0)\n\tpanel._begin_request(\"init\")\n\tpanel.http_request.request(INIT_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))\n"
+      ],
+      [
+        814,
+        814,
+        "\tpanel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()\n"
+      ],
+      [
+        816,
+        817,
+        "\tvar body = panel._policy_body({\n"
+      ],
+      [
+        818,
+        818,
+        "\t\t\"turn_id\": panel._active_chat_turn,\n"
+      ],
+      [
+        821,
+        822,
+        "\t})\n\tvar headers = panel._json_headers()\n"
+      ],
+      [
+        826,
+        828,
+        "\tpanel.http_request.set_http_proxy(\"\", 0)\n\tpanel._begin_request(\"chat\")\n\tvar err = panel.http_request.request(CHAT_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n\t\tpanel._active_chat_turn = \"\"\n"
+      ],
+      [
+        829,
+        829,
+        "\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        937,
+        938,
+        "\t\tvar log_headers = panel._json_headers()\n\t\tpanel.http_request.set_http_proxy(\"\", 0)\n\t\tpanel._begin_request(\"chat\")\n\t\tvar log_err = panel.http_request.request(SEND_LOG_URL, log_headers, HTTPClient.METHOD_POST, panel._policy_json({}))\n\t\tif log_err != OK:\n"
+      ],
+      [
+        939,
+        939,
+        "\t\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        945,
+        946,
+        "\tvar headers = panel._json_headers()\n\tvar body = panel._policy_body({\"approved\": approved})\n"
+      ],
+      [
+        961,
+        962,
+        "\tpanel.http_request.set_http_proxy(\"\", 0)\n\tpanel._begin_request(\"confirm\")\n\tvar err = panel.http_request.request(CONFIRM_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n"
+      ],
+      [
+        963,
+        963,
+        "\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        1001,
+        1001,
+        "\tpanel._begin_request(kind + \"_finalize\")\n"
+      ],
+      [
+        1002,
+        1003,
+        "\tvar err = panel.http_request.request(\n\t\tEDITOR_ACTION_RESULT_URL, panel._json_headers(), HTTPClient.METHOD_POST,\n\t\tpanel._policy_json(panel._finalize_body(kind)))\n\tif err != OK:\n\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        1142,
+        1143,
+        "\tvar headers = panel._json_headers()\n\tpanel.http_request.set_http_proxy(\"\", 0)\n\tpanel._begin_request(\"plan_step\")\n\tvar err = panel.http_request.request(PLAN_STEP_URL, headers, HTTPClient.METHOD_POST, panel._policy_json({}))\n\tif err != OK:\n"
+      ],
+      [
+        1144,
+        1144,
+        "\t\tpanel._set_ui_busy(false)\n"
+      ]
+    ]
+  },
+  "editor/native/agent_panel_part2.gd": {
+    "before": [
+      63088,
+      "956d2be9c71a52fdc89be5156a4ac4a5992b7004b8a47e4f723e05771e270c96"
+    ],
+    "after": [
+      60018,
+      "35561cbc955b936d9ffafb8c4b5817568926ca7cc2c1700405b1b6adbae16cb3"
+    ],
+    "reverse": [
+      [
+        32,
+        33,
+        "\tvar headers = panel._json_headers()\n\tpanel.http_request.set_http_proxy(\"\", 0)\n\tpanel._begin_request(\"plan_stop\")\n\tvar err = panel.http_request.request(PLAN_STOP_URL, headers, HTTPClient.METHOD_POST, panel._policy_json({}))\n\tif err != OK:\n"
+      ],
+      [
+        34,
+        34,
+        "\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        114,
+        114,
+        "\tvar headers = panel._json_headers()\n"
+      ],
+      [
+        116,
+        117,
+        "\tpanel.http_request.set_http_proxy(\"\", 0)\n\tpanel._begin_request(\"plan_rollback_chain\")\n\tvar err = panel.http_request.request(PLAN_ROLLBACK_CHAIN_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n"
+      ],
+      [
+        118,
+        118,
+        "\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        180,
+        180,
+        "\tvar headers = panel._json_headers()\n\tpanel.http_request.set_http_proxy(\"\", 0)\n\tpanel._begin_request(\"rollback_preview\")\n"
+      ],
+      [
+        183,
+        184,
+        "\tvar err = panel.http_request.request(ROLLBACK_PREVIEW_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n"
+      ],
+      [
+        185,
+        185,
+        "\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        187,
+        187,
+        "\tvar headers = panel._json_headers()\n"
+      ],
+      [
+        191,
+        192,
+        "\tpanel.http_request.set_http_proxy(\"\", 0)\n\tpanel._begin_request(\"rollback\")\n\tvar err = panel.http_request.request(ROLLBACK_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n"
+      ],
+      [
+        193,
+        193,
+        "\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        232,
+        233,
+        "\tvar headers = panel._json_headers()\n\tvar body = {\n\t\t\"project_root\": ProjectSettings.globalize_path(\"res://\"),\n\t\t\"user_data_dir\": OS.get_user_data_dir(),\n\t\t\"addon_dir\": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),\n\t}\n\tpanel.http_request.set_http_proxy(\"\", 0)\n\tpanel._begin_request(\"check_log\")\n\tvar err = panel.http_request.request(CHECK_LOG_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n"
+      ],
+      [
+        234,
+        234,
+        "\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        239,
+        241,
+        "\tvar headers = panel._json_headers()\n\tvar body = {\n\t\t\"project_root\": ProjectSettings.globalize_path(\"res://\"),\n\t\t\"user_data_dir\": OS.get_user_data_dir(),\n\t\t\"addon_dir\": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),\n\t\t\"godot_version\": Engine.get_version_info().get(\"string\", \"\"),\n\t}\n\tpanel._begin_request(\"api_cache_status\")\n\tvar err = panel.http_request.request(API_CACHE_STATUS_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        278,
+        278,
+        "\tvar headers = panel._json_headers()\n"
+      ],
+      [
+        279,
+        279,
+        "\t\t\"project_root\": ProjectSettings.globalize_path(\"res://\"),\n\t\t\"user_data_dir\": OS.get_user_data_dir(),\n\t\t\"addon_dir\": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),\n"
+      ],
+      [
+        282,
+        283,
+        "\tpanel._begin_request(\"api_export\")\n\tvar err = panel.http_request.request(API_EXPORT_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n"
+      ],
+      [
+        284,
+        284,
+        "\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        287,
+        288,
+        "\tpanel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()\n\tpanel._begin_request(\"rename_report\" if legacy_rename else \"write_report\")\n\tvar payload := ticket.duplicate()\n\tpayload[\"turn_id\"] = panel._active_chat_turn\n"
+      ],
+      [
+        289,
+        290,
+        "\tvar error = panel.http_request.request(AgentServer.URL_CHAT + route, panel._json_headers(),\n\t\tHTTPClient.METHOD_POST, panel._policy_json(payload))\n\tif error != OK:\n\t\tpanel._active_chat_turn = \"\"\n\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        294,
+        294,
+        "\tpanel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()\n\tpanel._begin_request(\"continuation\")\n"
+      ],
+      [
+        295,
+        296,
+        "\tvar payload := ticket.duplicate()\n\tpayload[\"turn_id\"] = panel._active_chat_turn\n\tvar error = panel.http_request.request(AgentServer.URL_CHAT + \"/continue\", panel._json_headers(),\n\t\tHTTPClient.METHOD_POST, panel._policy_json(payload))\n\tif error != OK:\n\t\tpanel._active_chat_turn = \"\"\n\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        298,
+        300,
+        "static func _on_request_completed(panel, result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:\n\tif panel._link: panel._link.report_availability(result, response_code)\n\tvar kind = panel._finish_request()\n"
+      ],
+      [
+        301,
+        302,
+        "\t# Вызываем JSON.parse_string только при успешном соединении и непустом теле ответа —\n\t# иначе (например, когда сервер ещё не поднялся и соединение отказано/без тела)\n\t# сам JSON.parse_string на пустой строке логирует в консоль встроенную ошибку движка\n\t# «Parse JSON failed. Error at line 0: Unknown error getting token», даже если результат\n\t# всё равно игнорируется ниже — итоговая причина повторяющихся ошибок в консоли при ожидании запуска сервера.\n"
+      ],
+      [
+        304,
+        316,
+        "\t\tjson = JSON.parse_string(response_str)\n\tif kind in [\"chat\", \"read_decision\", \"continuation\", \"rename_report\", \"write_report\"]:\n\t\tpanel._active_chat_turn = \"\"\n\t\tif panel._new_after_turn:\n\t\t\tpanel._new_after_turn = false\n\t\t\tif kind == \"read_decision\": preload(\"agent_read_consent.gd\").finish(panel, false)\n\t\t\tpanel._view.clear_pending_system()\n\t\t\t# A preview can finish just before Stop reaches the listener. Keep its\n\t\t\t# controls in the originating chat rather than orphan a pending write.\n\t\t\tif not (json is Dictionary and json.get(\"pending_confirmation\", false)):\n\t\t\t\tpanel._on_chat_new_pressed()\n\t\t\t\treturn\n\t\t\tpanel._view.add_warning(panel._t(\"resolve_action_first\"))\n"
+      ],
+      [
+        340,
+        341,
+        "\t\tif json.has(\"site_mismatch\") and bool(json.get(\"site_mismatch\", false)):\n"
+      ],
+      [
+        345,
+        346,
+        "\t\tif kind in [\"chat\", \"read_decision\", \"continuation\", \"confirm\"]:\n"
+      ],
+      [
+        358,
+        359,
+        ""
+      ],
+      [
+        698,
+        699,
+        "\t\tif kind == \"confirm\" and panel._last_pending_action_type != \"\":\n"
+      ],
+      [
+        711,
+        712,
+        ""
+      ],
+      [
+        716,
+        718,
+        ""
+      ],
+      [
+        926,
+        926,
+        "\t\t\treturn\n"
+      ],
+      [
+        951,
+        954,
+        ""
+      ]
+    ]
+  },
+  "editor/native/agent_panel_part3.gd": {
+    "before": [
+      63449,
+      "6664b17c20404ff3585f588b88a80842ae2d743fa2a5eb56e643ab1e62e54f59"
+    ],
+    "after": [
+      62517,
+      "63c3e58b941496556fbb831c46907ede4aa647509194b4e9aebef88900bf2bf8"
+    ],
+    "reverse": [
+      [
+        343,
+        344,
+        "\t\t\t\t\tor panel._is_network_busy \\\n\t\t\t\t\tor panel._pending_request_kind == finalize_kind + \"_finalize\":\n"
+      ],
+      [
+        366,
+        367,
+        "\tvar headers = panel._json_headers()\n\tvar body = {\n\t\t\"project_root\": ProjectSettings.globalize_path(\"res://\"),\n\t\t\"user_data_dir\": OS.get_user_data_dir(),\n\t\t\"addon_dir\": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),\n\t}\n\tpanel.http_request.set_http_proxy(\"\", 0)\n\tpanel._begin_request(\"check_log\")\n\tvar err = panel.http_request.request(CHECK_LOG_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        376,
+        376,
+        "\tif panel._progress_inflight or panel._link == null:\n\t\treturn\n"
+      ],
+      [
+        380,
+        381,
+        "\tif panel._link.get_now(\"progress\", PROGRESS_URL):\n\t\tpanel._progress_inflight = true\n"
+      ],
+      [
+        393,
+        393,
+        "\t\t\"chat_stop\":\n\t\t\tpanel._on_short_stop_response(result, code)\n"
+      ],
+      [
+        402,
+        402,
+        "static func _on_short_stop_response(panel, result: int, code: int) -> void:\n\tif result != HTTPRequest.RESULT_SUCCESS or code != 200:\n\t\tpanel._stop_requested = false\n\tpanel._refresh_composer_button()\n\n"
+      ],
+      [
+        403,
+        404,
+        "\tpanel._progress_inflight = false\n\tif not panel._is_network_busy or panel._view == null:\n"
+      ],
+      [
+        679,
+        681,
+        "\tif not panel._active_chat_turn.is_empty():\n\t\tif not panel._new_after_turn:\n\t\t\tpanel._new_after_turn = true\n\t\t\tpanel._on_stop_pressed()\n"
+      ]
+    ]
+  },
+  "editor/native/agent_panel_part4.gd": {
+    "before": [
+      59078,
+      "9e6d96977b800ec99e060e73e5df7021168df5ec1dbd3f10a6c2bfb3d6201370"
+    ],
+    "after": [
+      58730,
+      "044b4df028b9fa51eb86b58afb9a46272753b7a1a38d713979128068b7a59fe0"
+    ],
+    "reverse": [
+      [
+        626,
+        627,
+        "\tpanel._begin_request(\"safe_rename_preview\")\n\tpanel.http_request.set_http_proxy(\"\", 0)\n\tvar err = panel.http_request.request(REFACTOR_FILE_PREVIEW_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        657,
+        658,
+        "\tpanel._begin_request(\"safe_rename_apply\")\n\tpanel.http_request.set_http_proxy(\"\", 0)\n\tvar err = panel.http_request.request(REFACTOR_FILE_APPLY_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n\t\tpanel._set_ui_busy(false)\n"
+      ]
+    ]
+  },
+  "editor/native/agent_panel_part5.gd": {
+    "before": [
+      8653,
+      "f4f511fdbd6b088a35b256499d5608a00cd836a0bb0deb5dbc83019522e0ceb0"
+    ],
+    "after": [
+      8305,
+      "58dcb17e2762db21fbcfcb1d2d984be430d966630a339be0984e6910e12d85d2"
+    ],
+    "reverse": [
+      [
+        136,
+        137,
+        "\tpanel._begin_request(\"safe_node_rename_preview\")\n\tpanel.http_request.set_http_proxy(\"\", 0)\n\tvar err = panel.http_request.request(REFACTOR_NODE_PREVIEW_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n\t\tpanel._set_ui_busy(false)\n"
+      ],
+      [
+        169,
+        170,
+        "\tpanel._begin_request(\"safe_node_rename_apply\")\n\tpanel.http_request.set_http_proxy(\"\", 0)\n\tvar err = panel.http_request.request(REFACTOR_NODE_APPLY_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))\n\tif err != OK:\n\t\tpanel._set_ui_busy(false)\n"
+      ]
+    ]
+  },
+  "editor/native/agent_panel_request_state.gd": {
+    "before": [
+      315,
+      "a95c88205cdf0d80fbf4f68ca25c1e96cded9a81219fa526074851f4b7595332"
+    ],
+    "after": [
+      4054,
+      "d54e60e4da0302d75b255954cd4f126669552ac89d1817b5d3e5196b42d97c3d"
+    ],
+    "reverse": [
+      [
+        3,
+        21,
+        "## Keep the pending response kind and busy UI transition in one small owner.\nstatic func begin(panel, kind: String) -> void:\n\tpanel._pending_request_kind = kind\n\tpanel._set_ui_busy(true)\n"
+      ],
+      [
+        23,
+        58,
+        "static func finish(panel) -> String:\n"
+      ],
+      [
+        59,
+        126,
+        "\treturn panel._pending_request_kind\n"
+      ]
+    ]
+  },
+  "editor/native/agent_read_consent.gd": {
+    "before": [
+      6409,
+      "144f69b76271f615a64b4334531d2833accfbb556464e15d0baa79df0a4e59c1"
+    ],
+    "after": [
+      6150,
+      "6164e793db4fd9d471a384686cf25c817d352e5afae8bf8f6f144b2d5deb6cdf"
+    ],
+    "reverse": [
+      [
+        120,
+        120,
+        "\tpanel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()\n"
+      ],
+      [
+        121,
+        123,
+        "\tpanel._begin_request(\"read_decision\")\n\tvar body := {\"request_id\": ticket.id, \"chat_id\": ticket.chat_id, \"approved\": approved, \"turn_id\": panel._active_chat_turn}\n\tvar error = panel.http_request.request(AgentServer.URL_CHAT + \"/read/decision\", panel._json_headers(),\n\t\tHTTPClient.METHOD_POST, panel._policy_json(body))\n"
+      ],
+      [
+        124,
+        124,
+        "\t\tpanel._active_chat_turn = \"\"\n"
+      ],
+      [
+        125,
+        125,
+        "\t\tpanel._set_ui_busy(false)\n"
+      ]
+    ]
+  }
+}

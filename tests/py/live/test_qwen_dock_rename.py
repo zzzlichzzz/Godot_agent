@@ -35,7 +35,7 @@ func run():
         get_tree().quit(4); return
     p.confirm_button.pressed.emit()
     var view = p._view._chat_container
-    if not await until(func(): return p._is_network_busy and p._pending_request_kind=="rename_report" and view.get_children().any(func(c): return c is AgentMessageCard and c.rollback_entry_id!="" and c.rollback_btn.visible)):
+    if not await until(func(): return p._is_network_busy and p._request.kind=="rename_report" and view.get_children().any(func(c): return c is AgentMessageCard and c.rollback_entry_id!="" and c.rollback_btn.visible)):
         get_tree().quit(5); return
     var ack := FileAccess.open("user://receipt-visible",FileAccess.WRITE)
     ack.close()

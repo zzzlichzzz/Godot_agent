@@ -5,25 +5,52 @@ from pathlib import Path
 
 import pytest
 
+from python.formats import gdscript
+from tests.py.frozen_capture_sources import REFERENCE, REFERENCE_PATH, REFERENCE_PIN, read_source
 from tests.py.panel_tf import source_inputs as inputs
+from tools.capture_native_semantics import extract, load_reference
 
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
-@pytest.mark.parametrize('path', tuple(inputs.PANEL_REFACTOR))
-def test_panel_refactor_reaches_its_exact_historical_preimage(path):
+def at_refactor(path):
+    return inputs._before_revision(inputs.PANEL_REQUESTS, path, (ROOT / path).read_bytes())
+
+
+@pytest.mark.parametrize('path', inputs.PANEL_REQUESTS)
+def test_request_handlers_match_the_frozen_independent_extractor_before_and_after(path):
+    native = load_reference(read_source(REFERENCE, REFERENCE_PATH),
+                            dict(bytes=REFERENCE_PIN[0], sha256=REFERENCE_PIN[1]))
+    before, after = at_refactor(path), (ROOT / path).read_bytes()
+    methods = extract(native, path, before, ())['handlers']
+    for raw in (before, after):
+        fact = extract(native, path, raw, methods)
+        assert (fact['LF'], fact['CRLF']) == (raw.count(b'\n'), 0)
+        source = raw.decode('utf8')
+        assert gdscript.handlers(source) == fact['handlers']
+        assert sorted(gdscript.custom_signals(source)) == fact['custom_signals']
+        assert {m: gdscript.method_connected(source, m) for m in fact['connected']} == fact['connected']
+
+
+PANEL_LAYERS = [(layer, path) for layer in (inputs.PANEL_REFACTOR, inputs.PANEL_REQUESTS) for path in layer]
+
+
+@pytest.mark.parametrize('layer,path', PANEL_LAYERS)
+def test_panel_refactor_reaches_its_exact_historical_preimage(layer, path):
     raw = (ROOT / path).read_bytes()
-    previous = inputs._before_revision(inputs.PANEL_REFACTOR, path, raw)
-    assert [len(previous), hashlib.sha256(previous).hexdigest()] == inputs.PANEL_REFACTOR[path]['before']
-    assert [len(raw), hashlib.sha256(raw).hexdigest()] == inputs.PANEL_REFACTOR[path]['after']
+    if layer is inputs.PANEL_REFACTOR:
+        raw = at_refactor(path)
+    previous = inputs._before_revision(layer, path, raw)
+    assert [len(previous), hashlib.sha256(previous).hexdigest()] == layer[path]['before']
+    assert [len(raw), hashlib.sha256(raw).hexdigest()] == layer[path]['after']
 
 
-@pytest.mark.parametrize('path', tuple(inputs.PANEL_REFACTOR))
+@pytest.mark.parametrize('layer,path', PANEL_LAYERS)
 @pytest.mark.parametrize('mutation', ('extra', 'same_size', 'newline', 'reverse', 'preimage', 'old'))
-def test_panel_refactor_refuses_unknown_bytes_and_damaged_reverse_steps(path, mutation):
-    raw = (ROOT / path).read_bytes()
-    spec = copy.deepcopy(inputs.PANEL_REFACTOR[path])
+def test_panel_refactor_refuses_unknown_bytes_and_damaged_reverse_steps(layer, path, mutation):
+    raw = at_refactor(path) if layer is inputs.PANEL_REFACTOR else (ROOT / path).read_bytes()
+    spec = copy.deepcopy(layer[path])
     if mutation == 'extra':
         raw += b'# unrelated change\n'
     elif mutation == 'same_size':
@@ -35,7 +62,7 @@ def test_panel_refactor_refuses_unknown_bytes_and_damaged_reverse_steps(path, mu
     elif mutation == 'preimage':
         spec['before'][1] = '0' * 64
     else:
-        raw = inputs._before_revision(inputs.PANEL_REFACTOR, path, raw)
+        raw = inputs._before_revision(layer, path, raw)
     revision = {path: spec}
     with pytest.raises(ValueError, match='Unexpected source (input|preimage)'):
         inputs._before_revision(revision, path, raw)
@@ -44,7 +71,7 @@ def test_panel_refactor_refuses_unknown_bytes_and_damaged_reverse_steps(path, mu
 @pytest.mark.parametrize('path', tuple(inputs.PANEL_HISTORY))
 def test_panel_history_connects_the_two_exact_source_endpoints(path):
     current = (ROOT / path).read_bytes()
-    intermediate = inputs._before_revision(inputs.PANEL_REFACTOR, path, current)
+    intermediate = inputs._before_revision(inputs.PANEL_REFACTOR, path, at_refactor(path))
     previous = inputs._before_revision(inputs.PANEL_HISTORY, path, intermediate)
     assert [len(intermediate), hashlib.sha256(intermediate).hexdigest()] == inputs.PANEL_REFACTOR[path]['before']
     assert [len(previous), hashlib.sha256(previous).hexdigest()] == inputs.PANEL_HISTORY[path]['before']
@@ -54,7 +81,7 @@ def test_panel_history_connects_the_two_exact_source_endpoints(path):
 @pytest.mark.parametrize('path', tuple(inputs.PANEL_HISTORY))
 @pytest.mark.parametrize('mutation', ('extra', 'same_size', 'newline', 'reverse', 'preimage', 'old'))
 def test_panel_history_refuses_unknown_bytes_and_damaged_reverse_steps(path, mutation):
-    current = (ROOT / path).read_bytes()
+    current = at_refactor(path)
     intermediate = inputs._before_revision(inputs.PANEL_REFACTOR, path, current)
     spec = copy.deepcopy(inputs.PANEL_HISTORY[path])
     if mutation == 'extra':

@@ -18,7 +18,6 @@ const RUNTIME_RESULT_URL = AgentServer.URL_CHAT_RUNTIME_INSPECT_RESULT
 const RUNTIME_CHECK_RESULT_URL = AgentServer.URL_CHAT_RUNTIME_CHECK_RESULT
 const SEND_LOG_URL = AgentServer.URL_PROJECT_SEND_LOG_ERRORS
 const PLAN_STEP_URL = AgentServer.URL_CHAT_PLAN_STEP
-const CHAT_STOP_URL = AgentServer.URL_CHAT_STOP
 const LIVE_INPUT_URL = AgentServer.URL_CHAT_LIVE_INPUT
 const SAFE_RENAME_SETTING_FILE := "user://godot_agent_safe_rename.txt"
 # Галочка «переименовывать недоказанные ссылки». По умолчанию СТОИТ: значит
@@ -172,14 +171,11 @@ static func _send_runtime_result(panel, status: String, snapshot) -> void:
 		"status": status,
 		"snapshot": snapshot if snapshot is Dictionary else {},
 	}
-	panel._begin_request("runtime_result")
-	var err = panel.http_request.request(RUNTIME_RESULT_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
+	if panel._request.send(panel, "runtime_result", RUNTIME_RESULT_URL, body) != OK:
 		panel._log_error("Не удалось передать runtime snapshot серверу")
 		panel._pending_runtime_request = {}
 		if panel._runtime_timeout_timer:
 			panel._runtime_timeout_timer.stop()
-		panel._set_ui_busy(false)
 
 static func _start_runtime_check(panel, envelope: Dictionary) -> void:
 	panel._pending_runtime_check = (envelope.get("runtime_check_request", {}) as Dictionary).duplicate(true)
@@ -222,11 +218,8 @@ static func _send_runtime_check_result(panel, status: String, result_value) -> v
 static func _send_pending_runtime_check_result(panel) -> void:
 	if panel._pending_runtime_check_result_body.is_empty() or panel._is_network_busy:
 		return
-	panel._begin_request("runtime_check_result")
-	var error = panel.http_request.request(RUNTIME_CHECK_RESULT_URL, panel._json_headers(), HTTPClient.METHOD_POST,
-		panel._policy_json(panel._pending_runtime_check_result_body))
-	if error != OK:
-		panel._set_ui_busy(false)
+	if panel._request.send(panel, "runtime_check_result", RUNTIME_CHECK_RESULT_URL,
+			panel._pending_runtime_check_result_body) != OK:
 		panel._log_error("Не удалось передать результат локальной игровой проверки серверу")
 
 static func _clear_runtime_check_state(panel) -> void:
@@ -393,7 +386,6 @@ static func _escape_bbcode(panel, text: String) -> String:
 
 static func _set_ui_busy(panel, busy: bool) -> void:
 	panel._is_network_busy = busy
-	if not busy: panel._stop_requested = false
 	panel._refresh_composer_button()
 	panel.reinit_button.disabled = busy
 	if panel._log_errors_button: panel._log_errors_button.disabled = busy
@@ -413,7 +405,6 @@ static func _set_ui_busy(panel, busy: bool) -> void:
 			panel._progress_timer.stop()
 		if panel._view:
 			panel._view.hide_status()
-		panel._progress_inflight = false
 		if panel.input_field and panel.input_field.is_visible_in_tree():
 			panel.input_field.call_deferred("grab_focus")
 			panel.input_field.queue_redraw()
@@ -506,12 +497,12 @@ static func _refresh_composer_button(panel) -> void:
 	var button: Button = panel.send_button
 	if button == null: return
 	var busy: bool = panel._is_network_busy
-	var cancellable: bool = busy and not panel._active_chat_turn.is_empty()
+	var cancellable: bool = busy and panel._request.cancellable
 	var blocked: bool = panel._reloading_page or panel._history_only or panel._needs_reopen or panel._server_down
-	button.text = panel._t("stopping" if panel._stop_requested else "stop_btn") if cancellable else panel._t("sending" if busy else "send")
+	button.text = panel._t("stopping" if panel._request.stopping else "stop_btn") if cancellable else panel._t("sending" if busy else "send")
 	button.tooltip_text = panel._t("stop_tip") if cancellable else ""
 	# Reopening is required for sending, not for stopping the turn already in flight.
-	button.disabled = panel._server_down or panel._stop_requested if cancellable else busy or blocked
+	button.disabled = panel._server_down or panel._request.stopping if cancellable else busy or blocked
 	button.size_flags_vertical = Control.SIZE_FILL
 	var T = panel._T()
 	if T:
@@ -526,31 +517,6 @@ static func _on_composer_pressed(panel) -> void:
 		panel._on_stop_pressed()
 	else:
 		panel._on_send_pressed()
-
-static func _on_stop_pressed(panel) -> void:
-	# Основной http_request занят самим запросом /chat — шлём остановку
-	# отдельным одноразовым HTTPRequest. Сервер прервёт ожидание ответа,
-	# и текущий запрос вернётся с пометкой [Остановлено].
-	if not panel._is_network_busy or panel._active_chat_turn.is_empty() or panel._stop_requested: return
-	panel._stop_requested = true
-	panel._refresh_composer_button()
-	if not panel._active_chat_turn.is_empty():
-		# Progress/live input may occupy ServerLink's short-request slot.
-		var turn: String = panel._active_chat_turn
-		var stop := HTTPRequest.new()
-		stop.timeout = 5
-		panel.add_child(stop)
-		var err := stop.request(CHAT_STOP_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json({"turn_id": turn}))
-		var delivered := false
-		if err == OK:
-			var reply: Array = await stop.request_completed
-			delivered = reply[0] == HTTPRequest.RESULT_SUCCESS and reply[1] == 200
-		stop.queue_free()
-		if not delivered and panel._active_chat_turn == turn:
-			panel._new_after_turn = false
-			panel._on_short_stop_response(0, 0)
-			panel._log_error("Не удалось остановить ожидание. Повторите остановку.")
-		return
 
 static func _refresh_chat_model_btn(panel) -> void:
 	# Подпись кнопки = нейросеть и провайдер ОТКРЫТОГО чата.
@@ -822,16 +788,14 @@ static func _on_reinit_pressed(panel) -> void:
 	if panel._is_network_busy: return
 	panel._view.add_system(panel._t("tree_refresh"))
 	panel._rollback_force_next = false
-	var body = panel._policy_body({
+	var body = {
 		"godot_version": Engine.get_version_info().get("string", ""),
 		"godot_executable": OS.get_executable_path(),
 		"runtime_status": panel._runtime_status,
 		"reinit": true,
-	})
-	var headers = panel._json_headers()
-	panel.http_request.set_http_proxy("", 0)
-	panel._begin_request("init")
-	panel.http_request.request(INIT_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
+	}
+	if panel._request.send(panel, "init", INIT_URL, body) != OK:
+		panel._log_error(panel._t("err_send"))
 
 static func _on_send_pressed(panel) -> void:
 	if panel._is_network_busy or panel._reloading_page or panel._history_only or panel._needs_reopen or panel._server_down: return
@@ -848,28 +812,21 @@ static func _on_send_pressed(panel) -> void:
 
 static func _send_chat_raw(panel, prompt: String, ignore_mismatch: bool) -> void:
 	panel._pending_chat_prompt = prompt
-	panel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()
 	if not ignore_mismatch or panel._pending_editor_context.is_empty():
 		panel._pending_editor_context = panel._capture_editor_context()
-	var body = panel._policy_body({
+	var body = {
 		"prompt": prompt,
-		"turn_id": panel._active_chat_turn,
 		"chat_id": panel._current_chat_id,
 		"godot_executable": OS.get_executable_path(),
 		"runtime_status": panel._runtime_status,
-	})
-	var headers = panel._json_headers()
+	}
 	if not panel._pending_editor_context.is_empty():
 		body["editor_context"] = panel._pending_editor_context
 	if ignore_mismatch:
 		body["ignore_site_mismatch"] = true
-	panel.http_request.set_http_proxy("", 0)
-	panel._begin_request("chat")
-	var err = panel.http_request.request(CHAT_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
-		panel._active_chat_turn = ""
+	if panel._request.send(panel, "chat", CHAT_URL, body, true) != OK:
+		panel._view.clear_pending_system()
 		panel._log_error(panel._t("err_send"))
-		panel._set_ui_busy(false)
 		panel._restore_chat_draft()
 
 static func _capture_editor_context(panel) -> Dictionary:
@@ -978,21 +935,15 @@ static func _send_confirm_request(panel, approved: bool) -> void:
 			panel._view.add_system(panel._t("errs_cancelled"))
 			return
 		panel._view.add_system(panel._t("errs_sending"))
-		var log_headers = panel._json_headers()
-		panel.http_request.set_http_proxy("", 0)
-		panel._begin_request("chat")
-		var log_err = panel.http_request.request(SEND_LOG_URL, log_headers, HTTPClient.METHOD_POST, panel._policy_json({}))
-		if log_err != OK:
+		if panel._request.send(panel, "chat", SEND_LOG_URL, {}) != OK:
 			panel._log_error(panel._t("err_send_report"))
-			panel._set_ui_busy(false)
 		return
 	if approved and panel._last_pending_action_type not in ["edit_scene", "create_scene", "rename_node", "reparent_node", "delete_node", "edit_project_settings", "edit_resource", "inspect_runtime", "run_check"]:
 		panel._close_scenes_before_write()
 	panel._set_pending_action(false)
 	var label = panel._t("approved_action") if approved else panel._t("rejected_action")
 	panel._view.add_system(label + panel._t("waiting_reply"))
-	var headers = panel._json_headers()
-	var body = panel._policy_body({"approved": approved})
+	var body = {"approved": approved}
 	if panel.has_meta("confirm_identity"):
 		body.merge(panel.get_meta("confirm_identity"), true)
 	if approved and not excluded_places.is_empty():
@@ -1008,12 +959,8 @@ static func _send_confirm_request(panel, approved: bool) -> void:
 	elif approved and panel._last_pending_action_type == "edit_resource":
 		body["editor_semantic_hash"] = panel._pending_resource_semantic_hash
 		body["dependency_fingerprint"] = panel._pending_resource_dependency_fingerprint
-	panel.http_request.set_http_proxy("", 0)
-	panel._begin_request("confirm")
-	var err = panel.http_request.request(CONFIRM_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
+	if panel._request.send(panel, "confirm", CONFIRM_URL, body) != OK:
 		panel._log_error(panel._t("err_send_confirm"))
-		panel._set_ui_busy(false)
 		panel._reopen_scenes_after_write()  # v49: запрос не ушёл — вернуть закрытые сцены
 
 static func _send_scene_result(panel, execution: Dictionary, envelope: Dictionary) -> void:
@@ -1052,13 +999,8 @@ static func _send_pending_finalize(panel, kind: String) -> void:
 	if panel._is_network_busy:
 		panel._schedule_finalize_retry(kind)
 		return
-	panel._begin_request(kind + "_finalize")
 	panel._finalize_retries[kind] = int(panel._finalize_retries.get(kind, 0)) + 1
-	var err = panel.http_request.request(
-		EDITOR_ACTION_RESULT_URL, panel._json_headers(), HTTPClient.METHOD_POST,
-		panel._policy_json(panel._finalize_body(kind)))
-	if err != OK:
-		panel._set_ui_busy(false)
+	if panel._request.send(panel, kind + "_finalize", EDITOR_ACTION_RESULT_URL, panel._finalize_body(kind)) != OK:
 		panel._schedule_finalize_retry(kind)
 
 ## Повтор отчёта kind, если сеть была занята или запрос не ушёл.
@@ -1198,13 +1140,8 @@ static func _start_plan_execution(panel, total: int) -> void:
 
 static func _request_plan_step(panel) -> void:
 	if panel._is_network_busy: return
-	var headers = panel._json_headers()
-	panel.http_request.set_http_proxy("", 0)
-	panel._begin_request("plan_step")
-	var err = panel.http_request.request(PLAN_STEP_URL, headers, HTTPClient.METHOD_POST, panel._policy_json({}))
-	if err != OK:
+	if panel._request.send(panel, "plan_step", PLAN_STEP_URL, {}) != OK:
 		panel._log_error(panel._t("err_plan_step"))
-		panel._set_ui_busy(false)
 		panel._end_plan_execution()
 
 static func _end_plan_execution(panel) -> void:

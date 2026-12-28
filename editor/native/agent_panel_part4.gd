@@ -624,11 +624,7 @@ static func _on_safe_rename_preview(panel) -> void:
 		"new_path": new_p,
 		"update_references": panel._safe_rename_refs_check.button_pressed if panel._safe_rename_refs_check else true,
 	})
-	panel._begin_request("safe_rename_preview")
-	panel.http_request.set_http_proxy("", 0)
-	var err = panel.http_request.request(REFACTOR_FILE_PREVIEW_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
-		panel._set_ui_busy(false)
+	if panel._request.send(panel, "safe_rename_preview", REFACTOR_FILE_PREVIEW_URL, body) != OK:
 		panel._safe_rename_status_label.text = "Ошибка сетевого запроса."
 
 static func _on_safe_rename_apply(panel) -> void:
@@ -659,11 +655,7 @@ static func _on_safe_rename_apply(panel) -> void:
 		"new_path": new_p,
 		"update_references": panel._safe_rename_refs_check.button_pressed if panel._safe_rename_refs_check else true,
 	})
-	panel._begin_request("safe_rename_apply")
-	panel.http_request.set_http_proxy("", 0)
-	var err = panel.http_request.request(REFACTOR_FILE_APPLY_URL, panel._json_headers(), HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
-		panel._set_ui_busy(false)
+	if panel._request.send(panel, "safe_rename_apply", REFACTOR_FILE_APPLY_URL, body) != OK:
 		panel._safe_rename_status_label.text = "Ошибка отправки запроса на переименование."
 
 static func handle_filesystem_move(panel, old_path: String, new_path: String, is_folder: bool = false) -> void:

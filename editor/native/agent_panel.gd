@@ -53,7 +53,7 @@ const REFACTOR_FILE_POST_MOVE_SYNC_URL = AgentServer.URL_PROJECT_REFACTOR_FILE_P
 const REFACTOR_NODE_PREVIEW_URL = AgentServer.URL_SCENE_REFACTOR_NODE_PREVIEW
 const REFACTOR_NODE_APPLY_URL = AgentServer.URL_SCENE_REFACTOR_NODE_APPLY
 
-var _pending_request_kind: String = "chat"
+var _request := AgentPanelRequestState.new()
 var _is_network_busy: bool = false
 # Есть ли сейчас неотвеченное подтверждение. РАНЬШЕ этим флагом служило
 # pending_action_box.visible, из-за чего старая панель кнопок рисовалась над
@@ -72,7 +72,6 @@ var _plan_chain_id: String = ""
 var _plan_total: int = 0
 var _plan_index: int = 0
 var _plan_stop_button: Button = null
-var _stop_requested: bool = false
 var _plan_rollback_chain_id: String = ""
 var _plan_rollback_force_next: bool = false
 
@@ -227,8 +226,6 @@ var _auto_check: bool = false
 var _hl = null  # подсистема подсветки (agent_highlight.gd)
 var _start_screen: Control = null
 var _pending_chat_prompt: String = ""
-var _active_chat_turn: String = ""
-var _new_after_turn: bool = false
 var _pending_editor_context: Dictionary = {}
 var _editor_context_script = null
 var _site_resend_envelope: Dictionary = {}
@@ -257,7 +254,6 @@ var _live_note: Label
 var _live_last_sent: String = ""
 var _live_force_send: bool = false
 var _progress_timer: Timer = null
-var _progress_inflight: bool = false
 # Весь визуал чата (пузыри, печать, стрим, статус) — в agent_chat_view.gd.
 var _view: Node = null
 # --- Чаты: список, создание, переименование, удаление ---
@@ -468,8 +464,6 @@ func _ready() -> void:
 		reject_button.visible = false
 	if not send_button.pressed.is_connected(_on_composer_pressed):
 		send_button.pressed.connect(_on_composer_pressed)
-	if not http_request.request_completed.is_connected(_on_request_completed):
-		http_request.request_completed.connect(_on_request_completed)
 	if confirm_button and not confirm_button.pressed.is_connected(_on_confirm_pressed):
 		confirm_button.pressed.connect(_on_confirm_pressed)
 	if reject_button and not reject_button.pressed.is_connected(_on_reject_pressed):
@@ -837,14 +831,6 @@ func _set_ui_busy(busy: bool) -> void:
 	AgentPanelPart1._set_ui_busy(self, busy)
 
 
-func _begin_request(kind: String) -> void:
-	AgentPanelRequestState.begin(self, kind)
-
-
-func _finish_request() -> String:
-	return AgentPanelRequestState.finish(self)
-
-
 # split_gd: тело — agent_panel_part1.gd
 func _clear_chat_input(reset_live: bool = true) -> void:
 	AgentPanelPart1._clear_chat_input(self, reset_live)
@@ -887,7 +873,7 @@ func _on_composer_pressed() -> void:
 
 # split_gd: тело — agent_panel_part1.gd
 func _on_stop_pressed() -> void:
-	AgentPanelPart1._on_stop_pressed(self)
+	_request.stop(self)
 
 
 # split_gd: тело — agent_panel_part1.gd
@@ -1238,8 +1224,9 @@ func _export_api_to_server(silent: bool) -> void:
 
 
 # split_gd: тело — agent_panel_part2.gd
-func _on_request_completed(result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
-	await AgentPanelPart2._on_request_completed(self, result, response_code, headers, body)
+func _on_request_completed(kind: String, new_chat: bool, result: int, response_code: int,
+		body: PackedByteArray, same_view := true) -> void:
+	await AgentPanelPart2._on_request_completed(self, kind, new_chat, result, response_code, body, same_view)
 
 
 # split_gd: тело — agent_panel_part2.gd
@@ -1405,11 +1392,6 @@ func _on_progress_tick() -> void:
 func _on_short_response(id: String, result: int, code: int,
 		headers: PackedStringArray, body: PackedByteArray) -> void:
 	AgentPanelPart3._on_short_response(self, id, result, code, headers, body)
-
-
-# split_gd: тело — agent_panel_part3.gd
-func _on_short_stop_response(_result: int, _code: int) -> void:
-	AgentPanelPart3._on_short_stop_response(self, _result, _code)
 
 
 # split_gd: тело — agent_panel_part3.gd

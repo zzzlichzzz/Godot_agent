@@ -341,8 +341,7 @@ static func _on_play_watch_tick(panel) -> void:
 	for finalize_kind in FINALIZE_KINDS:
 			if panel._finalize_body(finalize_kind).is_empty() \
 					or bool(panel._finalize_retrying.get(finalize_kind, false)) \
-					or panel._is_network_busy \
-					or panel._pending_request_kind == finalize_kind + "_finalize":
+					or panel._is_network_busy:
 				continue
 			panel._send_pending_finalize(finalize_kind)
 	if panel._hl: panel._hl.watchdog()
@@ -365,17 +364,7 @@ static func _auto_check_log(panel) -> void:
 	if panel._has_pending_action(): return
 	panel._auto_check = true
 	panel._pending_log_send = false
-	var headers = panel._json_headers()
-	var body = {
-		"project_root": ProjectSettings.globalize_path("res://"),
-		"user_data_dir": OS.get_user_data_dir(),
-		"addon_dir": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),
-	}
-	panel.http_request.set_http_proxy("", 0)
-	panel._begin_request("check_log")
-	var err = panel.http_request.request(CHECK_LOG_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
-		panel._set_ui_busy(false)
+	if panel._request.send(panel, "check_log", CHECK_LOG_URL, {}) != OK:
 		panel._auto_check = false
 
 static func _on_progress_tick(panel) -> void:
@@ -385,14 +374,11 @@ static func _on_progress_tick(panel) -> void:
 		if panel._view:
 			panel._view.hide_status()
 		return
-	if panel._progress_inflight or panel._link == null:
-		return
 	# Токен обязателен и здесь: /chat/progress — обычный GET, но сервер после
 	# привязки проверяет ВСЕ запросы. Без заголовка он отвечал бы 403, а
 	# _on_progress_response молча игнорирует не-200 — живая трансляция ответа
 	# просто перестала бы появляться в чате, без единого сообщения об ошибке.
-	if panel._link.get_now("progress", PROGRESS_URL):
-		panel._progress_inflight = true
+	panel._request.poll_progress(panel, PROGRESS_URL)
 
 ## Раздача коротких ответов по id. Один канал на все короткие запросы,
 ## поэтому кто именно пришёл — определяет метка, а не порядок.
@@ -405,8 +391,6 @@ static func _on_short_response(panel, id: String, result: int, code: int,
 			panel._on_progress_response(result, code, headers, body)
 		"live_input":
 			panel._on_live_input_response(result, code, headers, body)
-		"chat_stop":
-			panel._on_short_stop_response(result, code)
 		"post_move_sync":
 			panel._on_post_move_sync_response(result, code, body)
 		"node_rename_sync":
@@ -416,14 +400,8 @@ static func _on_short_response(panel, id: String, result: int, code: int,
 		_:
 			push_warning("[Godot Agent] Неизвестный короткий запрос: " + id)
 
-static func _on_short_stop_response(panel, result: int, code: int) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		panel._stop_requested = false
-	panel._refresh_composer_button()
-
 static func _on_progress_response(panel, _result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	panel._progress_inflight = false
-	if not panel._is_network_busy or panel._view == null:
+	if not panel._request.take_progress(panel) or panel._view == null:
 		return
 	if response_code != 200:
 		return
@@ -699,10 +677,8 @@ static func _on_chat_selected(panel, index: int) -> void:
 	panel._request_chats("open", {"id": id})
 
 static func _on_chat_new_pressed(panel) -> void:
-	if not panel._active_chat_turn.is_empty():
-		if not panel._new_after_turn:
-			panel._new_after_turn = true
-			panel._on_stop_pressed()
+	if panel._request.cancellable:
+		panel._request.stop(panel, true)
 		return
 	# «＋» в чате открывает выбор сайта (нейросети). Важно сначала
 	# показать стартовый экран — иначе экран загрузки останется невидимым.

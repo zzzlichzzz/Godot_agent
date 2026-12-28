@@ -84,7 +84,9 @@ def test_collection_replays_every_source_identity_without_changing_extraction_go
     updated = item.callspec.params['fact']
     current = (ROOT/fact['path']).read_bytes()
     current_identity = (len(current), hashlib.sha256(current).hexdigest())
-    raw = current if (updated['bytes'], updated['sha256']) == current_identity else historical_source(fact, current)
+    # Replay the same input the differential test receives after collection.
+    # Its byte identity selects the capture; the original facts stay frozen.
+    raw = current if (updated['bytes'], updated['sha256']) == current_identity else historical_source(updated, current)
     assert (updated['bytes'], updated['sha256']) == (len(raw), hashlib.sha256(raw).hexdigest())
     assert fact == original
     assert {k:v for k,v in updated.items() if k not in ('bytes', 'sha256')} == {

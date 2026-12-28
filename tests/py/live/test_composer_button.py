@@ -120,10 +120,10 @@ def test_same_action_stops_retries_and_does_not_cancel_on_enter(dock_http, monke
     p._set_ui_busy(false)
     if not require(action.disabled, "history is read-only"): return
     p._history_only = false
-    p._pending_request_kind = "api_export"
-    p._set_ui_busy(true)
+    p._on_reinit_pressed()
+    if not require(p._request.kind == "init", "non-chat request started"): return
     if not require(action.disabled and action.text == p._t("sending"), "non-chat work is not a cancellable chat"): return
-    p._set_ui_busy(false)
+    if not require(await until(func(): return not p._is_network_busy), "refresh completed"): return
     get_tree().quit()
 ''')
     assert len(sends) == 1 and len(stops) == 2 and stops[0] == stops[1]

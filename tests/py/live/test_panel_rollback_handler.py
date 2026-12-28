@@ -17,6 +17,10 @@ def test_rollback_handler_preview_apply_and_force_paths(isolated_native_project)
 const Part2 = preload("res://addons/godot_agent/editor/native/agent_panel_part2.gd")
 const Rollback = preload("res://addons/godot_agent/editor/native/agent_panel_rollback.gd")
 const RequestState = preload("res://addons/godot_agent/editor/native/agent_panel_request_state.gd")
+class Transport:
+    signal request_completed(result, code, headers, body)
+    func set_http_proxy(host, port): assert(host == "" and port == 0)
+    func request(_url, _headers, _method, _body): return OK
 class ProbeView:
     extends Node
     var events: Array = []
@@ -28,7 +32,11 @@ class ProbePanel:
     extends Node
     var _view
     var _link = null
-    var _pending_request_kind = ""
+    var _request := RequestState.new()
+    var http_request := Transport.new()
+    var _current_chat_id := "original"
+    var _chat_navigation_generation := 0
+    var completed := []
     var _rollback_entry_id = ""
     var _rollback_force_next = false
     var _rollback_force_entry_id = ""
@@ -52,8 +60,11 @@ class ProbePanel:
         if key == "error_prefix": return "ERROR "
         return str(key)
     func _set_ui_busy(busy): _is_network_busy = busy
-    func _begin_request(kind): RequestState.begin(self, kind)
-    func _finish_request(): return RequestState.finish(self)
+    func _json_headers(): return []
+    func _policy_json(body): return JSON.stringify(body)
+    func _on_request_completed(kind, new_chat, result, code, body):
+        completed.append(kind)
+        if kind == "rollback": await Part2._on_request_completed(self, kind, new_chat, result, code, body)
     func _show_rollback_dialog(desc): dialogs.append(str(desc))
     func _show_plan_rollback_dialog(chain, desc): plan_dialogs.append([str(chain), str(desc)])
     func _note_autoload_removed(_json): pass
@@ -72,9 +83,11 @@ func journey():
     assert(Part2._response_requires_project_scan('confirm'))
     var panel = ProbePanel.new()
     root.add_child(panel)
-    panel._begin_request("request_state_probe")
-    assert(panel._is_network_busy and panel._pending_request_kind == "request_state_probe")
-    assert(panel._finish_request() == "request_state_probe" and not panel._is_network_busy)
+    assert(panel._request.send(panel, "request_state_probe", "probe", {}) == OK)
+    assert(panel._is_network_busy and panel._request.kind == "request_state_probe")
+    assert(panel._request.send(panel, "overlap", "probe", {}) == ERR_BUSY)
+    panel.http_request.request_completed.emit(OK, 200, PackedStringArray(), PackedByteArray())
+    assert(panel.completed == ["request_state_probe"] and not panel._is_network_busy and panel._request.kind == "")
     panel._rollback_entry_id = "plan#1"
     await Rollback.handle_success(panel, "rollback_preview", {"found":true,"blocked":true,"description":"state changed"})
     assert(panel.dialogs.is_empty() and panel._rollback_entry_id == "")
@@ -97,10 +110,12 @@ func journey():
     assert(panel.synced == ["res://keep.gd"] and panel.reloaded == ["res://keep.gd"])
     assert(panel.closed == ["res://removed.gd"] and panel.scrolls == 1)
 
-    panel._pending_request_kind = "rollback"
     panel._rollback_entry_id = "plan#2"
     var body = JSON.stringify({"needs_force":true,"error":"conflict"}).to_utf8_buffer()
-    await Part2._on_request_completed(panel, OK, 409, PackedStringArray(), body)
+    Part2._send_rollback_request(panel, false)
+    panel.http_request.request_completed.emit(OK, 409, PackedStringArray(), body)
+    await process_frame
+    assert(panel.completed.back() == "rollback" and not panel._is_network_busy)
     assert(panel._rollback_force_next and panel._rollback_force_entry_id == "plan#2")
     assert(not panel.errors.is_empty() and panel.errors.back() == "HTTP 409 conflict")
     print("PANEL_ROLLBACK_HANDLER_OK")

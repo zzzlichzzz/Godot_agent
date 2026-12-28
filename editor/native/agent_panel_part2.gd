@@ -30,13 +30,8 @@ static func _hide_plan_stop_button(panel) -> void:
 static func _on_plan_stop_pressed(panel) -> void:
 	if panel._is_network_busy or not panel._plan_active: return
 	if panel._plan_stop_button: panel._plan_stop_button.disabled = true
-	var headers = panel._json_headers()
-	panel.http_request.set_http_proxy("", 0)
-	panel._begin_request("plan_stop")
-	var err = panel.http_request.request(PLAN_STOP_URL, headers, HTTPClient.METHOD_POST, panel._policy_json({}))
-	if err != OK:
+	if panel._request.send(panel, "plan_stop", PLAN_STOP_URL, {}) != OK:
 		panel._log_error(panel._t("err_plan_step"))
-		panel._set_ui_busy(false)
 		panel._end_plan_execution()
 
 static func _note_autoload_removed(panel, json) -> void:
@@ -117,15 +112,10 @@ static func _on_plan_rollback_confirmed(panel) -> void:
 
 static func _send_plan_rollback_chain_request(panel, force: bool) -> void:
 	if panel._is_network_busy: return
-	var headers = panel._json_headers()
 	var body = {"chain_id": panel._plan_rollback_chain_id, "force": force}
 	panel._plan_rollback_force_next = false
-	panel.http_request.set_http_proxy("", 0)
-	panel._begin_request("plan_rollback_chain")
-	var err = panel.http_request.request(PLAN_ROLLBACK_CHAIN_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
+	if panel._request.send(panel, "plan_rollback_chain", PLAN_ROLLBACK_CHAIN_URL, body) != OK:
 		panel._log_error(panel._t("err_rollback"))
-		panel._set_ui_busy(false)
 
 static func _on_message_rollback_requested(panel, entry_id: String) -> void:
 	# Откат по клику на карточке ответа агента.
@@ -188,29 +178,19 @@ static func _on_rollback_pressed(panel, entry_id: String = "") -> void:
 	panel._rollback_force_next = false
 	# Сначала спрашиваем сервер, ЧТО именно будет отменено (и из какого
 	# чата было это изменение), чтобы не откатить вслепую чужую работу.
-	var headers = panel._json_headers()
-	panel.http_request.set_http_proxy("", 0)
-	panel._begin_request("rollback_preview")
 	var body := {}
 	if entry_id != "":
 		body["entry_id"] = entry_id
-	var err = panel.http_request.request(ROLLBACK_PREVIEW_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
+	if panel._request.send(panel, "rollback_preview", ROLLBACK_PREVIEW_URL, body) != OK:
 		panel._log_error(panel._t("err_rollback"))
-		panel._set_ui_busy(false)
 
 static func _send_rollback_request(panel, force: bool) -> void:
-	var headers = panel._json_headers()
 	var body = {"force": force}
 	if panel._rollback_entry_id != "":
 		body["entry_id"] = panel._rollback_entry_id
 	panel._rollback_force_next = false
-	panel.http_request.set_http_proxy("", 0)
-	panel._begin_request("rollback")
-	var err = panel.http_request.request(ROLLBACK_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
+	if panel._request.send(panel, "rollback", ROLLBACK_URL, body) != OK:
 		panel._log_error(panel._t("err_rollback"))
-		panel._set_ui_busy(false)
 
 static func _show_rollback_dialog(panel, desc: String) -> void:
 	# Вопрос об откате — карточкой в чате, а не модальным окном: так он
@@ -250,34 +230,15 @@ static func _on_check_log_pressed(panel) -> void:
 	panel._pending_log_send = false
 	panel._auto_check = false
 	panel._rollback_force_next = false
-	var headers = panel._json_headers()
-	var body = {
-		"project_root": ProjectSettings.globalize_path("res://"),
-		"user_data_dir": OS.get_user_data_dir(),
-		"addon_dir": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),
-	}
-	panel.http_request.set_http_proxy("", 0)
-	panel._begin_request("check_log")
-	var err = panel.http_request.request(CHECK_LOG_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
+	if panel._request.send(panel, "check_log", CHECK_LOG_URL, {}) != OK:
 		panel._log_error(panel._t("err_log_req"))
-		panel._set_ui_busy(false)
 
 static func _check_api_cache_freshness(panel) -> void:
 	if panel._is_network_busy:
 		panel._schedule_api_cache_check_retry()
 		return
-	var headers = panel._json_headers()
-	var body = {
-		"project_root": ProjectSettings.globalize_path("res://"),
-		"user_data_dir": OS.get_user_data_dir(),
-		"addon_dir": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),
-		"godot_version": Engine.get_version_info().get("string", ""),
-	}
-	panel._begin_request("api_cache_status")
-	var err = panel.http_request.request(API_CACHE_STATUS_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
-		panel._set_ui_busy(false)
+	var body = {"godot_version": Engine.get_version_info().get("string", "")}
+	if panel._request.send(panel, "api_cache_status", API_CACHE_STATUS_URL, body) != OK:
 		panel._schedule_api_cache_check_retry()
 
 static func _schedule_api_cache_check_retry(panel) -> void:
@@ -315,72 +276,44 @@ static func _export_api_to_server(panel, silent: bool) -> void:
 	if encoded.length() > 900000:
 		panel._log_error(panel._t("api_export_err"))
 		return
-	var headers = panel._json_headers()
 	var body = {
-		"project_root": ProjectSettings.globalize_path("res://"),
-		"user_data_dir": OS.get_user_data_dir(),
-		"addon_dir": ProjectSettings.globalize_path(panel.get_script().resource_path.get_base_dir()),
 		"classes_gzip_base64": encoded,
 		"godot_version": Engine.get_version_info().get("string", ""),
 	}
-	panel._begin_request("api_export")
-	var err = panel.http_request.request(API_EXPORT_URL, headers, HTTPClient.METHOD_POST, panel._policy_json(body))
-	if err != OK:
+	if panel._request.send(panel, "api_export", API_EXPORT_URL, body) != OK:
 		panel._log_error(panel._t("api_export_err"))
-		panel._set_ui_busy(false)
 
 static func _request_write_report(panel, ticket: Dictionary, legacy_rename: bool) -> void:
 	if ticket.get("chat_id") != panel._current_chat_id: return
-	panel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()
-	panel._begin_request("rename_report" if legacy_rename else "write_report")
-	var payload := ticket.duplicate()
-	payload["turn_id"] = panel._active_chat_turn
+	var kind := "rename_report" if legacy_rename else "write_report"
 	var route := "/rename/report" if legacy_rename else "/report"
-	var error = panel.http_request.request(AgentServer.URL_CHAT + route, panel._json_headers(),
-		HTTPClient.METHOD_POST, panel._policy_json(payload))
-	if error != OK:
-		panel._active_chat_turn = ""
-		panel._set_ui_busy(false)
+	if panel._request.send(panel, kind, AgentServer.URL_CHAT + route, ticket, true) != OK:
 		panel._view.add_warning(panel._t("rename_report_missing"))
 
 static func _request_continuation(panel, ticket: Dictionary) -> void:
 	if ticket.get("chat_id") != panel._current_chat_id: return
-	panel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()
-	panel._begin_request("continuation")
 	panel._view.add_system("Продолжаю исходную задачу после подтверждённого шага…")
-	var payload := ticket.duplicate()
-	payload["turn_id"] = panel._active_chat_turn
-	var error = panel.http_request.request(AgentServer.URL_CHAT + "/continue", panel._json_headers(),
-		HTTPClient.METHOD_POST, panel._policy_json(payload))
-	if error != OK:
-		panel._active_chat_turn = ""
-		panel._set_ui_busy(false)
+	if panel._request.send(panel, "continuation", AgentServer.URL_CHAT + "/continue", ticket, true) != OK:
 		panel._view.add_warning("Не удалось автоматически продолжить задачу; исходное изменение сохранено.")
 
-static func _on_request_completed(panel, result: int, response_code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
-	if panel._link: panel._link.report_availability(result, response_code)
-	var kind = panel._finish_request()
+static func _on_request_completed(panel, kind: String, new_chat: bool, result: int, response_code: int,
+		body: PackedByteArray, same_view := true) -> void:
 	var response_str = body.get_string_from_utf8()
-	# Вызываем JSON.parse_string только при успешном соединении и непустом теле ответа —
-	# иначе (например, когда сервер ещё не поднялся и соединение отказано/без тела)
-	# сам JSON.parse_string на пустой строке логирует в консоль встроенную ошибку движка
-	# «Parse JSON failed. Error at line 0: Unknown error getting token», даже если результат
-	# всё равно игнорируется ниже — итоговая причина повторяющихся ошибок в консоли при ожидании запуска сервера.
+	# Only an object is a reply. Do not log parser errors on an empty or damaged response.
 	var json = null
 	if result == OK and not response_str.is_empty():
-		json = JSON.parse_string(response_str)
-	if kind in ["chat", "read_decision", "continuation", "rename_report", "write_report"]:
-		panel._active_chat_turn = ""
-		if panel._new_after_turn:
-			panel._new_after_turn = false
-			if kind == "read_decision": preload("agent_read_consent.gd").finish(panel, false)
-			panel._view.clear_pending_system()
-			# A preview can finish just before Stop reaches the listener. Keep its
-			# controls in the originating chat rather than orphan a pending write.
-			if not (json is Dictionary and json.get("pending_confirmation", false)):
-				panel._on_chat_new_pressed()
-				return
-			panel._view.add_warning(panel._t("resolve_action_first"))
+		var parser := JSON.new()
+		if parser.parse(response_str) == OK and parser.data is Dictionary:
+			json = parser.data
+	if new_chat:
+		if kind == "read_decision": preload("agent_read_consent.gd").finish(panel, false)
+		panel._view.clear_pending_system()
+		# A preview can finish just before Stop reaches the listener. Keep its
+		# controls in the originating chat rather than orphan a pending write.
+		if not (json is Dictionary and json.get("pending_confirmation", false)):
+			panel._on_chat_new_pressed()
+			return
+		panel._view.add_warning(panel._t("resolve_action_first"))
 	if kind == "read_decision" and panel._view:
 		preload("agent_read_consent.gd").finish(panel, response_code == 200 and json is Dictionary)
 	if kind in ["rename_report", "write_report"]:
@@ -405,12 +338,12 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 		if _response_requires_project_scan(kind):
 			EditorInterface.get_resource_filesystem().scan()
 
-		if json.has("site_mismatch") and bool(json.get("site_mismatch", false)):
+		if same_view and bool(json.get("site_mismatch", false)):
 			panel._handle_site_mismatch(str(json.get("site", "")), str(json.get("prompt", "")))
 			return
 		if kind in ["chat", "read_decision", "continuation"] and not json.has("read_request"):
 			panel._finish_chat_send()
-		if kind in ["chat", "read_decision", "continuation", "confirm"]:
+		if same_view and kind in ["chat", "read_decision", "continuation", "confirm"]:
 			var transcript_warning := str(json.get("transcript_warning", ""))
 			if transcript_warning != "":
 				if panel._view:
@@ -423,6 +356,7 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 
 		if kind == "confirm" and bool(json.get("plan_started", false)):
 			panel._reopen_scenes_after_write()  # v49: подтверждение запустило план — вернуть сцены
+			if not same_view: return
 			panel._last_pending_action_type = ""
 			panel._last_pending_action_path = ""
 			panel._last_pending_action_dest = ""
@@ -762,7 +696,7 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 
 		# После подтверждённого WRITE-действия — синхронизируем открытую вкладку.
 		# При пакетном чтении файлов _last_pending_action_type пуст — ничего не трогаем.
-		if kind == "confirm" and panel._last_pending_action_type != "":
+		if kind == "confirm" and (panel._last_pending_action_type != "" or not same_view):
 			var changed_paths = json.get("changed_paths")
 			if changed_paths is Array:
 				for changed_path in changed_paths:
@@ -775,10 +709,13 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 			if panel._last_pending_action_dest != "":
 				panel._auto_reload_changed_scene(panel._last_pending_action_dest)
 			panel._reopen_scenes_after_write()  # v49: вернуть сцены, закрытые перед записью, — уже в новом виде
+			if not same_view and panel._pending_action_active: return
 			panel._last_pending_action_type = ""
 			panel._last_pending_action_path = ""
 			panel._last_pending_action_dest = ""
 			panel._last_pending_action_paths = PackedStringArray()
+			# A receipt can outlive its transcript. Never start a follow-up in the new view.
+			if not same_view: return
 			# Открываем изменённый файл и подсвечиваем строки, написанные агентом.
 			var ch_path = json.get("changed_path")
 			var ch_block = json.get("changed_block")
@@ -987,7 +924,6 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 			panel._last_pending_action_type = ""
 			panel._last_pending_action_paths = PackedStringArray()
 			return
-			return
 		if kind == "check_log" and panel._auto_check:
 			# Авто-проверка не спамит в чат: нет лога, лог уже отправлялся,
 			# сервер занят или выключен — просто тихо пропускаем.
@@ -1013,6 +949,9 @@ static func _on_request_completed(panel, result: int, response_code: int, header
 		if kind == "confirm":
 			if panel._last_pending_action_type not in ["edit_scene", "create_scene", "rename_node", "reparent_node", "delete_node", "edit_project_settings", "edit_resource", "inspect_runtime", "run_check"]:
 				panel._reopen_scenes_after_write()  # v49: действие не выполнено — вернуть закрытые сцены
+			if not same_view:
+				panel._notify(panel._t("srv_error") % str(response_code), "error")
+				return
 		var err_msg = panel._t("srv_no_reply")
 		if json and json.has("error") and json["error"] != null:
 			err_msg = str(json["error"])

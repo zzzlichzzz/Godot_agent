@@ -118,15 +118,10 @@ static func offer(panel, ticket: Dictionary) -> void:
 static func decide(panel, ticket: Dictionary, approved: bool, always: bool) -> bool:
 	if panel._is_network_busy or panel._current_chat_id != ticket.get("chat_id"):
 		return false
-	panel._active_chat_turn = Crypto.new().generate_random_bytes(16).hex_encode()
 	panel._view.set_meta("requested_grant", panel._current_chat_id if always else "")
-	panel._begin_request("read_decision")
-	var body := {"request_id": ticket.id, "chat_id": ticket.chat_id, "approved": approved, "turn_id": panel._active_chat_turn}
-	var error = panel.http_request.request(AgentServer.URL_CHAT + "/read/decision", panel._json_headers(),
-		HTTPClient.METHOD_POST, panel._policy_json(body))
+	var body := {"request_id": ticket.id, "chat_id": ticket.chat_id, "approved": approved}
+	var error = panel._request.send(panel, "read_decision", AgentServer.URL_CHAT + "/read/decision", body, true)
 	if error != OK:
-		panel._active_chat_turn = ""
 		panel._view.set_meta("requested_grant", "")
-		panel._set_ui_busy(false)
 		panel._log_error("Не удалось отправить решение о чтении.")
 	return error == OK
