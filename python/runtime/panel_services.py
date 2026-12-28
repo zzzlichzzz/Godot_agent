@@ -91,7 +91,7 @@ class PanelServices:
         entries = self.journal.read(plan_id)
         if not entries:
             return None
-        from python.kernel.wal_log import state_of
+        from python.kernel.wal_log import state_of, receipts_of
         if state_of(entries) != 'COMMITTED':
             return None
         if any(row.get('state') == 'ROLLED_BACK' and row.get('entry_id') == entry_id for row in entries):
@@ -108,7 +108,8 @@ class PanelServices:
             return None
         result = committed['result']
         plan = prepared.get('plan') if isinstance(prepared.get('plan'), dict) else {}
-        receipts = result.get('receipts') if isinstance(result.get('receipts'), list) else []
+        # The public result omits mkdir receipts. The WAL includes every effect.
+        receipts = receipts_of(entries, entry_id)
         blocked = self._rollback_post_state_changed(plan, receipts)
         applied = result.get('applied') if isinstance(result.get('applied'), list) else []
         paths = [row['path'] for row in applied
@@ -130,7 +131,14 @@ class PanelServices:
         if not receipts or self.writer is None:
             return True
         import hashlib
+        from python.kernel.csharp_transfer import rollback_proof
+        from python.kernel.paths import PathPolicy
         fs = self.writer
+        try:
+            if proof := rollback_proof(plan, receipts):
+                fs.check_csharp_sources(proof, PathPolicy(self.project, agent_dir=self.reader.addon_dir), rollback=True)
+        except (AppError, OSError):
+            return True
         steps = {step.get('target'): step for step in plan.get('steps', []) if isinstance(step, dict)}
         for receipt in receipts:
             if not isinstance(receipt, dict):
@@ -184,6 +192,16 @@ class PanelServices:
                     return True
                 continue
             current_path = dest if operation == 'move' and isinstance(dest, str) else target
+            if operation == 'move' and steps.get(current_path, {}).get('op') == 'replace_raw':
+                # The destination's own receipt proves the final, edited bytes.
+                if not any(r.get('step_id') == current_path for r in receipts if isinstance(r, dict)):
+                    return True
+                try:
+                    if not target.startswith('res://') or fs.exists(target[6:]):
+                        return True
+                except OSError:
+                    return True
+                continue
             if not current_path.startswith('res://'):
                 return True
             try:
@@ -213,13 +231,14 @@ class PanelServices:
         from python.kernel.csharp_transfer import transfer_pre_read
         from python.substrate.fs.project_view import project_view
         check = transfer_pre_read(action)
-        with self.reader._references(), project_view(self.project,self.reader.addon_dir,pre_read=check) as root:
+        omitted = set()
+        with self.reader._references(), project_view(self.project,self.reader.addon_dir,pre_read=check,omitted=omitted) as root:
             policy=dict(allow_addons=False,allow_self_edit=False,addon_dir=self.reader.addon_dir)
             if action['action']=='rename_file':
                 from python.runtime.rename_bindings import rewrite_csharp
                 native=import_module('python.substrate.editing.file_refactor').prepare_file_rename(
                     root,action['old_path'],action['new_path'],update_references=action['update_references'],
-                    rewrite_csharp=rewrite_csharp,**policy)
+                    rewrite_csharp=rewrite_csharp,omitted=omitted,**policy)
                 keys=('old_path','new_path','companion_script','is_directory','moved_files','reference_count','affected_paths')
                 result={key:native.get(key) for key in keys}
             else:

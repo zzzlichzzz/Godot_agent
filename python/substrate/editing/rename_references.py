@@ -56,20 +56,54 @@ def csharp_fingerprint(root, policy):
     return fingerprint.hexdigest()
 
 
-def add_csharp_references(files, root, moves, allow_addons, allow_self_edit, addon_dir, rewrite_csharp, *, directory=None):
+def _merge(files, moving, source, after, count, root, policy):
+    path = source['path']
+    if not can_write_project_path(path, root, **policy):
+        raise AppError('denied', 'Нельзя обновить ссылку C# в защищённом файле: ' + path)
+    patch = reference_patch(source, after, count)
+    if path not in moving:
+        files.append(patch)
+        return
+    # One move plus its dependent replace_raw. Never also patch the old path.
+    move = moving[path]
+    patch['diff'].update(action='move_file', dest=move['dest'])
+    patch['diff']['lines'].insert(0, {'type': 'info', 'text': 'Файл перемещён в ' + move['dest']})
+    move.update(after_bytes=patch['after_bytes'], diff=patch['diff'], occurrences=count)
+
+
+def add_csharp_references(files, root, moves, allow_addons, allow_self_edit, addon_dir, rewrite_csharp,
+                          *, directory=None, omitted=None):
     """Scan each permitted C# source once, even when many resources move together."""
     policy = dict(allow_addons=allow_addons, allow_self_edit=allow_self_edit, addon_dir=addon_dir)
     total = 0
     rewrite = rewrite_csharp(moves, directory=directory) if rewrite_csharp else None
     fingerprint = hashlib.sha256()
+    scripts = {p: dest for p, dest in moves.items() if p.lower().endswith('.cs')}
+    moving = {item['path']: item for item in files if item.get('action') == 'move_file'}
+    sources, texts, counts = {}, {}, {}
     for source in _sources(root, policy, fingerprint):
         path = source['path']
         if rewrite is None:
             raise AppError('unavailable', 'Проверка ссылок C# не подключена: ' + path)
         after, count = rewrite(path, source['text'])
-        if count:
-            if not can_write_project_path(path, root, **policy):
-                raise AppError('denied', 'Нельзя обновить ссылку C# в защищённом файле: ' + path)
-            files.append(reference_patch(source, after, count))
+        if scripts:
+            sources[path], texts[path], counts[path] = source, after, count
+        elif count:
+            _merge(files, moving, source, after, count, root, policy)
             total += count
-    return total, fingerprint.hexdigest()
+    if not scripts:
+        return total, fingerprint.hexdigest()
+
+    from . import csharp_project
+    hashes = csharp_project.inspect(root, omitted, scripts, sources)
+    for path, dest in scripts.items():
+        if Path(path).stem != Path(dest).stem:
+            from python.substrate.engine.csharp_rename import rename_type
+            for name, (text, count) in rename_type(texts, path, dest).items():
+                texts[name] = text
+                counts[name] += count
+    for path, source in sources.items():
+        if counts[path]:
+            _merge(files, moving, source, texts[path], counts[path], root, policy)
+            total += counts[path]
+    return total, csharp_project.proof(hashes, scripts, files, directory)

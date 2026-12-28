@@ -17,6 +17,7 @@ from project_tools import (MoveRecoveryError, _resolve_safe_path,
                            build_diff_preview, can_reference_project_path,
                            can_write_project_path)
 from python.kernel.csharp_transfer import guard_csharp_transfer
+from python.kernel.errors import AppError
 from python.substrate.editing.rename_references import add_csharp_references, reference_patch
 
 
@@ -267,7 +268,7 @@ def _assert_no_agent_tree_relocation(project_root, path, addon_dir):
 
 def prepare_directory_relocation(project_root, old_path, new_path,
                                  update_references=True, allow_addons=False,
-                                 allow_self_edit=False, addon_dir=None, *, rewrite_csharp=None):
+                                 allow_self_edit=False, addon_dir=None, *, rewrite_csharp=None, omitted=None):
     """Analyze and prepare an atomic directory relocation with reference updates."""
     abs_old = _resolve_safe_path(project_root, old_path)
     abs_new = _resolve_safe_path(project_root, new_path)
@@ -307,17 +308,20 @@ def prepare_directory_relocation(project_root, old_path, new_path,
 
     moved_files_map = {}
     import_files_map = {}
+    prefix = old_path[6:].rstrip('/') + '/'
+    if omitted and any(path.startswith(prefix) for path in omitted):
+        raise AppError('invalid_input', 'Неполный обход каталога: нельзя исключить пропущенные скрипты C#.')
     for root, dirs, filenames in os.walk(abs_old):
-        dirs[:] = [d for d in dirs
-                   if d not in _SKIP_DIRS
-                   or (d.casefold() == "addons" and (allow_addons or allow_self_edit))]
+        if any(d in _SKIP_DIRS and not (d == 'addons' and (allow_addons or allow_self_edit)) for d in dirs):
+            raise AppError('invalid_input', 'Вложенный каталог исключён из переноса: невозможно проверить C#.')
         for fn in filenames:
             f_abs = os.path.join(root, fn)
             rel_in_old = os.path.relpath(f_abs, abs_old).replace("\\", "/")
             f_old_godot = old_path.rstrip("/") + "/" + rel_in_old
             f_new_godot = new_path.rstrip("/") + "/" + rel_in_old
             # The judge can prepare a refactor from an already materialized view.
-            guard_csharp_transfer(f_old_godot, f_new_godot, ())
+            if not update_references:
+                guard_csharp_transfer(f_old_godot, f_new_godot, ())
             # Preflight every source and destination file before reading or
             # preparing any write.  Never silently omit a protected file from
             # a directory move.
@@ -567,7 +571,7 @@ def prepare_directory_relocation(project_root, old_path, new_path,
                 total_refs += file_occurrences
         count, csharp_sources = add_csharp_references(
             files_to_modify, project_root, moved_files_map, allow_addons, allow_self_edit, addon_dir, rewrite_csharp,
-            directory=(old_no_slash, new_no_slash))
+            directory=(old_no_slash, new_no_slash), omitted=omitted)
         total_refs += count
 
     return {
@@ -585,12 +589,15 @@ def prepare_directory_relocation(project_root, old_path, new_path,
 
 def prepare_file_rename(project_root, old_godot_path, new_godot_path,
                         update_references=True, allow_addons=False,
-                        allow_self_edit=False, addon_dir=None, *, rewrite_csharp=None):
+                        allow_self_edit=False, addon_dir=None, *, rewrite_csharp=None, omitted=None):
     """Analyze and prepare an atomic file or directory rename/move with reference updates.
     Returns a prepared transaction dictionary with diffs.
     """
     old_path = _normalize_godot_path(old_godot_path)
     new_path = _normalize_godot_path(new_godot_path)
+
+    if not update_references or not (old_path.endswith('.cs') and new_path.endswith('.cs')):
+        guard_csharp_transfer(old_path, new_path, ())
 
     if old_path == new_path:
         raise FileRefactorError("Новый путь совпадает со старым: %s" % old_path)
@@ -602,7 +609,7 @@ def prepare_file_rename(project_root, old_godot_path, new_godot_path,
         return prepare_directory_relocation(
             project_root, old_path, new_path,
             update_references=update_references, allow_addons=allow_addons,
-            allow_self_edit=allow_self_edit, addon_dir=addon_dir, rewrite_csharp=rewrite_csharp
+            allow_self_edit=allow_self_edit, addon_dir=addon_dir, rewrite_csharp=rewrite_csharp, omitted=omitted
         )
 
     if not os.path.isfile(abs_old):
@@ -776,7 +783,8 @@ def prepare_file_rename(project_root, old_godot_path, new_godot_path,
             files_to_modify.append(reference_patch(ref, after_text, ref["occurrences"]))
             total_refs += ref["occurrences"]
         count, csharp_sources = add_csharp_references(
-            files_to_modify, project_root, {old_path: new_path}, allow_addons, allow_self_edit, addon_dir, rewrite_csharp)
+            files_to_modify, project_root, {old_path: new_path}, allow_addons, allow_self_edit, addon_dir, rewrite_csharp,
+            omitted=omitted)
         total_refs += count
 
     return {

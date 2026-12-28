@@ -49,9 +49,16 @@ def _match(ref, target, competitors, types, path):
     if ref['local']:
         return None
     if kind in ('class_name', 'enum'):
-        if role == 'call' or (role != 'type' and receiver):
+        if role == 'call':
             return None
-        scope_type = bound_type(dict(ref, typed=ref['type_position'] or ref['name']), types)
+        spelling = ref['type_position'] or ref['name']
+        if role != 'type' and receiver:
+            if ref['typed'] is not None:
+                return None
+            spelling = receiver + '.' + ref['name']
+        scope_type = bound_type(dict(ref, typed=spelling), types)
+        if receiver and not scope_type:
+            return None
         if scope_type and scope_type != target['qualified']:
             return None
         return role, 'Имя типа; ссылка не проверена компилятором.'

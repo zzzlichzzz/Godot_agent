@@ -2,7 +2,7 @@
 
 
 class ProjectWriter(object):
-    def check_csharp_sources(self, expected, policy):
+    def check_csharp_sources(self, expected, policy, *, rollback=False):
         raise NotImplementedError
 
     def read_raw(self, rel):

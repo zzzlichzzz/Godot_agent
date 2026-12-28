@@ -1,4 +1,6 @@
-"""Fail closed where C# references cannot yet be synchronized or edited safely."""
+"""Guards for C# script transfers and their journaled inverse effects."""
+import base64
+import hashlib
 import re
 
 from python.kernel.errors import AppError
@@ -85,10 +87,17 @@ def _scene_attachments(action):
             yield from _scene_attachments(dict(command, action=command['type']))
 
 
-def guard_csharp_action(action):
-    """Reject C# transfers, symbol locators, and scene attachments before project reads."""
+def reference_rename(action):
+    return (isinstance(action, dict) and action.get('action') == 'rename_file'
+            and action.get('update_references', True) is True)
+
+
+def guard_csharp_action(action, *, inspect_project=False):
+    """Only the standalone reference-aware preparer can defer to project evidence."""
     pairs = transfer_pairs(action)
     for old, new in pairs:
+        if inspect_project and reference_rename(action) and old.endswith('.cs') and new.endswith('.cs'):
+            continue
         guard_csharp_transfer(old, new, ())
     for script in _scene_attachments(action):
         if _is_csharp_locator(script):
@@ -107,28 +116,89 @@ def guard_csharp_action(action):
     return pairs
 
 
-def guard_csharp_transfer(old, new, files):
+def involves_csharp(old, new, files):
     values = (_rel(old), _rel(new))
     roots = tuple(path.rstrip('/').casefold() + '/' for path in values if path)
     candidates = (_rel(path) for path in files)
-    if any(path.casefold().endswith('.cs') for path in values) or any(
+    return any(path.casefold().endswith('.cs') for path in values) or any(
         path.casefold().endswith('.cs') and path.casefold().startswith(roots) for path in candidates
-    ):
+    )
+
+
+def guard_csharp_transfer(old, new, files):
+    if involves_csharp(old, new, files):
         raise AppError(
             'invalid_input',
-            'Агент не переносит файлы C# и каталоги с ними. Он не может проверить, '
-            'включит ли MSBuild файл по новому пути в сборку и совпадёт ли имя класса с именем файла.',
-            hint='При переименовании проверьте все объявления partial и ссылки на тип. '
-                 'Сверьте пути в сценах и коде, пересоберите проект и проверьте запуск узла в Godot .NET.',
+            'Для переноса C# нужно проверить состав сборки MSBuild и связь имени файла с классом.',
+            hint='Используйте rename_file с обновлением ссылок. Для проверки нужны один корневой .csproj '
+                 'и локальные Directory.Build.props, Directory.Build.targets, Directory.Packages.props. '
+                 'Проверьте все объявления partial и ссылки на тип.',
         )
 
 
+BUILD_BARRIERS = ('Directory.Build.props', 'Directory.Build.targets', 'Directory.Packages.props')
+
+
 def transfer_pre_read(action):
-    """Reject explicit transfers now and directory members before snapshot reads."""
-    transfers = guard_csharp_action(action)
+    """Reject missing build evidence before reading any bytes of a C# transfer."""
+    transfers = guard_csharp_action(action, inspect_project=True)
 
     def check(files):
         for old, new in transfers:
+            if (reference_rename(action) and all(name in files for name in BUILD_BARRIERS)
+                    and sum('/' not in f and f.endswith('.csproj') for f in files) == 1):
+                continue
             guard_csharp_transfer(old, new, files)
 
     return check if transfers else None
+
+
+def script_proof(plan):
+    for item in plan.get('steps', ()):
+        if item.get('op') != 'move':
+            continue
+        proof = (item.get('payload') or {}).get('csharp_sources')
+        if isinstance(proof, dict) and proof.get('version') == 'godot-csharp-1':
+            pairs = proof.get('moves')
+            scripts = {s['target']: s['payload']['dest'] for s in plan['steps'] if s.get('op') == 'move'
+                       and involves_csharp(s['target'], s['payload']['dest'], ())}
+            if (not isinstance(pairs, dict) or not pairs or
+                    pairs != scripts or
+                    not all(isinstance(p, str) and p.startswith('res://') and p.endswith('.cs')
+                            for pair in pairs.items() for p in pair) or
+                    not all(re.fullmatch('[0-9a-f]{64}', str(proof.get(key))) for key in ('before', 'after'))):
+                raise AppError('conflict', 'Повреждены данные проверки переноса C#.')
+            return proof
+        break
+    return None
+
+
+def verified_transfer(plan, step):
+    """The planner binds an exact pair to its snapshot, never a general bypass."""
+    proof = script_proof(plan)
+    return bool(proof and step['op'] == 'move' and not step['payload'].get('already_moved')
+                and step['target'] in proof['moves'] and proof['moves'][step['target']] == step['payload']['dest'])
+
+
+def rollback_proof(plan, receipts):
+    """Check all committed effects in apply order, including dependent replacements."""
+    proof = script_proof(plan)
+    if not proof:
+        return None
+    try:
+        for step, receipt in zip(plan['steps'], receipts, strict=True):
+            if step['target'] != receipt['step_id'] or not receipt['undo_token']:
+                raise ValueError
+            if step['op'] == 'move':
+                expected = step['expected_hash']
+            elif step['op'] == 'replace_raw':
+                expected = hashlib.sha256(base64.b64decode(step['payload']['bytes_b64'], validate=True)).hexdigest()
+            elif step['op'] == 'mkdir':
+                expected = receipt['undo_token']
+            else:
+                raise ValueError
+            if expected != receipt['applied_hash']:
+                raise ValueError
+    except (KeyError, TypeError, ValueError):
+        raise AppError('conflict', 'Квитанции переноса C# не совпадают с планом.') from None
+    return proof

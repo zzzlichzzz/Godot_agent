@@ -35,15 +35,25 @@ class NativePlanner(LibrarianRead):
             finally:
                 data._BASE_OVERRIDE,history._STORAGE_OVERRIDE,cache._migrate_legacy_addon_cache=old
 
-    def check_csharp_sources(self, expected, policy):
+    def check_csharp_sources(self, expected, policy, *, rollback=False):
         """Recheck reference inputs under the apply lock, even for an initially empty set."""
-        from python.substrate.editing.rename_references import csharp_fingerprint
         access = dict(allow_addons=policy.allow_addons, allow_self_edit=policy.allow_self_edit)
         try:
-            with self.view(suffixes={'.cs'}, **access) as root:
+            if isinstance(expected, dict):
+                from python.substrate.editing.csharp_project import verify_snapshot
+                if not self.project_view:
+                    raise AppError('unavailable', 'Для проверки переноса C# нужен снимок Godot.')
+                omitted = set()
+                with self.view(omitted=omitted, **access) as root:
+                    verify_snapshot(root, omitted, expected['after' if rollback else 'before'])
+                return
+            with self._references(), self.view(suffixes={'.cs'}, **access) as root:
+                from python.substrate.editing.rename_references import csharp_fingerprint
                 addon = view_addon(root, self._project, self.addon_dir)
                 actual = csharp_fingerprint(root, dict(access, addon_dir=addon))
         except (AppError, OSError):
+            if rollback:
+                raise AppError('conflict', 'Не удалось подтвердить состояние проекта после переноса C#. Откат не начат.') from None
             raise AppError('stale_plan', 'Не удалось повторно проверить исходники C#.') from None
         if actual != expected:
             raise AppError('stale_plan', 'Состав или содержимое исходников C# изменились после предпросмотра.')
@@ -70,10 +80,11 @@ class NativePlanner(LibrarianRead):
     def _prepare(self,action,*,allow_addons=False,allow_self_edit=False):
         from python.kernel.csharp_transfer import transfer_pre_read
         check_transferred_files = transfer_pre_read(action)
+        omitted = set() if self.project_view else None
         kwargs=dict(allow_addons=allow_addons,allow_self_edit=allow_self_edit,addon_dir=self.addon_dir)
         with self._references(), self.view(action=action,allow_addons=allow_addons,
                                            allow_self_edit=allow_self_edit,
-                                           pre_read=check_transferred_files) as root:
+                                           pre_read=check_transferred_files, omitted=omitted) as root:
             kwargs['addon_dir']=view_addon(root,self._project,self.addon_dir)
             try:
                 kind=action['action']
@@ -84,6 +95,7 @@ class NativePlanner(LibrarianRead):
                     from .native_actions import refactor
                     if kind=='rename_file':
                         kwargs['rewrite_csharp']=self.rewrite_csharp
+                        kwargs['omitted']=omitted
                     prepared = refactor(root,action,kwargs)
                     if kind=='rename_symbol' and self.check_rename:
                         self.check_rename(action,allow_addons=allow_addons,allow_self_edit=allow_self_edit)

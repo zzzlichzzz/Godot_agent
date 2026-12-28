@@ -56,6 +56,7 @@ def close_sessions():
 class GodotFiles:
     def __init__(self, root, max_bytes=READ_TEXT_MAX_BYTES):
         self.project_root = os.path.abspath(root); self.max_bytes = min(MAX_BYTES,max_bytes)
+        self.skipped_links = set()
 
     def _op(self, op, rel='', **fields):
         # OS-level reparse checks supplement DirAccess.is_link (not all Windows reparse tags are links).
@@ -90,6 +91,7 @@ class GodotFiles:
         while stack:
             rel=stack.pop(); entries,seen,cut=self._op('list',rel,limit=remaining if remaining is not None else -1)
             if cut: return sorted(rows,key=lambda r:r['path']),True
+            if len(entries) != seen: self.skipped_links.add((rel + '/' if rel else '') + '<link>')
             if remaining is not None: remaining-=seen
             sub=[]
             for name,isdir in sorted(entries):

@@ -6,7 +6,7 @@ from python.substrate.context.librarian_read import LibrarianRead, _LOCK
 from .native_actions import nodes, refactor, NODE_REFACTORS
 
 
-def _refactor_judgment(result, root, policy, rewrite_csharp):
+def _refactor_judgment(result, root, policy, rewrite_csharp, omitted):
     action=result.get('action') or {}; kind=action.get('action')
     if kind not in (*NODE_REFACTORS,'rename_file'):return result
     issues=result['blocking']
@@ -14,8 +14,8 @@ def _refactor_judgment(result, root, policy, rewrite_csharp):
     try:
         if kind == 'rename_file':
             from python.kernel.csharp_transfer import guard_csharp_action
-            guard_csharp_action(action)
-            policy = dict(policy, rewrite_csharp=rewrite_csharp)
+            guard_csharp_action(action, inspect_project=True)
+            policy = dict(policy, rewrite_csharp=rewrite_csharp, omitted=omitted)
         prepared=(nodes if kind in NODE_REFACTORS else refactor)(root,action,policy)
     except Exception as exc:
         return dict(result,blocking=[dict(issues[0],category='refactor',message=str(exc))])
@@ -93,7 +93,8 @@ class JudgeRead(LibrarianRead):
                 if not routed or os.path.normcase(os.path.abspath(routed)) != os.path.normcase(str(self.log_path.parent)):
                     raise AppError('denied', 'хранилище профиля judge недоступно')
                 self._guard_storage()
-                with self.view(allow_addons=allow_addons,allow_self_edit=allow_self_edit) as root:
+                omitted = set() if self.project_view else None
+                with self.view(allow_addons=allow_addons,allow_self_edit=allow_self_edit,omitted=omitted) as root:
                     from python.substrate.fs.project_view import view_addon
                     policy=dict(addon_dir=view_addon(root,self._project,self.addon_dir),
                                 allow_addons=allow_addons, allow_self_edit=allow_self_edit)
@@ -108,7 +109,7 @@ class JudgeRead(LibrarianRead):
                             action,message=invalid
                             return dict(result,action=action,acceptable=False,vote_eligible=False,score=0,
                                         blocking=[dict(severity='blocking',category='schema',message=message)])
-                        judged = _refactor_judgment(result, root, policy, self.rewrite_csharp)
+                        judged = _refactor_judgment(result, root, policy, self.rewrite_csharp, omitted)
                         return _patch_judgment(judged, root, policy)
                     if multiple:
                         all_results=[(k,evaluate(t)) for k,t in value]

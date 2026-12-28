@@ -54,19 +54,40 @@ def _binding(entry, node, name):
 
 
 def _type_position(node):
-    while node.parent and node.parent.type in {'qualified_name', 'nullable_type', 'array_type', 'generic_name'}:
+    while node.parent and node.parent.type in {'qualified_name', 'alias_qualified_name', 'nullable_type', 'array_type', 'generic_name'}:
         node = node.parent
     parent = node.parent
     if parent is not None and (field(parent,'type') == node or field(parent,'returns') == node
-                               or parent.type in {'type_argument_list','base_list','type_constraint'}):
-        return value(node).removeprefix('global::').split('<', 1)[0].rstrip('?[]')
+                               or parent.type in {'type_argument_list','base_list','type_constraint','using_directive'}):
+        return value(node).split('<', 1)[0].rstrip('?[]')
     return ''
+
+
+def _aliases(entry, node):
+    # Distinct namespace bodies with the same name have independent using scopes.
+    tables = entry['aliases']
+    if not tables:
+        return
+    parent = node.parent
+    in_using = False
+    while parent:
+        if parent.type == 'using_directive':
+            in_using = True
+        if parent.type in ('declaration_list', 'compilation_unit'):
+            if not in_using and parent.id in tables:
+                yield tables[parent.id]
+            in_using = False
+        parent = parent.parent
 
 
 def _reference(entry, node):
     if node.parent.type in ('argument', 'attribute_argument') and field(node.parent) == node:
         return None  # The label in Show(value: value) belongs to the callee, not a field.
-    if node.start_byte in entry['names'] or node.parent.type in ('namespace_declaration', 'using_directive',
+    if node.parent.type == 'using_directive' and (not field(node.parent) or field(node.parent) == node):
+        return None
+    if field(node.parent, 'alias') == node:
+        return None
+    if node.start_byte in entry['names'] or node.parent.type in ('namespace_declaration',
             'file_scoped_namespace_declaration', 'attribute', 'name_colon', 'preproc_if', 'preproc_elif'):
         return None
     name = value(node)
@@ -82,6 +103,9 @@ def _reference(entry, node):
     outer = expr
     while outer.parent and outer.parent.type in ('qualified_name', 'alias_qualified_name') and field(outer.parent) == outer:
         outer = outer.parent
+    if outer != expr:
+        type_position = type_position or value(outer)
+        role, local = 'type', None
     creation = outer.parent.type == 'object_creation_expression' and field(outer.parent, 'type') == outer
     args = field(outer.parent, 'arguments') if creation else field(parent, 'arguments') if invocation else None
     count = sum(c.type == 'argument' for c in args.named_children) if args else None
@@ -91,22 +115,40 @@ def _reference(entry, node):
     if recv and recv.type == 'object_creation_expression':
         typed = value(field(recv, 'type'))
     return dict(point(entry['data'], node), context=role, name=name, receiver=receiver, typed=typed,
+                aliases=tuple(_aliases(entry, node)),
                 type_position=type_position, local=local is not None, local_fn=local[1] if local else None,
                 count=count, start=node.start_byte, constructor=creation, conditional=conditional(node),
                 owner=qualified(node.parent, entry['namespace']))
 
 
 def bound_type(ref, types):
-    """Resolve a receiver against known declarations; aliases and ambiguity stay open."""
+    """Resolve syntactic evidence only. An explicit global name never falls back to a suffix."""
     receiver = ref['typed'] if ref['typed'] is not None else ref['receiver']
-    receiver = receiver.removeprefix('global::').rstrip('?')
+    receiver = receiver.rstrip('?')
     scope = ref['owner']
+    if receiver.startswith('global::'):
+        return receiver[8:]
+    head, _, tail = receiver.replace('::', '.', 1).partition('.')
+    for table in ref.get('aliases', ()):
+        if head not in table:
+            continue
+        if table[head] is None:
+            return None
+        target, scope = table[head]
+        receiver = target + ('.' + tail if tail else '')
+        if receiver.startswith('global::'):
+            return receiver[8:]
+        break
+    if not receiver or '::' in receiver:
+        return None
     while scope:
         if scope + '.' + receiver in types:
             return scope + '.' + receiver
         scope = scope.rpartition('.')[0]
     if receiver in types:
         return receiver
+    if '.' in receiver:
+        return None
     choices = {item for item in types if item.endswith('.' + receiver)}
     return next(iter(choices)) if len(choices) == 1 else None
 

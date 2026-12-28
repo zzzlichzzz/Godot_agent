@@ -117,14 +117,33 @@ def _identifier(node):
     return field(node)
 
 
+def _alias(node, aliases):
+    name = field(node)
+    if not name:
+        return
+    scope = container(node, {'compilation_unit', 'declaration_list'})
+    target = next(c for c in reversed(node.named_children) if c.type != 'comment')
+    if not scope:
+        return
+    table = aliases.setdefault(scope.id, {})
+    key = value(name)
+    # A conditional or repeated alias cannot disambiguate a call.
+    if conditional(node) or key in table or target.type not in ('identifier', 'qualified_name', 'alias_qualified_name'):
+        table[key] = None
+    else:
+        table[key] = (value(target), qualified(scope, ''))
+
+
 def index(text, path):
     """Index type/member declarations, recording shadowing separately from visible members."""
     data, root = parse(text)
     if root.has_error:
         raise IncompleteSource
     namespace = next((value(field(c)) for c in root.named_children if c.type == 'file_scoped_namespace_declaration'), '')
-    names, declarations, bindings = set(), [], {}
+    names, declarations, bindings, aliases = set(), [], {}, {}
     for node in walk(root):
+        if node.type == 'using_directive':
+            _alias(node, aliases)
         if node.type not in NAMED:
             continue
         name = _identifier(node)
@@ -148,5 +167,5 @@ def index(text, path):
         if kind == 'function':
             declaration.update(method=_span(data, node), arity=_arity(node), local=local_function)
         declarations.append(declaration)
-    return dict(path=path, data=data, root=root, namespace=namespace, names=names,
+    return dict(path=path, data=data, root=root, namespace=namespace, names=names, aliases=aliases,
                 declarations=declarations, bindings=bindings)

@@ -48,7 +48,7 @@ def exact_inputs(action):
 
 @contextmanager
 def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edit=False, indexed=False,
-                 suffixes=None, stable_index=False, supplement=None, pre_read=None):
+                 suffixes=None, stable_index=False, supplement=None, pre_read=None, omitted=None):
     if supplement is not None and not stable_index:
         raise AppError('invalid_input', 'Дополнительные исходники допустимы только для чтения индекса')
     if stable_index and (not indexed or action is not None):
@@ -66,14 +66,17 @@ def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edi
             def accept(row):
                 rel = row['path']
                 if any(s.casefold() in {'.godot','.git','.agent_history','__pycache__','node_modules'} for s in rel.split('/')):
+                    if omitted is not None: omitted.add(rel)
                     return False
                 if not policy.can_read(rel):
+                    if omitted is not None: omitted.add(rel)
                     return row['type']=='dir' and rel=='addons' and allow_self_edit
                 if row['type']=='dir' or suffixes is None or Path(rel).suffix.lower() in suffixes:
                     return True
                 # A supplemental source never enters the native tree or its persisted index.
                 return supplement is not None and supplement.accept(rel)
             rows,cut=fs.list_entries_bounded('',accept,60000)
+            if omitted is not None: omitted.update(fs.skipped_links)
             if cut: raise AppError('unavailable','Снимок проекта превышает лимит обхода')
         else:
             rows=[]

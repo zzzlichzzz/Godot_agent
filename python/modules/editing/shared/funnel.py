@@ -1,7 +1,7 @@
 """Shared editing funnel via ports; sole WAL/executor for validation, backup, intent, effects and recovery (ADR-0005/0016)."""
 from python.kernel.errors import AppError
 from python.kernel.paths import normalize_rel
-from python.kernel.csharp_transfer import guard_csharp_transfer
+from python.kernel.csharp_transfer import guard_csharp_transfer, verified_transfer
 
 from . import plan_log, script_edits, directory_steps
 
@@ -93,7 +93,7 @@ def preflight(ctx, plan):
         rel = script_edits.rel_of(target)
         if op in ("move", "dir_case"):
             dest = (step.get("payload") or {}).get("dest")
-            guard_transfer(ctx, rel, script_edits.rel_of(dest))
+            guard_transfer(ctx, rel, script_edits.rel_of(dest), check_csharp=not verified_transfer(plan, step))
             if "csharp_sources" in step["payload"]:
                 writer.check_csharp_sources(step["payload"]["csharp_sources"], ctx.path_policy)
             transfers[dest] = target
@@ -194,7 +194,7 @@ def apply_file_step(ctx, plan, plan_id, entry_id, index, step):
     if op in ("move", "dir_case"):
         dest = step["payload"]["dest"]
         directory_steps.prove_parents(ctx,plan,entry_id,dest)
-        guard_transfer(ctx, rel, script_edits.rel_of(dest))
+        guard_transfer(ctx, rel, script_edits.rel_of(dest), check_csharp=not verified_transfer(plan, step))
         if op == "dir_case":
             _dir_case(writer, step)
         else:

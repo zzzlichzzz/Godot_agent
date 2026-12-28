@@ -112,3 +112,69 @@ def test_rename_file_in_mixed_project(mcp, tmp_path, directory):
     caller.write_bytes(expected['Code/Caller.cs'])
     undo = ok(client, 'assistant_rollback', **rollback)
     assert undo['state'] == 'ROLLED_BACK' and physical(project) == before
+
+
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed'])
+@pytest.mark.parametrize('directory', [False, True], ids=['script', 'folder'])
+def test_closed_csharp_transfer_and_restart(tmp_path, feedback_executable, directory, monkeypatch):
+    from .test_scene_plan_plugins import Stdio
+    from tests.py.security.test_csharp_transfer import FILE, TRANSFER, populate
+
+    monkeypatch.setenv('GODOT_AGENT_CONFIG_DIR', str(tmp_path / 'config'))
+    monkeypatch.delenv('GODOT_AGENT_MCP_EDITOR_STATE', raising=False)
+    project, state = tmp_path / 'project', tmp_path / 'state'
+    project.mkdir()
+    (project / 'project.godot').write_bytes(b'config_version=5\n')
+    populate(project)
+    action = TRANSFER if directory else FILE
+    before = physical(project)
+    expected = {}
+    for path, data in before.items():
+        if directory or path != 'Scripts/Extra.cs':
+            path = path.replace('Scripts/', 'Moved/')
+        expected[path] = data.replace(b'Scripts/Hero.cs', b'Moved/Hero.cs')
+    client = Stdio(project, state, tmp_path / 'plan.log', feedback_executable)
+    try:
+        client.rpc('initialize', protocolVersion='2025-11-25')
+
+        def preview():
+            plan = ok(client, 'assistant_plan', action=action)
+            assert physical(project) == before
+            assert {r['path'][6:]: r['after'] for r in plan['diffs']} == {
+                p: expected[p].decode() if p in expected else None
+                for p in before.keys() | expected.keys() if before.get(p) != expected.get(p)}
+            return dict(plan_id=plan['plan_id'], digest=plan['digest'])
+
+        assert ok(client, 'assistant_confirm', **preview(), approved=False)['state'] == 'REJECTED'
+        stale = preview()
+        rules = project / 'Directory.Build.targets'
+        rules.write_bytes(before[rules.name] + b'\n')
+        changed = physical(project)
+        assert call(client, 'assistant_confirm', **stale, approved=True)['kind'] == 'stale_plan'
+        assert physical(project) == changed
+        rules.write_bytes(before[rules.name])
+        plan = preview()
+        entry = ok(client, 'assistant_confirm', **plan, approved=True)['entry_id']
+        assert physical(project) == expected
+        wal = next(state.rglob(plan['plan_id'] + '.jsonl'))
+        rows = [json.loads(line) for line in wal.read_text('utf-8').splitlines()]
+        states = [r['state'] for r in rows]
+        assert states.index('USER_CONFIRMED') < states.index('EFFECT_INTENT') < states.index('COMMITTED')
+        assert [r['op'] for r in rows if r['state'] == 'EFFECT_INTENT' and r['target'].endswith('/Hero.cs')] == [
+            'move', 'replace_raw']
+    finally:
+        client.close()
+    client = Stdio(project, state, tmp_path / 'rollback.log', feedback_executable)
+    try:
+        client.rpc('initialize', protocolVersion='2025-11-25')
+        undo = dict(plan_id=plan['plan_id'], entry_id=entry)
+        script = project / 'Moved/Hero.cs'
+        script.write_bytes(expected['Moved/Hero.cs'] + b'// external\n')
+        changed = physical(project)
+        assert call(client, 'assistant_rollback', **undo)['kind'] == 'conflict'
+        assert physical(project) == changed
+        script.write_bytes(expected['Moved/Hero.cs'])
+        assert ok(client, 'assistant_rollback', **undo)['state'] == 'ROLLED_BACK'
+        assert physical(project) == before and not script.parent.exists()
+    finally:
+        client.close()
