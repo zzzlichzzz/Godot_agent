@@ -3,7 +3,7 @@ import json
 from python.kernel.approval import policy_snapshot
 from python.kernel.errors import AppError
 from ..domain.core import require_owned, plan_digest, timestamp, validate_id
-from ..domain.packages import paths
+from ..domain.packages import paths, stage_manifest
 from .package_guards import capture, sha, verify, post_state
 from .stage import prepare
 
@@ -76,7 +76,8 @@ def pending(prepared):
     plan=prepared['plan'];detail=prepared['detail'];package=detail['package']
     return dict(state='PREPARED',plan_id=plan['plan_id'],digest=plan['digest'],diffs=detail['diffs'],
                 steps_count=len(plan['steps']),confirm_ttl=plan['confirm_ttl'],warnings=detail['warnings'],
-                batch=dict(id=package['ids'][0],index=package['index']+1,total=len(package['stages'])))
+                batch=dict(id=package['ids'][0],index=package['index']+1,total=len(package['stages']),
+                           stages=stage_manifest(package['stages'])))
 
 
 def finished():

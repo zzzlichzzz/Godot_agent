@@ -9,6 +9,8 @@ FILES={'create_file','patch_file','move_file'}
 STRUCTURAL={'create_scene','edit_scene','edit_resource','edit_project_settings'}
 STRUCTURAL_LIMIT=20
 SCENE_LIMIT=64
+SCENE_BATCH_STAGES=30
+SCENE_BATCH_LIMIT=SCENE_LIMIT*SCENE_BATCH_STAGES
 STRING={'type':'string','minLength':1,'maxLength':500}
 BOOL={'type':'boolean'}
 VALUE={'type':'object','properties':{'type':{'enum':['Nil','bool','int','float','String','StringName','NodePath',
@@ -28,6 +30,7 @@ SCENE={
     'connect_signal':obj(dict(source=STRING,signal=STRING,target=STRING,method=STRING)),
     'reparent_node':obj(dict(node=STRING,new_parent=STRING),dict(keep_global_transform=BOOL)),
 }
+SCENE_INSTANCE={'instantiate_scene':obj(dict(parent=STRING,name=STRING,source_scene=STRING))}
 SETTINGS={
     'set_main_scene':obj(dict(scene=STRING)),
     'add_input_action':obj(dict(name=STRING),dict(deadzone={'type':'number','minimum':0,'maximum':1})),
@@ -68,7 +71,7 @@ def paths(value):
         for item in value:result.update(paths(item))
     elif isinstance(value,dict):
         for key,item in value.items():
-            if key in ('path','dest','scene','resource','script') and isinstance(item,str):result.add(item)
+            if key in ('path','dest','scene','resource','script','source_scene') and isinstance(item,str):result.add(item)
             elif key=='value' and value.get('type')=='ResourcePath' and isinstance(item,str):result.add(item)
             else:result.update(paths(item))
     return result
@@ -86,7 +89,101 @@ def file_step(item):
             raise AppError('denied','Смешанный пакет: сцены, ресурсы и настройки требуют структурного действия.')
 
 
+def _scene_sequence(operations):
+    """Reject references that become invalid after an earlier scene move.
+
+    Native preparation performs the same class of check, but it must see the
+    complete sequence before the sequence is cut into package stages.
+    """
+    moved=set();created=set()
+    for operation in operations:
+        op=operation.get('op') if isinstance(operation,dict) else None
+        if not isinstance(op,str):continue
+        for key in ('node','parent','source','target','new_parent'):
+            value=operation.get(key)
+            path=value.replace('\\','/') if isinstance(value,str) else None
+            if path in moved:
+                raise AppError('invalid_input',
+                               f'Сценарий сцены использует старый путь {path!r} после reparent_node.',
+                               hint='Исправьте порядок операций или используйте новый путь после reparent_node.')
+        if op in ('add_node','instantiate_scene'):
+            parent=operation.get('parent');name=operation.get('name')
+            if isinstance(parent,str) and isinstance(name,str):
+                parent=parent.replace('\\','/')
+                path=name if parent=='.' else parent+'/'+name
+                if path in created:
+                    raise AppError('invalid_input',f'Узел сцены создаётся повторно: {path}.',
+                                   hint='Оставьте одно создание узла или используйте разные имена.')
+                created.add(path)
+        if op=='reparent_node':
+            node=operation.get('node')
+            if isinstance(node,str):
+                node=node.replace('\\','/')
+                if node in moved:
+                    raise AppError('invalid_input',f'Узел сцены перемещается повторно: {node}.',
+                                   hint='Используйте путь узла после первого reparent_node.')
+                moved.add(node)
+
+
+def _scene_fields(kind,limit,allow_instance):
+    fields=dict(action={'enum':[kind]},
+                operations={'type':'array','minItems':0 if kind=='create_scene' else 1,'maxItems':limit},
+                scene=STRING)
+    if kind=='create_scene':fields['root']=obj(dict(name=STRING,type=STRING),dict(script=STRING))
+    allowed=dict(SCENE)
+    if allow_instance:allowed.update(SCENE_INSTANCE)
+    return fields,allowed
+
+
+def _scene_stages(action,policy,*,allow_instance):
+    kind=action.get('action');operations=action.get('operations')
+    if kind not in ('create_scene','edit_scene') or not isinstance(operations,list):
+        return [action]
+    if len(operations)>SCENE_BATCH_LIMIT:
+        raise AppError('invalid_input',f'Шаг {kind}: {len(operations)} операций, максимум {SCENE_BATCH_LIMIT}.',
+                       hint=(f'Разделите операции на несколько действий; один автоматически разбиваемый scene-план '
+                             f'может содержать не более {SCENE_BATCH_LIMIT} операций.'))
+    fields,allowed=_scene_fields(kind,SCENE_BATCH_LIMIT,allow_instance)
+    checked(action,obj(fields,dict(summary=TEXT)))
+    for operation in operations:
+        op=operation.get('op') if isinstance(operation,dict) else None
+        if not isinstance(op,str) or op not in allowed:
+            raise AppError('denied','Сценарий сцены содержит неизвестную или неподдерживаемую операцию.',
+                           hint='Допустимые операции: '+', '.join(allowed)+'.')
+        checked(operation,dict(allowed[op],properties=dict(allowed[op]['properties'],op={'enum':[op]}),
+                               required=allowed[op]['required']+['op']))
+    if len(operations)<=SCENE_LIMIT:return [action]
+    _scene_sequence(operations)
+    result=[]
+    for offset in range(0,len(operations),SCENE_LIMIT):
+        stage=dict(action,operations=operations[offset:offset+SCENE_LIMIT])
+        if offset:
+            stage['action']='edit_scene'
+            stage.pop('root',None)
+        result.append(stage)
+    return result
+
+
+def stage_manifest(stages):
+    """Expose the immutable, exact stage composition in every package preview."""
+    return [dict(index=index+1,step=dict(stage)) for index,stage in enumerate(stages)]
+
+
+def _finish(stages,policy):
+    if len(stages)>SCENE_BATCH_STAGES:
+        raise AppError('invalid_input',f'Смешанный пакет содержит более {SCENE_BATCH_STAGES} стадий.')
+    from python.kernel.csharp_transfer import guard_csharp_action
+    for stage in stages:guard_csharp_action(stage)
+    for path in paths(stages):project_path(path,policy)
+    return stages
+
+
 def split(action,policy):
+    if action.get('action') in ('create_scene','edit_scene'):
+        operations=action.get('operations')
+        if isinstance(operations,list) and len(operations)>SCENE_LIMIT:
+            return _finish(_scene_stages(action,policy,allow_instance=True),policy)
+        return None
     if not mixed(action):return None
     validate_action(action)
     checked(action,obj(dict(action={'enum':['plan']},steps={'type':'array','minItems':1,'maxItems':30}),
@@ -110,9 +207,11 @@ def split(action,policy):
             flush()
             operations=item.get('operations')
             limit=SCENE_LIMIT if kind in ('create_scene','edit_scene') else STRUCTURAL_LIMIT
-            if isinstance(operations,list) and len(operations)>limit:
-                raise AppError('invalid_input',f'Шаг {kind}: {len(operations)} операций, максимум {limit}.',
-                               hint='Разделите операции на несколько шагов. Для уже созданной сцены используйте edit_scene.')
+            if kind in ('create_scene','edit_scene'):
+                scene_stages=_scene_stages(item,policy,allow_instance=False)
+                if len(scene_stages)>1:
+                    stages.extend(scene_stages)
+                    continue
             fields=dict(action={'enum':[kind]},operations={'type':'array','minItems':0 if kind=='create_scene' else 1,'maxItems':limit})
             if kind in ('create_scene','edit_scene'):fields['scene']=STRING
             if kind=='create_scene':fields['root']=obj(dict(name=STRING,type=STRING),dict(script=STRING))
@@ -129,7 +228,4 @@ def split(action,policy):
             stages.append(item)
     flush()
     if count>30:raise AppError('invalid_input','Смешанный пакет содержит более 30 действий.')
-    from python.kernel.csharp_transfer import guard_csharp_action
-    for stage in stages:guard_csharp_action(stage)
-    for path in paths(stages):project_path(path,policy)
-    return stages
+    return _finish(stages,policy)

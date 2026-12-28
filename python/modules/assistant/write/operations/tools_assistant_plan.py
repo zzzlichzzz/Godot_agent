@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from ...shared.file_proposals import OPERATIONS
 from ..domain.native_schema import ACTION
-from ..domain.packages import SCENE_LIMIT, STRUCTURAL_LIMIT
+from ..domain.packages import SCENE_BATCH_LIMIT, SCENE_LIMIT, STRUCTURAL_LIMIT
 from ..domain.request_shape import INPUT_HINT
 from .common_tool_defs import PLAN_RESULT, spec
 
@@ -13,9 +13,10 @@ _BASE = spec('assistant_plan', 'Предпросмотр без записи. П
              'имеют плоскую форму {"action":"patch_file","path":"res://...",...} (до 30 операций). '
              'Текст patch_file.search должен встречаться ровно один раз. Для .tscn используйте create_scene/edit_scene. '
              'Для пакета нужны plan.steps, для одной команды — project_command.command. '
-              f'Для create_scene/edit_scene — до {SCENE_LIMIT} операций с полем op; '
+               f'Для create_scene/edit_scene — до {SCENE_BATCH_LIMIT} операций с полем op; после {SCENE_LIMIT} '
+              'операций сервер создаёт отдельные package stages с отдельным preview и подтверждением; '
               f'для edit_resource/edit_project_settings — до {STRUCTURAL_LIMIT}. '
-             'Для instantiate_scene вызовите create_scene или edit_scene отдельно от plan. '
+              'Для instantiate_scene используйте create_scene или edit_scene; в смешанном plan этот вид операции недоступен. '
              'В set_node_property передайте value:null, чтобы очистить nullable-свойство, '
              'например material_override; для остальных значений используйте tagged форму. '
              'Не изменяйте project.godot через patch_file. Для удаления автозагрузки задайте '

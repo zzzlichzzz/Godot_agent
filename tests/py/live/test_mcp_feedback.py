@@ -248,7 +248,7 @@ def test_scene_plan_schema_and_preview(mcp):
 
         assert kind in schema['properties']['action']['enum'], 'MCP does not describe the payload for ' + kind
         operations = schema['properties']['operations']
-        assert operations['maxItems'] == 64
+        assert operations['maxItems'] == 1920
         assert operations['minItems'] == 0
         variants = operations['items']['oneOf']
         assert sum(s.get('properties', {}).get('op', {}).get('enum') == ['reparent_node']
@@ -287,11 +287,29 @@ def test_scene_plan_schema_and_preview(mcp):
                   entry_id=receipt['entry_id'])
     assert rollback['state'] == 'ROLLED_BACK' and physical(project) == before
 
-    over_limit = call(client, 'assistant_plan', action=dict(
+    staged = ok(client, 'assistant_plan', action=dict(
         action='create_scene', scene='res://too_many.tscn', root=dict(name='TooMany', type='Node2D'),
         operations=[dict(op='add_node', parent='.', name='Extra%02d' % i, type='Marker2D')
                     for i in range(65)]))
-    assert over_limit['kind'] == 'invalid_input', over_limit
+    assert staged['state'] == 'PREPARED'
+    assert staged['batch']['index'] == 1 and staged['batch']['total'] == 2
+    assert [entry['index'] for entry in staged['batch']['stages']] == [1, 2]
+    assert staged['batch']['stages'][0]['step']['action'] == 'create_scene'
+    assert len(staged['batch']['stages'][0]['step']['operations']) == 64
+    assert staged['batch']['stages'][1]['step']['action'] == 'edit_scene'
+    assert len(staged['batch']['stages'][1]['step']['operations']) == 1
+    assert physical(project) == before
+
+    maximum = ok(client, 'assistant_plan', action=dict(
+        action='create_scene', scene='res://maximum.tscn', root=dict(name='Maximum', type='Node2D'),
+        operations=[dict(op='add_node', parent='.', name='Maximum%04d' % i, type='Marker2D')
+                    for i in range(1920)]))
+    manifest = maximum['batch']['stages']
+    assert maximum['batch']['total'] == 30 and len(manifest) == 30
+    assert [entry['index'] for entry in manifest] == list(range(1, 31))
+    assert all(len(entry['step']['operations']) == 64 for entry in manifest)
+    assert manifest[0]['step']['action'] == 'create_scene'
+    assert all(entry['step']['action'] == 'edit_scene' for entry in manifest[1:])
     assert physical(project) == before
 
     reparent = ok(client, 'assistant_plan', action=dict(action='edit_scene', scene='res://base.tscn', operations=[
@@ -299,7 +317,6 @@ def test_scene_plan_schema_and_preview(mcp):
         dict(op='reparent_node', node='Second', new_parent='Group', keep_global_transform=False)]))
     assert reparent['state'] == 'PREPARED', reparent
     assert physical(project) == before
-
     invalid = dict(action, operations=[{'op': 'unknown_operation'}])
     denied = call(client, 'assistant_plan', action=invalid)
     assert denied['kind'] == 'invalid_input', denied
@@ -309,6 +326,98 @@ def test_scene_plan_schema_and_preview(mcp):
     assert mixed['kind'] == 'denied', mixed
     assert SCENE_OPS.issubset(mixed['hint'].replace(',', ' ').rstrip('.').split())
     assert physical(project) == before
+
+
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_large_scene_stages_require_separate_confirmation_and_rollback_exactly(mcp):
+    client, project = mcp
+    before = physical(project)
+    operations = [dict(op='add_node', parent='.', name='Part%02d' % i, type='Marker2D')
+                  for i in range(64)]
+    operations.append(dict(op='set_node_property', node='Part00', property='visible',
+                           value=dict(type='bool', value=False)))
+    first = ok(client, 'assistant_plan', action=dict(
+        action='create_scene', scene='res://large.tscn', root=dict(name='Large', type='Node2D'),
+        operations=operations))
+    assert first['batch']['total'] == 2 and first['batch']['index'] == 1
+    assert physical(project) == before
+
+    receipt1 = ok(client, 'assistant_confirm', plan_id=first['plan_id'], digest=first['digest'], approved=True)
+    assert receipt1['state'] == 'COMMITTED'
+    after_first = physical(project)
+    raw_first = after_first['large.tscn'].decode('utf-8')
+    assert 'name="Part63"' in raw_first and 'visible = false' not in raw_first
+
+    second = ok(client, 'assistant_turn', text='continue', after={
+        'plan_id': receipt1['plan_id'], 'entry_id': receipt1['entry_id']})
+    assert second['state'] == 'pending_confirmation', second
+    assert second['plan']['batch']['index'] == 2 and second['plan']['batch']['total'] == 2
+    assert second['action']['action'] == 'edit_scene'
+    assert second['action']['operations'][0]['node'] == 'Part00'
+    assert physical(project) == after_first
+
+    receipt2 = ok(client, 'assistant_confirm', plan_id=second['plan']['plan_id'],
+                  digest=second['plan']['digest'], approved=True)
+    assert receipt2['state'] == 'COMMITTED'
+    after_second = physical(project)
+    assert 'visible = false' in after_second['large.tscn'].decode('utf-8')
+    final = ok(client, 'assistant_turn', text='continue', after={
+        'plan_id': receipt2['plan_id'], 'entry_id': receipt2['entry_id']})
+    assert final['state'] == 'final'
+
+    rollback2 = ok(client, 'assistant_rollback', plan_id=receipt2['plan_id'], entry_id=receipt2['entry_id'])
+    assert rollback2['state'] == 'ROLLED_BACK' and physical(project) == after_first
+    rollback1 = ok(client, 'assistant_rollback', plan_id=receipt1['plan_id'], entry_id=receipt1['entry_id'])
+    assert rollback1['state'] == 'ROLLED_BACK' and physical(project) == before
+
+    state = project.parent / 'state' / 'cli' / 'journal'
+    journals_before = {path.name: path.read_bytes() for path in state.glob('*.jsonl')}
+    assert journals_before
+    refused = call(client, 'assistant_plan', action=dict(
+        action='create_scene', scene='res://too_large.tscn', root=dict(name='TooLarge', type='Node2D'),
+        operations=[dict(op='add_node', parent='.', name='Node%04d' % i, type='Marker2D')
+                    for i in range(1921)]))
+    assert refused['kind'] == 'invalid_input' and '1920' in refused['message'] and refused['hint']
+    assert physical(project) == before
+    assert {path.name: path.read_bytes() for path in state.glob('*.jsonl')} == journals_before
+
+
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_large_scene_rejection_and_conflict_do_not_start_the_tail(mcp):
+    client, project = mcp
+    (project / 'source.tscn').write_bytes(
+        b'[gd_scene format=3]\n\n[node name="Source" type="Node2D"]\n')
+    before = physical(project)
+    state = project.parent / 'state' / 'cli' / 'journal'
+    rejected = ok(client, 'assistant_plan', action=dict(
+        action='create_scene', scene='res://rejected.tscn', root=dict(name='Rejected', type='Node2D'),
+        operations=[dict(op='add_node', parent='.', name='Declined%02d' % i, type='Marker2D')
+                    for i in range(65)]))
+    assert rejected['batch']['total'] == 2 and physical(project) == before
+    journal_names = {path.name for path in state.glob('*.jsonl')}
+    assert len(journal_names) == 1
+    declined = ok(client, 'assistant_confirm', plan_id=rejected['plan_id'],
+                  digest=rejected['digest'], approved=False)
+    assert declined['state'] == 'REJECTED' and physical(project) == before
+    assert {path.name for path in state.glob('*.jsonl')} == journal_names
+
+    operations = [dict(op='add_node', parent='.', name='Conflict%02d' % i, type='Marker2D')
+                  for i in range(64)]
+    operations.append(dict(op='instantiate_scene', parent='.', name='Packed',
+                           source_scene='res://source.tscn'))
+    first = ok(client, 'assistant_plan', action=dict(
+        action='create_scene', scene='res://conflict.tscn', root=dict(name='Conflict', type='Node2D'),
+        operations=operations))
+    receipt = ok(client, 'assistant_confirm', plan_id=first['plan_id'], digest=first['digest'], approved=True)
+    scene = project / 'source.tscn'
+    scene.write_bytes(scene.read_bytes() + b'\n; external edit between package stages\n')
+    changed = physical(project)
+    journal_names = {path.name for path in state.glob('*.jsonl')}
+    conflict = call(client, 'assistant_turn', text='continue', after={
+        'plan_id': receipt['plan_id'], 'entry_id': receipt['entry_id']})
+    assert conflict['kind'] == 'stale_plan', conflict
+    assert physical(project) == changed
+    assert {path.name for path in state.glob('*.jsonl')} == journal_names
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])

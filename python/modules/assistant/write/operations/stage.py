@@ -4,6 +4,7 @@ from python.kernel.errors import AppError
 from ..domain.core import validate_action, compile_plan, timestamp
 from ..domain.rename_guards import complete
 from ..domain.request_shape import INPUT_HINT
+from ..domain.packages import stage_manifest
 
 def call(args,ctx):
     action=validate_action(_action(args));lock=ctx.port('lock')
@@ -39,7 +40,8 @@ def stage_deltas(action,ctx,prepared,*,package=None,plan_id=None):
     return {'state':'PREPARED' if plan.steps else 'ALREADY_SATISFIED','plan_id':plan.plan_id,
             'digest':plan.digest,'diffs':diffs,'steps_count':len(plan.steps),'confirm_ttl':plan.confirm_ttl,
             'warnings':[str(w) for w in prepared.get('warnings',[])],
-            **({'batch':dict(id=package['ids'][0],index=package['index']+1,total=len(package['stages']))} if package is not None else {})}
+             **({'batch':dict(id=package['ids'][0],index=package['index']+1,total=len(package['stages']),
+                              stages=stage_manifest(package['stages']))} if package is not None else {})}
 
 
 def _action(args):

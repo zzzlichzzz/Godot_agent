@@ -3,7 +3,7 @@
   "module_id": "assistant.write",
   "capability_id": "assistant.write",
   "tool_name": "assistant_plan",
-  "description": "Предпросмотр без записи. Передайте operations=[{\"patch_file\":{\"path\":\"res://...\",\"search\":\"...\",\"replace\":\"...\"}}] для текстовых правок или action для нативных действий (см. варианты create_scene, edit_scene и другие). В action.action=\"transaction\" операции имеют плоскую форму {\"action\":\"patch_file\",\"path\":\"res://...\",...} (до 30 операций). Текст patch_file.search должен встречаться ровно один раз. Для .tscn используйте create_scene/edit_scene. Для пакета нужны plan.steps, для одной команды — project_command.command. Для create_scene/edit_scene — до 64 операций с полем op; для edit_resource/edit_project_settings — до 20. Для instantiate_scene вызовите create_scene или edit_scene отдельно от plan. В set_node_property передайте value:null, чтобы очистить nullable-свойство, например material_override; для остальных значений используйте tagged форму. Не изменяйте project.godot через patch_file. Для удаления автозагрузки задайте action={\"action\":\"edit_project_settings\",\"operations\":[{\"op\":\"remove_autoload\",\"name\":\"Name\"}]}. Для .py и .json проверяется синтаксис итогового содержимого, без исполнения Python. На верхнем уровне выберите ровно одно из action и operations; примеры полных вызовов — в inputSchema.examples. Применение — через assistant_confirm с plan_id и digest. Текстовые правки в рамках разрешённой пользователем задачи в текущем чате подтверждаются без повторного согласия на каждый diff; без такого разрешения сначала спросите пользователя.",
+  "description": "Предпросмотр без записи. Передайте operations=[{\"patch_file\":{\"path\":\"res://...\",\"search\":\"...\",\"replace\":\"...\"}}] для текстовых правок или action для нативных действий (см. варианты create_scene, edit_scene и другие). В action.action=\"transaction\" операции имеют плоскую форму {\"action\":\"patch_file\",\"path\":\"res://...\",...} (до 30 операций). Текст patch_file.search должен встречаться ровно один раз. Для .tscn используйте create_scene/edit_scene. Для пакета нужны plan.steps, для одной команды — project_command.command. Для create_scene/edit_scene — до 1920 операций с полем op; после 64 операций сервер создаёт отдельные package stages с отдельным preview и подтверждением; для edit_resource/edit_project_settings — до 20. Для instantiate_scene используйте create_scene или edit_scene; в смешанном plan этот вид операции недоступен. В set_node_property передайте value:null, чтобы очистить nullable-свойство, например material_override; для остальных значений используйте tagged форму. Не изменяйте project.godot через patch_file. Для удаления автозагрузки задайте action={\"action\":\"edit_project_settings\",\"operations\":[{\"op\":\"remove_autoload\",\"name\":\"Name\"}]}. Для .py и .json проверяется синтаксис итогового содержимого, без исполнения Python. На верхнем уровне выберите ровно одно из action и operations; примеры полных вызовов — в inputSchema.examples. Применение — через assistant_confirm с plan_id и digest. Текстовые правки в рамках разрешённой пользователем задачи в текущем чате подтверждаются без повторного согласия на каждый diff; без такого разрешения сначала спросите пользователя.",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -91,7 +91,7 @@
                   ]
                 }
               },
-              "description": "До 64 операций в create_scene/edit_scene и до 20 в edit_resource/edit_project_settings. Для instantiate_scene вызовите create_scene или edit_scene отдельно. В смешанном пакете transaction без checks, edit_resource — только set_property, edit_project_settings — только set_main_scene, add_input_action, add_input_event, set_layer_name, set_display_settings; wait_for_import недоступен. Для полного набора операций вызовите действие отдельно."
+              "description": "До 1920 операций в create_scene/edit_scene; после 64 сервер создаёт отдельные package stages. До 20 операций в edit_resource/edit_project_settings. Для instantiate_scene вызовите create_scene или edit_scene отдельно. В смешанном пакете transaction без checks, edit_resource — только set_property, edit_project_settings — только set_main_scene, add_input_action, add_input_event, set_layer_name, set_display_settings; wait_for_import недоступен. Для полного набора операций вызовите действие отдельно."
             },
             "minItems": 1,
             "maxItems": 30
@@ -798,7 +798,7 @@
           "operations": {
             "type": "array",
             "minItems": 0,
-            "maxItems": 64,
+            "maxItems": 1920,
             "items": {
               "type": "object",
               "oneOf": [
@@ -2135,7 +2135,7 @@
                 }
               ]
             },
-            "description": "Для create_scene/edit_scene до 64 операций с полем `op`; для edit_resource/edit_project_settings до 20; для transaction до 30 операций с полем `action`."
+            "description": "Для create_scene/edit_scene до 1920 операций с полем `op`; после 64 операций действие автоматически разбивается на подтверждаемые стадии; для edit_resource/edit_project_settings до 20; для transaction до 30 операций с полем `action`."
           }
         },
         "required": [
@@ -2364,12 +2364,37 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 30
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "index": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 30
+                },
+                "step": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "required": [
+                "index",
+                "step"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 30
           }
         },
         "required": [
           "id",
           "index",
-          "total"
+          "total",
+          "stages"
         ],
         "additionalProperties": false
       }

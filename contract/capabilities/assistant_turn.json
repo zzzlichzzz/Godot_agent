@@ -149,12 +149,37 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 30
+              },
+              "stages": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "index": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 30
+                    },
+                    "step": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "index",
+                    "step"
+                  ],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 30
               }
             },
             "required": [
               "id",
               "index",
-              "total"
+              "total",
+              "stages"
             ],
             "additionalProperties": false
           }

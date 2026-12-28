@@ -162,10 +162,13 @@ def test_declared_invalid_uid_is_not_replaced_as_if_absent(mcp):
 
 def test_mixed_step_explains_its_own_limit_before_launch(mcp):
     client, project = mcp
+    (project / 'scene.tscn').write_bytes(b'[gd_scene format=3]\n\n[node name="Scene" type="Control"]\n')
     before = physical(project)
-    op = dict(op='add_node', type='Control', parent='.', name='Editor')
-    step = dict(action='edit_scene', scene='res://scene.tscn', operations=[op] * 65)
-    refused = call(client, 'assistant_plan', action=dict(action='plan', steps=[step]))
-    assert refused['kind'] == 'invalid_input'
-    assert all(word in refused['message'] for word in ('edit_scene', '64', '65')) and refused['hint']
+    step = dict(action='edit_scene', scene='res://scene.tscn', operations=[
+        dict(op='add_node', type='Control', parent='.', name='Editor%02d' % index)
+        for index in range(65)])
+    preview = ok(client, 'assistant_plan', action=dict(action='plan', steps=[step]))
+    assert preview['batch']['index'] == 1 and preview['batch']['total'] == 2
+    assert len(preview['batch']['stages'][0]['step']['operations']) == 64
+    assert len(preview['batch']['stages'][1]['step']['operations']) == 1
     assert physical(project) == before

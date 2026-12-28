@@ -11,8 +11,13 @@ DIGEST={'type':'string','pattern':'^[0-9a-f]{64}$'}
 DIFF={'type':'object','properties':{'path':TEXT,'before':{'type':['string','null']},'after':{'type':['string','null']}},
       'required':['path','before','after'],'additionalProperties':False}
 
+BATCH_STAGE={'type':'object','properties':{'index':{'type':'integer','minimum':1,'maximum':30},
+            'step':{'type':'object','additionalProperties':True}},
+            'required':['index','step'],'additionalProperties':False}
 BATCH={'type':'object','properties':{'id':ID,'index':{'type':'integer','minimum':1,'maximum':30},
-       'total':{'type':'integer','minimum':1,'maximum':30}},'required':['id','index','total'],'additionalProperties':False}
+       'total':{'type':'integer','minimum':1,'maximum':30},
+       'stages':{'type':'array','items':BATCH_STAGE,'minItems':1,'maxItems':30}},
+       'required':['id','index','total','stages'],'additionalProperties':False}
 
 AFTER={'type':'object','properties':{'plan_id':ID,'entry_id':{'type':'string','minLength':1,'maxLength':150},
        'stop':{'type':'boolean'}},'required':['plan_id','entry_id'],'additionalProperties':False}
