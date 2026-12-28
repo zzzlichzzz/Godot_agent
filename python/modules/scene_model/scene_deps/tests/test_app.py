@@ -46,6 +46,16 @@ def test_primary_io_failures_are_typed(exc,kind):
     assert err.value.kind==kind and 'HOST-SECRET' not in str(err.value)
 
 
+def test_csharp_scene_deps_request_is_rejected_before_project_read():
+    def no_project_access(name):
+        pytest.fail('unsupported C# request accessed the %s port' % name)
+    ctx=SimpleNamespace(path_policy=PathPolicy(),port=no_project_access)
+    with pytest.raises(AppError) as err:
+        app.call('scene_deps',{'path':'res://Player.cs'},ctx)
+    assert err.value.kind=='invalid_input'
+    assert 'C#-скрипты .cs здесь не анализируются' in str(err.value)
+
+
 @pytest.mark.parametrize('blocked',['__pycache__/other.gd','addons/other.gd','.agent_history/other.gd'])
 def test_scan_policy_and_skip_directory_do_not_read(blocked):
     seen=[]

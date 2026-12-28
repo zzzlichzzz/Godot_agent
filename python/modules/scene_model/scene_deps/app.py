@@ -46,6 +46,8 @@ def call(tool,args,ctx):
     reason=ctx.path_policy.deny_reason(rel)
     if reason:
         raise AppError('denied',reason)
+    if rel.lower().endswith('.cs'):
+        raise AppError('invalid_input','C#-скрипты .cs здесь не анализируются: %s'%path)
     fs=ctx.port('fs')
     try:
         source=_decode(_raw(fs,rel))
