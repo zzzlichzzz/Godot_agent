@@ -299,5 +299,8 @@ Windows `f882b44a91c41fbaf241dde2ccae427e15fbbce4847701766f48050e870cdcb6`.
 `100755`, Windows SHA256 `fea85bad603e1076b33f1d29b9526133548fba4f52fd5fe4017477eca8de58ce`.
 Установленный Windows EXE прошёл 11 MCP live cases через stdio.
 
-Остаётся закоммитить и отправить эти серверы, затем повторить patch с внутренним
-`reuse_run_id=52265865494`. После reuse-gate следующий аудит — этап 4 поддержки C# в задаче 16.
+Повторная проверка [#476](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52275644536)
+с внутренним `reuse_run_id=52265865494` успешно сверила установленные payload и прежние
+проверки: Linux, Windows и aggregate прошли; `quick` пропущен как ожидается для manual
+dispatch. Установка серверов записана коммитом `ec399e08`; задача 18 закрыта.
+Следующий аудит — этап 4 поддержки C# в задаче 16.
