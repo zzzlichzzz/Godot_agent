@@ -149,6 +149,11 @@ def test_effect_failure_compensates_all_previous_steps(client,monkeypatch):
         'void Step() {}', 'void Advance() {\n\treturn;\n}',
         b'class Player : Node {\r\tvoid Advance() {\r\treturn;\r}\r}\r',
     ),
+    (
+        b'class Player {}',
+        '{}', '{\r\n\tvoid Step() {}\r\n}',
+        b'class Player {\n\tvoid Step() {}\n}',
+    ),
 ])
 def test_csharp_text_transaction_preview_confirm_preserves_format_and_exact_rollback(
         client, original, search, replacement, expected):
@@ -159,6 +164,7 @@ def test_csharp_text_transaction_preview_confirm_preserves_format_and_exact_roll
         'action':'patch_file','path':'res://Player.cs','search':search,
         'replace':replacement}]}
     plan=ok(agent,'assistant_plan',{'action':action})
+    assert plan['diffs']==[{'path':'res://Player.cs','before':original.decode(),'after':expected.decode()}]
     assert physical(project)==before
     receipt=ok(agent,'assistant_confirm',{
         'plan_id':plan['plan_id'],'digest':plan['digest'],'approved':True})
@@ -168,7 +174,7 @@ def test_csharp_text_transaction_preview_confirm_preserves_format_and_exact_roll
     assert rollback['state']=='ROLLED_BACK' and physical(project)==before
 
 def test_csharp_text_transaction_rejects_non_utf8_without_changes(client):
-    agent,project,_=client
+    agent,project,state=client
     (project/'Player.cs').write_bytes(b'\xffclass Player {}')
     before=physical(project)
     answer=agent.call('assistant_plan',{'action':{
@@ -176,7 +182,25 @@ def test_csharp_text_transaction_rejects_non_utf8_without_changes(client):
             'action':'patch_file','path':'res://Player.cs','search':'Player',
             'replace':'Avatar'}]}})
     assert not answer['ok'] and 'UTF-8' in answer['message']
-    assert physical(project)==before
+    assert physical(project)==before and not list(state.rglob('plan_*.jsonl'))
+
+@pytest.mark.parametrize(('raw','search','count'), [
+    (b'// 111\r\n', '11', 2),
+    (b'// ababababa', 'aba', 4),
+    (b'// x\r\nx\nx\r', 'x\nx', 2),
+    (b'', '\ufeff', 0),  # Sanitizing the requested search must not turn it into an insertion.
+])
+def test_csharp_patch_requires_one_unambiguous_position_before_wal(client,raw,search,count):
+    agent,project,state=client
+    (project/'Player.cs').write_bytes(raw)
+    before=physical(project)
+    answer=agent.call('assistant_plan',{'action':{
+        'action':'transaction','operations':[
+            {'action':'create_file','path':'res://notes.txt','content':'pending'},
+            {'action':'patch_file','path':'res://Player.cs','search':search,'replace':'changed'}]}})
+    assert not answer['ok'] and answer['kind']=='invalid_input',answer
+    assert answer['details']=={'match_count':count,'path':'res://Player.cs'}
+    assert physical(project)==before and not list(state.rglob('plan_*.jsonl'))
 
 def test_csharp_file_creation_preview_confirm_and_exact_rollback(client):
     agent,project,_=client

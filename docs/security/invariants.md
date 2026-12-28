@@ -462,11 +462,14 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
 - SEC05 permission exact path/full raw SHA/byte positions, inactive references.
   Tests: tests/py/security/test_t1_overlay_security.py,
    tests/py/editor_t1/test_structural_overlay.py and test_native_gd_security.py.
-- Exact text patches retain exactly-one matching after CRLF normalization;
+- Exact text patches require one start position, counting overlaps after CRLF
+  normalization (also lone CR for C#). An empty sanitized search never inserts
+  text. Ambiguous patches fail before a plan journal or project writes;
   zero/multiple matches publish only bounded count, project-relative path and
   closed hint, never the search text. Historical exception class/message stay
   unchanged; no fuzzy matching or write on refusal. Checks:
-  `tests/py/security/test_exact_patch_diagnostics.py`.
+  `tests/py/security/test_exact_patch_diagnostics.py`,
+  `tests/py/live/test_mcp_csharp_patch.py`.
 
 ## SEC-TF — подтверждение и состояние HTTP-панели
 

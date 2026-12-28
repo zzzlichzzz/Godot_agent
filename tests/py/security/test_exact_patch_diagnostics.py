@@ -33,6 +33,18 @@ def test_patch_mismatch_reports_count_without_effects(client, count, transaction
     assert physical(project) == before
 
 
+def test_overlapping_positions_rejected_before_journal_without_revealing_search(client):
+    agent, project, state = client
+    (project / 'notes.txt').write_bytes(b'PRIVATE_PRIVATE_PRIVATE\r\n')
+    before = physical(project)
+    error = agent.call('assistant_plan', {'action': dict(action='patch_file', path='res://notes.txt',
+                       search='PRIVATE_PRIVATE', replace='changed')})
+    assert not error['ok'] and error['kind'] == 'invalid_input'
+    assert error['details'] == {'match_count': 2, 'path': 'res://notes.txt'}
+    assert 'PRIVATE' not in str(error) and not list(state.rglob('plan_*.jsonl'))
+    assert physical(project) == before
+
+
 def test_unique_exact_patch_still_requires_confirm_and_rolls_back(client):
     agent, project, _ = client
     (project / 'notes.txt').write_bytes(b'line one\r\nexact target\r\n')

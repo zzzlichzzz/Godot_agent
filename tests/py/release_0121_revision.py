@@ -12,6 +12,21 @@ SPATIAL = 'editor/core/scene_property_adapter.gd'
 BOOTSTRAP = 'python/runtime/bootstrap.py'
 ROOT = Path(__file__).resolve().parents[2]
 SCENE_PLAN = json.loads((ROOT / 'fixtures/corpus/scene_model/scene_plan_revision.json').read_bytes())
+CSHARP_PATCH = {
+    TRANSACTION: {
+        'before': [20306, 'd9006d2b0a567983d43e3e684131cd4301927466dfabcdddfe26c97331d49150'],
+        'after': [20186, 'afa9d0dc709f7eff4d173bed2fc40448a70a413d29c5347e98b7abff86c54ed2'],
+        'before_commit': 'baf49604e8c90865fdec761761eb571355651621',
+        'reverse': [
+            [14, 15, ''],
+            [207, 209, '            try:\n'
+                       '                text = item["after_bytes"].decode("utf-8-sig").replace("\\r\\n", "\\n")\n'
+                       '            except UnicodeDecodeError:\n'],
+            [210, 211, '            if (count := text.count(operation["search"])) != 1:\n'],
+            [214, 214, '            candidate = text.replace(operation["search"], operation["replace"], 1).encode("utf-8")\n'],
+        ],
+    },
+}
 REVISIONS = {
     BOOTSTRAP: {
         'before': [12991, '762b59374304cd5b7e5d66bb63ecf84b213d87de3ffdc94243ed617e1db753b2'],
@@ -92,6 +107,9 @@ REVISIONS = {
 
 
 def before_0121(path, raw):
+    raw = _reverse(CSHARP_PATCH, path, raw,
+                   'Unreviewed C# patch source endpoint: ',
+                   'Historical C# patch source preimage drifted: ')
     raw = _reverse(SCENE_PLAN, path, raw,
                    'Unreviewed scene-plan source endpoint: ',
                    'Historical scene-plan source preimage drifted: ')

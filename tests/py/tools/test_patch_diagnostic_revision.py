@@ -26,8 +26,8 @@ def test_exact_diagnostic_source_reverses_to_the_unchanged_a2_pin():
 
 
 @pytest.mark.parametrize('old,new', [
-    (b'])) != 1:', b'])) == 0:'),
-    (b'count := text.count', b'count := 1 + text.count'),
+    (b'if count != 1:', b'if count == 0:'),
+    (b'if count is None:', b'count += 1\n            if count is None:'),
     (b'allow_addons=False', b'allow_addons=True'),
     (b'count, "path": path', b'count, "path": operation["search"]'),
     (b'    def __init__', b'    def __wrong__'),

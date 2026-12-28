@@ -55,19 +55,22 @@ def test_other_sources_are_never_normalized():
     assert revision.before_0121('other.py', raw) is raw
 
 
-def test_scene_plan_revision_reaches_the_existing_release_endpoint():
-    raw = (ROOT / revision.SCENE).read_bytes()
-    previous = revision._reverse(revision.SCENE_PLAN, revision.SCENE, raw,
-        'Unreviewed scene-plan source endpoint: ',
-        'Historical scene-plan source preimage drifted: ')
-    assert [len(previous), hashlib.sha256(previous).hexdigest()] == revision.SCENE_PLAN[revision.SCENE]['before']
-    assert [len(previous), hashlib.sha256(previous).hexdigest()] == revision.REVISIONS[revision.SCENE]['after']
+OUTER = [(revision.SCENE, revision.SCENE_PLAN), (revision.TRANSACTION, revision.CSHARP_PATCH)]
 
 
+@pytest.mark.parametrize('path, revisions', OUTER)
+def test_outer_revision_reaches_the_existing_release_endpoint(path, revisions):
+    raw = (ROOT / path).read_bytes()
+    previous = revision._reverse(revisions, path, raw, 'Unreviewed endpoint: ', 'Historical preimage drifted: ')
+    assert [len(previous), hashlib.sha256(previous).hexdigest()] == revisions[path]['before']
+    assert [len(previous), hashlib.sha256(previous).hexdigest()] == revision.REVISIONS[path]['after']
+
+
+@pytest.mark.parametrize('path, revisions', OUTER)
 @pytest.mark.parametrize('mutation', ('endpoint', 'reverse', 'preimage', 'old'))
-def test_scene_plan_revision_refuses_drift_and_damaged_reverse_steps(mutation):
-    raw = (ROOT / revision.SCENE).read_bytes()
-    spec = copy.deepcopy(revision.SCENE_PLAN[revision.SCENE])
+def test_outer_revision_refuses_drift_and_damaged_reverse_steps(path, revisions, mutation):
+    raw = (ROOT / path).read_bytes()
+    spec = copy.deepcopy(revisions[path])
     if mutation == 'endpoint':
         raw += b'\n# unrelated\n'
     elif mutation == 'reverse':
@@ -75,13 +78,9 @@ def test_scene_plan_revision_refuses_drift_and_damaged_reverse_steps(mutation):
     elif mutation == 'preimage':
         spec['before'][1] = '0' * 64
     else:
-        raw = revision._reverse(revision.SCENE_PLAN, revision.SCENE, raw,
-            'Unreviewed scene-plan source endpoint: ',
-            'Historical scene-plan source preimage drifted: ')
+        raw = revision._reverse(revisions, path, raw, 'Unreviewed endpoint: ', 'Historical preimage drifted: ')
     with pytest.raises(ValueError, match='endpoint|preimage'):
-        revision._reverse({revision.SCENE: spec}, revision.SCENE, raw,
-            'Unreviewed scene-plan source endpoint: ',
-            'Historical scene-plan source preimage drifted: ')
+        revision._reverse({path: spec}, path, raw, 'Unreviewed endpoint: ', 'Historical preimage drifted: ')
 
 
 @pytest.mark.parametrize('fact', [RESOURCE_FACT, next(f for f in json.loads((ROOT /
