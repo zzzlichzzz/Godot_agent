@@ -3,6 +3,7 @@ from python.kernel.approval import policy_snapshot
 from python.kernel.errors import AppError
 from ..domain.core import validate_action, compile_plan, timestamp
 from ..domain.rename_guards import complete
+from ..domain.request_shape import INPUT_HINT
 
 def call(args,ctx):
     action=validate_action(_action(args));lock=ctx.port('lock')
@@ -46,11 +47,11 @@ def _action(args):
     if set(args) == {'action'}:
         return args['action']
     if set(args) != {'operations'}:
-        raise AppError('invalid_input', 'укажите ровно одно поле: action или operations')
+        raise AppError('invalid_input', 'укажите ровно одно поле: action или operations', hint=INPUT_HINT)
     operations = []
     for item in args['operations']:
         if len(item) != 1:
-            raise AppError('invalid_input', 'в каждом элементе operations требуется ровно одна операция')
+            raise AppError('invalid_input', 'в каждом элементе operations требуется ровно одна операция', hint=INPUT_HINT)
         kind, fields = next(iter(item.items()))
         operations.append(dict(fields, action=kind))
     return {'action': 'transaction', 'operations': operations}

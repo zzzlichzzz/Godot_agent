@@ -23,6 +23,7 @@ class ToolSpec:
     description: str
     args: dict
     result: dict
+    invalid_input_hint: str = ""
     effects: str = "read"
     idempotent: bool = True
     errors: tuple = ()

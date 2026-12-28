@@ -44,6 +44,7 @@ def test_build_http_exe_collects_selenium_submodules(tmp_path, monkeypatch):
         assert ('--copy-metadata', name) in pairs
     for name in ('editor/core/project_file_io.gd', 'editor/native/agent_api_export.gd'):
         assert ('--add-data', str(ROOT / name) + os.pathsep + str(Path(name).parent)) in pairs
+    assert ('--add-data', str(ROOT / 'plugin.cfg') + os.pathsep + '.') in pairs
 
 
 def test_delivered_exe_contains_selenium_chrome_and_edge_submodules():

@@ -15,7 +15,8 @@ def validate_args(spec, args):
     problems = validate(args, spec.args)
     if problems:
         raise AppError("invalid_input", problems[0],
-                       hint="Исправьте аргументы и повторите вызов",
+                       hint=(getattr(spec, "invalid_input_hint", "") or
+                             "Исправьте аргументы и повторите вызов"),
                        details={"problems": problems[:5]})
     return args
 

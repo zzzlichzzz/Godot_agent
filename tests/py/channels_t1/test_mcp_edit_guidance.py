@@ -175,6 +175,8 @@ def test_initialize_advertises_tree_quota_and_native_autoload_settings():
     assert 'split by subdir' in guide
     assert 'Never text-patch project.godot' in guide
     assert 'edit_project_settings' in guide and 'remove_autoload' in guide
+    assert '{"action":{"action":"edit_project_settings","operations"' in guide
+    assert '{"action": "edit_project_settings", "operations"' not in guide
 
 
 def test_context_explains_local_setup_without_reading_the_environment():

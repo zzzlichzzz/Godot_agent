@@ -28,6 +28,7 @@ def main():
                  'native/agent_api_export','native/agent_scene_executor','native/agent_resource_executor','native/agent_project_settings_executor'):
         path=Path('editor')/(name+'.gd');command+=['--add-data',str(ROOT/path)+os.pathsep+str(path.parent)]
     command+=['--add-data',str(ROOT/'contract/capabilities')+os.pathsep+'contract/capabilities',
+              '--add-data',str(ROOT/'plugin.cfg')+os.pathsep+'.',
               '--add-data',str(ROOT/'agent_api_cache')+os.pathsep+'agent_api_cache',
               str(ROOT/'python/channels/http/exe_entry.py')]
     from PyInstaller.__main__ import run

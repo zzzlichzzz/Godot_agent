@@ -43,6 +43,69 @@ def view(server, tool='search', **args):
     return reply, reply['content'][0]['text']
 
 
+class AskAgent:
+    def __init__(self, result):
+        self.result = result
+        self.received = None
+
+    def tools(self):
+        return [{'name': name} for name in ('ask', 'functions', 'read', 'search', 'tree')]
+
+    def call(self, name, arguments):
+        assert name == 'ask'
+        self.received = dict(arguments)
+        return {'ok': True, 'result': self.result}
+
+
+def call_ask(agent, **arguments):
+    reply = McpServer(agent).handle(dict(jsonrpc='2.0', id=7, method='tools/call',
+        params={'name': 'ask', 'arguments': arguments}))['result']
+    assert not reply['isError']
+    return json.loads(reply['content'][0]['text'])['result']
+
+
+def test_ask_followup_uses_public_tool_names_and_preserves_answer_body():
+    body = 'Librarian answer stays unchanged.'
+    result = body + ('\nNext: function definitions: call functions; exact text searches: call search_project; '
+                     'read files with read_function and read_file; ask_librarian for descriptions. '
+                     'Line numbers are 1-based.')
+    agent = AskAgent(result)
+    arguments = {'query': 'user query as written', 'budget_chars': 800}
+
+    adapted = call_ask(agent, **arguments)
+
+    assert agent.received == arguments
+    assert adapted.startswith(body + '\nNext: ')
+    for public in ('functions', 'search', 'read', 'tree', 'ask'):
+        assert public in adapted
+    for internal in ('search_project', 'read_function', 'read_file', 'ask_librarian'):
+        assert internal not in adapted
+
+
+def test_ask_no_match_preserves_query_and_obeys_minimum_budget():
+    query = 'a distinctive user phrase'
+    no_match = (f'[Librarian]: nothing in the project index matches «{query}». Try other English terms '
+                '(synonyms), or search_project for literal text, or list_files for a directory tree. '
+                'Similar identifiers that DO exist in the project index: existing_name (score=0.91).')
+    agent = AskAgent(no_match)
+
+    adapted = call_ask(agent, query=query, budget_chars=400)
+
+    assert agent.received == {'query': query, 'budget_chars': 400}
+    assert query in adapted and len(adapted) <= 400
+    assert 'search_project' not in adapted and 'list_files' not in adapted
+    assert all(name in adapted for name in ('search', 'tree', 'ask'))
+    assert 'existing_name' in adapted
+
+    long_query = 'literal phrase ' + 'x' * 2000
+    agent.result = (f'[Librarian]: nothing in the project index matches «{long_query}». Try other English terms '
+                    '(synonyms), or search_project for literal text, or list_files for a directory tree.')
+    adapted = call_ask(agent, query=long_query, budget_chars=400)
+    assert agent.received == {'query': long_query, 'budget_chars': 400}
+    assert len(adapted) <= 400 and adapted.startswith('[Librarian]: nothing in the project index matches «')
+    assert '…». Try other English terms' in adapted
+
+
 PLAYER = 'scripts/player/'
 QUERY = dict(query='HIT', include_rel_prefixes=[PLAYER], only_exts=['.gd'], context_lines=0)
 

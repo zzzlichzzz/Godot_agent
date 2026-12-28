@@ -7,6 +7,7 @@
 import math
 
 from python.runtime.project_instructions import PRIORITY
+from .guidance import ask_text, instructions
 from .navigation import TEXT_DEFAULTS, tool_response
 
 PROTOCOL_VERSION = "2024-11-05"
@@ -102,7 +103,10 @@ GUIDE = PRIORITY + "\n\n" + (
 
 
 class McpServer:
-    def __init__(self, agent, name="godot-agent", version="0.1.0"):
+    def __init__(self, agent, name="godot-agent", version=None):
+        if version is None:
+            from python.runtime.release_identity import addon_version
+            version = addon_version()
         self._agent = agent
         self._name = name
         self._version = version
@@ -134,7 +138,7 @@ class McpServer:
                 "protocolVersion": requested if self._modern else PROTOCOL_VERSION,
                 "capabilities": {"tools": {}},
                 "serverInfo": {"name": self._name, "version": self._version},
-                "instructions": GUIDE,
+                "instructions": instructions(GUIDE),
             })
         if method == "tools/list":
             return answer(request_id, {"tools": self._agent.tools()})
@@ -152,6 +156,10 @@ class McpServer:
         if self._modern and name in TEXT_DEFAULTS and 'format' not in arguments:
             arguments = dict(arguments, format=TEXT_DEFAULTS[name])
         payload = self._agent.call(name, arguments)
+        if name == 'ask' and payload.get('ok') and isinstance(payload.get('result'), str):
+            names = {item.get('name') for item in self._agent.tools()
+                     if isinstance(item, dict) and isinstance(item.get('name'), str)}
+            payload = dict(payload, result=ask_text(payload['result'], arguments, names))
         return answer(request_id, tool_response(name, arguments, payload))
 
 

@@ -33,7 +33,9 @@ def validate_action(action):
     validate_targets(action)
     if action['action']=='plan' and ('command' in action or 'steps' not in action):
         raise AppError('invalid_input','Для плана нужны шаги plan.steps. Поле command в plan недоступно.',
-                       hint='Для одной команды используйте project_command.command: action="project_command" и поле command.')
+                       hint=('Для пакета передайте action={"action":"plan","steps":[...]} с полным списком '
+                             'шагов plan.steps из inputSchema.examples. Для одной команды используйте '
+                             'action={"action":"project_command","command":...}.'))
     if action['action'] in ('create_scene','edit_scene') and ('description' in action or 'checks' in action):
         raise AppError('invalid_input','Действие со сценой не принимает поля description и checks.',
                        hint='Для описания укажите summary. Поле checks доступно в отдельной transaction.')
