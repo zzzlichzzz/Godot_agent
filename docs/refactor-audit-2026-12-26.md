@@ -242,7 +242,10 @@ Linux `9a9a96f5681166c9e09dfd9f36614d98e2c0d51d09f62f76b0931f1f4ac0519f`, Window
 payload имеют SHA256 Linux `8819b2088212f6b8e48fb83863a17cd917c9c267f0f6cd7ca81bbc87b24edd0f`
 и Windows `2df4e5e89f15b134ba1da27bbfeeaf46aaa4a76ae8feaa6ccc761bac8caab0b`; Linux
 сохраняет `100755`. Установленный Windows EXE прошёл четыре C# MCP live cases вместе
-с source-вариантами тестов. Reuse-gate для установленных payload ещё не выполнен.
+с source-вариантами тестов. Повторный patch [#481](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52286140559)
+с `reuse_run_id=52281440463` проверил установленные payload на Linux и Windows;
+aggregate прошёл, `quick` пропущен для manual dispatch. Два предупреждения о переходе
+`actions/download-artifact@v4.3.0` с Node.js 20 на Node.js 24 не блокировали gate.
 
 ## 12. MCP и аргументы `assistant_plan` · 28 декабря
 

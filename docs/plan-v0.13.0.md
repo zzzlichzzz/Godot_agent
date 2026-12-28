@@ -1054,9 +1054,13 @@ Manual patch [#479](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52281
 `dfed97a33ef87fad570d8fcef876a9f9e482eeec128f752d7616785656a21d31`. Payload SHA256:
 Linux `8819b2088212f6b8e48fb83863a17cd917c9c267f0f6cd7ca81bbc87b24edd0f`, Windows
 `2df4e5e89f15b134ba1da27bbfeeaf46aaa4a76ae8feaa6ccc761bac8caab0b`; Linux mode
-`100755`. Installed Windows EXE passed C# MCP live tests (4 source/installed cases).
-Reuse verification for these installed payloads remains pending. Stage 4 is still open
-for the text-format decision and remaining mixed-project applicability checks.
+`100755`. Installed Windows EXE passed four C# MCP live cases across the source and
+installed-server variants. Reuse patch [#481](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52286140559)
+with `reuse_run_id=52281440463` passed Linux, Windows and aggregate verification;
+`quick` was skipped for manual dispatch. Two non-blocking warnings note that
+`actions/download-artifact@v4.3.0` is being forced from Node.js 20 to Node.js 24.
+Stage 4 remains open for the text-format decision and the remaining mixed-project
+applicability checks.
 
 ## 17. Расширения в `only_exts`
 

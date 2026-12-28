@@ -1,6 +1,6 @@
 # Открытые проверки
 
-**Следующий шаг — завершить reuse-gate C#-границы, затем оценить нормализацию текстовых C#-правок и оставшиеся смешанные сценарии (задача 16, этап 4).**
+**Следующий шаг — оценить нормализацию текстовых C#-правок и оставшиеся смешанные сценарии (задача 16, этап 4).**
 
 Повторная проверка [#471](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52243269018)
 для коммита `8f8d0e4e` успешно прошла на Windows и Linux. Она использовала
@@ -61,8 +61,13 @@ Windows `dfed97a33ef87fad570d8fcef876a9f9e482eeec128f752d7616785656a21d31`.
 Установлены payload из этих архивов: Linux SHA256
 `8819b2088212f6b8e48fb83863a17cd917c9c267f0f6cd7ca81bbc87b24edd0f`, Windows SHA256
 `2df4e5e89f15b134ba1da27bbfeeaf46aaa4a76ae8feaa6ccc761bac8caab0b`; Linux сохраняет
-режим `100755`. Установленный Windows EXE прошёл C# MCP live-тесты (4 source/installed
-cases). Reuse-gate для этих payload ещё не выполнен.
+режим `100755`. Установленный Windows EXE прошёл C# MCP live-тесты: четыре случая
+для исходного сервера и установленного EXE.
+Повторный patch [#481](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52286140559)
+с `reuse_run_id=52281440463` успешно проверил установленные payload и результаты на
+Linux и Windows; aggregate прошёл, `quick` пропущен как ожидается для ручного запуска.
+Остались два неблокирующих предупреждения о переводе `actions/download-artifact@v4.3.0`
+на Node.js 24.
 
 ## MCP и `assistant_plan` · 28 декабря 2026
 
