@@ -492,3 +492,42 @@ def test_scene_undo_refuses_empty_history_and_foreign_revision():
         _stop(proc)
         SCENE_FILE.unlink(missing_ok=True)
         port_file.unlink(missing_ok=True)
+
+
+def test_direct_scene_ops_rejects_csharp_attachment_before_editor_dispatch():
+    """C# attachment is rejected before the real editor scene can be changed."""
+    binary = _binary()
+    if binary is None:
+        pytest.skip("Godot не найден: проверка требует живого редактора")
+
+    port_file = _port_file()
+    port_file.parent.mkdir(parents=True, exist_ok=True)
+    port_file.unlink(missing_ok=True)
+    SCENE_FILE.write_text(SCENE_TEXT, encoding="utf-8", newline="\n")
+    (PROJECT / "Probe.cs").write_text("class Probe {}\n", encoding="utf-8")
+    proc = None
+    client = None
+    try:
+        proc, lines, log = _start_editor(binary, SCENE_RES)
+        info = _wait_port(port_file, lines, log)
+        assert info["verbs_version"] == verbs_catalog.version(), info
+        client = EditorClient(port_file=str(port_file))
+        state = _wait_scene(client)
+        assert state.get("open_scenes"), (state, "\n".join(log[-30:]))
+        before = SCENE_FILE.read_bytes()
+        with pytest.raises(AppError) as caught:
+            _scene_ops(client, state["open_scenes"][0]["revision"], [
+                {"op": "attach_script", "node": "Body", "script": "res://Probe.cs"},
+            ])
+        assert caught.value.kind == "invalid_input"
+        assert caught.value.details["reason"] == "unsupported_language"
+        assert "GDScript" in caught.value.hint
+        assert _scene(client)["dirty"] is False, "preview changed the open scene"
+        assert SCENE_FILE.read_bytes() == before, "C# refusal changed scene bytes"
+    finally:
+        if client is not None:
+            client.close()
+        _stop(proc)
+        SCENE_FILE.unlink(missing_ok=True)
+        (PROJECT / "Probe.cs").unlink(missing_ok=True)
+        port_file.unlink(missing_ok=True)

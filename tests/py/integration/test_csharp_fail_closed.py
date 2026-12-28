@@ -61,6 +61,34 @@ def test_scene_attachment_rejects_csharp_without_changing_project(tmp_path, monk
     assert (scene.read_bytes(), script.read_bytes()) == before
 
 
+@pytest.mark.parametrize("script", ["res://Hero.cs", "res://Hero.CS", "res://Hero.cs:2"])
+def test_direct_scene_ops_rejects_csharp_attachment_before_editor_access(script):
+    from python.modules.editing.scene_ops import app
+
+    class Context:
+        def port(self, name):
+            pytest.fail("C# attachment reached editor port %s" % name)
+
+    with pytest.raises(AppError) as caught:
+        app.call("scene_ops", {
+            "scene": "res://level.tscn", "expected_revision": 0,
+            "operations": [{"op": "attach_script", "node": "Body", "script": script}],
+        }, Context())
+    assert caught.value.kind == "invalid_input"
+    assert caught.value.details["reason"] == "unsupported_language"
+    assert "GDScript" in caught.value.hint
+
+
+def test_direct_scene_ops_keeps_gd_script_attachment_supported():
+    from python.modules.editing.scene_ops.domain.core import build_request
+
+    request = build_request({
+        "scene": "res://level.tscn", "expected_revision": 0,
+        "operations": [{"op": "attach_script", "node": "Body", "script": "res://Hero.gd"}],
+    })
+    assert request["operations"][0]["script"] == "res://Hero.gd"
+
+
 @pytest.mark.parametrize("operation", ["move", "sync"])
 @pytest.mark.parametrize("old,new", [
     ("res://Player.cs", "res://Player.gd"),
@@ -100,8 +128,11 @@ def test_assistant_rejects_csharp_transfers_before_read_or_wal(tmp_path, monkeyp
     move = dict(action='move_file', path=source, dest='res://Hero.txt')
     tx = dict(action='transaction', operations=[move])
     scene = dict(action='create_scene', scene='res://Hero.tscn', root=dict(name='Hero', type='Node'), operations=[])
+    scene_attach = dict(action='edit_scene', scene='res://Hero.tscn', operations=[
+        dict(op='attach_script', node='Hero', script='res://Scripts/Hero.CS')])
     rename = dict(action='rename_symbol', kind='function', old_name='step', new_name='jump')
     actions = [move, tx, dict(action='plan', steps=[move]), dict(action='plan', steps=[scene, tx]),
+               scene_attach, dict(action='plan', steps=[scene_attach]),
                dict(action='project_command', command=dict(type='atomic_files', operations=[move])),
                 dict(action='project_command', command=dict(type='rename_symbol', kind='function',
                                                             declaration=source+':1', old_name='step', new_name='jump')),

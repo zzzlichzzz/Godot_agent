@@ -63,11 +63,41 @@ def _symbol_actions(action):
             yield from _symbol_actions({'action': 'transaction', 'operations': command.get('operations')})
 
 
+def _scene_attachments(action):
+    """Yield declared scene script attachments in a scene action or plan."""
+    if not isinstance(action, dict):
+        return
+    kind = action.get('action')
+    if kind in ('create_scene', 'edit_scene'):
+        operations = action.get('operations', ())
+        if isinstance(operations, (list, tuple)):
+            for operation in operations:
+                if isinstance(operation, dict) and operation.get('op') == 'attach_script':
+                    yield operation.get('script')
+    elif kind in ('transaction', 'plan'):
+        operations = action.get('operations', action.get('steps', ()))
+        if isinstance(operations, (list, tuple)):
+            for operation in operations:
+                yield from _scene_attachments(operation)
+    elif kind == 'project_command':
+        command = action.get('command')
+        if isinstance(command, dict) and command.get('type') in ('create_scene', 'edit_scene'):
+            yield from _scene_attachments(dict(command, action=command['type']))
+
+
 def guard_csharp_action(action):
-    """Reject explicit C# transfers and symbol locators before project reads."""
+    """Reject C# transfers, symbol locators, and scene attachments before project reads."""
     pairs = transfer_pairs(action)
     for old, new in pairs:
         guard_csharp_transfer(old, new, ())
+    for script in _scene_attachments(action):
+        if _is_csharp_locator(script):
+            raise AppError(
+                'invalid_input',
+                'Прикрепление C#-скриптов в сцене пока не поддерживается.',
+                hint='`scene_ops` и `assistant_plan` пока принимают attach_script только для GDScript.',
+                details={'reason': 'unsupported_language'},
+            )
     for symbol_action in _symbol_actions(action):
         values = [symbol_action.get('declaration')]
         excluded = symbol_action.get('exclude', ())

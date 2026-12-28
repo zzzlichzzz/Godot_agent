@@ -1,17 +1,15 @@
-"""modules/editing/scene_ops/domain/core.py - батч правок сцены: нормировка и проверки.
+"""modules/editing/scene_ops/domain/core.py - нормировка и приёмка батча сцены.
 
-Домен ничего не пишет и не знает про Godot (R-14): он собирает канонический
-запрос, считает `plan_digest` и принимает ответ моста только если тот сходится с
-запросом — ревизия, отпечаток, квитанции, рост ревизии после батча. Любое
-расхождение — отказ, а не частичный результат: «применилось наполовину» дороже
-честной ошибки. Канонический JSON собран здесь же: `domain/` не имеет права
-импортировать `json` (правило «в домене нет IO», R-11), а отпечаток должен
-совпадать с `JSON.stringify` в `scene_executor.gd` побайтово.
+Домен не пишет в Godot (R-14); он сверяет ревизию, plan digest, квитанции и рост
+ревизии после применения, отказывая при любом расхождении. Канонический JSON
+остаётся здесь, чтобы `domain/` не импортировал `json` (R-11); его digest должен
+побайтово совпадать с `JSON.stringify` в `scene_executor.gd`.
 """
 
 import hashlib
 
 from python.kernel.errors import AppError
+from python.kernel.csharp_transfer import guard_csharp_action
 from python.kernel.schema import validate
 
 #: Примитивы моста части B.
@@ -141,6 +139,7 @@ def build_request(args):
         _deny("expected_revision должен быть целым >= 0")
     operations = args.get("operations")
     _check_operations(operations)
+    guard_csharp_action({"action": "edit_scene", "operations": operations})
     request = {"scene": scene, "expected_revision": revision,
                "operations": [dict(op) for op in operations],
                "apply": bool(args.get("apply")), "undo_label": args.get("undo_label"),
