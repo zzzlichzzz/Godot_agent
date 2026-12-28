@@ -2,18 +2,12 @@
 
 | Версия | Статус | Где взять |
 |---|---|---|
-| [0.12.1](release-notes-v0.12.1.md) | Последняя опубликованная | [GitHub Releases: архивы и SHA256](https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.12.1) |
-| [0.13.0](release-notes-v0.13.0.md) | `full` прошёл; `release` и архивы ожидают проверки | [Сборки и результаты проверок](plan-v0.13.0.md). Публичного обновления пока нет. |
-| [0.12.2](release-notes-v0.12.2.md) | Выпуск отложен | Ветка, черновик и файлы сохранены отдельно. Исправления предпросмотра сцен включены в 0.13.0. |
+| [0.13.0](release-notes-v0.13.0.md) | Последняя опубликованная | [GitHub Releases: архивы и SHA256](https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.13.0) |
+| [0.12.2](release-notes-v0.12.2.md) | Предыдущая | [Архивы 0.12.2](https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.12.2) |
+| [0.12.1](release-notes-v0.12.1.md) | Предыдущая | [Архивы 0.12.1](https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.12.1) |
 
-Для проверки поиска и выбора инструментов в новых чатах используйте
-[архивы `754a213d` и их SHA256](plan-v0.13.0.md#проверочные-архивы-754a213d).
-В [сборке `7bd2bc9a`](plan-v0.13.0.md#проверочные-архивы-7bd2bc9a) уже ускорен
-поиск и проверены вопросы о механиках. Подсказки о языке объявления добавлены позже.
-В [сборке `208bcb14`](plan-v0.13.0.md#11-компактный-ответ-по-умолчанию) уже есть
-компактный ответ MCP, но поиск по описанию ещё прежний. [Полные проверки `863130c4`](plan-v0.13.0.md#04-кандидат-и-архивы)
-прошли до этих изменений. Сверяйте и коммит, и контрольные суммы: название ZIP
-у проверочных сборок одной версии совпадает, а содержимое меняется даже при правке документации.
+Для проверки используйте [архивы `7a41d05c` и их SHA256](plan-v0.13.0.md#опубликованные-архивы).
+Названия ZIP у проверочных сборок той же версии совпадают, а содержимое различается.
 
 ## Ручная установка
 
@@ -21,8 +15,8 @@
 для HTTP и MCP, исходники Python, схемы, кеш API, манифест и инструкции.
 Для браузерного чата отдельно нужен [Chrome или Chromium](../README.md#особенности-linux).
 
-1. Скачайте **0.12.1**: [Windows ZIP](https://github.com/zzzlichzzz/Godot_agent/releases/download/v0.12.1/godot-agent-v0.12.1-windows-x86_64-manual.zip)
-   или [Linux ZIP](https://github.com/zzzlichzzz/Godot_agent/releases/download/v0.12.1/godot-agent-v0.12.1-linux-x86_64-manual.zip).
+1. Скачайте **0.13.0**: [Windows ZIP](https://github.com/zzzlichzzz/Godot_agent/releases/download/v0.13.0/godot-agent-v0.13.0-windows-x86_64-manual.zip)
+   или [Linux ZIP](https://github.com/zzzlichzzz/Godot_agent/releases/download/v0.13.0/godot-agent-v0.13.0-linux-x86_64-manual.zip).
    Для ручной установки нужен файл с окончанием `-manual.zip`. Архив **Source code**
    для этого не подходит. Сверьте SHA256 со страницей выпуска.
 2. Полностью закройте MCP-клиент и Godot для этого проекта. Отключения плагина

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "version": "0.13.0",
-  "status": "full_pass_release_gate_pending_manual_acceptance_deferred",
+  "status": "published_manual_acceptance_deferred",
   "full_source_commit": "f9e3ce67ad96bd0bd0cc00a6071be096a29efbdc",
   "source_sha256_excluding_dist": "682f4de94bd540d587129ae36f44cb470b7d36ea069db1b412bc2180b7b2a53f",
   "full_receipt": {
@@ -76,12 +76,131 @@
       "sha256": "c38a07aed1c60b03db6adeeaf380ef8c125378b0a8656f7d6c514d2bcb853181"
     }
   },
-  "release_receipt": null,
-  "archives": [],
+  "release_receipt": {
+    "run_id": 52211240070,
+    "head_sha": "7a41d05c9eb6962358c5533f025e10ddaac75b1a",
+    "source_sha256": "9d4a2f7d47db8ed3df5c98ce93e73d257486c96c993ef02d3aa764a189ee3828",
+    "conclusion": "success",
+    "html_url": "https://github.com/zzzlichzzz/Godot_agent/actions/runs/52211240070",
+    "strict_job_id": 161485961348,
+    "platforms": {
+      "windows": {
+        "job_id": 161455424555,
+        "native_complete": true,
+        "offline_cases": 13740,
+        "live_cases": 273,
+        "server_sha256": "873e9b5b946244fa0786393d7ece6f5614adc0ad51db995bcc587f30ee1cccab",
+        "report_sha256": "35af7ccee4bfcc2b4163281a037e642766a86c53300894c5f94f89921444fb41"
+      },
+      "linux": {
+        "job_id": 161455424901,
+        "native_complete": true,
+        "offline_cases": 13727,
+        "live_cases": 272,
+        "server_sha256": "c38a07aed1c60b03db6adeeaf380ef8c125378b0a8656f7d6c514d2bcb853181",
+        "report_sha256": "c6f1cef1ca0e6484fce464dc1633b5a05632a0029b45d8b45583274df244a44d"
+      }
+    },
+    "artifacts": [
+      {
+        "id": 18019797053,
+        "name": "linux-verification-evidence",
+        "sha256": "d46bc8ac4ac9c5e60c7223a70cf86fbe0f9bc10f17cbe7bfefbd1d6df8416d59",
+        "official_digest_verified": true
+      },
+      {
+        "id": 18019787230,
+        "name": "linux-x86_64-server",
+        "sha256": "2d080178756a5b3595f99c9a4f5bd39b9f4049b3e9aef8e9573357aba686c77d",
+        "official_digest_verified": true
+      },
+      {
+        "id": 18019522190,
+        "name": "windows-verification-evidence",
+        "sha256": "09b8db7264a7ba7a553ce2b7a3ea2c89d9196fef3cfcf61938c901771b88af31",
+        "official_digest_verified": true
+      }
+    ]
+  },
+  "archives": [
+    {
+      "name": "godot-agent-v0.13.0-linux-x86_64-manual.zip",
+      "platform": "linux-x86_64",
+      "manual": true,
+      "files": 1120,
+      "size": 44531544,
+      "uid_sidecars": 128,
+      "sha256": "5e7ad9b2a2ee4e8f5fdd71a0cb8c1c38e25c7142749408ba0d00506975afab11",
+      "manifest_sha256": "415e0ec127cba34ee173640ac162bb5bd88dfbdc8ca8e4923104e340b991ceac",
+      "checksum_sha256": "412c51ba26d2adbffe8b26c1ea687da698233f06523f3a9d151e463445832358"
+    },
+    {
+      "name": "godot-agent-v0.13.0-linux-x86_64.zip",
+      "platform": "linux-x86_64",
+      "manual": false,
+      "files": 1119,
+      "size": 44531336,
+      "uid_sidecars": 127,
+      "sha256": "8ce3f4d264686697598e6a3aaa52e9ced7c5bfe259572f245933e7f41fdb0e6a",
+      "manifest_sha256": "ff428702659e065fba5bb654afb8864a6df5c959f5dcbb434bc886ff42a4cd57",
+      "checksum_sha256": "52e3918d1972c6c7af5ee135cde72d690b91ede1f0c069df070cf0bb473299b9"
+    },
+    {
+      "name": "godot-agent-v0.13.0-windows-x86_64-manual.zip",
+      "platform": "windows-x86_64",
+      "manual": true,
+      "files": 1120,
+      "size": 33635846,
+      "uid_sidecars": 128,
+      "sha256": "ca9fd13a3f908706e15436e7aac15867444fc60599499363e7103a5b82159e03",
+      "manifest_sha256": "38bd28fbd4d2935d8f2756100b08c4736d022d13598de0825869899c18ce38b8",
+      "checksum_sha256": "6304f63bbd029ddbbf724faa2a03892a7af76d641a2ed9d5606f772987da3b0f"
+    },
+    {
+      "name": "godot-agent-v0.13.0-windows-x86_64.zip",
+      "platform": "windows-x86_64",
+      "manual": false,
+      "files": 1119,
+      "size": 33635637,
+      "uid_sidecars": 127,
+      "sha256": "3ab96f7a4a8d56ca0b11168f1375218fec0c30a0826bb7ed11f5d1cc3cb05ad3",
+      "manifest_sha256": "86d1ffcd3f915fe7e5f63f519b53259398351be528e838232b92e4face08fb37",
+      "checksum_sha256": "0cfdb73afae4baafeaedf01884a5c24dcf38f5f085216ac1fee7b2634f8de1be"
+    }
+  ],
+  "archive_checks": {
+    "commit": "7a41d05c9eb6962358c5533f025e10ddaac75b1a",
+    "reproducible_bytes": true,
+    "local_update_and_rollback": {
+      "windows-x86_64": ["0.12.1", "0.12.2"],
+      "linux-x86_64_debian_13_qemu_offline_uid_1000": ["0.12.1", "0.12.2"]
+    },
+    "public_update_and_rollback": {"windows-x86_64": ["0.12.1", "0.12.2"]},
+    "mcp_requests_per_clean_and_updated_install": 30,
+    "preview_no_effects": true,
+    "approval_required": true,
+    "stale_preview_rejected": true,
+    "foreign_edit_preserved": true,
+    "kept_custom_files_and_uid": true,
+    "exact_snapshot_restored": true,
+    "probe_sha256": {
+      "guest_test.py": "c9ed55a96a7459d0ff32a7de161808caf4353780ad297fa745458c415bead86f",
+      "image.py": "d61da5b99b9bbf9cc77b6498ae9c6ccd0baf8d4438db690de8f591e3cbbcf154",
+      "run.py": "d7b6eb0f33872ae70b39ec2449ec5bd5b5dc2ffebdf33b68ad1759a5d6715e3f",
+      "update_test.py": "b145f13d64068060f601948a0a064c4f0629a6a7081466162553ac803d563623"
+    }
+  },
   "manual_acceptance": {
     "status": "pending_owner_return",
     "passed": false
   },
-  "published": false,
-  "tag_created": false
+  "published": true,
+  "tag_created": true,
+  "publication": {
+    "id": 500347458,
+    "tag": "v0.13.0",
+    "url": "https://github.com/zzzlichzzz/Godot_agent/releases/tag/v0.13.0",
+    "published_at": "2026-12-28T04:26:40Z",
+    "downloaded_assets_verified": 8
+  }
 }
