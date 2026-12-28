@@ -1,6 +1,6 @@
 # Открытые проверки
 
-**Следующий шаг — оценить нормализацию текстовых C#-правок и оставшиеся смешанные сценарии (задача 16, этап 4).**
+**Следующий шаг — завершить reuse-gate C#-границы, затем оценить нормализацию текстовых C#-правок и оставшиеся смешанные сценарии (задача 16, этап 4).**
 
 Повторная проверка [#471](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52243269018)
 для коммита `8f8d0e4e` успешно прошла на Windows и Linux. Она использовала
@@ -52,6 +52,17 @@ locator-формы, сохраняя `.gd`. Live-регрессия на Godot 4
 contract, security, layers и limits прошли. Профиль завершился со статусом `ok`,
 `patch_complete=false`, `native_complete=false`. Этап 4 остаётся открытым для
 решения о нормализации BOM/переводов строк и проверки остальных C#-границ.
+
+Manual patch [#479](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52281440463)
+для коммита `1809ea1f51c4f61382020844b4c573c2b986a2a7` прошёл Linux, Windows и
+aggregate; `quick` пропущен как ожидается для ручного запуска. Archive digest совпал
+с GitHub: Linux `9a9a96f5681166c9e09dfd9f36614d98e2c0d51d09f62f76b0931f1f4ac0519f`,
+Windows `dfed97a33ef87fad570d8fcef876a9f9e482eeec128f752d7616785656a21d31`.
+Установлены payload из этих архивов: Linux SHA256
+`8819b2088212f6b8e48fb83863a17cd917c9c267f0f6cd7ca81bbc87b24edd0f`, Windows SHA256
+`2df4e5e89f15b134ba1da27bbfeeaf46aaa4a76ae8feaa6ccc761bac8caab0b`; Linux сохраняет
+режим `100755`. Установленный Windows EXE прошёл C# MCP live-тесты (4 source/installed
+cases). Reuse-gate для этих payload ещё не выполнен.
 
 ## MCP и `assistant_plan` · 28 декабря 2026
 

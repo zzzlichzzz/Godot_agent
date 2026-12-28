@@ -1047,8 +1047,16 @@ SDK 2.2.0 в режимах `auto` и `legacy`, тесты Godot 4.8 Mono — 10
 editor port для отказа. Живой тест на Godot 4.6.3 проверяет, что после отказа сцена
 остаётся чистой и её байты неизменны. `quick --module editing.scene_ops` прошёл
 23 выбранных теста без пропусков; `patch_complete=false`, `native_complete=false`.
-Поддержка прямого прикрепления C# остаётся намеренно недоступна, пока нет
-безопасной проверки и применения C#-скриптов.
+Manual patch [#479](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52281440463)
+для `1809ea1f51c4f61382020844b4c573c2b986a2a7` прошёл Linux, Windows и aggregate;
+`quick` пропущен для ручного dispatch. Archive digest: Linux
+`9a9a96f5681166c9e09dfd9f36614d98e2c0d51d09f62f76b0931f1f4ac0519f`, Windows
+`dfed97a33ef87fad570d8fcef876a9f9e482eeec128f752d7616785656a21d31`. Payload SHA256:
+Linux `8819b2088212f6b8e48fb83863a17cd917c9c267f0f6cd7ca81bbc87b24edd0f`, Windows
+`2df4e5e89f15b134ba1da27bbfeeaf46aaa4a76ae8feaa6ccc761bac8caab0b`; Linux mode
+`100755`. Installed Windows EXE passed C# MCP live tests (4 source/installed cases).
+Reuse verification for these installed payloads remains pending. Stage 4 is still open
+for the text-format decision and remaining mixed-project applicability checks.
 
 ## 17. Расширения в `only_exts`
 

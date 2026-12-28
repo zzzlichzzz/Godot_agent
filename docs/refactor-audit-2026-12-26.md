@@ -234,6 +234,16 @@ editing.scene_ops` прошёл 23 выбранных теста без ошиб
 но не весь этап 4: нормализация BOM/переводов строк при confirm ещё требует решения,
 как и применимость оставшихся инструментов к смешанным проектам.
 
+Manual patch [#479](https://github.com/zzzlichzzz/Godot_agent/actions/runs/52281440463)
+для точного ref `1809ea1f51c4f61382020844b4c573c2b986a2a7` прошёл Linux, Windows и
+aggregate; `quick` был пропущен для ручного dispatch. Archive digest кандидатов:
+Linux `9a9a96f5681166c9e09dfd9f36614d98e2c0d51d09f62f76b0931f1f4ac0519f`, Windows
+`dfed97a33ef87fad570d8fcef876a9f9e482eeec128f752d7616785656a21d31`. Установленные
+payload имеют SHA256 Linux `8819b2088212f6b8e48fb83863a17cd917c9c267f0f6cd7ca81bbc87b24edd0f`
+и Windows `2df4e5e89f15b134ba1da27bbfeeaf46aaa4a76ae8feaa6ccc761bac8caab0b`; Linux
+сохраняет `100755`. Установленный Windows EXE прошёл четыре C# MCP live cases вместе
+с source-вариантами тестов. Reuse-gate для установленных payload ещё не выполнен.
+
 ## 12. MCP и аргументы `assistant_plan` · 28 декабря
 
 Сверка 0.13.0 подтвердила, что ошибки аргументов в OpenCode оставляли пустую
