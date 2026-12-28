@@ -2,9 +2,12 @@
 import hashlib
 import json
 import socket
+import sys
+from unittest.mock import patch
 
 import pytest
 
+from tests.py.llm.api_cases import references
 from tests.py.llm.routing_cases import (
     BACKEND_TARGET, ROUTING_CORPUS, ROOT, routing_observation, routing_references,
 )
@@ -22,6 +25,28 @@ def test_native_routing_observation(record, tmp_path):
     data = json.loads(raw)
     assert data['provenance']['source_sha256'] == MANIFEST['sources']['api_backend']['pin']['sha256']
     assert routing_observation(data['input'], tmp_path) == data['expect']
+
+
+def test_routing_replay_isolates_warm_parser_statistics(tmp_path):
+    data = json.loads((ROUTING_CORPUS / 'routing022.json').read_bytes())
+    with references(tmp_path / 'caller'):
+        parser = sys.modules['parser_base']
+        stats = parser._PARSE_STATS
+        with patch.dict(stats):
+            before = parser.get_parse_stats()
+            parser.parse_action_json('{"action":"x"}')
+            warm = parser.get_parse_stats()
+            assert warm['ok_first'] == before['ok_first'] + 1
+            for name in ('first', 'second'):
+                assert routing_observation(data['input'], tmp_path / name) == data['expect']
+                assert parser._PARSE_STATS is stats and parser.get_parse_stats() == warm
+            with pytest.raises(KeyboardInterrupt), routing_references(tmp_path / 'aborted') as modules:
+                fresh = modules['api_backend'].parser_base
+                assert fresh is not parser and fresh is sys.modules['parser_base']
+                fresh.parse_action_json('{"action":"x"}')
+                raise KeyboardInterrupt
+            assert sys.modules['parser_base'] is parser
+            assert parser._PARSE_STATS is stats and parser.get_parse_stats() == warm
 
 
 @pytest.mark.parametrize('name', MANIFEST['sources'])

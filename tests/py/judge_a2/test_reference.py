@@ -72,8 +72,10 @@ def test_native_parity(case, tmp_path):
         assert transport_case_metadata(case, actual, source_separator='\\', target_separator=os.sep) == native
     elif case['id'] in SCENE_PLAN_CASES:
         current = actual
-        actual = transport_scene_plan(case, current, source='current', target='historical')
-        assert transport_scene_plan(case, actual, source='historical', target='current') == current
+        actual = transport_scene_plan(case, current, source='current', target='historical',
+                                      current_separator=os.sep)
+        assert transport_scene_plan(case, actual, source='historical', target='current',
+                                    current_separator=os.sep) == current
     elif case['id'] == MCP_DIAGNOSTIC_CASE['id']:
         current = actual
         actual = transport_diagnostic(case, current, source='current', target='historical')

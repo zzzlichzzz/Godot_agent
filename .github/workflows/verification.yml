@@ -120,6 +120,8 @@ jobs:
           --test tests/py/judge_a2/test_refactor_path_capture.py
           --test tests/py/judge_a2/test_case_identity_capture.py
           --test tests/py/judge_a2/test_observation_scope.py
+          --test tests/py/judge_a2/test_scene_plan_revision.py
+          --test tests/py/llm/test_llm_routing_backend.py::test_routing_replay_isolates_warm_parser_statistics
           --test tests/py/judge_a2/test_reference.py::test_native_parity[file_refactor-case-only]
           --test tests/py/judge_a2/test_reference.py::test_native_parity[file_refactor-directory-case]
           --test tests/py/judge_a2/test_reference.py::test_verbatim_reference

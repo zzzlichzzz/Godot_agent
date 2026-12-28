@@ -63,14 +63,24 @@ def _historical_observation(ident):
     return observation
 
 
-def transport_scene_plan(case, observation, *, source, target):
+def transport_scene_plan(case, observation, *, source, target, current_separator='\\'):
     if source not in ('historical', 'current') or target not in ('historical', 'current') or source == target:
         raise ValueError('Unknown scene-plan A2 revision direction')
+    if current_separator not in ('/', '\\'):
+        raise ValueError('Unknown scene-plan A2 path separator')
     ident = _case_spec(case)
     _verify_source()
     historical = _historical_observation(ident)
     current = deepcopy(historical)
     current['result'] = deepcopy(CASES[ident]['result'])
+    if ident == 'scene_actions-reject-too-many':
+        # This formerly rejected plan now returns two native absolute paths.
+        # Adapt the pinned expectation only; compare the entire real observation.
+        for field in ('normalized', 'normalized_again'):
+            carrier = current['result'][field]
+            if carrier[0]['scene'] != 'res://scene.tscn' or carrier[1] != '<sandbox>\\project\\scene.tscn':
+                raise ValueError('Unexpected scene-plan A2 path fixture')
+            carrier[1] = current_separator.join(('<sandbox>', 'project', 'scene.tscn'))
     expected = historical if source == 'historical' else current
     if observation != expected:
         raise ValueError('Unreviewed scene-plan A2 observation: ' + ident)

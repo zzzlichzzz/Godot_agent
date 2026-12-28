@@ -22,6 +22,10 @@ SYNTHETIC_KEYS = ['fixture-routing-key-0001', 'fixture-routing-key-0002']
 @contextmanager
 def routing_references(sandbox, native=None):
     with patch.dict(sys.modules):
+        # The captured diagnostics include lifetime counts. Bind a fresh parser
+        # before loading the backend, leaving the caller's counters untouched.
+        sys.modules.pop('python.substrate.llm.parsers.parser_base', None)
+        sys.modules.pop('parser_base', None)
         sys.modules.pop(BACKEND_TARGET, None)
         sys.modules.pop('api_backend', None)
         with references(sandbox / 'binding'):
