@@ -10,6 +10,8 @@ def project(tmp_path):
     for name, text in {
         'project.godot': 'config_version=5\n',
         'actors/a.gd': 'écho\r\nline two\r\nécho\r\n',
+        'actors/robot.cs': 'écho\r\nUnsupported()\r\n',
+        'actors/nested/scene.tscn': '[gd_scene format=3]\n',
         'actors/a.md': 'écho\n',
         'group.txt': ('needle ' + 'x' * 80 + '\n') * 20 + '\n\n\nneedle\n',
         'actors_extra/b.gd': 'écho\n',
@@ -59,6 +61,37 @@ def test_csharp_search_filters_pages_and_permissions(tmp_path):
     all_hits = result(agent, 'search', query='Unsupported(', exclude_rel_prefixes=['code_extra/'])
     assert {r['path'] for r in all_hits['matches']} == {
         'res://code/A.cs', 'res://code/B.CS', 'res://code/wrapper.gd'}
+
+
+def test_tree_and_search_accept_bare_extensions_without_broadening_filters(project):
+    expected_search = result(project, 'search', query='Unsupported()',
+                             include_rel_prefixes=['actors'], only_exts=['.cs'],
+                             context_lines=0)
+    expected_tree = result(project, 'tree', subdir='res://actors', max_depth=2,
+                           only_exts=['.cs'])
+
+    for extensions in (['cs'], ['.CS']):
+        assert result(project, 'search', query='Unsupported()',
+                      include_rel_prefixes=['actors'], only_exts=extensions,
+                      context_lines=0) == expected_search
+        assert result(project, 'tree', subdir='res://actors', max_depth=2,
+                      only_exts=extensions) == expected_tree
+
+    both = result(project, 'search', query='écho', include_rel_prefixes=['actors'],
+                  only_exts=['gd', 'cs'], context_lines=0)
+    assert [row['path'] for row in both['matches']] == [
+        'res://actors/a.gd', 'res://actors/a.gd', 'res://actors/robot.cs']
+    assert result(project, 'tree', subdir='res://actors', max_depth=2,
+                  only_exts=['gd', 'cs'])['count'] == 2
+    for extensions in ([], ['unknown'], ['.csproj']):
+        assert not result(project, 'search', query='écho', include_rel_prefixes=['actors'],
+                          only_exts=extensions)['matches']
+        assert result(project, 'tree', subdir='res://actors', max_depth=2,
+                      only_exts=extensions)['count'] == 0
+
+    for malformed in ([None], ['.cs', None], 'cs', 7):
+        assert project.call('search', dict(query='écho', only_exts=malformed))['kind'] == 'invalid_input'
+        assert project.call('tree', dict(only_exts=malformed))['kind'] == 'invalid_input'
 
 
 def test_search_pages_do_not_skip_or_duplicate_groups(project):
@@ -111,7 +144,7 @@ def test_tree_public_depth_quota_and_policy(project):
     root = result(project, 'tree', max_depth=0)
     assert [row['path'] for row in root['children']] == ['res://group.txt', 'res://project.godot']
     tree = result(project, 'tree', subdir='res://actors', only_exts=['.GD'])
-    assert [row['path'] for row in tree['children']] == ['res://actors/a.gd']
+    assert [row['path'] for row in tree['children']] == ['res://actors/a.gd', 'res://actors/nested']
     assert tree['count'] == 1 and not tree['truncated']
     capped = result(project, 'tree', subdir='res://actors', max_entries=1)
     assert capped['count'] == 1 and capped['truncated']

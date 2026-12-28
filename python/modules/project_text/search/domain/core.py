@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from python.kernel.text import split_lines
 
+from ...shared.extensions import normalize_only_exts
 from .snippets import snippet
 
 RES_PREFIX = "res://"
@@ -53,8 +54,9 @@ def build_query(query, max_results=30, context_lines=2, exclude_rel_prefixes=Non
     extensions = set(SEARCH_EXTS)
     if agent_py_allowed:
         extensions |= AGENT_ONLY_SEARCH_EXTS
-    if only_exts is not None:
-        extensions.intersection_update(ext.lower() for ext in only_exts)
+    normalized_exts = normalize_only_exts(only_exts)
+    if normalized_exts is not None:
+        extensions.intersection_update(normalized_exts)
     return SearchQuery(needles=needles, keys=keys, max_results=int(max_results),
                        context_lines=int(context_lines),
                        exclude_prefixes=prefixes,

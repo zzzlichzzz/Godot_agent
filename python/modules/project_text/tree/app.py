@@ -3,6 +3,7 @@ from python.kernel.errors import AppError
 from python.kernel.paths import normalize_rel
 from python.kernel.schema import validate
 from .domain import core
+from ..shared.extensions import normalize_only_exts
 from .tools import TREE
 
 ARGS = {"type": "object", "properties": {
@@ -65,8 +66,8 @@ def _build(args, ctx, *, public=False):
     except OSError:
         raise AppError("denied", "Папка недоступна для чтения: " + path) from None
     extensions = args.get("only_exts")
-    if public and extensions is not None:
-        extensions = {ext.lower() for ext in extensions}
+    if public:
+        extensions = normalize_only_exts(extensions)
     result = core.build(entries, base, depth, args.get("max_entries", 200), extensions,
                         max_nodes=TREE.limits["max_nodes"] if public else None)
     if public:

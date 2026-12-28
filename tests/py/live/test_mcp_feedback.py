@@ -69,7 +69,8 @@ def test_code_mode_read_series_and_project_root(mcp):
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
 @pytest.mark.parametrize('version', ['2025-06-18', '2025-11-25'])
-def test_player_navigation_outputs_and_freshness(mcp, version):
+@pytest.mark.parametrize('extension', [['.gd'], ['gd']], ids=['dotted', 'bare'])
+def test_player_navigation_outputs_and_freshness(mcp, version, extension):
     client, project = mcp
     player = project / 'scripts/player'
     (player / 'movement').mkdir(parents=True)
@@ -80,7 +81,7 @@ def test_player_navigation_outputs_and_freshness(mcp, version):
     (player / 'move.cs').write_bytes(b'// move_and_slide()')
     (project / 'scripts/other.gd').write_bytes(b'# move_and_slide()')
     before = physical(project)
-    opts = dict(max_depth=3, only_exts=['.gd'])
+    opts = dict(max_depth=3, only_exts=extension)
     expected = ok(client, 'tree', subdir='res://scripts/player', **opts)
     assert expected['count'] == 2 and not expected['truncated']
     for subdir in ('scripts/player/', 'scripts/player', 'res//scripts/player/', 'res://scripts/player/'):
@@ -168,7 +169,8 @@ public partial class Motor : CharacterBody3D
 
 
 @pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
-def test_search_csharp_declaration_and_gdscript_call(mcp):
+@pytest.mark.parametrize('extension', [['.cs'], ['cs']], ids=['dotted', 'bare'])
+def test_search_csharp_declaration_and_gdscript_call(mcp, extension):
     client, project = mcp
     signature = 'public Grid Unsupported(Grid blocks, Vector3[] cut, Vector3[] faces)'
     folder = project / 'destruction'
@@ -181,13 +183,13 @@ def test_search_csharp_declaration_and_gdscript_call(mcp):
     before = physical(project)
     cs, gd = 'res://destruction/Grid.cs', 'res://destruction/break.gd'
     guide = client.rpc('initialize')['instructions']
-    tree = ok(client, 'tree', subdir='res://destruction', only_exts=['.cs'])
+    tree = ok(client, 'tree', subdir='res://destruction', only_exts=extension)
     assert [item['path'] for item in tree['children']] == [cs]
     assert ok(client, 'read', path=cs)['content'].splitlines()[2].strip() == signature
     declaration = ok(client, 'search', query=signature, context_lines=0)
     assert declaration == {'matches': [{'path': cs, 'line': 3, 'snippet': '3:     ' + signature}],
                            'truncated': False}
-    assert ok(client, 'search', query='Unsupported(', only_exts=['.cs'], context_lines=0) == declaration
+    assert ok(client, 'search', query='Unsupported(', only_exts=extension, context_lines=0) == declaration
     both = ok(client, 'search', query='Unsupported(')
     assert sorted((row['path'], row['line']) for row in both['matches']) == [(cs, 3), (gd, 3)]
     assert not both['truncated']

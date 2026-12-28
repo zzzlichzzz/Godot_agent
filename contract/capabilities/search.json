@@ -54,7 +54,7 @@
           "type": "string",
           "maxLength": 32
         },
-        "description": "Restrict the permitted extensions, e.g. ['.cs'] or ['.gd', '.tscn']."
+        "description": "Restrict the permitted extensions; write 'cs' or '.cs', for example ['.gd', 'tscn']. An empty or unknown value matches no files."
       },
       "offset": {
         "type": "integer",

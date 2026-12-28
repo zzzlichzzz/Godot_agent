@@ -33,7 +33,8 @@
         "items": {
           "type": "string",
           "maxLength": 32
-        }
+        },
+        "description": "Extensions may be written as 'cs' or '.cs'; an empty or unknown value matches no files."
       }
     },
     "additionalProperties": false

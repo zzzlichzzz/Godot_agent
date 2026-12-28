@@ -59,7 +59,7 @@ SEARCH = ToolSpec(
                 "description": "Directory prefixes, e.g. scripts/ or res://scripts. Omit, use [], '.', './' or 'res://' for the whole permitted project."},
             "only_exts": {"type": "array", "maxItems": 64,
                 "items": {"type": "string", "maxLength": 32},
-                "description": "Restrict the permitted extensions, e.g. ['.cs'] or ['.gd', '.tscn']."},
+                       "description": "Restrict the permitted extensions; write 'cs' or '.cs', for example ['.gd', 'tscn']. An empty or unknown value matches no files."},
             "offset": {"type": "integer", "minimum": 0,
                 "description": "Number of matching groups to skip. Start at 0 for exact pagination."},
             "snippet_chars": {"type": "integer", "minimum": 64, "maximum": 16000,
