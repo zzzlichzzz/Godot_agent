@@ -576,6 +576,8 @@ def test_patch_dispatch_uses_the_cross_platform_verification_workflow():
     assert 'options: [patch, full, release]' in verification
     assert 'with:\n      profile: ${{ inputs.profile || \'full\' }}' in verification
     assert 'needs: [full-linux, full-windows]' in verification
+    assert "return os.environ.get(name, '').split()" in linux
+    assert "$env:PATCH_TESTS -split '\\s+'" in verification
 
 
 def test_workflow_job_names_identify_the_selected_patch_gate():

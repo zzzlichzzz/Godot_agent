@@ -216,8 +216,8 @@ jobs:
         if: env.VERIFY_PROFILE == 'patch'
         shell: pwsh
         run: |
-          $modules = @($env:PATCH_MODULES -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-          $tests = @($env:PATCH_TESTS -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          $modules = @($env:PATCH_MODULES -split '\s+' | Where-Object { $_ })
+          $tests = @($env:PATCH_TESTS -split '\s+' | Where-Object { $_ })
           if (-not $modules.Count -or -not $tests.Count) { throw 'Patch profile requires modules and tests' }
           if (@('none', 'windows', 'linux', 'both') -notcontains $env:PATCH_ARTIFACTS) { throw 'Invalid patch artifacts selection' }
           $verifyArgs = @('-B', 'tools/verify.py', 'patch')

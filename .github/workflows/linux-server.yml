@@ -127,8 +127,7 @@ jobs:
           import sys
 
           def lines(name):
-              return [value.strip() for value in os.environ.get(name, '').splitlines()
-                      if value.strip()]
+              return os.environ.get(name, '').split()
 
           modules = lines('PATCH_MODULES')
           tests = lines('PATCH_TESTS')
