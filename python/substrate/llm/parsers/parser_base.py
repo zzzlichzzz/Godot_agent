@@ -2548,412 +2548,15 @@ class BaseSiteParser:
                             quiet_period=None, hard_quiet_period=None,
                             poll_interval=None, post_quiet_grace=None,
                             progress_cb=None, cancel_cb=None, baseline=None):
-        """Ждёт новый ответ модели и возвращает результат extract_answer().
-        Завершение — стабилизация длины текста ответа + проверка целостности
-        JSON действия; всё через методы наследника.
-
-        v86.10 (шаг 4 плана «улучшение парсера»): конвейер ожидания
-        переписан как явная состояние-машина вместо пяти самостоятельных
-        вложенных while-циклов, каждый со своим расчётом таймаута. Порядок
-        проверок и ВСЕ сообщения об ошибках сохранены 1-в-1 — это чистый
-        рефакторинг структуры, а не изменение поведения. Таблица переходов:
-
-            WAIT_NEW_MESSAGE -> WAIT_FIRST_TEXT -> STABILIZE -> VERIFY_COMPLETE -> DONE
-                                                        ^               |
-                                                        |               v
-                                                        +----- ANTI_STALE
-                                            (VERIFY_COMPLETE прочитал ответ,
-                                             который был на странице ещё ДО
-                                             отправки — ждём настоящий новый)
-
-        Из любого состояния — TimeoutError по общему дедлайну `start + timeout`.
-        Сторожевой таймер (`_try_salvage`, см. ниже) проверяется во всех
-        состояниях одинаково и может вернуть результат в обход всего конвейера.
-        """
+        """Ждать новый ответ, проверить полноту и исключить повтор старого ответа."""
         timeout = self.TIMEOUT if timeout is None else timeout
         quiet_period = self.QUIET_PERIOD if quiet_period is None else quiet_period
         hard_quiet_period = self.HARD_QUIET_PERIOD if hard_quiet_period is None else hard_quiet_period
         poll_interval = self.POLL_INTERVAL if poll_interval is None else poll_interval
         post_quiet_grace = self.POST_QUIET_GRACE if post_quiet_grace is None else post_quiet_grace
-        start = time.time()
+        return _AnswerWait(self, driver, initial_count, baseline, progress_cb, cancel_cb,
+                           timeout, quiet_period, hard_quiet_period, poll_interval, post_quiet_grace).wait()
 
-        def _deadline_hit():
-            # v86.10: раньше каждый из пяти циклов сам писал
-            # "time.time() - start < timeout" -- при добавлении нового цикла
-            # легко было перепутать "<" и ">=" (так уже бывало в истории правок).
-            # Теперь дедлайн считается в одном месте.
-            return time.time() - start >= timeout
-
-        def _report(phase, chars=0, preview=None, stream=None):
-            # Кнопка «Стоп»: _report вызывается на КАЖДОЙ итерации всех фаз
-            # ожидания — единая точка проверки отмены.
-            if cancel_cb is not None and cancel_cb():
-                raise ParserCancelled("остановлено пользователем")
-            # Живая трансляция: снимок состояния уходит в main.py -> /chat/progress.
-            if progress_cb is None:
-                return
-            try:
-                progress_cb({
-                    "phase": phase,
-                    "chars": int(chars or 0),
-                    "elapsed": int(time.time() - start),
-                    "preview": preview or "",
-                    "stream": stream or "",
-                })
-            except Exception:
-                pass
-
-        # СТОРОЖЕВОЙ ТАИМЕР: даже если счётчик ответов или длина «сломались»
-        # (у «думающих» моделей другая разметка ответа, сайт обновил DOM
-        # и т.п.), раз в ~20 с читаем ответ целиком через extract_answer;
-        # если он ОТЛИЧАЕтССЙ от снятого до отправки (JSON действия
-        # сбалансирован), генерация не идёт и текст не меняется два замера
-        # подряд — возвращаем его как результат, не дожидаясь зависшего
-        # основного ожидания. Это лечит «ответ на сайте есть, а агент
-        # пишет „модель думает…“ бесконечно».
-        # v88.12: базовый снимок «что было ДО отправки» больше НЕ читается здесь
-        # полным extract_answer: у qwen тот блокировался на весь цикл генерации
-        # (перечитывания «высота блока намекает…» v86.27, до 240 с) и в итоге
-        # записывал в снимок уже НОВЫЙ ответ (через сетевой фолбэк v88.6) —
-        # после чего сторожевой таймер отбрасывал настоящий ответ как «старый»
-        # до общего таймаута, а панель бесконечно показывала «модель думает…».
-        # Теперь конвейер отправки передаёт сюда снимок, снятый СТРОГО ДО
-        # submit(); без него берём быстрый extract_answer_snapshot (без циклов
-        # ожидания докачки).
-        _base = (baseline if baseline is not None
-                 else (self.extract_answer_snapshot(driver) or {}))
-        _baseline_sig = (_base.get("text") or "") + "\x00" + (_base.get("actionRaw") or "")
-        _salv = {"ts": time.time(), "sig": None}
-        _diag = {"ts": time.time()}
-        # v56: снимок «живого» текста ПОСЛЕДНЕГО блока до отправки — пока модель
-        # «думает» (генерация уже идёт, но новый блок ответа в DOM ещё не появился),
-        # answer_len/answer_preview/answer_stream у некоторых сайтов (DeepSeek) читают
-        # ПОСЛЕДНИЙ существующий блок — это ещё Старый ответ. Не транслируем его в панель
-        # как «живую генерацию», пока не увидим либо рост счётчика реплик, либо текст,
-        # отличный от этого снимка.
-        try:
-            _baseline_stream_txt = self.answer_stream(driver) or ""
-        except Exception:
-            _baseline_stream_txt = ""
-
-        def _try_salvage():
-            if time.time() - _salv["ts"] < 20.0:
-                return None
-            _salv["ts"] = time.time()
-            r = self.extract_answer(driver) or {}
-            raw = r.get("actionRaw")
-            sig = (r.get("text") or "") + "\x00" + (raw or "")
-            if not sig.replace("\x00", "").strip():
-                _salv["sig"] = None
-                return None
-            # v88.12: сетевой монитор подтверждает, что это ответ именно на НАШ
-            # запрос (новый POST после submit) и стрим завершён — принимаем
-            # СРАЗУ: без сравнения с базовым снимком (тот мог случайно
-            # захватить уже новый ответ) и без второго подтверждающего замера
-            # через 20 с. Целостность JSON действия проверяем как и раньше.
-            try:
-                _net_ok = bool(self.net_answer_ready(driver))
-            except Exception:
-                _net_ok = False
-            if _net_ok and (raw is None or _looks_json_balanced(
-                    _extract_json_object(_strip_code_fences(raw)))):
-                self._log("сторожевой таймер: сеть подтвердила готовый НОВЫЙ ответ — "
-                          "забираю его сразу (v88.12).")
-                return r
-            if (sig == _baseline_sig or sig in getattr(self, "_returned_sigs", ())
-                    or self.is_generating(driver)):
-                _salv["sig"] = None
-                return None
-            if raw is not None and not _looks_json_balanced(
-                    _extract_json_object(_strip_code_fences(raw))):
-                _salv["sig"] = None
-                return None
-            if _salv["sig"] == sig:
-                self._log("сторожевой таймер: готовый ответ найден на странице — "
-                          "забираю его в обход зависшего ожидания.")
-                return r
-            _salv["sig"] = sig
-            return None
-
-        def _maybe_diag(stage):
-            # Диагностика в лог сервера раз в 30 с — если ожидание опять
-            # зависнет, по этим строкам будет видно, что иденно сломалось.
-            if time.time() - _diag["ts"] < 30.0:
-                return
-            _diag["ts"] = time.time()
-            try:
-                self._log("жду ответ [%s]: answers=%s (было %s), len=%s, generating=%s"
-                          % (stage, self.count_answers(driver), initial_count,
-                             self.answer_len(driver), self.is_generating(driver)))
-            except Exception:
-                pass
-
-        def _sig_of(r):
-            return (((r or {}).get("text") or "") + "\x00" + ((r or {}).get("actionRaw") or ""))
-
-        def _is_stale(r):
-            s = _sig_of(r)
-            if not s.replace("\x00", "").strip():
-                return False
-            # v53: счётчик реплик может УМЕНьШАТЬСя (сайт сворачивает/перестраивает
-            # DOM; у DeepSeek наблюдали answers=2 (было 3)) — поэтому «новых реплик
-            # нет» проверяем как «счётчик НЕ ВОСОСЛ», а не «равен исходному».
-            if self.count_answers(driver) > initial_count:
-                return False
-            # После перестройки DOM последним блоком может оказаться и более старый
-            # ответ, не совпадающий со снимком до отправки, — ловим его по памяти
-            # ранее возвращённых ответов (_returned_sigs).
-            return s == _baseline_sig or s in getattr(self, "_returned_sigs", ())
-
-        # Общее изменяемое состояние конвейера — общий словарь вместо
-        # раскиданных по функции локальных переменных, чтобы каждое
-        # состояние-обработчик ниже могло читать/писать его через замыкание.
-        st = {
-            "preview_txt": "",
-            "stream_txt": "",
-            "phase_txt": "пишет ответ…",
-            "last_preview_ts": 0.0,
-            "last_length": -1,
-            "quiet_since": None,
-            "length_only_quiet_since": None,
-            "revealed": False,  # v56: True, когда на странице виден ДЕЙСТВИТЕЛЬНО новый текст
-            "result": None,
-        }
-
-        ST_WAIT_NEW_MESSAGE = "wait_new_message"
-        ST_WAIT_FIRST_TEXT = "wait_first_text"
-        ST_STABILIZE = "stabilize"
-        ST_VERIFY_COMPLETE = "verify_complete"
-        ST_ANTI_STALE = "anti_stale"
-        ST_DONE = "done"
-
-        def _state_wait_new_message():
-            # 1) ждём появления нового ответа/реплики модели.
-            # важно: сравниваем с initial_count на Неравенство (а не только на рост),
-            # потому что сайт иногда перестраивает DOM так, что старый блок удаляется
-            # раньше, чем появится новый (счётчик временно уменьшается), и строгое
-            # "только больше" никогда не срабатывало и ждало сторожевого таймера (~20 с)
-            # вместо того, чтобы сразу заметить изменившийся счётчик. Аналогично выходим
-            # раньше, если генерация уже идёт — это уже достаточный сигнал, что новый ответ
-            # начался, даже если счётчик пока не изменился.
-            while not _deadline_hit():
-                if self.count_answers(driver) != initial_count or self.is_generating(driver):
-                    return ST_WAIT_FIRST_TEXT
-                got = _try_salvage()
-                if got is not None:
-                    st["result"] = got
-                    return ST_DONE
-                _maybe_diag("жду начала ответа")
-                _report(self.START_PHASE)
-                time.sleep(poll_interval)
-            raise TimeoutError("Новый ответ модели не появился.")
-
-        def _state_wait_first_text():
-            # 2) ждём начала генерации ИЛИ первого текста ответа
-            while not _deadline_hit():
-                if self.answer_len(driver) > 0 or self.is_generating(driver):
-                    return ST_STABILIZE
-                got = _try_salvage()
-                if got is not None:
-                    st["result"] = got
-                    return ST_DONE
-                _maybe_diag("жду первый текст")
-                _report("модель думает…")
-                time.sleep(poll_interval)
-            # Как и в оригинале: эта фаза не бросает TimeoutError сама — если
-            # общий дедлайн истёк именно тут, STABILIZE увидит это на первой
-            # же проверке и бросит тот же TimeoutError, что и раньше.
-            return ST_STABILIZE
-
-        def _state_stabilize():
-            # 3) стабилизация текста + живая трансляция прогресса
-            while not _deadline_hit():
-                length = self.answer_len(driver)   # длина тОЛько ответа, без «мыслей»
-                generating = self.is_generating(driver)
-                now = time.time()
-                if length == st["last_length"]:
-                    if st["length_only_quiet_since"] is None:
-                        st["length_only_quiet_since"] = now
-                    if not generating:
-                        if st["quiet_since"] is None:
-                            st["quiet_since"] = now
-                    else:
-                        st["quiet_since"] = None
-                else:
-                    st["quiet_since"] = None
-                    st["length_only_quiet_since"] = None
-                if length > 0:
-                    # v56: пока не увидели рост счётчика реплик или текст, отличный от
-                    # того, что было ДО отправки — это ещё Старый ответ (модель «думает»,
-                    # генерация уже идёт, но новый блок в DOM не появился). Сравниваем со
-                    # свежим текстом (а не с закешированным 1 раз/сек preview_txt/stream_txt
-                    # ниже), иначе сам момент перехода мог бы на мгновение показать в ленте
-                    # ещё старый кеш.
-                    if not st["revealed"]:
-                        try:
-                            _live_now = self.answer_stream(driver) or ""
-                        except Exception:
-                            _live_now = st["stream_txt"]
-                        st["revealed"] = (self.count_answers(driver) > initial_count
-                                          or _live_now != _baseline_stream_txt)
-                        if st["revealed"]:
-                            st["stream_txt"] = _live_now
-                            st["preview_txt"] = self.answer_preview(driver)
-                            st["last_preview_ts"] = now
-                    if st["revealed"] and now - st["last_preview_ts"] >= 1.0:
-                        st["preview_txt"] = self.answer_preview(driver)
-                        st["stream_txt"] = self.answer_stream(driver)
-                        st["last_preview_ts"] = now
-                    # v86.8: если в потоке уже виден служебный маркер конца ответа — модель
-                    # сама сообщила, что дописала: выходим из цикла стабилизации сразу, ещё до
-                    # истечения quiet_period/hard_quiet_period. VERIFY_COMPLETE всё равно ещё раз
-                    # проверит is_generating/JSON/пустоту, поэтому ранний выход ничего не пропускает.
-                    if st["revealed"] and _has_done_marker(st["stream_txt"]):
-                        self._log("маркер ===DONE=== найден в потоке ответа — завершаю ожидание досрочно вместо тихого периода.")
-                        break
-                    if st["revealed"]:
-                        activity = self.get_live_activity(driver) or {}
-                        if activity.get("code"):
-                            lang = activity.get("lang") or ""
-                            if lang == "agent_action":
-                                st["phase_txt"] = "готовит действие для проекта…"
-                            elif lang:
-                                st["phase_txt"] = "пишет код (" + lang + ")…"
-                            else:
-                                st["phase_txt"] = "пишет код…"
-                        else:
-                            st["phase_txt"] = "пишет ответ…"
-                        _report("модель " + st["phase_txt"], chars=length, preview=st["preview_txt"], stream=st["stream_txt"])
-                    else:
-                        _report("модель думает…")
-                got = _try_salvage()
-                if got is not None:
-                    st["result"] = got
-                    return ST_DONE
-                _maybe_diag("стабилизация")
-                # ВАЖНО: не завершаем, пока в ОТВЕТЕ нет ни одного символа.
-                if length > 0:
-                    if st["quiet_since"] is not None and now - st["quiet_since"] >= quiet_period:
-                        break
-                    if st["length_only_quiet_since"] is not None and now - st["length_only_quiet_since"] >= hard_quiet_period:
-                        break
-                st["last_length"] = length
-                time.sleep(poll_interval)
-            else:
-                raise TimeoutError("Генерация не завершилась вовремя.")
-
-            # v56: если настоящий новый ответ так и не появился в DOM к моменту
-            # выхода из цикла стабилизации (например, долгое «думанье» дотянулось
-            # до hard_quiet_period на старом тексте), preview_txt/stream_txt всё ещё содержат
-            # СтАРый ответ — обнуляем их, чтобы он Не утёк в грейс-период.
-            if not st["revealed"]:
-                st["preview_txt"] = ""
-                st["stream_txt"] = ""
-            return ST_VERIFY_COMPLETE
-
-        def _state_verify_complete():
-            # 4) защита от «ложного завершения»: обрыв JSON / пустой ответ /
-            #    генерация ещё идёт.
-            grace_start = time.time()
-            _report("проверяю, что ответ дописан", chars=max(st["last_length"], 0),
-                    preview=st["preview_txt"], stream=st["stream_txt"])
-            result = self.extract_answer(driver)
-            empty_grace = max(post_quiet_grace, 90.0)
-            while True:
-                raw = (result or {}).get("actionRaw")
-                text = (result or {}).get("text") or ""
-                cur_len = self.answer_len(driver)
-                still_generating = self.is_generating(driver)
-                if _deadline_hit():
-                    raise TimeoutError("Генерация не завершилась вовремя.")
-                action_incomplete = raw is not None and not _looks_json_balanced(
-                    _extract_json_object(_strip_code_fences(raw)))
-                answer_empty = (not text.strip()) and (raw is None)
-                if (not still_generating) and cur_len == st["last_length"] and (not action_incomplete) and (not answer_empty):
-                    break
-                if still_generating:
-                    # v87.9: генерация ЕЩЁ ИДЁТ (модель долго «думает» или дописывает
-                    # длинный ответ) — грейс-период НЕ расходуем, а отсчитываем заново:
-                    # ждём конца генерации вплоть до общего дедлайна. Раньше «думанье»
-                    # дольше empty_grace (90 с) обрывало ожидание именно здесь, и в чат
-                    # уходил ПУСТОЙ ответ, хотя модель в итоге отвечала (репорт тестера).
-                    grace_start = time.time()
-                limit = empty_grace if (answer_empty or still_generating) else post_quiet_grace
-                if time.time() - grace_start >= limit:
-                    break
-                time.sleep(0.4)
-                result = self.extract_answer(driver)
-                st["last_length"] = cur_len
-                _report("проверяю, что ответ дописан", chars=max(cur_len, 0),
-                        preview=st["preview_txt"], stream=st["stream_txt"])
-            # 5) v51: АНТИ-ДУБЛЬ старого ответа. Если «стабилизировавшийся» результат
-            # побайтово совпадает с последним ответом модели, снятым ДО отправки
-            # сообщения, и НОВых реплик модели на странице не появилось — значит,
-            # прочитан СтАРый ответ (счётчик реплик «мигнул» при перестройке DOM,
-            # или модель долго думает, не создав новый блок). такой результат
-            # возвращать нельзя — ждём настоящий новый ответ до общего таймаута
-            # (передаём эстафету ANTI_STALE).
-            st["result"] = result
-            if _is_stale(result):
-                return ST_ANTI_STALE
-            return ST_DONE
-
-        def _state_anti_stale():
-            result = st["result"]
-            stale_logged = False
-            while _is_stale(result):
-                if _deadline_hit():
-                    raise TimeoutError("Модель не дала НОВЫЙ ответ: на странице только сообщение, "
-                                       "которое было там ещё до отправки (дубль не возвращаю).")
-                if not stale_logged:
-                    self._log("анти-дубль: прочитан ТОТ ЖЕ ответ, что был до отправки, "
-                              "новых реплик модели нет — жду настоящий новый ответ.")
-                    stale_logged = True
-                _report("модель ещё думает…")
-                got = _try_salvage()
-                if got is not None:
-                    st["result"] = got
-                    return ST_DONE
-                time.sleep(max(poll_interval, 0.25))
-                cur = self.extract_answer(driver) or {}
-                if _sig_of(cur) == _sig_of(result):
-                    continue
-                # Текст начал меняться — пошёл настоящий ответ, ждём стабилизации заново.
-                stable_since = None
-                last_len = -1
-                while not _deadline_hit():
-                    ln = self.answer_len(driver)
-                    now2 = time.time()
-                    if ln == last_len and ln > 0 and not self.is_generating(driver):
-                        if stable_since is None:
-                            stable_since = now2
-                        if now2 - stable_since >= quiet_period:
-                            break
-                    else:
-                        stable_since = None
-                    _report("модель пишет ответ…", chars=max(ln, 0))
-                    last_len = ln
-                    time.sleep(poll_interval)
-                else:
-                    raise TimeoutError("Генерация не завершилась вовремя.")
-                st["last_length"] = last_len
-                result = self.extract_answer(driver)
-            st["result"] = result
-            return ST_VERIFY_COMPLETE
-
-        _STATE_HANDLERS = {
-            ST_WAIT_NEW_MESSAGE: _state_wait_new_message,
-            ST_WAIT_FIRST_TEXT: _state_wait_first_text,
-            ST_STABILIZE: _state_stabilize,
-            ST_VERIFY_COMPLETE: _state_verify_complete,
-            ST_ANTI_STALE: _state_anti_stale,
-        }
-        state = ST_WAIT_NEW_MESSAGE
-        while state != ST_DONE:
-            state = _STATE_HANDLERS[state]()
-        if _deadline_hit():
-            raise TimeoutError("Генерация не завершилась вовремя.")
-        return st["result"]
     def extract_answer_robust(self, driver, retries=3, delay=1.5):
         """ПЛАН Б: многоуровневое извлечение ответа.
           1) основной парсер наследника (форматирование + agent_action);
@@ -3028,18 +2631,7 @@ class BaseSiteParser:
         raise Exception("Поле ввода не найдено (%s). Страница: %s"
                         % (self.LOG_TAG, self._input_diagnostics(driver)))
 
-    def send_message_and_get_response(self, driver, prompt, input_retries=None, progress_cb=None, cancel_cb=None, prefer_url=None):
-        """Общий конвейер «промпт -> ответ» для любого сайта."""
-        retries = input_retries or self.INPUT_RETRIES
-        # v54: prefer_url — адрес страницы ТЕКУЩЕГО чата: печатаем именно в его
-        # вкладку, а не в первую попавшуюся вкладку этого сайта.
-        self.switch_to_site_window(driver, prefer_url=prefer_url)
-        self._maybe_harden_background_tab(driver)
-        # v80-wait-before-send: НЕ отправляем новое сообщение, пока модель ещё
-        # пишет предыдущий ответ (частый случай — быстрые шаги плана): иначе
-        # отправка молча теряется, а ожидание принимает ЕЩЁ ПЕЧАТАЮЩЕЕСЯ старое
-        # сообщение за ответ на новый промпт — и настоящий последний ответ
-        # остаётся непрочитанным.
+    def _wait_until_idle(self, driver, cancel_cb):
         _busy_start = time.time()
         _busy_logged = False
         while time.time() - _busy_start < 240.0:
@@ -3055,7 +2647,8 @@ class BaseSiteParser:
             raise TimeoutError("Предыдущий ответ не завершился за 240 с; новое сообщение не отправлено.")
         if _busy_logged:
             time.sleep(1.5)  # даём странице дописать DOM до конца
-        # v88.7: ожидание поля вынесено в _wait_for_input (до 45 с + диагностика)
+
+    def _enter_prompt(self, driver, prompt, retries, cancel_cb):
         el = self._wait_for_input(driver, retries, cancel_cb=cancel_cb)
         inserted = False
         try:
@@ -3065,41 +2658,26 @@ class BaseSiteParser:
         _mismatch_val = None  # v88.4: последний НЕСОВПАВШИЙ текст поля
         for _ in range(retries):
             try:
-                _ins_mode = self.insert_input_for_send(driver, el, prompt)
-                # _ins_mode: "paste" (Ctrl+V) или "insert" (старый метод сайта)
+                self.insert_input_for_send(driver, el, prompt)
                 time.sleep(0.2)
-                # v104.4: текст уехал во вложение — поле и НЕ ДОЛЖНО совпасть
                 if getattr(self, "_insert_became_attachment", False):
                     inserted = True
                     break
-                # v86.7: у contenteditable-полей (див вместо textarea у многих
-                # сайтов) нет .value — проверяем и innerText/textContent, иначе
-                # удачная вставка считалась провалом («не удалось вставить текст»).
                 _val = driver.execute_script(
                     "var e=arguments[0];var t=(e.tagName||'').toUpperCase();"
                     "if(t==='TEXTAREA'||t==='INPUT'){return e.value||'';}"
                     "return e.innerText||e.textContent||'';", el)
                 if (_val or "").strip():
-                    # v88.4: сверяем текст поля с отправляемым промптом — защита
-                    # от отправки «не того сообщения» (обрезанная вставка,
-                    # остатки старого текста в поле).
                     if self._insert_text_matches(_val, prompt):
                         inserted = True
                         _mismatch_val = None
                         break
-                # Late file conversion can leave the composer completely empty.
                 try:
                     _att_now = self.count_composer_attachments(driver)
                 except Exception:
                     _att_now = None
                 if (_att_base is not None and _att_now is not None
                         and _att_now > _att_base):
-                    # v105: раньше флаг здесь НЕ выставлялся — только в
-                    # insert_input_paste_like. Из-за этого контрольная сверка
-                    # перед отправкой (ниже) видела «поле не совпало с
-                    # промптом» — а совпасть оно и не могло, текст уехал в
-                    # файл — и пыталась вставить промпт ЗАНОВО, рискуя
-                    # создать ВТОРОЕ вложение.
                     self._insert_became_attachment = True
                     self._log("вставка преобразована сайтом во вложение (.txt) — "
                               "отправляю как вложение, без повторных вставок (v104.4)")
@@ -3114,56 +2692,43 @@ class BaseSiteParser:
                 el = self.find_input(driver)
             time.sleep(0.3)
         if not inserted and (_mismatch_val or "").strip():
-            if self._field_text_too_short(_mismatch_val, prompt):
-                # v104.8: в поле явно НЕ наш текст (обрезок недоехавшей вставки
-                # или чужое сообщение — например, зеркалированный ввод панели) —
-                # отправлять его нельзя (репорт 24.07: qwen отправил голое
-                # задание, а доехавшая позже вставка ушла вторым сообщением).
-                # Последний шанс: финальная программная вставка + ожидание.
-                self._log("в поле лишь %d симв. вместо %d — похоже, вставка не доехала; "
-                          "финальная программная вставка (v104.8)."
-                          % (len(_mismatch_val or u""), len(prompt or u"")))
-                try:
-                    self.insert_input(driver, el, prompt)
-                    if self._wait_field_matches(driver, el, prompt, 8.0):
-                        inserted = True
-                except Exception as _e_fin:
-                    self._log("финальная вставка не удалась: %s" % _e_fin)
-                if not inserted:
-                    _val_fin = self._read_input_text(driver, el)
-                    self._log("текст после финальной вставки не совпал с prompt — "
-                              "отправку блокирую (%d симв. вместо %d)."
-                              % (len(_val_fin or u""), len(prompt or u"")))
-            else:
-                # Сопоставимая длина не доказывает равенство: это может быть
-                # старый prompt или его обрезок. Единственное допустимое
-                # несовпадение — подтверждённое attachment выше.
-                self._log("текст в поле так и не совпал с отправляемым после всех попыток — "
-                          "отправку блокирую.")
+            inserted = self._repair_insertion(driver, el, prompt, _mismatch_val)
         if not inserted:
             raise Exception("Не удалось вставить текст в поле ввода (%s)." % self.LOG_TAG)
-        # v105: сайт превратил вставку во вложение (kimi: >4000 байт уезжает в
-        # .txt) — сообщение уходит БЕЗ единого символа в теле, и модель получает
-        # файл без указаний, что с ним делать. Дописываем короткую подпись: она
-        # многократно короче порога вложения, поэтому остаётся inline.
         if getattr(self, "_insert_became_attachment", False):
             self._type_attachment_note(driver, el)
-        # v104.4: короткая «человеческая» пауза между вставкой и отправкой:
-        # человек не жмёт Enter через 15 мс после вставки; заодно сайт успевает
-        # обработать большую вставку (репорт 24.07: AI Studio отвечал
-        # «permission denied» на мгновенную отправку сразу после вставки мега-промпта).
+        return el
+
+    def _repair_insertion(self, driver, el, prompt, _mismatch_val):
+        inserted = False
+        if self._field_text_too_short(_mismatch_val, prompt):
+            self._log("в поле лишь %d симв. вместо %d — похоже, вставка не доехала; "
+                      "финальная программная вставка (v104.8)."
+                      % (len(_mismatch_val or u""), len(prompt or u"")))
+            try:
+                self.insert_input(driver, el, prompt)
+                if self._wait_field_matches(driver, el, prompt, 8.0):
+                    inserted = True
+            except Exception as _e_fin:
+                self._log("финальная вставка не удалась: %s" % _e_fin)
+            if not inserted:
+                _val_fin = self._read_input_text(driver, el)
+                self._log("текст после финальной вставки не совпал с prompt — "
+                          "отправку блокирую (%d симв. вместо %d)."
+                          % (len(_val_fin or u""), len(prompt or u"")))
+        else:
+            self._log("текст в поле так и не совпал с отправляемым после всех попыток — "
+                      "отправку блокирую.")
+        return inserted
+
+    def _prepare_submission(self, driver, el, prompt):
         time.sleep(0.8 + random.uniform(0.4, 1.4))
-        # v104.8: контрольная сверка ПЕРЕД самой отправкой: медленная вставка
-        # могла «доехать» и подменить содержимое поля уже ПОСЛЕ проверки
-        # (репорт 24.07: qwen), либо текст изменило живое зеркало ввода.
         if not getattr(self, "_insert_became_attachment", False):
             _val_pre = self._read_input_text(driver, el)
             if not self._insert_text_matches(_val_pre, prompt):
                 self._log("поле изменилось после проверки (поздняя вставка?) — "
                           "восстанавливаю текст перед отправкой (v104.8).")
                 try:
-                    # SPA may replace the composer after an Arena vote.
-                    # Never reuse its stale Selenium element for recovery.
                     el = self.find_input(driver) or el
                     self.insert_input(driver, el, prompt)
                     self._wait_field_matches(driver, el, prompt, 6.0)
@@ -3178,11 +2743,9 @@ class BaseSiteParser:
             el = self.find_input(driver) or el
             if not self._insert_text_matches(self._read_input_text(driver, el), prompt):
                 raise Exception("Поле ввода изменилось перед submit (%s)." % self.LOG_TAG)
-        # v51: снимок ПОСЛЕДНЕГО ответа модели ДО отправки — для анти-дубля
-        # (защита от возврата СТАРОГО сообщения вместо нового ответа).
-        _pre = self.extract_answer_snapshot(driver) or {}  # v88.3: быстрый снимок, без ожидания докачки
-        _pre_sig = ((_pre.get("text") or "") + "\x00" + (_pre.get("actionRaw") or ""))
-        initial_count = self.count_answers(driver)
+        return el
+
+    def _submit_prompt(self, driver, el, prompt, cancel_cb):
         try:
             if cancel_cb is not None and cancel_cb():
                 raise ParserCancelled("остановлено пользователем")
@@ -3202,9 +2765,13 @@ class BaseSiteParser:
             self.submit(driver, el)
         self.after_submit(driver, el)
         sent = self.confirm_sent(driver, el)
-        # Сообщение могло не уйти из-за временного глюка сайта (особенно на больших сообщениях/вложениях) —
-        # прежде чем сдаваться и терять введённый текст, пробуем повторить отправку (не вставляя текст заново —
-        # он всё ещё в поле ввода) несколько раз с нарастающей паузой, давая сайту больше времени на обработку большого текста.
+        if not sent:
+            return self._retry_submission(driver, el, prompt, cancel_cb)
+        return None
+
+    def _retry_submission(self, driver, el, prompt, cancel_cb):
+        # Keep the original baseline: the first submission may arrive during the delay.
+        sent = False
         send_retries = max(0, self.SEND_RETRIES)
         for send_attempt in range(send_retries):
             if sent:
@@ -3217,8 +2784,6 @@ class BaseSiteParser:
                 self.before_submit(driver, el)
                 if cancel_cb is not None and cancel_cb():
                     raise ParserCancelled("остановлено пользователем")
-                # Acceptance may arrive during the delay or preparation. Keep
-                # the first submit's request baseline instead of overwriting it.
                 sent = self.confirm_sent(driver, el)
                 if sent:
                     break
@@ -3236,72 +2801,60 @@ class BaseSiteParser:
                 continue
             sent = self.confirm_sent(driver, el)
         if not sent:
-            # Все повторы исчерпаны, сообщение так и не ушло — НЕ ждём ответ впустую, сразу сообщаем.
             self._log("сообщение НЕ отправилось после %d повтор(ов) — прерываю, ответ не жду." % send_retries)
             return {"text": "[Ошибка]: сообщение не отправилось на сайт даже после %d повтор(ов) "
                             "(текст остался в поле ввода; возможная причина — слишком большой текст сообщения). "
                             "Попробуйте ещё раз." % send_retries,
                     "action": None}
-        # v87.9: авто-«Сгенерировать заново». Если ответ не дождались (таймаут)
-        # или он пришёл ПУСТЫМ (сервер сайта сбоил и оборвал/не начал генерацию),
-        # пробуем нажать у последнего ответа кнопку повтора (try_regenerate
-        # наследника) и ждём ответ заново — не более REGENERATE_RETRIES раз.
-        # initial_count снимается ДО клика: повтор генерации может как заменить
-        # сбойный блок (счётчик не меняется — тогда выручит is_generating), так
-        # и добавить новый (счётчик вырастет).
-        result = None
-        _regen_used = 0
+        return None
+
+    def _regenerate(self, driver, used, cancel_cb, reason):
+        if used >= self.REGENERATE_RETRIES:
+            return None
+        # A provider may either replace a block or append one. Count before the click.
+        count = self.count_answers(driver)
+        if cancel_cb is not None and cancel_cb():
+            raise ParserCancelled("остановлено пользователем")
+        if not self.try_regenerate(driver):
+            return None
+        self._log("%s — нажал «Сгенерировать заново» (попытка %d/%d), жду ответ заново."
+                  % (reason, used + 1, self.REGENERATE_RETRIES))
+        return count
+
+    def _receive_answer(self, driver, initial_count, baseline, baseline_sig, progress_cb, cancel_cb):
+        used = 0
         while True:
             try:
                 result = self.wait_for_new_answer(driver, initial_count, progress_cb=progress_cb,
-                                                  cancel_cb=cancel_cb, baseline=_pre)
+                                                  cancel_cb=cancel_cb, baseline=baseline)
             except TimeoutError:
-                if _regen_used < self.REGENERATE_RETRIES:
-                    _cnt_before_regen = self.count_answers(driver)
-                    if cancel_cb is not None and cancel_cb():
-                        raise ParserCancelled("остановлено пользователем")
-                    if self.try_regenerate(driver):
-                        _regen_used += 1
-                        initial_count = _cnt_before_regen
-                        self._log("ответ не дождались (таймаут) — нажал «Сгенерировать заново» "
-                                  "(попытка %d/%d), жду ответ заново." % (_regen_used, self.REGENERATE_RETRIES))
-                        continue
-                raise
-            time.sleep(0.5)
-            # ПЛАН Б: основной парсер дал пустоту -> многоуровневое чтение заново.
-            empty = (not result) or (
-                not ((result.get("text") or "").strip()) and result.get("actionRaw") is None)
-            if empty:
-                result = self.extract_answer_robust(driver)
-                # v51: анти-дубль для «Плана Б» — грубое извлечение могло схватить
-                # СТАРЫЙ ответ (тот, что был на странице ещё до отправки). Дубль не
-                # возвращаем: лучше явная ошибка, чем повторно выполненный старый план.
-                _sig_b = (((result or {}).get("text") or "") + "\x00" + ((result or {}).get("actionRaw") or ""))
-                if (_sig_b.replace("\x00", "").strip()
-                        and (_sig_b == _pre_sig or _sig_b in getattr(self, "_returned_sigs", ()))
-                        and self.count_answers(driver) <= initial_count):
-                    self._log("анти-дубль (План Б): извлечён тот же ответ, что был до отправки — дубль не возвращаю.")
-                    return {"text": "[Ошибка]: модель не дала НОВЫЙ ответ (на странице найден только старый). "
-                                    "Отправьте сообщение ещё раз.",
-                            "action": None}
-            _still_empty = (not result) or (
-                not ((result.get("text") or "").strip()) and result.get("actionRaw") is None)
-            if _still_empty and _regen_used < self.REGENERATE_RETRIES:
-                _cnt_before_regen = self.count_answers(driver)
-                if cancel_cb is not None and cancel_cb():
-                    raise ParserCancelled("остановлено пользователем")
-                if self.try_regenerate(driver):
-                    _regen_used += 1
-                    initial_count = _cnt_before_regen
-                    self._log("ответ пришёл ПУСТЫМ — нажал «Сгенерировать заново» "
-                              "(попытка %d/%d), жду ответ заново." % (_regen_used, self.REGENERATE_RETRIES))
-                    continue
-            break
-        # v86.2: чистим невидимый мусор из веб-DOM (кейс qwen: NBSP U+00A0, NUL,
-        # zero-width) — иначе он попадает в .gd/.tscn и Godot падает на парсинге.
+                count = self._regenerate(driver, used, cancel_cb, "ответ не дождались (таймаут)")
+                if count is None:
+                    raise
+            else:
+                time.sleep(0.5)
+                if _answer_empty(result):
+                    result = self.extract_answer_robust(driver)
+                    # A fallback read can include the previous message, even a previous action.
+                    sig = _answer_signature(result)
+                    if (sig.replace("\x00", "").strip()
+                            and (sig == baseline_sig or sig in getattr(self, "_returned_sigs", ()))
+                            and self.count_answers(driver) <= initial_count):
+                        self._log("анти-дубль (План Б): извлечён тот же ответ, что был до отправки — дубль не возвращаю.")
+                        return {"text": "[Ошибка]: модель не дала НОВЫЙ ответ (на странице найден только старый). "
+                                        "Отправьте сообщение ещё раз.",
+                                "action": None}
+                if not _answer_empty(result):
+                    return self._finish_answer(driver, result)
+                count = self._regenerate(driver, used, cancel_cb, "ответ пришёл ПУСТЫМ")
+                if count is None:
+                    return self._finish_answer(driver, result)
+            initial_count = count
+            used += 1
+
+    def _finish_answer(self, driver, result):
         text = sanitize_llm_text((result or {}).get("text") or "")
         raw_action = sanitize_llm_text((result or {}).get("actionRaw"))
-        # v86.8: служебный маркер конца ответа не должен увидеть пользователь в чате.
         text = _strip_done_marker(text)
         error = (result or {}).get("error")
         if error:
@@ -3313,12 +2866,7 @@ class BaseSiteParser:
                 self._log("Не удалось распарсить agent_action: %s" % parse_error)
                 self._log("RAW (%d симв.): %s" % (len(raw_action), raw_action[:2000]))
                 action = {"action": "parse_error", "raw": raw_action, "error": parse_error}
-        # ПЛАН В: основной парсер нигде не нашёл actionRaw (например,
-        # сайт отрисовал блок agent_action одиной обратной котировкой вместо
-        # ```-блока, и она попала в абзац без особой обработки) — ответ
-        # виден в чате, но действие теряется. Страхуемся ещё одним способом:
-        # сканируем сырой текст ответа (answer_stream) на встроенный JSON с ключом
-        # "action", независимо от того, в какой тег его обёрнул сайт.
+        # Some providers render JSON as plain text instead of an action block.
         if action is None and raw_action is None:
             try:
                 raw_stream = self.answer_stream(driver) or ""
@@ -3332,9 +2880,10 @@ class BaseSiteParser:
                                   "ответа вне ожидаемых тегов — забираю его.")
                         action = salv_action
                         break
-        # v53: запоминаем возвращённый ответ (последние 8) — при следующем ожидании
-        # анти-дубль отбрасывает такие ответы, если счётчик реплик модели не вырос
-        # (защита от «ответа на старый запрос» после перестройки DOM сайтом).
+        self._remember_answer(text, raw_action)
+        return {"text": text, "action": action}
+
+    def _remember_answer(self, text, raw_action):
         _sig_ret = (text or "") + "\x00" + (raw_action or "")
         if _sig_ret.replace("\x00", "").strip():
             _mem = getattr(self, "_returned_sigs", None)
@@ -3345,4 +2894,319 @@ class BaseSiteParser:
                 _mem.remove(_sig_ret)
             _mem.append(_sig_ret)
             del _mem[:-8]
-        return {"text": text, "action": action}
+
+    def send_message_and_get_response(self, driver, prompt, input_retries=None, progress_cb=None, cancel_cb=None, prefer_url=None):
+        """Общий конвейер «промпт -> ответ» для любого сайта."""
+        retries = input_retries or self.INPUT_RETRIES
+        self.switch_to_site_window(driver, prefer_url=prefer_url)
+        self._maybe_harden_background_tab(driver)
+        self._wait_until_idle(driver, cancel_cb)
+        el = self._enter_prompt(driver, prompt, retries, cancel_cb)
+        el = self._prepare_submission(driver, el, prompt)
+        baseline = self.extract_answer_snapshot(driver) or {}
+        baseline_sig = _answer_signature(baseline)
+        initial_count = self.count_answers(driver)
+        error = self._submit_prompt(driver, el, prompt, cancel_cb)
+        if error is not None:
+            return error
+        return self._receive_answer(driver, initial_count, baseline, baseline_sig, progress_cb, cancel_cb)
+
+
+def _answer_signature(result):
+    result = result or {}
+    return (result.get("text") or "") + "\x00" + (result.get("actionRaw") or "")
+
+
+def _answer_empty(result):
+    return not result or (not (result.get("text") or "").strip() and result.get("actionRaw") is None)
+
+
+class _AnswerWait:
+    """Per-submission state. Each phase returns the next phase or None when done."""
+
+    def __init__(self, parser, driver, initial_count, baseline, progress_cb, cancel_cb,
+                 timeout, quiet_period, hard_quiet_period, poll_interval, post_quiet_grace):
+        self.parser = parser
+        self.driver = driver
+        self.initial_count = initial_count
+        self.progress_cb = progress_cb
+        self.cancel_cb = cancel_cb
+        self.timeout = timeout
+        self.quiet_period = quiet_period
+        self.hard_quiet_period = hard_quiet_period
+        self.poll_interval = poll_interval
+        self.post_quiet_grace = post_quiet_grace
+        self.start = time.time()
+        if baseline is None:
+            baseline = parser.extract_answer_snapshot(driver)
+        self.baseline_sig = _answer_signature(baseline)
+        self.salvage_ts = time.time()
+        self.salvage_sig = None
+        self.diagnostic_ts = time.time()
+        try:
+            self.baseline_stream = parser.answer_stream(driver) or ""
+        except Exception:
+            self.baseline_stream = ""
+        self.preview_txt = self.stream_txt = ""
+        self.last_preview_ts = 0.0
+        self.last_length = -1
+        self.quiet_since = self.length_only_quiet_since = None
+        self.revealed = False
+        self.result = None
+
+    def wait(self):
+        phase = self._wait_new_message
+        while phase is not None:
+            phase = phase()
+        if self._deadline_hit():
+            raise TimeoutError("Генерация не завершилась вовремя.")
+        return self.result
+
+    def _deadline_hit(self):
+        return time.time() - self.start >= self.timeout
+
+    def _report(self, phase, chars=0, preview=None, stream=None):
+        if self.cancel_cb is not None and self.cancel_cb():
+            raise ParserCancelled("остановлено пользователем")
+        if self.progress_cb is None:
+            return
+        try:
+            self.progress_cb({
+                "phase": phase,
+                "chars": int(chars or 0),
+                "elapsed": int(time.time() - self.start),
+                "preview": preview or "",
+                "stream": stream or "",
+            })
+        except Exception:
+            pass
+
+    def _try_salvage(self):
+        if time.time() - self.salvage_ts < 20.0:
+            return None
+        self.salvage_ts = time.time()
+        r = self.parser.extract_answer(self.driver) or {}
+        raw = r.get("actionRaw")
+        sig = _answer_signature(r)
+        if not sig.replace("\x00", "").strip():
+            self.salvage_sig = None
+            return None
+        try:
+            _net_ok = bool(self.parser.net_answer_ready(self.driver))
+        except Exception:
+            _net_ok = False
+        if _net_ok and (raw is None or _looks_json_balanced(
+                _extract_json_object(_strip_code_fences(raw)))):
+            self.parser._log("сторожевой таймер: сеть подтвердила готовый НОВЫЙ ответ — "
+                      "забираю его сразу (v88.12).")
+            return r
+        if (sig == self.baseline_sig or sig in getattr(self.parser, "_returned_sigs", ())
+                or self.parser.is_generating(self.driver)):
+            self.salvage_sig = None
+            return None
+        if raw is not None and not _looks_json_balanced(
+                _extract_json_object(_strip_code_fences(raw))):
+            self.salvage_sig = None
+            return None
+        if self.salvage_sig == sig:
+            self.parser._log("сторожевой таймер: готовый ответ найден на странице — "
+                      "забираю его в обход зависшего ожидания.")
+            return r
+        self.salvage_sig = sig
+        return None
+
+    def _maybe_diag(self, stage):
+        if time.time() - self.diagnostic_ts < 30.0:
+            return
+        self.diagnostic_ts = time.time()
+        try:
+            self.parser._log("жду ответ [%s]: answers=%s (было %s), len=%s, generating=%s"
+                      % (stage, self.parser.count_answers(self.driver), self.initial_count,
+                         self.parser.answer_len(self.driver), self.parser.is_generating(self.driver)))
+        except Exception:
+            pass
+
+    def _is_stale(self, r):
+        s = _answer_signature(r)
+        if not s.replace("\x00", "").strip():
+            return False
+        if self.parser.count_answers(self.driver) > self.initial_count:
+            return False
+        return s == self.baseline_sig or s in getattr(self.parser, "_returned_sigs", ())
+
+    def _wait_new_message(self):
+        while not self._deadline_hit():
+            if self.parser.count_answers(self.driver) != self.initial_count or self.parser.is_generating(self.driver):
+                return self._wait_first_text
+            got = self._try_salvage()
+            if got is not None:
+                self.result = got
+                return None
+            self._maybe_diag("жду начала ответа")
+            self._report(self.parser.START_PHASE)
+            time.sleep(self.poll_interval)
+        raise TimeoutError("Новый ответ модели не появился.")
+
+    def _wait_first_text(self):
+        while not self._deadline_hit():
+            if self.parser.answer_len(self.driver) > 0 or self.parser.is_generating(self.driver):
+                return self._stabilize
+            got = self._try_salvage()
+            if got is not None:
+                self.result = got
+                return None
+            self._maybe_diag("жду первый текст")
+            self._report("модель думает…")
+            time.sleep(self.poll_interval)
+        return self._stabilize
+
+    def _update_preview(self, length, now):
+        # Do not show the previous reply while a new DOM node is still pending.
+        if not self.revealed:
+            try:
+                _live_now = self.parser.answer_stream(self.driver) or ""
+            except Exception:
+                _live_now = self.stream_txt
+            self.revealed = (self.parser.count_answers(self.driver) > self.initial_count
+                              or _live_now != self.baseline_stream)
+            if self.revealed:
+                self.stream_txt = _live_now
+                self.preview_txt = self.parser.answer_preview(self.driver)
+                self.last_preview_ts = now
+        if self.revealed and now - self.last_preview_ts >= 1.0:
+            self.preview_txt = self.parser.answer_preview(self.driver)
+            self.stream_txt = self.parser.answer_stream(self.driver)
+            self.last_preview_ts = now
+        if self.revealed and _has_done_marker(self.stream_txt):
+            self.parser._log("маркер ===DONE=== найден в потоке ответа — завершаю ожидание досрочно вместо тихого периода.")
+            return True
+        if self.revealed:
+            activity = self.parser.get_live_activity(self.driver) or {}
+            if activity.get("code"):
+                lang = activity.get("lang") or ""
+                if lang == "agent_action":
+                    phase = "готовит действие для проекта…"
+                elif lang:
+                    phase = "пишет код (" + lang + ")…"
+                else:
+                    phase = "пишет код…"
+            else:
+                phase = "пишет ответ…"
+            self._report("модель " + phase, chars=length,
+                         preview=self.preview_txt, stream=self.stream_txt)
+        else:
+            self._report("модель думает…")
+        return False
+
+    def _stabilize(self):
+        while not self._deadline_hit():
+            length = self.parser.answer_len(self.driver)
+            generating = self.parser.is_generating(self.driver)
+            now = time.time()
+            if length == self.last_length:
+                if self.length_only_quiet_since is None:
+                    self.length_only_quiet_since = now
+                if not generating:
+                    if self.quiet_since is None:
+                        self.quiet_since = now
+                else:
+                    self.quiet_since = None
+            else:
+                self.quiet_since = None
+                self.length_only_quiet_since = None
+            if length > 0 and self._update_preview(length, now):
+                break
+            got = self._try_salvage()
+            if got is not None:
+                self.result = got
+                return None
+            self._maybe_diag("стабилизация")
+            if length > 0:
+                if self.quiet_since is not None and now - self.quiet_since >= self.quiet_period:
+                    break
+                if self.length_only_quiet_since is not None and now - self.length_only_quiet_since >= self.hard_quiet_period:
+                    break
+            self.last_length = length
+            time.sleep(self.poll_interval)
+        else:
+            raise TimeoutError("Генерация не завершилась вовремя.")
+
+        if not self.revealed:
+            self.preview_txt = ""
+            self.stream_txt = ""
+        return self._verify_complete
+
+    def _verify_complete(self):
+        grace_start = time.time()
+        self._report("проверяю, что ответ дописан", chars=max(self.last_length, 0),
+                preview=self.preview_txt, stream=self.stream_txt)
+        result = self.parser.extract_answer(self.driver)
+        empty_grace = max(self.post_quiet_grace, 90.0)
+        while True:
+            raw = (result or {}).get("actionRaw")
+            text = (result or {}).get("text") or ""
+            cur_len = self.parser.answer_len(self.driver)
+            still_generating = self.parser.is_generating(self.driver)
+            if self._deadline_hit():
+                raise TimeoutError("Генерация не завершилась вовремя.")
+            action_incomplete = raw is not None and not _looks_json_balanced(
+                _extract_json_object(_strip_code_fences(raw)))
+            answer_empty = (not text.strip()) and (raw is None)
+            if (not still_generating) and cur_len == self.last_length and (not action_incomplete) and (not answer_empty):
+                break
+            if still_generating:
+                grace_start = time.time()
+            limit = empty_grace if (answer_empty or still_generating) else self.post_quiet_grace
+            if time.time() - grace_start >= limit:
+                break
+            time.sleep(0.4)
+            result = self.parser.extract_answer(self.driver)
+            self.last_length = cur_len
+            self._report("проверяю, что ответ дописан", chars=max(cur_len, 0),
+                    preview=self.preview_txt, stream=self.stream_txt)
+        self.result = result
+        if self._is_stale(result):
+            return self._anti_stale
+        return None
+
+    def _anti_stale(self):
+        result = self.result
+        stale_logged = False
+        while self._is_stale(result):
+            if self._deadline_hit():
+                raise TimeoutError("Модель не дала НОВЫЙ ответ: на странице только сообщение, "
+                                   "которое было там ещё до отправки (дубль не возвращаю).")
+            if not stale_logged:
+                self.parser._log("анти-дубль: прочитан ТОТ ЖЕ ответ, что был до отправки, "
+                          "новых реплик модели нет — жду настоящий новый ответ.")
+                stale_logged = True
+            self._report("модель ещё думает…")
+            got = self._try_salvage()
+            if got is not None:
+                self.result = got
+                return None
+            time.sleep(max(self.poll_interval, 0.25))
+            cur = self.parser.extract_answer(self.driver) or {}
+            if _answer_signature(cur) == _answer_signature(result):
+                continue
+            stable_since = None
+            last_len = -1
+            while not self._deadline_hit():
+                ln = self.parser.answer_len(self.driver)
+                now2 = time.time()
+                if ln == last_len and ln > 0 and not self.parser.is_generating(self.driver):
+                    if stable_since is None:
+                        stable_since = now2
+                    if now2 - stable_since >= self.quiet_period:
+                        break
+                else:
+                    stable_since = None
+                self._report("модель пишет ответ…", chars=max(ln, 0))
+                last_len = ln
+                time.sleep(self.poll_interval)
+            else:
+                raise TimeoutError("Генерация не завершилась вовремя.")
+            self.last_length = last_len
+            result = self.parser.extract_answer(self.driver)
+        self.result = result
+        return self._verify_complete

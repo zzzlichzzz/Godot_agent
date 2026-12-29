@@ -6,6 +6,7 @@ from tests.py.frozen_policy_revision import before_frozen_policy
 from tests.py.overlay_interface_revision import before_overlay_interface
 from tests.py.browser.reference_inputs import before_attached_reference
 from tests.py.mcp_release_revision import before_mcp_release
+from tools.native_stage_revision import before_stages
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -13,6 +14,8 @@ REVISIONS = json.loads((ROOT / 'fixtures/corpus/runtime/python_maintenance_revis
 
 
 def before_maintenance(path, raw):
+    if path in REVISIONS:
+        raw = before_stages(path, raw)
     raw = before_mcp_release(path, raw)
     raw = before_attached_reference(path, raw)
     raw = before_overlay_interface(path, raw)

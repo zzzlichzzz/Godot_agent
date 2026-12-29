@@ -1,0 +1,851 @@
+{
+  "stages": {
+    "python/substrate/code_intel/symbol_refactor_part3.py": {
+      "before_commit": "9ef9c4efad79105066bfc567c8acb257b9819a72",
+      "before": [
+        49563,
+        "3f7849eb1a2bafa07efdcd1c16da9a92ce96e7a84ea5c93c47dc9fe8bf7b8eb2"
+      ],
+      "after": [
+        33767,
+        "ab6b71f82deb4f3dd9337e5f2870fb35a34a1e1187b11bebde3ffb2bd2240f69"
+      ],
+      "reverse": [
+        [
+          2,
+          3,
+          "\"\"\"symbol_refactor_part3 — часть python/godot_tools/symbol_refactor.py (вынесено split_refactor).\n"
+        ],
+        [
+          4,
+          5,
+          "Фасад и точка входа — python/godot_tools/symbol_refactor.py: он реэкспортирует имена модуля.\n"
+        ],
+        [
+          7,
+          8,
+          ""
+        ],
+        [
+          61,
+          61,
+          "def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,\n                   allow_self_edit=False):\n    \"\"\"Build a private all-file transaction without writing project files.\"\"\"\n    kind, old_name, new_name, target_path, line, column, mode, rename_file, allow_unverified = _validate_action(action)\n    if not can_write_project_path(\n            target_path, project_root, allow_addons=allow_addons,\n            allow_self_edit=allow_self_edit, addon_dir=addon_dir):\n        raise RenameError(\"Путь защищён текущей политикой доступа\")\n    _resolve_safe_path(project_root, target_path)\n"
+        ],
+        [
+          62,
+          63,
+          "    snapshot = _add_allowed_addon_semantics(\n        ml_project_index.semantic_snapshot(project_root, refresh=True),\n        project_root, allow_addons, allow_self_edit, addon_dir)\n    if not snapshot.get(\"complete\"):\n        raise RenameError(\"Семантический индекс неполон; безопасное переименование невозможно\")\n    # Неполный разбор — не повод отказывать сразу. Старый код отказывал при\n    # ЛЮБОМ файле со статусом partial, из-за чего сломанный файл в углу\n    # проекта блокировал переименование везде. Измерено: парсер в partial-файле\n    # всё равно выдаёт пригодные объявления и ссылки, поэтому отказ здесь\n    # выбрасывал доказуемые сведения и заставлял разбираться вручную там, где\n    # мы и так всё знаем.\n    #\n    # Что мы действительно НЕ можем игнорировать: сломанный файл, который\n    # входит в иерархию нашего символа (неизвестно, что в нём переименовать)\n    # или который упоминает наше имя (неизвестно, все ли вхождения он увидел).\n    # Решение принимается ПОСЛЕ того, как известны иерархия и подстрока имени.\n    partial_paths = [\"res://\" + entry[\"path\"] for entry in snapshot[\"files\"]\n                     if entry[\"semantic\"].get(\"parse_status\") != \"ok\"]\n\n"
+        ],
+        [
+          74,
+          74,
+          "        # Сообщение должно быть пригодно для модели: что просили, что нашли\n        # и что можно попробовать. Раньше тут было «найдено объявлений: 0»,\n        # из чего нельзя было понять, в чём дело.\n"
+        ],
+        [
+          85,
+          89,
+          ""
+        ],
+        [
+          90,
+          90,
+          "        # Член вложенного класса допустим, но только если сам класс вложен\n        # на верхнем уровне скрипта. Класс, объявленный внутри функции, —\n        # локальная сущность времени выполнения, её имя нельзя переименовать\n        # безопасным текстовым способом.\n"
+        ],
+        [
+          95,
+          95,
+          "        # Локальная переменная живёт ровно в своей функции: её объявление и\n        # все обращения принадлежат одному scope. Переименование затрагивает\n        # только этот scope — одноимённые локальные переменные в других\n        # функциях и одноимённые члены скрипта остаются нетронутыми.\n"
+        ],
+        [
+          100,
+          100,
+          "        # Константа и enum живут на верхнем уровне скрипта. Объявление внутри\n        # функции или вложенного класса — это уже другая сущность, и\n        # переименование «наружу» сломало бы её использование.\n"
+        ],
+        [
+          103,
+          103,
+          "        # Member анонимного enum принадлежит скрипту, а member именованного —\n        # самому enum. В обоих случаях enum должен быть верхнего уровня.\n"
+        ],
+        [
+          104,
+          104,
+          "    # Имя enum, которому принадлежит member: через него идёт обращение\n    # State.IDLE, и без него такая ссылка выглядела бы неоднозначной.\n"
+        ],
+        [
+          109,
+          110,
+          ""
+        ],
+        [
+          111,
+          113,
+          ""
+        ],
+        [
+          116,
+          116,
+          "    subclasses = set()\n"
+        ],
+        [
+          117,
+          117,
+          "\n    # Иерархия нужна для ЛЮБОГО вида членов, а не только для переменных.\n    # Раньше subclasses строились только при kind == \"variable\": вызовы в\n    # подклассах обновлялись, а сами объявления-override оставались со старым\n    # именем — проект получал вызов несуществующего метода при рапорте «успешно».\n    # Для class_name иерархия нужна по другой причине: объявление с тем же\n    # именем в наследнике перекрывает ГЛОБАЛЬНОЕ имя класса, и это затенение\n    # ломает код наследника — такой случай обязан быть отказом, а не «просто\n    # совпадением имени в чужом файле».\n"
+        ],
+        [
+          126,
+          126,
+          "    # Собственное одноимённое объявление ДРУГОГО вида в подклассе перекрывает\n    # метод/сигнал базового класса: self.take_damage в таком подклассе — уже не\n    # метод. Молча переименовывать ссылку здесь нельзя — это разные сущности.\n"
+        ],
+        [
+          137,
+          138,
+          ""
+        ],
+        [
+          139,
+          141,
+          "    # Коллизии уровня проекта и движка. _collision смотрит только объявления\n    # в .gd, поэтому Hero -> Sprite2D (класс движка) и Hero -> GameState\n    # (autoload) проходили, а проект падал в редакторе.\n"
+        ],
+        [
+          151,
+          156,
+          "    collided = _collision(declarations, declaration, kind, new_name, subclasses=subclasses)\n    warnings = []\n    # Здесь известна иерархия, поэтому только теперь решаем, обязаны ли\n    # неполностью разобранные файлы останавливать переименование.\n"
+        ],
+        [
+          166,
+          166,
+          "                # Не читается вообще: считаем, что имя там может быть.\n"
+        ],
+        [
+          168,
+          168,
+          "            # Ищем имя как ОТДЕЛЬНОЕ слово: грубый поиск подстроки давал бы\n            # ложные срабатывания (health внутри healthy).\n"
+        ],
+        [
+          180,
+          180,
+          "        # Остальные сломанные файлы символа не касаются: ни иерархии, ни\n        # упоминания имени. Молчать о них нельзя — пользователь должен знать,\n        # что часть проекта осталась непроверенной.\n"
+        ],
+        [
+          185,
+          191,
+          ""
+        ],
+        [
+          195,
+          195,
+          "        # Простое совпадение имени в постороннем файле: локальная переменная\n        # или константа чужого скрипта наш символ не задевает. Молчать было бы\n        # плохо, отказывать — тем более, поэтому это видимое предупреждение.\n"
+        ],
+        [
+          206,
+          206,
+          "        # Проверяем вид объявления в терминах парсера: публичный \"const\"\n        # разбирается как \"constant\" (иначе поиск не нашёл бы ничего).\n"
+        ],
+        [
+          210,
+          210,
+          "                      # Members разных enum одного скрипта — разные\n                      # пространства имён: IDLE в State и IDLE в Mode\n                      # не должны считаться одним и тем же объявлением.\n"
+        ],
+        [
+          212,
+          212,
+          "                      # Член вложенного класса ищется ТОЛЬКО внутри него:\n                      # одноимённый метод внешнего скрипта — другая\n                      # сущность, и её переименование было бы поломкой.\n"
+        ],
+        [
+          217,
+          248,
+          "    # Исключение мест (снятые в предпросмотре галочки) разбирается ОДНОЙ\n    # точкой правды и ДО регистрации правок: объявление и ссылки ниже\n    # сравниваются с одним и тем же множеством (путь, строка).\n    excluded = _excluded_places(action.get(\"exclude\") or ())\n"
+        ],
+        [
+          249,
+          249,
+          "        # Снятое объявление нельзя переименовать в одиночку: использования\n        # остались бы со старым именем — то есть проект был бы сломан при\n        # рапорте «успешно». Отказ честнее половинчатой правки.\n"
+        ],
+        [
+          255,
+          255,
+          "    # Объявления-override в подклассах — такие же носители имени, как и сам\n    # скрипт: пока они не переименованы, полиморфизм теряется (вызов уходит\n    # в несуществующий метод базового класса), поэтому берём их всеми видами,\n    # а не только для переменных.\n"
+        ],
+        [
+          263,
+          264,
+          ""
+        ],
+        [
+          265,
+          265,
+          "    ambiguities = []\n    dynamic_references = []\n    skipped_usages = []\n    # Сколько правок-ССЫЛОК реально попало в план (P2). Объявления сюда не\n    # считаются: сам символ и override в подклассах — носители имени, и их\n    # наличие не доказывает, что хоть одна ссылка будет переименована.\n    reference_edits = 0\n    # Адреса уже занятых ДОКАЗАННЫХ правок: (путь, начало, конец). Правку\n    # недоказанной ссылки нельзя наложить на уже занятый диапазон — получится\n    # двойная замена и порча текста, поэтому проверяем адресно.\n    proven_spans = set()\n    for span_path, spans in edits_by_path.items():\n        for span_start, span_end in spans:\n            proven_spans.add((span_path, span_start, span_end))\n    # Частичное применение: снятые галочки не меняются, но попадают в отчёт,\n    # иначе «переименовано» враньёт пользователю в лицо. Само множество\n    # excluded разобрано ВЫШЕ — там же, где принято решение об объявлении:\n    # одна точка правды на объявление и на ссылки.\n"
+        ],
+        [
+          266,
+          299,
+          "    for entry in snapshot[\"files\"]:\n        path = \"res://\" + entry[\"path\"]\n        if not can_write_project_path(\n                path, project_root, allow_addons=allow_addons,\n                allow_self_edit=allow_self_edit, addon_dir=addon_dir):\n            continue\n        _absolute, raw, text, _bom = _read_source(project_root, path)\n        if entry.get(\"sha256\") != _sha256(raw):\n            raise StaleRenameError(\"Семантический индекс устарел для %s\" % path)\n        tokens = gd_semantic_parser.tokenize(text)\n"
+        ],
+        [
+          303,
+          305,
+          "            if _usage_excluded(excluded, path, fact.get(\"line\")):\n                # Место снято пользователем (галочка снята в предпросмотре):\n                # не переименовываем, но честно показываем, что осталось.\n                skipped_usages.append(\n"
+        ],
+        [
+          317,
+          320,
+          "                edits_by_path.setdefault(path, []).append((fact[\"start\"], fact[\"end\"]))\n                proven_spans.add((path, fact[\"start\"], fact[\"end\"]))\n                reference_edits += 1\n"
+        ],
+        [
+          323,
+          323,
+          "                # Ссылка доказанно принадлежит НЕ нашему вложенному классу\n                # (например, одноимённый метод внешнего скрипта). Это не\n                # неоднозначность, а другая сущность — молча пропускаем.\n"
+        ],
+        [
+          325,
+          325,
+          "                # Ссылка живёт в scope, который НЕ является scope нашего\n                # объявления: вложенный класс не наследует внешний скрипт,\n                # поэтому одноимённый член снаружи — другая сущность.\n"
+        ],
+        [
+          331,
+          331,
+          "                # Локальная тень: локальная переменная/константа с тем же\n                # именем перекрывает нашу ссылку. Это НЕ неоднозначность,\n                # а доказанно другая сущность — молча её пропускаем.\n                #\n                # class_name добавлен в список с Этапом 1 гранулярности отказа.\n                # Раньше локальная переменная, названная как класс, попадала в\n                # недоказанные, и это давало безопасный ОТКАЗ. Теперь такие\n                # ссылки переименовываются, и без этой проверки переименование\n                # портило код: `var Enemy = 1` рядом с `return Enemy` — это уже\n                # не наш символ, и мы обязаны его не трогать.\n"
+        ],
+        [
+          333,
+          334,
+          "                # Ссылка наша, но доказать её не удалось. Раньше она\n                # отменяла ВСЮ операцию (одна неуверенность — ноль правок).\n                # Теперь поведение зависит от флага allow_unverified.\n                if (path, fact[\"start\"], fact[\"end\"]) in proven_spans:\n"
+        ],
+        [
+          335,
+          337,
+          "                if allow_unverified:\n                    # Флаг включён: переименовываем, но ОБЯЗАТЕЛЬНО показываем\n                    # причину. Молча переименовать недоказанное — это ровно тот\n                    # молчаливый ущерб, ради устранения которого этап и делается.\n                    edits_by_path.setdefault(path, []).append(\n"
+        ],
+        [
+          338,
+          339,
+          "                    reference_edits += 1\n"
+        ],
+        [
+          345,
+          346,
+          "                    ambiguities.append(\n"
+        ],
+        [
+          349,
+          350,
+          "                    ambiguities.append(\n"
+        ],
+        [
+          353,
+          356,
+          ""
+        ],
+        [
+          359,
+          359,
+          "            # Строка с именем символа — не всегда ссылка. print(\"Player\") —\n            # это текст, а ClassDB.instantiate(\"Player\") — обращение к API по\n            # имени, которое мы не можем доказать статически. Раньше оба случая\n            # давали одинаковый отказ, хотя свойства в .tscn переписываются\n            # без вопросов. Теперь обычный текст не мешает, а настоящая\n            # dynamic-ссылка попадает в отчёт для ручной проверки.\n"
+        ],
+        [
+          364,
+          364,
+          "                # Доказуемая ссылка на класс: API по контракту принимает имя\n                # класса, значит строка обязана меняться вместе с ним. Раньше\n                # она попадала в dynamic_references и в strict была отказом,\n                # хотя доказать её легко.\n                #\n                # Правка идёт по ВНУТРЕННОСТИ литерала: диапазон fact покрывает\n                # и кавычки (`\"Player\"`), а замена проверяет, что срез РАВЕН\n                # имени. Оставлять кавычки снаружи обязательно, иначе получится\n                # `ClassDB.instantiate(Avatar)` — синтаксическая ошибка.\n"
+        ],
+        [
+          365,
+          372,
+          "                quote = \"\"\n                if len(raw) >= 2 and raw[0] in \"\\\"'\" and raw[-1] == raw[0]:\n                    quote = raw[0]\n                if not quote:\n                    # Без кавычек заменять нечего: это не строковый литерал.\n                    dynamic_references.append(\n                        \"%s:%s — %s(\\\"%s\\\"); проверьте вручную\"\n                        % (path, fact.get(\"line\"), reason, old_name))\n"
+        ],
+        [
+          373,
+          374,
+          "                inner_start = fact[\"start\"] + len(quote)\n                inner_end = fact[\"end\"] - len(quote)\n                if text[inner_start:inner_end] != old_name:\n                    dynamic_references.append(\n                        \"%s:%s — %s(\\\"%s\\\"); проверьте вручную\"\n                        % (path, fact.get(\"line\"), reason, old_name))\n                    continue\n                edits_by_path.setdefault(path, []).append(\n                    (inner_start, inner_end))\n                reference_edits += 1\n                proven_spans.add((path, inner_start, inner_end))\n                continue\n            dynamic_references.append(\n"
+        ],
+        [
+          376,
+          410,
+          "    # Отчёт собираем ДО решения об отказе: пользователь должен увидеть причину\n    # и в случае отказа, и в случае применения.\n    unverified_references = [\n        \"%s:%s:%s — %s\" % (item[\"path\"], item[\"line\"], item[\"column\"],\n                           item[\"reason\"])\n        for item in ambiguities]\n    # P2: половинчатое переименование запрещено. Если объявление цели реально\n    # правится, а НИ ОДНОЙ правки-ссылки не набралось, и при этом есть снятые\n    # пользователем места — переименовывать нельзя: символ получит новое имя, а\n    # его использования останутся со старым. Отказ приходит ДО apply, поэтому\n    # файлы проекта остаются байт-в-байт прежними.\n    declaration_edited = (declaration[\"start\"], declaration[\"end\"]) in (\n        edits_by_path.get(target_path) or [])\n    if declaration_edited and reference_edits == 0 and skipped_usages:\n        raise RenameError(\n            \"Все ссылки сняты пользователем, объявление переименовывать нельзя: %s\"\n            % \"; \".join(skipped_usages))\n    if ambiguities and mode == \"strict\" and not allow_unverified:\n        # Флаг снят (или не передан): поведение прежнее — одна недоказанная\n        # ссылка отменяет всё переименование. Это защищает клиентов, которые\n        # флаг не шлют: они получают ровно то, что получали раньше.\n        raise UnsafeRenameError(\n            \"Есть недоказанные ссылки (%d); переименование остановлено. \"\n            \"Включи настройку «переименовывать недоказанные ссылки» или \"\n            \"исправь их вручную: %s\"\n            % (len(ambiguities),\n               \", \".join(unverified_references[:6])))\n    if dynamic_references and mode == \"strict\":\n        # Строка рядом с вызовом API Godot по имени — это РЕАЛЬНАЯ ссылка на\n        # символ, которую мы не можем ни доказать, ни переписать: ClassDB\n        # .instantiate(\"X\"), set(\"X\", ...), call(\"X\") и подобные. Успех здесь\n        # означал бы, что проект остался сломанным (вызов несуществующего\n        # класса/члена), поэтому в strict это отказ с понятным текстом.\n        # В probable пользователь принимает риск осознанно — см. Этап 2.4.\n        first = dynamic_references[0]\n        raise UnsafeRenameError(\n            \"Найдена динамическая ссылка по строке, её нельзя переименовать \"\n            \"автоматически: %s. Таких мест: %d. Правь вручную либо повтори с \"\n            \"mode=probable, приняв риск (проверь список мест перед записью).\"\n            % (first, len(dynamic_references)))\n    # Ссылочная правка могла пройти, а объявление-override — нет; проверяем\n    # итог по всему плану, а не по одному пути.\n"
+        ],
+        [
+          415,
+          415,
+          "    # Подклассы вне зоны нашей записи (addons и прочие защищённые .gd) в\n    # семантический индекс не попадают — их override мы не обновим, а базу\n    # переименуем. Это ровно тот случай, где «успех» ломает проект.\n"
+        ],
+        [
+          417,
+          418,
+          "        allow_addons=allow_addons, allow_self_edit=allow_self_edit,\n        addon_dir=addon_dir)\n"
+        ],
+        [
+          424,
+          426,
+          ""
+        ],
+        [
+          453,
+          500,
+          "    if kind == \"variable\" and declaration.get(\"owner\") == \"script\":\n        # Только ЧЛЕНЫ скрипта бывают свойствами сцены. Локальная переменная\n        # функции в .tscn не записывается, и её имя там может совпадать с\n        # совершенно чужым свойством другого скрипта.\n        scene_edits = _collect_scene_property_edits(\n            project_root, {target_path} | subclasses, old_name, new_name,\n            allow_addons=allow_addons, allow_self_edit=allow_self_edit,\n            addon_dir=addon_dir)\n        files.extend(scene_edits)\n    # Связи сцен — такой же носитель имени, как и код: без их обновления\n    # Godot теряет подключение молча, а операция рапортует «успешно».\n    # Члены вложенных классов сюда не попадают: Inner недоступен узлам сцены,\n    # поэтому method такой связи к нашему символу отношения не имеет.\n    if not _owner_is_script_scope(declaration, declarations):\n        connection_edits = []\n    else:\n        connection_edits = _collect_scene_connection_edits(\n            project_root, {target_path} | subclasses, kind, old_name, new_name,\n            allow_addons=allow_addons, allow_self_edit=allow_self_edit,\n            addon_dir=addon_dir)\n    files.extend(connection_edits)\n    # Содержимое, имя файла и .uid едут ОДНОЙ транзакцией: пока класс\n    # переименован, а файл нет, проект находится в промежуточном состоянии.\n    file_rename = None\n    if rename_file:\n        file_rename = _plan_file_rename(\n            project_root, target_path, new_name, addon_dir)\n        if file_rename:\n            # Ссылки на переносимый путь обновляем В ТОЙ ЖЕ транзакции.\n            # Раньше этого не было: сцена оставалась на несуществующем пути,\n            # и узел молча терял скрипт (регрессия, найденная пробой S4).\n            files.extend(_collect_path_reference_edits(\n                project_root, file_rename, allow_addons=allow_addons,\n                allow_self_edit=allow_self_edit, addon_dir=addon_dir))\n        if file_rename:\n            # Diff строим вручную: build_diff_preview возвращает None на\n            # одинаковых текстах, а здесь изменение — это сам перенос пути.\n            diff = {\"path\": file_rename[\"from\"], \"action\": \"rename_symbol\",\n                    \"dest\": file_rename[\"to\"],\n                    \"lines\": [{\"type\": \"info\",\n                               \"text\": \"Файл переименован в %s (вместе с .uid)\"\n                                       % file_rename[\"to\"]}]}\n"
+        ],
+        [
+          505,
+          506,
+          "        # Динамические ссылки не блокируют переименование, но обязаны быть\n        # видны пользователю ДО записи — иначе риск остаётся незамеченным.\n        \"dynamic_references\": dynamic_references,\n"
+        ],
+        [
+          508,
+          509,
+          "        \"unverified_details\": [(note, item[\"included\"]) for note, item in zip(unverified_references, ambiguities)],\n        # Число недоказанных мест; включение каждого указано в unverified_details.\n"
+        ],
+        [
+          510,
+          510,
+          "        # renamed_count — сколько мест реально переименовано, ВКЛЮЧАЯ\n        # недоказанные. Считаем по фактическим диапазонам правок, а не как\n        # `sum(occurrences) - 1`: вычитание единицы считает объявление один раз\n        # на весь план, из-за чего счётчик занижался на число затронутых файлов\n        # и вводил в заблуждение о масштабе правки.\n"
+        ],
+        [
+          511,
+          513,
+          "                                         declaration.get(\"start\")),\n        \"skipped_usages\": skipped_usages,\n"
+        ],
+        [
+          517,
+          518,
+          ""
+        ]
+      ]
+    },
+    "python/substrate/editing/file_refactor.py": {
+      "before_commit": "9ef9c4efad79105066bfc567c8acb257b9819a72",
+      "before": [
+        68375,
+        "8afe78d11919a2ce4842868be40b2e625d3c11a2c4d6047762e3e79365e07c5b"
+      ],
+      "after": [
+        64394,
+        "1966a2e8acbcae0316a9f18e6bf532b14bc6c33b4c48c0f8d54050f7f09031d5"
+      ],
+      "reverse": [
+        [
+          268,
+          272,
+          "def prepare_directory_relocation(project_root, old_path, new_path,\n                                 update_references=True, allow_addons=False,\n                                 allow_self_edit=False, addon_dir=None, *, rewrite_csharp=None, omitted=None):\n    \"\"\"Analyze and prepare an atomic directory relocation with reference updates.\"\"\"\n"
+        ],
+        [
+          278,
+          278,
+          "    # Case-only rename (res://chars -> res://Chars) on a case-insensitive FS\n    # targets the SAME directory: realpath collapses both paths to the on-disk\n    # casing, so the guards below would see the source itself. It is neither\n    # self-nesting nor a destination conflict.\n"
+        ],
+        [
+          280,
+          280,
+          "    # Never move a directory into itself or its own subdirectory: the final\n    # cleanup of the old tree would wipe the freshly moved files.\n"
+        ],
+        [
+          315,
+          315,
+          "            # The judge can prepare a refactor from an already materialized view.\n"
+        ],
+        [
+          317,
+          317,
+          "            # Preflight every source and destination file before reading or\n            # preparing any write.  Never silently omit a protected file from\n            # a directory move.\n"
+        ],
+        [
+          333,
+          334,
+          ""
+        ],
+        [
+          335,
+          335,
+          "    files_to_modify = []\n    total_refs = 0\n"
+        ],
+        [
+          336,
+          338,
+          "    old_prefix = old_path.rstrip(\"/\") + \"/\"\n    new_prefix = new_path.rstrip(\"/\") + \"/\"\n    old_no_slash = old_path.rstrip(\"/\")\n    new_no_slash = new_path.rstrip(\"/\")\n    dir_pat = re.compile(r'(?<=[\"\\'\\*])' + re.escape(old_prefix) + r'([^\"\\'\\s,\\]]*)(?=[\"\\'\\s,\\]])')\n    exact_dir_pat = re.compile(r'(?<=[\"\\'\\*])' + re.escape(old_no_slash) + r'(?=[\"\\'\\s,\\]])')\n"
+        ],
+        [
+          339,
+          346,
+          "    # 1. Process each moved file\n    for f_old, f_new in sorted(moved_files_map.items()):\n        f_abs_old = _resolve_safe_path(project_root, f_old)\n        f_abs_new = _resolve_safe_path(project_root, f_new)\n        source_raw, source_text, source_bom = _read_file_text(f_abs_old)\n        source_hash = _sha256(source_raw)\n"
+        ],
+        [
+          347,
+          349,
+          "        after_bytes = source_raw\n        internal_changes = 0\n"
+        ],
+        [
+          350,
+          354,
+          "        if f_old.lower().endswith(\".gd\"):\n            mod_text, internal_changes = update_internal_relative_paths(\n                source_text, f_old, f_new, project_root, moved_files_map=moved_files_map\n            )\n            mod_text, c1 = dir_pat.subn(new_prefix + r'\\1', mod_text)\n            mod_text, c2 = exact_dir_pat.subn(new_no_slash, mod_text)\n            internal_changes += (c1 + c2)\n            if internal_changes > 0:\n                lint_errors = gd_lint.lint_gdscript(mod_text)\n                if lint_errors:\n                    raise FileRefactorError(\n                        \"После обновления путей в %s обнаружена синтаксическая ошибка: %s\"\n                        % (f_old, lint_errors[0])\n                    )\n                after_bytes = (b\"\\xef\\xbb\\xbf\" if source_bom else b\"\") + mod_text.encode(\"utf-8\")\n                move_diff = build_diff_preview(source_text, mod_text)\n                move_diff[\"action\"] = \"move_file\"\n                move_diff[\"path\"] = f_old\n                move_diff[\"dest\"] = f_new\n                move_diff[\"lines\"].insert(0, {\"type\": \"info\", \"text\": \"Файл перемещён в %s (обновлено путей: %d)\" % (f_new, internal_changes)})\n            else:\n                move_diff = {\n                    \"path\": f_old,\n                    \"action\": \"move_file\",\n                    \"dest\": f_new,\n                    \"lines\": [{\"type\": \"info\", \"text\": \"Файл перемещён в %s\" % f_new}],\n                }\n        elif f_old.lower().endswith((\".tscn\", \".tres\")):\n            mod_text = source_text\n            tscn_changes = 0\n            for old_target, new_target in moved_files_map.items():\n                pat = re.compile(r'(?<=[\"\\'\\*])' + re.escape(old_target) + r'(?=[\"\\'\\s,\\]])')\n                mod_text, c = pat.subn(new_target, mod_text)\n                tscn_changes += c\n            mod_text, c1 = dir_pat.subn(new_prefix + r'\\1', mod_text)\n            mod_text, c2 = exact_dir_pat.subn(new_no_slash, mod_text)\n            internal_changes = tscn_changes + c1 + c2\n            if internal_changes > 0:\n                after_bytes = (b\"\\xef\\xbb\\xbf\" if source_bom else b\"\") + mod_text.encode(\"utf-8\")\n                move_diff = build_diff_preview(source_text, mod_text)\n                move_diff[\"action\"] = \"move_file\"\n                move_diff[\"path\"] = f_old\n                move_diff[\"dest\"] = f_new\n                move_diff[\"lines\"].insert(0, {\"type\": \"info\", \"text\": \"Файл перемещён в %s (обновлено ссылок: %d)\" % (f_new, internal_changes)})\n            else:\n                move_diff = {\n                    \"path\": f_old,\n                    \"action\": \"move_file\",\n                    \"dest\": f_new,\n                    \"lines\": [{\"type\": \"info\", \"text\": \"Файл перемещён в %s\" % f_new}],\n                }\n        else:\n            move_diff = {\n                \"path\": f_old,\n                \"action\": \"move_file\",\n                \"dest\": f_new,\n                \"lines\": [{\"type\": \"info\", \"text\": \"Файл перемещён в %s\" % f_new}],\n            }\n"
+        ],
+        [
+          355,
+          355,
+          "        files_to_modify.append({\n            \"action\": \"move_file\",\n            \"path\": f_old,\n            \"dest\": f_new,\n            \"absolute\": f_abs_old,\n            \"dest_absolute\": f_abs_new,\n            \"before_hash\": source_hash,\n            \"before_bytes\": source_raw,\n            \"after_bytes\": after_bytes,\n            \"diff\": move_diff,\n            \"occurrences\": internal_changes,\n        })\n        total_refs += internal_changes\n"
+        ],
+        [
+          356,
+          368,
+          "    # 2. Process companion .import files\n    for imp_old, imp_new in sorted(import_files_map.items()):\n        imp_abs_old = _resolve_safe_path(project_root, imp_old)\n        imp_abs_new = _resolve_safe_path(project_root, imp_new)\n        imp_raw, imp_text, imp_bom = _read_file_text(imp_abs_old)\n        imp_hash = _sha256(imp_raw)\n\n        # Corresponding asset paths (strip .import)\n        asset_old = imp_old[:-7] if imp_old.endswith(\".import\") else imp_old\n        asset_new = imp_new[:-7] if imp_new.endswith(\".import\") else imp_new\n\n        mod_imp_text = re.sub(\n            r'(\\bsource_file\\s*=\\s*[\"\\'])' + re.escape(asset_old) + r'([\"\\'])',\n            r'\\g<1>' + asset_new + r'\\2',\n            imp_text\n"
+        ],
+        [
+          369,
+          407,
+          "        if mod_imp_text != imp_text:\n            imp_after_bytes = (b\"\\xef\\xbb\\xbf\" if imp_bom else b\"\") + mod_imp_text.encode(\"utf-8\")\n        else:\n            imp_after_bytes = imp_raw\n"
+        ],
+        [
+          408,
+          408,
+          "        imp_diff = build_diff_preview(imp_text, mod_imp_text)\n        imp_diff[\"action\"] = \"move_file\"\n        imp_diff[\"path\"] = imp_old\n        imp_diff[\"dest\"] = imp_new\n        imp_diff[\"lines\"].insert(0, {\"type\": \"info\", \"text\": \"Файл импорта (.import) перемещён в %s\" % imp_new})\n"
+        ],
+        [
+          409,
+          414,
+          "        files_to_modify.append({\n            \"action\": \"move_file\",\n            \"path\": imp_old,\n            \"dest\": imp_new,\n            \"absolute\": imp_abs_old,\n            \"dest_absolute\": imp_abs_new,\n            \"before_hash\": imp_hash,\n            \"before_bytes\": imp_raw,\n            \"after_bytes\": imp_after_bytes,\n            \"diff\": imp_diff,\n            \"occurrences\": 1 if mod_imp_text != imp_text else 0,\n            \"is_companion\": True,\n        })\n"
+        ],
+        [
+          415,
+          491,
+          "    # 3. External reference updates across project\n    if update_references:\n        external_refs = {}\n        for f_old, f_new in moved_files_map.items():\n            refs = find_file_references(\n                project_root, f_old, allow_addons=allow_addons,\n                allow_self_edit=allow_self_edit, addon_dir=addon_dir)\n            for r in refs:\n                if r[\"path\"] in moved_files_map:\n"
+        ],
+        [
+          492,
+          499,
+          "                if r[\"path\"] not in external_refs:\n                    external_refs[r[\"path\"]] = {\n                        \"path\": r[\"path\"],\n                        \"absolute\": r[\"absolute\"],\n                        \"raw\": r[\"raw\"],\n                        \"text\": r[\"text\"],\n                        \"bom\": r[\"bom\"],\n"
+        ],
+        [
+          501,
+          502,
+          "                exact_pat = re.compile(r'(?<=[\"\\'\\*])' + re.escape(f_old) + r'(?=[\"\\'\\s,\\]])')\n                external_refs[r[\"path\"]][\"replacements\"].append((\"exact\", exact_pat, f_new, r[\"exact_matches\"]))\n                if r.get(\"rel_matches\"):\n                    external_refs[r[\"path\"]][\"replacements\"].append((\"rel\", r[\"rel_matches\"], f_new, len(r[\"rel_matches\"])))\n"
+        ],
+        [
+          503,
+          503,
+          "        # Also search project files for directory path references (e.g. res://enemies or res://enemies/)\n        root_path = os.path.abspath(project_root)\n        for root, dirs, files in os.walk(root_path):\n            dirs[:] = [d for d in dirs\n                       if d not in _SKIP_DIRS\n                       or (d.casefold() == \"addons\" and (allow_addons or allow_self_edit))]\n            for filename in files:\n                ext = os.path.splitext(filename)[1].lower()\n                if ext not in (\".gd\", \".tscn\", \".tres\", \".gdshader\", \".gdshaderinc\") and filename != \"project.godot\":\n                    continue\n                abs_f = os.path.join(root, filename)\n                godot_file = \"res://\" + os.path.relpath(abs_f, root_path).replace(\"\\\\\", \"/\")\n                if godot_file in moved_files_map or godot_file.startswith(old_prefix):\n                    continue\n                if not can_reference_project_path(\n                        godot_file, project_root, allow_addons=allow_addons,\n                        allow_self_edit=allow_self_edit, addon_dir=addon_dir):\n                    continue\n                if godot_file not in external_refs:\n                    try:\n                        raw, text, bom = _read_file_text(abs_f)\n                    except Exception:\n                        continue\n                    if dir_pat.search(text) or exact_dir_pat.search(text):\n                        external_refs[godot_file] = {\n                            \"path\": godot_file,\n                            \"absolute\": abs_f,\n                            \"raw\": raw,\n                            \"text\": text,\n                            \"bom\": bom,\n                            \"replacements\": [],\n                        }\n"
+        ],
+        [
+          504,
+          518,
+          "        for path, data in external_refs.items():\n            before_text = data[\"text\"]\n            after_text = before_text\n            file_occurrences = 0\n"
+        ],
+        [
+          519,
+          523,
+          "            # Apply ALL relative replacements in one globally offset-sorted\n            # pass: per-item sorting breaks offsets when a replacement changes\n            # the string length before another item's match (audit 2.4).\n            rel_ops = []\n            for kind, item, f_new, count in data[\"replacements\"]:\n                if kind == \"rel\":\n                    for start, end, _cand in item:\n                        rel_ops.append((start, end, f_new))\n                    file_occurrences += count\n            for start, end, f_new in sorted(rel_ops, key=lambda op: op[0], reverse=True):\n                after_text = after_text[:start] + f_new + after_text[end:]\n"
+        ],
+        [
+          524,
+          535,
+          "            for kind, pat, f_new, count in data[\"replacements\"]:\n                if kind == \"exact\":\n                    after_text, c = pat.subn(f_new, after_text)\n                    file_occurrences += c\n"
+        ],
+        [
+          536,
+          536,
+          "            after_text, c1 = dir_pat.subn(new_prefix + r'\\1', after_text)\n            after_text, c2 = exact_dir_pat.subn(new_no_slash, after_text)\n            file_occurrences += (c1 + c2)\n"
+        ],
+        [
+          537,
+          556,
+          "            if after_text != before_text:\n                if path.lower().endswith(\".gd\"):\n                    lint_errors = gd_lint.lint_gdscript(after_text)\n                    if lint_errors:\n                        raise FileRefactorError(\n                            \"После обновления ссылки в %s обнаружена синтаксическая ошибка: %s\"\n                            % (path, lint_errors[0])\n                        )\n                files_to_modify.append(reference_patch(data, after_text, file_occurrences))\n                total_refs += file_occurrences\n"
+        ],
+        [
+          558,
+          559,
+          "            directory=(old_no_slash, new_no_slash), omitted=omitted)\n"
+        ],
+        [
+          564,
+          565,
+          "        \"csharp_sources\": csharp_sources if update_references else None,\n"
+        ],
+        [
+          787,
+          1023,
+          ""
+        ],
+        [
+          1036,
+          1036,
+          "\n    # Case-only directory rename (res://chars -> res://Chars): on a\n    # case-insensitive FS both paths are the same directory entry, so the\n    # per-file moves below cannot express the rename — the directory entry\n    # itself must be renamed once, and the files only get content updates.\n"
+        ],
+        [
+          1045,
+          1046,
+          ""
+        ],
+        [
+          1047,
+          1050,
+          "        # Freshness and policy checks happen together before the first write.\n        for item in files:\n            policy_paths = [item.get(\"path\") or \"\"]\n            if item.get(\"action\") == \"move_file\":\n                policy_paths.append(item.get(\"dest\") or \"\")\n            for candidate in policy_paths:\n                if not candidate:\n                    continue\n                if is_directory:\n                    _assert_no_agent_tree_relocation(\n                        project_root, candidate, addon_dir)\n                if item.get(\"action\") == \"move_file\":\n                    allowed = can_write_project_path(\n                        candidate, project_root, allow_addons=allow_addons,\n                        allow_self_edit=allow_self_edit, addon_dir=addon_dir)\n                else:\n                    allowed = can_reference_project_path(\n                        candidate, project_root, allow_addons=allow_addons,\n                        allow_self_edit=allow_self_edit, addon_dir=addon_dir)\n                if not allowed:\n                    raise FileRefactorError(\n                        \"Путь защищён текущей политикой доступа: %s\" % candidate)\n            if item.get(\"action\") == \"move_file\":\n                if not os.path.isfile(item[\"absolute\"]):\n                    raise StaleFileRefactorError(\"Исходный файл больше не существует: %s\" % item[\"path\"])\n                with open(item[\"absolute\"], \"rb\") as h:\n                    if _sha256(h.read()) != item[\"before_hash\"]:\n                        raise StaleFileRefactorError(\"Исходный файл изменился: %s\" % item[\"path\"])\n                if os.path.exists(item[\"dest_absolute\"]) and not _is_case_only_rename(\n                        item[\"path\"], item[\"dest\"], item[\"absolute\"], item[\"dest_absolute\"]):\n                    raise FileExistsError(\"Целевой файл уже появился: %s\" % item[\"dest\"])\n            elif item.get(\"action\") == \"patch_file\":\n                if not os.path.isfile(item[\"absolute\"]):\n                    raise StaleFileRefactorError(\"Файл со ссылками удалён: %s\" % item[\"path\"])\n                with open(item[\"absolute\"], \"rb\") as h:\n                    if _sha256(h.read()) != item[\"before_hash\"]:\n                        raise StaleFileRefactorError(\"Файл изменился после предпросмотра: %s\" % item[\"path\"])\n\n        # 2. Prepare states for history_manager\n        states = []\n        batch_paths = []\n\n        for item in files:\n            if item.get(\"action\") == \"move_file\":\n                src_path = item[\"path\"]\n                dst_path = item[\"dest\"]\n                src_abs = item[\"absolute\"]\n                has_uid = os.path.isfile(src_abs + \".uid\")\n                case_only = _is_case_only_rename(src_path, dst_path, src_abs, item[\"dest_absolute\"])\n\n                if dir_case_only:\n                    # Directory case-only rename: the file stays in place (same\n                    # physical entry — the directory-entry rename below covers\n                    # the res:// casing, .uid companions included). Record a\n                    # plain content state so rollback restores the bytes.\n                    states.append({\"path\": src_path, \"before_bytes\": item[\"before_bytes\"],\n                                   \"after_bytes\": item[\"after_bytes\"]})\n                    batch_paths.append(src_path)\n                elif case_only:\n                    # Same physical file on a case-insensitive FS: record a single\n                    # entry with a rename marker instead of delete+create states.\n                    states.append({\"path\": src_path, \"before_bytes\": b\"\", \"after_bytes\": b\"\",\n                                   \"case_only_dest\": dst_path})\n                    batch_paths.append(src_path)\n                    if has_uid:\n                        states.append({\"path\": src_path + \".uid\", \"before_bytes\": b\"\", \"after_bytes\": b\"\",\n                                       \"case_only_dest\": dst_path + \".uid\"})\n                        batch_paths.append(src_path + \".uid\")\n                else:\n                    states.append({\"path\": src_path, \"before_bytes\": b\"\", \"after_bytes\": None})\n                    states.append({\"path\": dst_path, \"before_bytes\": None, \"after_bytes\": b\"\"})\n                    batch_paths.extend([src_path, dst_path])\n\n                    if has_uid:\n                        states.append({\"path\": src_path + \".uid\", \"before_bytes\": b\"\", \"after_bytes\": None})\n                        states.append({\"path\": dst_path + \".uid\", \"before_bytes\": None, \"after_bytes\": b\"\"})\n                        batch_paths.extend([src_path + \".uid\", dst_path + \".uid\"])\n\n            elif item.get(\"action\") == \"external_move_record\":\n                # The move already happened outside (FileSystemDock); only\n                # journal a rollback anchor - nothing to execute on disk.\n                states.append({\n                    \"path\": item[\"path\"],\n                    \"before_bytes\": None,\n                    \"after_bytes\": None,\n                    \"external_move_dest\": item[\"dest\"],\n                    \"external_move_is_dir\": bool(item.get(\"is_directory\")),\n                })\n                batch_paths.append(item[\"path\"])\n\n            elif item.get(\"action\") == \"patch_file\":\n                states.append({\n                    \"path\": item[\"path\"],\n                    \"before_bytes\": item[\"before_bytes\"],\n                    \"after_bytes\": item[\"after_bytes\"],\n                })\n                batch_paths.append(item[\"path\"])\n\n        if dir_case_only:\n            # Journal the directory-entry rename itself: rollback restores the\n            # old letter casing via the case_only_dest marker (file contents\n            # are covered by the content states above). before/after are None\n            # so no snapshot is taken of a directory.\n            states.append({\"path\": old_path, \"before_bytes\": None, \"after_bytes\": None,\n                           \"case_only_dest\": new_path})\n            batch_paths.append(old_path)\n\n        batch_paths = list(dict.fromkeys(batch_paths))\n\n"
+        ],
+        [
+          1056,
+          1056,
+          "        temps = []\n"
+        ],
+        [
+          1069,
+          1071,
+          "\n            # 3. Write patch files using safe temp replacement\n            for item in files:\n                if item.get(\"action\") == \"patch_file\":\n                    parent = os.path.dirname(item[\"absolute\"])\n                    os.makedirs(parent, exist_ok=True)\n                    fd, temp_path = tempfile.mkstemp(prefix=\".agent_refactor_\", dir=parent)\n                    with os.fdopen(fd, \"wb\") as h:\n                        h.write(item[\"after_bytes\"])\n                        h.flush()\n                        os.fsync(h.fileno())\n                    temps.append((temp_path, item[\"absolute\"]))\n\n            for temp_path, target_path in temps:\n                patch_item = next(item for item in files\n                                 if item.get(\"action\") == \"patch_file\"\n                                 and item.get(\"absolute\") == target_path)\n                content_writes.append((target_path, patch_item[\"before_bytes\"]))\n                _replace_file(temp_path, target_path)\n\n            # 4. Move target files + uid, and write updated content if after_bytes differs\n            for item in files:\n                if item.get(\"action\") == \"move_file\":\n                    if dir_case_only:\n                        # Same physical file (and .uid companion): nothing to\n                        # move — the single directory rename below fixes the\n                        # casing. Only the content may change (internal refs,\n                        # .import source_file).\n                        if item.get(\"after_bytes\") is not None and item.get(\"after_bytes\") != item.get(\"before_bytes\"):\n                            content_writes.append((item[\"absolute\"], item[\"before_bytes\"]))\n                            with open(item[\"absolute\"], \"wb\") as h:\n                                h.write(item[\"after_bytes\"])\n                                h.flush()\n                                os.fsync(h.fileno())\n                        continue\n                    project_tools.move_project_file(project_root, item[\"path\"], item[\"dest\"])\n                    moved_items.append((item[\"dest\"], item[\"path\"]))\n                    if item.get(\"after_bytes\") is not None and item.get(\"after_bytes\") != item.get(\"before_bytes\"):\n                        content_writes.append((item[\"dest_absolute\"], item[\"before_bytes\"]))\n                        with open(item[\"dest_absolute\"], \"wb\") as h:\n                            h.write(item[\"after_bytes\"])\n                            h.flush()\n                            os.fsync(h.fileno())\n\n            # If directory move, clean up the old directory tree.\n"
+        ],
+        [
+          1073,
+          1073,
+          "                    # The parent transaction deliberately excludes the leaf;\n                    # append the final case-only directory rename to it.\n"
+        ],
+        [
+          1078,
+          1079,
+          "                abs_old_dir = _resolve_safe_path(project_root, old_path)\n                abs_new_dir = _resolve_safe_path(project_root, new_path)\n                # Never delete the directory we just moved files into.\n                try:\n                    nested_cleanup = os.path.commonpath((\n                        os.path.normcase(os.path.abspath(abs_old_dir)),\n                        os.path.normcase(os.path.abspath(abs_new_dir)),\n                    )) == os.path.normcase(os.path.abspath(abs_old_dir))\n                except ValueError:\n                    nested_cleanup = False\n                if not nested_cleanup:\n                    # Remove only directories left empty by the move; files\n                    # outside the relocation map must survive (no data loss).\n                    for root_d, subdirs, _files in os.walk(abs_old_dir, topdown=False):\n                        for sub in subdirs:\n                            try:\n                                os.rmdir(os.path.join(root_d, sub))\n                            except OSError:\n                                pass\n                    try:\n                        os.rmdir(abs_old_dir)\n                    except OSError:\n                        pass\n"
+        ],
+        [
+          1080,
+          1081,
+          "            # 5. Commit change to history, then finalize the casing\n"
+        ],
+        [
+          1088,
+          1090,
+          "            # Compensation is itself fallible.  Only remove the reservation\n            # after every inverse filesystem/content operation succeeded.\n            recovery_errors = []\n            case_rollback_failed = False\n            if isinstance(exc, MoveRecoveryError):\n                # A lower-level move already reported that its own recovery\n                # could not restore the filesystem.  Keep the journal anchor.\n                recovery_errors.append(exc)\n\n            if case_tx is not None:\n                try:\n                    case_tx.rollback()\n                except Exception as recovery_error:\n                    recovery_errors.append(recovery_error)\n                    # Once the structural inverse failed, later content/file\n                    # compensations could write through an unknown alias and\n                    # destroy the evidence needed for manual recovery.\n                    case_rollback_failed = True\n\n            if not case_rollback_failed:\n                # Content writes happened after file moves, so restore them\n                # before moving files back. This is the inverse of the apply\n                # order and keeps every compensation step deterministic.\n                for target_path, before_bytes in reversed(content_writes):\n                    try:\n                        with open(target_path, \"wb\") as h:\n                            h.write(before_bytes)\n                            h.flush()\n                            os.fsync(h.fileno())\n                    except Exception as recovery_error:\n                        recovery_errors.append(recovery_error)\n\n                for dst, src in reversed(moved_items):\n                    try:\n                        project_tools.move_project_file(project_root, dst, src)\n                    except Exception as recovery_error:\n                        recovery_errors.append(recovery_error)\n\n            if recovery_errors:\n                recovery = MoveRecoveryError(\n                    \"Не удалось полностью откатить переименование; исходная ошибка: %s; \"\n                    \"ошибки компенсации: %r; ручное восстановление требуется для путей \"\n                    \"%r -> %r; project_root=%s; файлы и snapshots сохранены; \"\n                    \"journal_entry_id=%s\"\n                    % (exc, recovery_errors, old_path, new_path,\n                       os.path.abspath(project_root), entry_id)\n                )\n                recovery.journal_entry_id = entry_id\n                raise recovery from exc\n\n            history_manager.abort_change(project_root, entry_id)\n"
+        ],
+        [
+          1091,
+          1092,
+          "\n        finally:\n            for temp_path, _ in temps:\n                try:\n                    if os.path.exists(temp_path):\n                        os.remove(temp_path)\n                except OSError:\n                    pass\n\n        # Update index\n        changed_paths = [item[\"dest\"] for item in files if item.get(\"action\") == \"move_file\"] + [\n            item[\"path\"] for item in files if item.get(\"action\") == \"patch_file\"\n        ]\n        deleted_paths = [item[\"path\"] for item in files if item.get(\"action\") == \"move_file\"]\n        try:\n            librarian.note_files_changed(project_root, changed_paths, deleted=deleted_paths)\n        except Exception:\n            pass\n        try:\n            ml_project_index.update_entries(project_root, changed_rels=changed_paths)\n        except Exception:\n            pass\n\n"
+        ]
+      ]
+    },
+    "python/substrate/verification/tscn_lint.py": {
+      "before_commit": "9ef9c4efad79105066bfc567c8acb257b9819a72",
+      "before": [
+        74080,
+        "118e9ddc0b776cd86974666ff42789a3b41b93ba2b404f06c78db605ca0ac3f8"
+      ],
+      "after": [
+        73744,
+        "5ed9394edd6cfdca62157a12cbc5c76b0679cbb49f4efe4061b1676871240f7b"
+      ],
+      "reverse": [
+        [
+          952,
+          953,
+          "def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=None):\n    \"\"\"Главная функция. Возвращает (fixed_text, problems):\n    - fixed_text — текст с автоматически исправленным load_steps (если он был\n      неверным); в остальном идентичен входному.\n    - problems — список строк с неоднозначными проблемами, которые должна\n      исправить сама модель (пустой список — ничего не ломается).\n    Функция ничего не бросает и ничего не печатает — только анализирует текст.\"\"\"\n    problems = []\n    if \"[gd_scene\" not in text:\n        return text, problems  # не сцена (например, .tres) — не наша забота\n\n    fixed = text\n\n"
+        ],
+        [
+          992,
+          993,
+          "    fixed = \"\\n\".join(out_lines)\n"
+        ],
+        [
+          994,
+          994,
+          "    if problems:\n        return fixed, problems\n"
+        ],
+        [
+          995,
+          996,
+          "    # --- 0.55) v78: незакрытые скобки/кавычки в значениях свойств — Godot\n    # падает с «Parse Error»; чинить вслепую нельзя (обрыв значения) — модели.\n    problems.extend(_scan_value_balance(fixed))\n    problems.extend(_scan_property_syntax(fixed))  # v80: ves sintaksis odnim otchetom\n    problems.extend(_scan_scene_semantics(fixed))  # v82: imena uzlov, dubli id, instance ne-sceny, konstruktory, resursnye svoystva\n    problems.extend(_scan_scene_semantics_v83(fixed))  # v83: bad node name/empty name, sub_resource bez type, nevalidnoe imya metoda\n    problems.extend(_find_resource_cycles(fixed))  # v83: ciklicheskie zavisimosti resursov\n    if problems:\n        return fixed, problems\n\n"
+        ],
+        [
+          1010,
+          1011,
+          ""
+        ],
+        [
+          1012,
+          1012,
+          "    text = fixed  # дальнейший анализ — по уже исправленному (автопочиненному) тексту\n"
+        ],
+        [
+          1013,
+          1017,
+          "    # --- v80: parent=\"...\" i [connection] from/to dolzhny ukazyvat na obyavlennye uzly ---\n    problems.extend(_check_connections_and_parents(text))\n    # v86.3: NodePath(\"...\") в свойствах должен указывать на объявленный узел\n    problems.extend(_scan_node_path_refs(text))\n\n    ext_ids = set()\n    sub_ids = set()\n    for m in _EXT_RE.finditer(text):\n        a = _attrs(m.group(1))\n        rid = a.get(\"id\")\n"
+        ],
+        [
+          1018,
+          1020,
+          "            ext_ids.add(rid)\n    for m in _SUB_RE.finditer(text):\n        a = _attrs(m.group(1))\n        rid = a.get(\"id\")\n        if isinstance(rid, str):\n            sub_ids.add(rid)\n"
+        ],
+        [
+          1021,
+          1021,
+          "    # --- 0.7) v45: единственная битая ссылка на единственный объявленный\n    # ресурс такого вида — чиним однозначно, без участия модели.\n    refixed = _fix_single_candidate_refs(text, ext_ids, sub_ids)\n    if refixed != text:\n        fixed = refixed\n        text = fixed\n"
+        ],
+        [
+          1022,
+          1023,
+          ""
+        ],
+        [
+          1053,
+          1055,
+          ""
+        ],
+        [
+          1077,
+          1080,
+          ""
+        ],
+        [
+          1097,
+          1098,
+          ""
+        ],
+        [
+          1099,
+          1101,
+          ""
+        ],
+        [
+          1147,
+          1148,
+          ""
+        ],
+        [
+          1149,
+          1152,
+          ""
+        ],
+        [
+          1199,
+          1201,
+          "        node_type = a.get(\"type\")\n        _shape_owner = None\n        if node_type in _COLLISION_SHAPE_2D:\n            _shape_owner = _COLLISION_OWNER_2D\n        elif node_type in _COLLISION_SHAPE_3D:\n            _shape_owner = _COLLISION_OWNER_3D\n        if _shape_owner is not None:\n            if parent is None:\n                problems.append(\"\\u0443\\u0437\\u0435\\u043b \\xab%s\\xbb (%s) \\u2014 \\u043a\\u043e\\u0440\\u0435\\u043d\\u044c \\u0441\\u0446\\u0435\\u043d\\u044b: \\u0443 \\u0444\\u043e\\u0440\\u043c\\u044b \\u043a\\u043e\\u043b\\u043b\\u0438\\u0437\\u0438\\u0438 \\u043d\\u0435\\u0442 \\u0440\\u043e\\u0434\\u0438\\u0442\\u0435\\u043b\\u044f-\\u0444\\u0438\\u0437\\u0438\\u0447\\u0435\\u0441\\u043a\\u043e\\u0433\\u043e \\u0442\\u0435\\u043b\\u0430, \\u043a\\u043e\\u043b\\u043b\\u0438\\u0437\\u0438\\u044f \\u0440\\u0430\\u0431\\u043e\\u0442\\u0430\\u0442\\u044c \\u041d\\u0415 \\u0431\\u0443\\u0434\\u0435\\u0442. \\u0421\\u0434\\u0435\\u043b\\u0430\\u0439 \\u043a\\u043e\\u0440\\u043d\\u0435\\u043c \\u0444\\u0438\\u0437\\u0438\\u0447\\u0435\\u0441\\u043a\\u043e\\u0435 \\u0442\\u0435\\u043b\\u043e \\u0438\\u043b\\u0438 \\u043f\\u0435\\u0440\\u0435\\u043d\\u0435\\u0441\\u0438 \\u0444\\u043e\\u0440\\u043c\\u0443 \\u043f\\u043e\\u0434 \\u043d\\u0435\\u0433\\u043e.\" % (name, node_type))\n            else:\n                _pt = root_type if parent == \".\" else type_by_path.get(parent)\n                if _pt is not None and _pt not in _shape_owner:\n                    _pn = root_name if parent == \".\" else parent\n                    problems.append(\"\\u0443\\u0437\\u0435\\u043b \\xab%s\\xbb (%s): \\u0440\\u043e\\u0434\\u0438\\u0442\\u0435\\u043b\\u044c \\xab%s\\xbb \\u0438\\u043c\\u0435\\u0435\\u0442 \\u0442\\u0438\\u043f %s \\u2014 \\u044d\\u0442\\u043e \\u043d\\u0435 \\u0444\\u0438\\u0437\\u0438\\u0447\\u0435\\u0441\\u043a\\u043e\\u0435 \\u0442\\u0435\\u043b\\u043e/\\u043e\\u0431\\u043b\\u0430\\u0441\\u0442\\u044c (\\u043d\\u0443\\u0436\\u0435\\u043d Area2D, StaticBody2D, CharacterBody2D, RigidBody2D, Area3D \\u0438 \\u0442.\\u043f.). \\u041a\\u043e\\u043b\\u043b\\u0438\\u0437\\u0438\\u044f \\u0440\\u0430\\u0431\\u043e\\u0442\\u0430\\u0442\\u044c \\u041d\\u0415 \\u0431\\u0443\\u0434\\u0435\\u0442: Godot \\u043f\\u043e\\u043c\\u0435\\u0447\\u0430\\u0435\\u0442 \\u0442\\u0430\\u043a\\u043e\\u0439 \\u0443\\u0437\\u0435\\u043b \\u043f\\u0440\\u0435\\u0434\\u0443\\u043f\\u0440\\u0435\\u0436\\u0434\\u0435\\u043d\\u0438\\u0435\\u043c \\xabonly serves to provide a collision shape to a CollisionObject\\xbb. \\u041f\\u0435\\u0440\\u0435\\u043d\\u0435\\u0441\\u0438 \\u0443\\u0437\\u0435\\u043b \\u043f\\u043e\\u0434 \\u043d\\u0443\\u0436\\u043d\\u043e\\u0435 \\u0444\\u0438\\u0437\\u0438\\u0447\\u0435\\u0441\\u043a\\u043e\\u0435 \\u0442\\u0435\\u043b\\u043e (\\u043d\\u0430\\u043f\\u0440\\u0438\\u043c\\u0435\\u0440 parent=\\\"Player\\\").\" % (name, node_type, _pn, _pt))\n        if node_type and project_root:\n            try:\n                if gd_api_cache.has_cache(project_root, addon_dir) and not gd_api_cache.get_class(project_root, node_type, addon_dir):\n                    problems.append(\n                        \"\\u0443\\u0437\\u0435\\u043b \\u00ab%s\\u00bb: type=\\\"%s\\\" \\u043d\\u0435 \\u043d\\u0430\\u0439\\u0434\\u0435\\u043d \\u0432 \\u0441\\u043f\\u0440\\u0430\\u0432\\u043e\\u0447\\u043d\\u0438\\u043a\\u0435 \\u0440\\u0435\\u0430\\u043b\\u044c\\u043d\\u043e\\u0433\\u043e API Godot (\\u043e\\u043f\\u0435\\u0447\\u0430\\u0442\\u043a\\u0430 \\u0438\\u043b\\u0438 \\u043d\\u0435\\u0441\\u0443\\u0449\\u0435\\u0441\\u0442\\u0432\\u0443\\u044e\\u0449\\u0438\\u0439 \\u043a\\u043b\\u0430\\u0441\\u0441)\" % (name, node_type))\n            except Exception:\n                pass\n"
+        ],
+        [
+          1202,
+          1228,
+          ""
+        ],
+        [
+          1275,
+          1277,
+          ""
+        ],
+        [
+          1291,
+          1327,
+          "    seen = set()\n    uniq = []\n    for p in problems:\n        if p not in seen:\n            uniq.append(p)\n            seen.add(p)\n    return fixed, uniq\n"
+        ]
+      ]
+    },
+    "python/substrate/llm/parsers/parser_base.py": {
+      "before_commit": "9ef9c4efad79105066bfc567c8acb257b9819a72",
+      "before": [
+        197962,
+        "fe2817db940aaf8e7e5515862edc9bac690fcb99bb46753dccd316b9cbd8d3d4"
+      ],
+      "after": [
+        176306,
+        "ad78e5aa0c84b89215f741a166b76cc9226a908f845e6dc554f76ef86ce56553"
+      ],
+      "reverse": [
+        [
+          2550,
+          2551,
+          "        \"\"\"Ждёт новый ответ модели и возвращает результат extract_answer().\r\n        Завершение — стабилизация длины текста ответа + проверка целостности\r\n        JSON действия; всё через методы наследника.\r\n\r\n        v86.10 (шаг 4 плана «улучшение парсера»): конвейер ожидания\r\n        переписан как явная состояние-машина вместо пяти самостоятельных\r\n        вложенных while-циклов, каждый со своим расчётом таймаута. Порядок\r\n        проверок и ВСЕ сообщения об ошибках сохранены 1-в-1 — это чистый\r\n        рефакторинг структуры, а не изменение поведения. Таблица переходов:\r\n\r\n            WAIT_NEW_MESSAGE -> WAIT_FIRST_TEXT -> STABILIZE -> VERIFY_COMPLETE -> DONE\r\n                                                        ^               |\r\n                                                        |               v\r\n                                                        +----- ANTI_STALE\r\n                                            (VERIFY_COMPLETE прочитал ответ,\r\n                                             который был на странице ещё ДО\r\n                                             отправки — ждём настоящий новый)\r\n\r\n        Из любого состояния — TimeoutError по общему дедлайну `start + timeout`.\r\n        Сторожевой таймер (`_try_salvage`, см. ниже) проверяется во всех\r\n        состояниях одинаково и может вернуть результат в обход всего конвейера.\r\n        \"\"\"\r\n"
+        ],
+        [
+          2556,
+          2559,
+          "        start = time.time()\r\n\r\n        def _deadline_hit():\r\n            # v86.10: раньше каждый из пяти циклов сам писал\r\n            # \"time.time() - start < timeout\" -- при добавлении нового цикла\r\n            # легко было перепутать \"<\" и \">=\" (так уже бывало в истории правок).\r\n            # Теперь дедлайн считается в одном месте.\r\n            return time.time() - start >= timeout\r\n\r\n        def _report(phase, chars=0, preview=None, stream=None):\r\n            # Кнопка «Стоп»: _report вызывается на КАЖДОЙ итерации всех фаз\r\n            # ожидания — единая точка проверки отмены.\r\n            if cancel_cb is not None and cancel_cb():\r\n                raise ParserCancelled(\"остановлено пользователем\")\r\n            # Живая трансляция: снимок состояния уходит в main.py -> /chat/progress.\r\n            if progress_cb is None:\r\n                return\r\n            try:\r\n                progress_cb({\r\n                    \"phase\": phase,\r\n                    \"chars\": int(chars or 0),\r\n                    \"elapsed\": int(time.time() - start),\r\n                    \"preview\": preview or \"\",\r\n                    \"stream\": stream or \"\",\r\n                })\r\n            except Exception:\r\n                pass\r\n\r\n        # СТОРОЖЕВОЙ ТАИМЕР: даже если счётчик ответов или длина «сломались»\r\n        # (у «думающих» моделей другая разметка ответа, сайт обновил DOM\r\n        # и т.п.), раз в ~20 с читаем ответ целиком через extract_answer;\r\n        # если он ОТЛИЧАЕтССЙ от снятого до отправки (JSON действия\r\n        # сбалансирован), генерация не идёт и текст не меняется два замера\r\n        # подряд — возвращаем его как результат, не дожидаясь зависшего\r\n        # основного ожидания. Это лечит «ответ на сайте есть, а агент\r\n        # пишет „модель думает…“ бесконечно».\r\n        # v88.12: базовый снимок «что было ДО отправки» больше НЕ читается здесь\r\n        # полным extract_answer: у qwen тот блокировался на весь цикл генерации\r\n        # (перечитывания «высота блока намекает…» v86.27, до 240 с) и в итоге\r\n        # записывал в снимок уже НОВЫЙ ответ (через сетевой фолбэк v88.6) —\r\n        # после чего сторожевой таймер отбрасывал настоящий ответ как «старый»\r\n        # до общего таймаута, а панель бесконечно показывала «модель думает…».\r\n        # Теперь конвейер отправки передаёт сюда снимок, снятый СТРОГО ДО\r\n        # submit(); без него берём быстрый extract_answer_snapshot (без циклов\r\n        # ожидания докачки).\r\n        _base = (baseline if baseline is not None\r\n                 else (self.extract_answer_snapshot(driver) or {}))\r\n        _baseline_sig = (_base.get(\"text\") or \"\") + \"\\x00\" + (_base.get(\"actionRaw\") or \"\")\r\n        _salv = {\"ts\": time.time(), \"sig\": None}\r\n        _diag = {\"ts\": time.time()}\r\n        # v56: снимок «живого» текста ПОСЛЕДНЕГО блока до отправки — пока модель\r\n        # «думает» (генерация уже идёт, но новый блок ответа в DOM ещё не появился),\r\n        # answer_len/answer_preview/answer_stream у некоторых сайтов (DeepSeek) читают\r\n        # ПОСЛЕДНИЙ существующий блок — это ещё Старый ответ. Не транслируем его в панель\r\n        # как «живую генерацию», пока не увидим либо рост счётчика реплик, либо текст,\r\n        # отличный от этого снимка.\r\n        try:\r\n            _baseline_stream_txt = self.answer_stream(driver) or \"\"\r\n        except Exception:\r\n            _baseline_stream_txt = \"\"\r\n\r\n        def _try_salvage():\r\n            if time.time() - _salv[\"ts\"] < 20.0:\r\n                return None\r\n            _salv[\"ts\"] = time.time()\r\n            r = self.extract_answer(driver) or {}\r\n            raw = r.get(\"actionRaw\")\r\n            sig = (r.get(\"text\") or \"\") + \"\\x00\" + (raw or \"\")\r\n            if not sig.replace(\"\\x00\", \"\").strip():\r\n                _salv[\"sig\"] = None\r\n                return None\r\n            # v88.12: сетевой монитор подтверждает, что это ответ именно на НАШ\r\n            # запрос (новый POST после submit) и стрим завершён — принимаем\r\n            # СРАЗУ: без сравнения с базовым снимком (тот мог случайно\r\n            # захватить уже новый ответ) и без второго подтверждающего замера\r\n            # через 20 с. Целостность JSON действия проверяем как и раньше.\r\n            try:\r\n                _net_ok = bool(self.net_answer_ready(driver))\r\n            except Exception:\r\n                _net_ok = False\r\n            if _net_ok and (raw is None or _looks_json_balanced(\r\n                    _extract_json_object(_strip_code_fences(raw)))):\r\n                self._log(\"сторожевой таймер: сеть подтвердила готовый НОВЫЙ ответ — \"\r\n                          \"забираю его сразу (v88.12).\")\r\n                return r\r\n            if (sig == _baseline_sig or sig in getattr(self, \"_returned_sigs\", ())\r\n                    or self.is_generating(driver)):\r\n                _salv[\"sig\"] = None\r\n                return None\r\n            if raw is not None and not _looks_json_balanced(\r\n                    _extract_json_object(_strip_code_fences(raw))):\r\n                _salv[\"sig\"] = None\r\n                return None\r\n            if _salv[\"sig\"] == sig:\r\n                self._log(\"сторожевой таймер: готовый ответ найден на странице — \"\r\n                          \"забираю его в обход зависшего ожидания.\")\r\n                return r\r\n            _salv[\"sig\"] = sig\r\n            return None\r\n\r\n        def _maybe_diag(stage):\r\n            # Диагностика в лог сервера раз в 30 с — если ожидание опять\r\n            # зависнет, по этим строкам будет видно, что иденно сломалось.\r\n            if time.time() - _diag[\"ts\"] < 30.0:\r\n                return\r\n            _diag[\"ts\"] = time.time()\r\n            try:\r\n                self._log(\"жду ответ [%s]: answers=%s (было %s), len=%s, generating=%s\"\r\n                          % (stage, self.count_answers(driver), initial_count,\r\n                             self.answer_len(driver), self.is_generating(driver)))\r\n            except Exception:\r\n                pass\r\n\r\n        def _sig_of(r):\r\n            return (((r or {}).get(\"text\") or \"\") + \"\\x00\" + ((r or {}).get(\"actionRaw\") or \"\"))\r\n\r\n        def _is_stale(r):\r\n            s = _sig_of(r)\r\n            if not s.replace(\"\\x00\", \"\").strip():\r\n                return False\r\n            # v53: счётчик реплик может УМЕНьШАТЬСя (сайт сворачивает/перестраивает\r\n            # DOM; у DeepSeek наблюдали answers=2 (было 3)) — поэтому «новых реплик\r\n            # нет» проверяем как «счётчик НЕ ВОСОСЛ», а не «равен исходному».\r\n            if self.count_answers(driver) > initial_count:\r\n                return False\r\n            # После перестройки DOM последним блоком может оказаться и более старый\r\n            # ответ, не совпадающий со снимком до отправки, — ловим его по памяти\r\n            # ранее возвращённых ответов (_returned_sigs).\r\n            return s == _baseline_sig or s in getattr(self, \"_returned_sigs\", ())\r\n\r\n        # Общее изменяемое состояние конвейера — общий словарь вместо\r\n        # раскиданных по функции локальных переменных, чтобы каждое\r\n        # состояние-обработчик ниже могло читать/писать его через замыкание.\r\n        st = {\r\n            \"preview_txt\": \"\",\r\n            \"stream_txt\": \"\",\r\n            \"phase_txt\": \"пишет ответ…\",\r\n            \"last_preview_ts\": 0.0,\r\n            \"last_length\": -1,\r\n            \"quiet_since\": None,\r\n            \"length_only_quiet_since\": None,\r\n            \"revealed\": False,  # v56: True, когда на странице виден ДЕЙСТВИТЕЛЬНО новый текст\r\n            \"result\": None,\r\n        }\r\n\r\n        ST_WAIT_NEW_MESSAGE = \"wait_new_message\"\r\n        ST_WAIT_FIRST_TEXT = \"wait_first_text\"\r\n        ST_STABILIZE = \"stabilize\"\r\n        ST_VERIFY_COMPLETE = \"verify_complete\"\r\n        ST_ANTI_STALE = \"anti_stale\"\r\n        ST_DONE = \"done\"\r\n\r\n        def _state_wait_new_message():\r\n            # 1) ждём появления нового ответа/реплики модели.\r\n            # важно: сравниваем с initial_count на Неравенство (а не только на рост),\r\n            # потому что сайт иногда перестраивает DOM так, что старый блок удаляется\r\n            # раньше, чем появится новый (счётчик временно уменьшается), и строгое\r\n            # \"только больше\" никогда не срабатывало и ждало сторожевого таймера (~20 с)\r\n            # вместо того, чтобы сразу заметить изменившийся счётчик. Аналогично выходим\r\n            # раньше, если генерация уже идёт — это уже достаточный сигнал, что новый ответ\r\n            # начался, даже если счётчик пока не изменился.\r\n            while not _deadline_hit():\r\n                if self.count_answers(driver) != initial_count or self.is_generating(driver):\r\n                    return ST_WAIT_FIRST_TEXT\r\n                got = _try_salvage()\r\n                if got is not None:\r\n                    st[\"result\"] = got\r\n                    return ST_DONE\r\n                _maybe_diag(\"жду начала ответа\")\r\n                _report(self.START_PHASE)\r\n                time.sleep(poll_interval)\r\n            raise TimeoutError(\"Новый ответ модели не появился.\")\r\n\r\n        def _state_wait_first_text():\r\n            # 2) ждём начала генерации ИЛИ первого текста ответа\r\n            while not _deadline_hit():\r\n                if self.answer_len(driver) > 0 or self.is_generating(driver):\r\n                    return ST_STABILIZE\r\n                got = _try_salvage()\r\n                if got is not None:\r\n                    st[\"result\"] = got\r\n                    return ST_DONE\r\n                _maybe_diag(\"жду первый текст\")\r\n                _report(\"модель думает…\")\r\n                time.sleep(poll_interval)\r\n            # Как и в оригинале: эта фаза не бросает TimeoutError сама — если\r\n            # общий дедлайн истёк именно тут, STABILIZE увидит это на первой\r\n            # же проверке и бросит тот же TimeoutError, что и раньше.\r\n            return ST_STABILIZE\r\n\r\n        def _state_stabilize():\r\n            # 3) стабилизация текста + живая трансляция прогресса\r\n            while not _deadline_hit():\r\n                length = self.answer_len(driver)   # длина тОЛько ответа, без «мыслей»\r\n                generating = self.is_generating(driver)\r\n                now = time.time()\r\n                if length == st[\"last_length\"]:\r\n                    if st[\"length_only_quiet_since\"] is None:\r\n                        st[\"length_only_quiet_since\"] = now\r\n                    if not generating:\r\n                        if st[\"quiet_since\"] is None:\r\n                            st[\"quiet_since\"] = now\r\n                    else:\r\n                        st[\"quiet_since\"] = None\r\n                else:\r\n                    st[\"quiet_since\"] = None\r\n                    st[\"length_only_quiet_since\"] = None\r\n                if length > 0:\r\n                    # v56: пока не увидели рост счётчика реплик или текст, отличный от\r\n                    # того, что было ДО отправки — это ещё Старый ответ (модель «думает»,\r\n                    # генерация уже идёт, но новый блок в DOM не появился). Сравниваем со\r\n                    # свежим текстом (а не с закешированным 1 раз/сек preview_txt/stream_txt\r\n                    # ниже), иначе сам момент перехода мог бы на мгновение показать в ленте\r\n                    # ещё старый кеш.\r\n                    if not st[\"revealed\"]:\r\n                        try:\r\n                            _live_now = self.answer_stream(driver) or \"\"\r\n                        except Exception:\r\n                            _live_now = st[\"stream_txt\"]\r\n                        st[\"revealed\"] = (self.count_answers(driver) > initial_count\r\n                                          or _live_now != _baseline_stream_txt)\r\n                        if st[\"revealed\"]:\r\n                            st[\"stream_txt\"] = _live_now\r\n                            st[\"preview_txt\"] = self.answer_preview(driver)\r\n                            st[\"last_preview_ts\"] = now\r\n                    if st[\"revealed\"] and now - st[\"last_preview_ts\"] >= 1.0:\r\n                        st[\"preview_txt\"] = self.answer_preview(driver)\r\n                        st[\"stream_txt\"] = self.answer_stream(driver)\r\n                        st[\"last_preview_ts\"] = now\r\n                    # v86.8: если в потоке уже виден служебный маркер конца ответа — модель\r\n                    # сама сообщила, что дописала: выходим из цикла стабилизации сразу, ещё до\r\n                    # истечения quiet_period/hard_quiet_period. VERIFY_COMPLETE всё равно ещё раз\r\n                    # проверит is_generating/JSON/пустоту, поэтому ранний выход ничего не пропускает.\r\n                    if st[\"revealed\"] and _has_done_marker(st[\"stream_txt\"]):\r\n                        self._log(\"маркер ===DONE=== найден в потоке ответа — завершаю ожидание досрочно вместо тихого периода.\")\r\n                        break\r\n                    if st[\"revealed\"]:\r\n                        activity = self.get_live_activity(driver) or {}\r\n                        if activity.get(\"code\"):\r\n                            lang = activity.get(\"lang\") or \"\"\r\n                            if lang == \"agent_action\":\r\n                                st[\"phase_txt\"] = \"готовит действие для проекта…\"\r\n                            elif lang:\r\n                                st[\"phase_txt\"] = \"пишет код (\" + lang + \")…\"\r\n                            else:\r\n                                st[\"phase_txt\"] = \"пишет код…\"\r\n                        else:\r\n                            st[\"phase_txt\"] = \"пишет ответ…\"\r\n                        _report(\"модель \" + st[\"phase_txt\"], chars=length, preview=st[\"preview_txt\"], stream=st[\"stream_txt\"])\r\n                    else:\r\n                        _report(\"модель думает…\")\r\n                got = _try_salvage()\r\n                if got is not None:\r\n                    st[\"result\"] = got\r\n                    return ST_DONE\r\n                _maybe_diag(\"стабилизация\")\r\n                # ВАЖНО: не завершаем, пока в ОТВЕТЕ нет ни одного символа.\r\n                if length > 0:\r\n                    if st[\"quiet_since\"] is not None and now - st[\"quiet_since\"] >= quiet_period:\r\n                        break\r\n                    if st[\"length_only_quiet_since\"] is not None and now - st[\"length_only_quiet_since\"] >= hard_quiet_period:\r\n                        break\r\n                st[\"last_length\"] = length\r\n                time.sleep(poll_interval)\r\n            else:\r\n                raise TimeoutError(\"Генерация не завершилась вовремя.\")\r\n\r\n            # v56: если настоящий новый ответ так и не появился в DOM к моменту\r\n            # выхода из цикла стабилизации (например, долгое «думанье» дотянулось\r\n            # до hard_quiet_period на старом тексте), preview_txt/stream_txt всё ещё содержат\r\n            # СтАРый ответ — обнуляем их, чтобы он Не утёк в грейс-период.\r\n            if not st[\"revealed\"]:\r\n                st[\"preview_txt\"] = \"\"\r\n                st[\"stream_txt\"] = \"\"\r\n            return ST_VERIFY_COMPLETE\r\n\r\n        def _state_verify_complete():\r\n            # 4) защита от «ложного завершения»: обрыв JSON / пустой ответ /\r\n            #    генерация ещё идёт.\r\n            grace_start = time.time()\r\n            _report(\"проверяю, что ответ дописан\", chars=max(st[\"last_length\"], 0),\r\n                    preview=st[\"preview_txt\"], stream=st[\"stream_txt\"])\r\n            result = self.extract_answer(driver)\r\n            empty_grace = max(post_quiet_grace, 90.0)\r\n            while True:\r\n                raw = (result or {}).get(\"actionRaw\")\r\n                text = (result or {}).get(\"text\") or \"\"\r\n                cur_len = self.answer_len(driver)\n                still_generating = self.is_generating(driver)\n                if _deadline_hit():\n                    raise TimeoutError(\"Генерация не завершилась вовремя.\")\n                action_incomplete = raw is not None and not _looks_json_balanced(\n                    _extract_json_object(_strip_code_fences(raw)))\r\n                answer_empty = (not text.strip()) and (raw is None)\r\n                if (not still_generating) and cur_len == st[\"last_length\"] and (not action_incomplete) and (not answer_empty):\r\n                    break\r\n                if still_generating:\n                    # v87.9: генерация ЕЩЁ ИДЁТ (модель долго «думает» или дописывает\r\n                    # длинный ответ) — грейс-период НЕ расходуем, а отсчитываем заново:\r\n                    # ждём конца генерации вплоть до общего дедлайна. Раньше «думанье»\r\n                    # дольше empty_grace (90 с) обрывало ожидание именно здесь, и в чат\r\n                    # уходил ПУСТОЙ ответ, хотя модель в итоге отвечала (репорт тестера).\r\n                    grace_start = time.time()\r\n                limit = empty_grace if (answer_empty or still_generating) else post_quiet_grace\r\n                if time.time() - grace_start >= limit:\r\n                    break\r\n                time.sleep(0.4)\r\n                result = self.extract_answer(driver)\r\n                st[\"last_length\"] = cur_len\r\n                _report(\"проверяю, что ответ дописан\", chars=max(cur_len, 0),\r\n                        preview=st[\"preview_txt\"], stream=st[\"stream_txt\"])\r\n            # 5) v51: АНТИ-ДУБЛЬ старого ответа. Если «стабилизировавшийся» результат\r\n            # побайтово совпадает с последним ответом модели, снятым ДО отправки\r\n            # сообщения, и НОВых реплик модели на странице не появилось — значит,\r\n            # прочитан СтАРый ответ (счётчик реплик «мигнул» при перестройке DOM,\r\n            # или модель долго думает, не создав новый блок). такой результат\r\n            # возвращать нельзя — ждём настоящий новый ответ до общего таймаута\r\n            # (передаём эстафету ANTI_STALE).\r\n            st[\"result\"] = result\r\n            if _is_stale(result):\r\n                return ST_ANTI_STALE\r\n            return ST_DONE\r\n\r\n        def _state_anti_stale():\r\n            result = st[\"result\"]\r\n            stale_logged = False\r\n            while _is_stale(result):\r\n                if _deadline_hit():\r\n                    raise TimeoutError(\"Модель не дала НОВЫЙ ответ: на странице только сообщение, \"\r\n                                       \"которое было там ещё до отправки (дубль не возвращаю).\")\r\n                if not stale_logged:\r\n                    self._log(\"анти-дубль: прочитан ТОТ ЖЕ ответ, что был до отправки, \"\r\n                              \"новых реплик модели нет — жду настоящий новый ответ.\")\r\n                    stale_logged = True\r\n                _report(\"модель ещё думает…\")\r\n                got = _try_salvage()\r\n                if got is not None:\r\n                    st[\"result\"] = got\r\n                    return ST_DONE\r\n                time.sleep(max(poll_interval, 0.25))\r\n                cur = self.extract_answer(driver) or {}\r\n                if _sig_of(cur) == _sig_of(result):\r\n                    continue\r\n                # Текст начал меняться — пошёл настоящий ответ, ждём стабилизации заново.\r\n                stable_since = None\r\n                last_len = -1\r\n                while not _deadline_hit():\r\n                    ln = self.answer_len(driver)\r\n                    now2 = time.time()\r\n                    if ln == last_len and ln > 0 and not self.is_generating(driver):\r\n                        if stable_since is None:\r\n                            stable_since = now2\r\n                        if now2 - stable_since >= quiet_period:\r\n                            break\r\n                    else:\r\n                        stable_since = None\r\n                    _report(\"модель пишет ответ…\", chars=max(ln, 0))\r\n                    last_len = ln\n                    time.sleep(poll_interval)\n                else:\n                    raise TimeoutError(\"Генерация не завершилась вовремя.\")\n                st[\"last_length\"] = last_len\n                result = self.extract_answer(driver)\n            st[\"result\"] = result\n            return ST_VERIFY_COMPLETE\n\r\n        _STATE_HANDLERS = {\r\n            ST_WAIT_NEW_MESSAGE: _state_wait_new_message,\r\n            ST_WAIT_FIRST_TEXT: _state_wait_first_text,\r\n            ST_STABILIZE: _state_stabilize,\r\n            ST_VERIFY_COMPLETE: _state_verify_complete,\r\n            ST_ANTI_STALE: _state_anti_stale,\r\n        }\r\n        state = ST_WAIT_NEW_MESSAGE\r\n        while state != ST_DONE:\n            state = _STATE_HANDLERS[state]()\n        if _deadline_hit():\n            raise TimeoutError(\"Генерация не завершилась вовремя.\")\n        return st[\"result\"]\n"
+        ],
+        [
+          2633,
+          2634,
+          "    def send_message_and_get_response(self, driver, prompt, input_retries=None, progress_cb=None, cancel_cb=None, prefer_url=None):\r\n        \"\"\"Общий конвейер «промпт -> ответ» для любого сайта.\"\"\"\r\n        retries = input_retries or self.INPUT_RETRIES\r\n        # v54: prefer_url — адрес страницы ТЕКУЩЕГО чата: печатаем именно в его\r\n        # вкладку, а не в первую попавшуюся вкладку этого сайта.\r\n        self.switch_to_site_window(driver, prefer_url=prefer_url)\r\n        self._maybe_harden_background_tab(driver)\r\n        # v80-wait-before-send: НЕ отправляем новое сообщение, пока модель ещё\r\n        # пишет предыдущий ответ (частый случай — быстрые шаги плана): иначе\r\n        # отправка молча теряется, а ожидание принимает ЕЩЁ ПЕЧАТАЮЩЕЕСЯ старое\r\n        # сообщение за ответ на новый промпт — и настоящий последний ответ\r\n        # остаётся непрочитанным.\r\n"
+        ],
+        [
+          2649,
+          2651,
+          "        # v88.7: ожидание поля вынесено в _wait_for_input (до 45 с + диагностика)\r\n"
+        ],
+        [
+          2660,
+          2661,
+          "                _ins_mode = self.insert_input_for_send(driver, el, prompt)\r\n                # _ins_mode: \"paste\" (Ctrl+V) или \"insert\" (старый метод сайта)\r\n"
+        ],
+        [
+          2662,
+          2662,
+          "                # v104.4: текст уехал во вложение — поле и НЕ ДОЛЖНО совпасть\r\n"
+        ],
+        [
+          2665,
+          2665,
+          "                # v86.7: у contenteditable-полей (див вместо textarea у многих\r\n                # сайтов) нет .value — проверяем и innerText/textContent, иначе\r\n                # удачная вставка считалась провалом («не удалось вставить текст»).\r\n"
+        ],
+        [
+          2670,
+          2670,
+          "                    # v88.4: сверяем текст поля с отправляемым промптом — защита\r\n                    # от отправки «не того сообщения» (обрезанная вставка,\r\n                    # остатки старого текста в поле).\r\n"
+        ],
+        [
+          2674,
+          2674,
+          "                # Late file conversion can leave the composer completely empty.\n"
+        ],
+        [
+          2680,
+          2680,
+          "                    # v105: раньше флаг здесь НЕ выставлялся — только в\n                    # insert_input_paste_like. Из-за этого контрольная сверка\n                    # перед отправкой (ниже) видела «поле не совпало с\n                    # промптом» — а совпасть оно и не могло, текст уехал в\n                    # файл — и пыталась вставить промпт ЗАНОВО, рискуя\n                    # создать ВТОРОЕ вложение.\n"
+        ],
+        [
+          2694,
+          2695,
+          "            if self._field_text_too_short(_mismatch_val, prompt):\r\n                # v104.8: в поле явно НЕ наш текст (обрезок недоехавшей вставки\r\n                # или чужое сообщение — например, зеркалированный ввод панели) —\r\n                # отправлять его нельзя (репорт 24.07: qwen отправил голое\r\n                # задание, а доехавшая позже вставка ушла вторым сообщением).\r\n                # Последний шанс: финальная программная вставка + ожидание.\r\n                self._log(\"в поле лишь %d симв. вместо %d — похоже, вставка не доехала; \"\r\n                          \"финальная программная вставка (v104.8).\"\r\n                          % (len(_mismatch_val or u\"\"), len(prompt or u\"\")))\r\n                try:\r\n                    self.insert_input(driver, el, prompt)\r\n                    if self._wait_field_matches(driver, el, prompt, 8.0):\r\n                        inserted = True\r\n                except Exception as _e_fin:\r\n                    self._log(\"финальная вставка не удалась: %s\" % _e_fin)\r\n                if not inserted:\n                    _val_fin = self._read_input_text(driver, el)\n                    self._log(\"текст после финальной вставки не совпал с prompt — \"\n                              \"отправку блокирую (%d симв. вместо %d).\"\n                              % (len(_val_fin or u\"\"), len(prompt or u\"\")))\n            else:\n                # Сопоставимая длина не доказывает равенство: это может быть\n                # старый prompt или его обрезок. Единственное допустимое\n                # несовпадение — подтверждённое attachment выше.\n                self._log(\"текст в поле так и не совпал с отправляемым после всех попыток — \"\n                          \"отправку блокирую.\")\n"
+        ],
+        [
+          2697,
+          2697,
+          "        # v105: сайт превратил вставку во вложение (kimi: >4000 байт уезжает в\r\n        # .txt) — сообщение уходит БЕЗ единого символа в теле, и модель получает\r\n        # файл без указаний, что с ним делать. Дописываем короткую подпись: она\r\n        # многократно короче порога вложения, поэтому остаётся inline.\r\n"
+        ],
+        [
+          2699,
+          2724,
+          "        # v104.4: короткая «человеческая» пауза между вставкой и отправкой:\r\n        # человек не жмёт Enter через 15 мс после вставки; заодно сайт успевает\r\n        # обработать большую вставку (репорт 24.07: AI Studio отвечал\r\n        # «permission denied» на мгновенную отправку сразу после вставки мега-промпта).\r\n"
+        ],
+        [
+          2725,
+          2725,
+          "        # v104.8: контрольная сверка ПЕРЕД самой отправкой: медленная вставка\r\n        # могла «доехать» и подменить содержимое поля уже ПОСЛЕ проверки\r\n        # (репорт 24.07: qwen), либо текст изменило живое зеркало ввода.\r\n"
+        ],
+        [
+          2731,
+          2731,
+          "                    # SPA may replace the composer after an Arena vote.\r\n                    # Never reuse its stale Selenium element for recovery.\r\n"
+        ],
+        [
+          2745,
+          2748,
+          "        # v51: снимок ПОСЛЕДНЕГО ответа модели ДО отправки — для анти-дубля\r\n        # (защита от возврата СТАРОГО сообщения вместо нового ответа).\r\n        _pre = self.extract_answer_snapshot(driver) or {}  # v88.3: быстрый снимок, без ожидания докачки\r\n        _pre_sig = ((_pre.get(\"text\") or \"\") + \"\\x00\" + (_pre.get(\"actionRaw\") or \"\"))\r\n        initial_count = self.count_answers(driver)\n"
+        ],
+        [
+          2767,
+          2774,
+          "        # Сообщение могло не уйти из-за временного глюка сайта (особенно на больших сообщениях/вложениях) —\r\n        # прежде чем сдаваться и терять введённый текст, пробуем повторить отправку (не вставляя текст заново —\r\n        # он всё ещё в поле ввода) несколько раз с нарастающей паузой, давая сайту больше времени на обработку большого текста.\r\n"
+        ],
+        [
+          2786,
+          2786,
+          "                # Acceptance may arrive during the delay or preparation. Keep\n                # the first submit's request baseline instead of overwriting it.\n"
+        ],
+        [
+          2803,
+          2803,
+          "            # Все повторы исчерпаны, сообщение так и не ушло — НЕ ждём ответ впустую, сразу сообщаем.\r\n"
+        ],
+        [
+          2808,
+          2855,
+          "        # v87.9: авто-«Сгенерировать заново». Если ответ не дождались (таймаут)\r\n        # или он пришёл ПУСТЫМ (сервер сайта сбоил и оборвал/не начал генерацию),\r\n        # пробуем нажать у последнего ответа кнопку повтора (try_regenerate\r\n        # наследника) и ждём ответ заново — не более REGENERATE_RETRIES раз.\r\n        # initial_count снимается ДО клика: повтор генерации может как заменить\r\n        # сбойный блок (счётчик не меняется — тогда выручит is_generating), так\r\n        # и добавить новый (счётчик вырастет).\r\n        result = None\r\n        _regen_used = 0\r\n        while True:\r\n            try:\r\n                result = self.wait_for_new_answer(driver, initial_count, progress_cb=progress_cb,\r\n                                                  cancel_cb=cancel_cb, baseline=_pre)\r\n            except TimeoutError:\r\n                if _regen_used < self.REGENERATE_RETRIES:\n                    _cnt_before_regen = self.count_answers(driver)\n                    if cancel_cb is not None and cancel_cb():\n                        raise ParserCancelled(\"остановлено пользователем\")\n                    if self.try_regenerate(driver):\n                        _regen_used += 1\r\n                        initial_count = _cnt_before_regen\r\n                        self._log(\"ответ не дождались (таймаут) — нажал «Сгенерировать заново» \"\r\n                                  \"(попытка %d/%d), жду ответ заново.\" % (_regen_used, self.REGENERATE_RETRIES))\r\n                        continue\r\n                raise\r\n            time.sleep(0.5)\r\n            # ПЛАН Б: основной парсер дал пустоту -> многоуровневое чтение заново.\r\n            empty = (not result) or (\r\n                not ((result.get(\"text\") or \"\").strip()) and result.get(\"actionRaw\") is None)\r\n            if empty:\r\n                result = self.extract_answer_robust(driver)\r\n                # v51: анти-дубль для «Плана Б» — грубое извлечение могло схватить\r\n                # СТАРЫЙ ответ (тот, что был на странице ещё до отправки). Дубль не\r\n                # возвращаем: лучше явная ошибка, чем повторно выполненный старый план.\r\n                _sig_b = (((result or {}).get(\"text\") or \"\") + \"\\x00\" + ((result or {}).get(\"actionRaw\") or \"\"))\r\n                if (_sig_b.replace(\"\\x00\", \"\").strip()\r\n                        and (_sig_b == _pre_sig or _sig_b in getattr(self, \"_returned_sigs\", ()))\r\n                        and self.count_answers(driver) <= initial_count):\r\n                    self._log(\"анти-дубль (План Б): извлечён тот же ответ, что был до отправки — дубль не возвращаю.\")\r\n                    return {\"text\": \"[Ошибка]: модель не дала НОВЫЙ ответ (на странице найден только старый). \"\r\n                                    \"Отправьте сообщение ещё раз.\",\r\n                            \"action\": None}\r\n            _still_empty = (not result) or (\r\n                not ((result.get(\"text\") or \"\").strip()) and result.get(\"actionRaw\") is None)\r\n            if _still_empty and _regen_used < self.REGENERATE_RETRIES:\n                _cnt_before_regen = self.count_answers(driver)\n                if cancel_cb is not None and cancel_cb():\n                    raise ParserCancelled(\"остановлено пользователем\")\n                if self.try_regenerate(driver):\n                    _regen_used += 1\r\n                    initial_count = _cnt_before_regen\r\n                    self._log(\"ответ пришёл ПУСТЫМ — нажал «Сгенерировать заново» \"\r\n                              \"(попытка %d/%d), жду ответ заново.\" % (_regen_used, self.REGENERATE_RETRIES))\r\n                    continue\r\n            break\r\n        # v86.2: чистим невидимый мусор из веб-DOM (кейс qwen: NBSP U+00A0, NUL,\r\n        # zero-width) — иначе он попадает в .gd/.tscn и Godot падает на парсинге.\r\n"
+        ],
+        [
+          2857,
+          2857,
+          "        # v86.8: служебный маркер конца ответа не должен увидеть пользователь в чате.\r\n"
+        ],
+        [
+          2868,
+          2870,
+          "        # ПЛАН В: основной парсер нигде не нашёл actionRaw (например,\r\n        # сайт отрисовал блок agent_action одиной обратной котировкой вместо\r\n        # ```-блока, и она попала в абзац без особой обработки) — ответ\r\n        # виден в чате, но действие теряется. Страхуемся ещё одним способом:\r\n        # сканируем сырой текст ответа (answer_stream) на встроенный JSON с ключом\r\n        # \"action\", независимо от того, в какой тег его обёрнул сайт.\r\n        if action is None and raw_action is None:\r\n"
+        ],
+        [
+          2882,
+          2886,
+          "        # v53: запоминаем возвращённый ответ (последние 8) — при следующем ожидании\r\n        # анти-дубль отбрасывает такие ответы, если счётчик реплик модели не вырос\r\n        # (защита от «ответа на старый запрос» после перестройки DOM сайтом).\r\n"
+        ],
+        [
+          2896,
+          3212,
+          "        return {\"text\": text, \"action\": action}\r\n"
+        ]
+      ]
+    }
+  },
+  "transfers": {
+    "python/substrate/editing/file_refactor.py": {
+      "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+      "before": [
+        67833,
+        "61171473c1bb67359d551f10ef460b95790e32414696a2d1e30bfd1eabe407d8"
+      ],
+      "after": [
+        68375,
+        "8afe78d11919a2ce4842868be40b2e625d3c11a2c4d6047762e3e79365e07c5b"
+      ],
+      "reverse": [
+        [
+          1,
+          2,
+          "\"\"\"Refactor file paths with automatic reference updates across GDScript, scenes, and project settings.\"\"\"\n"
+        ],
+        [
+          18,
+          21,
+          ""
+        ],
+        [
+          270,
+          271,
+          "                                 allow_self_edit=False, addon_dir=None):\n"
+        ],
+        [
+          310,
+          313,
+          ""
+        ],
+        [
+          314,
+          316,
+          "        dirs[:] = [d for d in dirs\n                   if d not in _SKIP_DIRS\n                   or (d.casefold() == \"addons\" and (allow_addons or allow_self_edit))]\n"
+        ],
+        [
+          321,
+          324,
+          ""
+        ],
+        [
+          569,
+          570,
+          "                diff = build_diff_preview(before_text, after_text)\n                diff[\"path\"] = path\n                diff[\"action\"] = \"patch_file\"\n                after_bytes = (b\"\\xef\\xbb\\xbf\" if data[\"bom\"] else b\"\") + after_text.encode(\"utf-8\")\n\n                files_to_modify.append({\n                    \"action\": \"patch_file\",\n                    \"path\": path,\n                    \"absolute\": data[\"absolute\"],\n                    \"before_hash\": _sha256(data[\"raw\"]),\n                    \"before_bytes\": data[\"raw\"],\n                    \"after_bytes\": after_bytes,\n                    \"diff\": diff,\n                    \"occurrences\": file_occurrences,\n                })\n"
+        ],
+        [
+          571,
+          575,
+          ""
+        ],
+        [
+          579,
+          580,
+          ""
+        ],
+        [
+          591,
+          592,
+          "                        allow_self_edit=False, addon_dir=None):\n"
+        ],
+        [
+          597,
+          600,
+          ""
+        ],
+        [
+          611,
+          612,
+          "            allow_self_edit=allow_self_edit, addon_dir=addon_dir\n"
+        ],
+        [
+          782,
+          783,
+          "            diff = build_diff_preview(before_text, after_text)\n            diff[\"path\"] = ref[\"path\"]\n            diff[\"action\"] = \"patch_file\"\n            after_bytes_ref = (b\"\\xef\\xbb\\xbf\" if ref[\"bom\"] else b\"\") + after_text.encode(\"utf-8\")\n\n            files_to_modify.append({\n                \"action\": \"patch_file\",\n                \"path\": ref[\"path\"],\n                \"absolute\": ref[\"absolute\"],\n                \"before_hash\": _sha256(ref[\"raw\"]),\n                \"before_bytes\": ref[\"raw\"],\n                \"after_bytes\": after_bytes_ref,\n                \"diff\": diff,\n                \"occurrences\": ref[\"occurrences\"],\n            })\n"
+        ],
+        [
+          784,
+          788,
+          ""
+        ],
+        [
+          794,
+          795,
+          ""
+        ]
+      ]
+    }
+  }
+}

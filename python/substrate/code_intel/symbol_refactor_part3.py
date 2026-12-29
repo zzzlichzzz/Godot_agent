@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 
-"""symbol_refactor_part3 — часть python/godot_tools/symbol_refactor.py (вынесено split_refactor).
+"""symbol_refactor_part3 — часть symbol_refactor.py (вынесено split_refactor).
 
-Фасад и точка входа — python/godot_tools/symbol_refactor.py: он реэкспортирует имена модуля.
+Фасад и точка входа — symbol_refactor.py: он реэкспортирует имена модуля.
 """
 
+from dataclasses import dataclass
 import os
 import re
 import tempfile
@@ -58,35 +59,8 @@ from symbol_refactor_part2 import (_add_allowed_addon_semantics,
     _unwritable_subclass_overrides,
     _usage_excluded)
 
-def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
-                   allow_self_edit=False):
-    """Build a private all-file transaction without writing project files."""
-    kind, old_name, new_name, target_path, line, column, mode, rename_file, allow_unverified = _validate_action(action)
-    if not can_write_project_path(
-            target_path, project_root, allow_addons=allow_addons,
-            allow_self_edit=allow_self_edit, addon_dir=addon_dir):
-        raise RenameError("Путь защищён текущей политикой доступа")
-    _resolve_safe_path(project_root, target_path)
 
-    snapshot = _add_allowed_addon_semantics(
-        ml_project_index.semantic_snapshot(project_root, refresh=True),
-        project_root, allow_addons, allow_self_edit, addon_dir)
-    if not snapshot.get("complete"):
-        raise RenameError("Семантический индекс неполон; безопасное переименование невозможно")
-    # Неполный разбор — не повод отказывать сразу. Старый код отказывал при
-    # ЛЮБОМ файле со статусом partial, из-за чего сломанный файл в углу
-    # проекта блокировал переименование везде. Измерено: парсер в partial-файле
-    # всё равно выдаёт пригодные объявления и ссылки, поэтому отказ здесь
-    # выбрасывал доказуемые сведения и заставлял разбираться вручную там, где
-    # мы и так всё знаем.
-    #
-    # Что мы действительно НЕ можем игнорировать: сломанный файл, который
-    # входит в иерархию нашего символа (неизвестно, что в нём переименовать)
-    # или который упоминает наше имя (неизвестно, все ли вхождения он увидел).
-    # Решение принимается ПОСЛЕ того, как известны иерархия и подстрока имени.
-    partial_paths = ["res://" + entry["path"] for entry in snapshot["files"]
-                     if entry["semantic"].get("parse_status") != "ok"]
-
+def _locate_declaration(snapshot, target_path, kind, old_name, line, column):
     declarations = []
     for entry in snapshot["files"]:
         path = "res://" + entry["path"]
@@ -98,9 +72,6 @@ def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
                   and item.get("name") == old_name
                   and (column is None or item.get("column") == column)]
     if len(candidates) != 1:
-        # Сообщение должно быть пригодно для модели: что просили, что нашли
-        # и что можно попробовать. Раньше тут было «найдено объявлений: 0»,
-        # из чего нельзя было понять, в чём дело.
         available = sorted({item.get("name") for item in declarations
                             if item.get("path") == target_path
                             and item.get("kind") in _DECL_KINDS
@@ -112,56 +83,38 @@ def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
             % (target_path, line, kind, old_name,
                ", ".join(available[:12]) or "нет"))
     declaration = candidates[0]
+    return declarations, declaration
+
+
+def _check_owner(kind, declaration, declarations):
     if kind in ("function", "signal") and declaration.get("owner") != "script":
-        # Член вложенного класса допустим, но только если сам класс вложен
-        # на верхнем уровне скрипта. Класс, объявленный внутри функции, —
-        # локальная сущность времени выполнения, её имя нельзя переименовать
-        # безопасным текстовым способом.
         if not _owner_is_top_level(declaration.get("owner"), declarations):
             raise UnsupportedRenameError(
                 "Члены вложенных классов переименовываются только для классов "
                 "верхнего уровня скрипта")
     if kind == "variable" and declaration.get("owner") != "script":
-        # Локальная переменная живёт ровно в своей функции: её объявление и
-        # все обращения принадлежат одному scope. Переименование затрагивает
-        # только этот scope — одноимённые локальные переменные в других
-        # функциях и одноимённые члены скрипта остаются нетронутыми.
         if not _owner_belongs_to_script(declaration.get("owner"), declarations):
             raise UnsupportedRenameError(
                 "Локальные переменные переименовываются только внутри функций "
                 "верхнего уровня скрипта")
     if kind in ("const", "enum") and declaration.get("owner") != "script":
-        # Константа и enum живут на верхнем уровне скрипта. Объявление внутри
-        # функции или вложенного класса — это уже другая сущность, и
-        # переименование «наружу» сломало бы её использование.
         raise UnsupportedRenameError("Константы и enum переименовываются только на верхнем уровне скрипта")
     if kind == "enum_member" and not _owner_is_top_level(
             declaration.get("owner"), declarations):
-        # Member анонимного enum принадлежит скрипту, а member именованного —
-        # самому enum. В обоих случаях enum должен быть верхнего уровня.
         raise UnsupportedRenameError("Members enum переименовываются только в enum верхнего уровня")
-    # Имя enum, которому принадлежит member: через него идёт обращение
-    # State.IDLE, и без него такая ссылка выглядела бы неоднозначной.
     target_enum_name = None
     if kind == "enum_member" and declaration.get("owner") != "script":
         target_enum_name = next(
             (item.get("name") for item in declarations
              if item.get("id") == declaration.get("owner")), None)
+    return target_enum_name
 
+
+def _target_hierarchy(project_root, snapshot, target_path, kind, old_name):
     target_entry = next(entry for entry in snapshot["files"]
                         if "res://" + entry["path"] == target_path)
     target_class = _class_name_for_file(target_entry["semantic"])
-    subclasses = set()
     all_target_classes = {target_class} if target_class else set()
-
-    # Иерархия нужна для ЛЮБОГО вида членов, а не только для переменных.
-    # Раньше subclasses строились только при kind == "variable": вызовы в
-    # подклассах обновлялись, а сами объявления-override оставались со старым
-    # именем — проект получал вызов несуществующего метода при рапорте «успешно».
-    # Для class_name иерархия нужна по другой причине: объявление с тем же
-    # именем в наследнике перекрывает ГЛОБАЛЬНОЕ имя класса, и это затенение
-    # ломает код наследника — такой случай обязан быть отказом, а не «просто
-    # совпадением имени в чужом файле».
     subclasses = _find_subclasses(project_root, target_path, target_class, snapshot)
     if kind in ("function", "signal", "variable", "class_name", "const", "enum"):
         for sc in subclasses:
@@ -171,9 +124,6 @@ def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
                 if sc_cls:
                     all_target_classes.add(sc_cls)
 
-    # Собственное одноимённое объявление ДРУГОГО вида в подклассе перекрывает
-    # метод/сигнал базового класса: self.take_damage в таком подклассе — уже не
-    # метод. Молча переименовывать ссылку здесь нельзя — это разные сущности.
     for sc in sorted(subclasses):
         sc_entry = next((e for e in snapshot["files"] if "res://" + e["path"] == sc), None)
         if not sc_entry:
@@ -185,10 +135,10 @@ def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
                     "В подклассе %s есть собственное объявление %s (%s), перекрывающее "
                     "переименовываемое; переименование остановлено"
                     % (sc, old_name, item.get("kind")))
+    return target_class, subclasses, all_target_classes
 
-    # Коллизии уровня проекта и движка. _collision смотрит только объявления
-    # в .gd, поэтому Hero -> Sprite2D (класс движка) и Hero -> GameState
-    # (autoload) проходили, а проект падал в редакторе.
+
+def _check_global_names(project_root, new_name, addon_dir):
     if _engine_class_name(project_root, new_name, addon_dir=addon_dir):
         raise UnsafeRenameError("Новое имя %s занято классом движка Godot" % new_name)
     autoloads, input_actions = _project_global_names(project_root)
@@ -199,10 +149,11 @@ def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
         raise UnsafeRenameError("Новое имя %s совпадает с действием ввода InputMap"
                           % new_name)
 
-    collided = _collision(declarations, declaration, kind, new_name, subclasses=subclasses)
-    warnings = []
-    # Здесь известна иерархия, поэтому только теперь решаем, обязаны ли
-    # неполностью разобранные файлы останавливать переименование.
+
+def _check_partial_sources(project_root, snapshot, target_path, subclasses, old_name, warnings):
+    # A partial parse outside the hierarchy is tolerable only if it cannot hide a use.
+    partial_paths = ["res://" + entry["path"] for entry in snapshot["files"]
+                     if entry["semantic"].get("parse_status") != "ok"]
     if partial_paths:
         hierarchy_now = {target_path} | subclasses
         blocking = [path for path in partial_paths if path in hierarchy_now]
@@ -213,11 +164,8 @@ def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
             try:
                 _abs, _raw, source, _bom = _read_source(project_root, path)
             except Exception:
-                # Не читается вообще: считаем, что имя там может быть.
                 mentioning.append(path)
                 continue
-            # Ищем имя как ОТДЕЛЬНОЕ слово: грубый поиск подстроки давал бы
-            # ложные срабатывания (health внутри healthy).
             if re.search(r"\b%s\b" % re.escape(old_name), source):
                 mentioning.append(path)
         if blocking:
@@ -230,21 +178,21 @@ def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
                 "Не удалось разобрать файл, где встречается %s: %s; неизвестно, "
                 "все ли вхождения найдены. Переименование остановлено"
                 % (old_name, ", ".join(sorted(mentioning)[:4])))
-        # Остальные сломанные файлы символа не касаются: ни иерархии, ни
-        # упоминания имени. Молчать о них нельзя — пользователь должен знать,
-        # что часть проекта осталась непроверенной.
         warnings.append(
             "Не удалось полностью разобрать %d файл(ов) вне иерархии и без "
             "упоминания %s (%s); на это переименование они не влияют, но эти "
             "файлы остались непроверенными"
             % (len(partial_paths), old_name, ", ".join(sorted(partial_paths)[:4])))
+
+
+def _check_conflicts(target, new_name, warnings, collided):
+    declaration, declarations = target.declaration, target.declarations
+    kind, old_name, target_path = target.kind, target.old_name, target.path
+    subclasses = target.subclasses
     if collided and _is_real_conflict(collided, declaration, kind, subclasses):
         raise UnsafeRenameError("Новое имя уже объявлено в том же пространстве: %s:%s"
                           % (collided.get("path"), collided.get("line")))
     if collided:
-        # Простое совпадение имени в постороннем файле: локальная переменная
-        # или константа чужого скрипта наш символ не задевает. Молчать было бы
-        # плохо, отказывать — тем более, поэтому это видимое предупреждение.
         warnings.append(
             "В %s:%s уже есть объявление %s (%s) — имена совпадают, но это "
             "локальное имя чужого скрипта, переименование его не ломает"
@@ -256,43 +204,55 @@ def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
         if len(duplicates) != 1:
             raise LocatorError("class_name неоднозначен: найдено объявлений %d" % len(duplicates))
     else:
-        # Проверяем вид объявления в терминах парсера: публичный "const"
-        # разбирается как "constant" (иначе поиск не нашёл бы ничего).
         duplicates = [item for item in declarations
                       if item.get("path") == target_path
                       and item.get("kind") == _decl_kind(kind)
                       and item.get("name") == old_name
-                      # Members разных enum одного скрипта — разные
-                      # пространства имён: IDLE в State и IDLE в Mode
-                      # не должны считаться одним и тем же объявлением.
                       and (kind != "enum_member"
                            or item.get("owner") == declaration.get("owner"))
-                      # Член вложенного класса ищется ТОЛЬКО внутри него:
-                      # одноимённый метод внешнего скрипта — другая
-                      # сущность, и её переименование было бы поломкой.
                       and (declaration.get("owner") == "script"
                            or item.get("owner") == declaration.get("owner"))]
         if len(duplicates) != 1:
             raise LocatorError("Имя неоднозначно внутри скрипта: найдено объявлений %d" % len(duplicates))
 
-    # Исключение мест (снятые в предпросмотре галочки) разбирается ОДНОЙ
-    # точкой правды и ДО регистрации правок: объявление и ссылки ниже
-    # сравниваются с одним и тем же множеством (путь, строка).
-    excluded = _excluded_places(action.get("exclude") or ())
+
+@dataclass(frozen=True)
+class _RenameTarget:
+    path: str
+    kind: str
+    old_name: str
+    declaration: dict
+    declarations: list
+    subclasses: set
+    target_class: str | None
+    all_target_classes: set
+    target_enum_name: str | None
+
+
+def _resolve_target(project_root, snapshot, target_path, kind, old_name, new_name, line, column, addon_dir):
+    declarations, declaration = _locate_declaration(snapshot, target_path, kind, old_name, line, column)
+    enum_name = _check_owner(kind, declaration, declarations)
+    target_class, subclasses, classes = _target_hierarchy(project_root, snapshot, target_path, kind, old_name)
+    target = _RenameTarget(target_path, kind, old_name, declaration, declarations,
+                           subclasses, target_class, classes, enum_name)
+    _check_global_names(project_root, new_name, addon_dir)
+    collided = _collision(declarations, declaration, kind, new_name, subclasses=subclasses)
+    warnings = []
+    _check_partial_sources(project_root, snapshot, target_path, subclasses, old_name, warnings)
+    _check_conflicts(target, new_name, warnings, collided)
+    return target, warnings
+
+
+def _declaration_edits(target, snapshot, excluded):
+    declaration, target_path = target.declaration, target.path
+    kind, old_name, subclasses = target.kind, target.old_name, target.subclasses
     if _usage_excluded(excluded, target_path, declaration.get("line")):
-        # Снятое объявление нельзя переименовать в одиночку: использования
-        # остались бы со старым именем — то есть проект был бы сломан при
-        # рапорте «успешно». Отказ честнее половинчатой правки.
         raise RenameError(
             "Место объявления %s:%s снято пользователем: переименование "
             "невозможно — использования остались бы со старым именем. "
             "Снимите галочки с мест использования, а не с объявления"
             % (target_path, declaration.get("line")))
     edits_by_path = {target_path: [(declaration["start"], declaration["end"])]}
-    # Объявления-override в подклассах — такие же носители имени, как и сам
-    # скрипт: пока они не переименованы, полиморфизм теряется (вызов уходит
-    # в несуществующий метод базового класса), поэтому берём их всеми видами,
-    # а не только для переменных.
     for sc in sorted(subclasses):
         sc_entry = next((e for e in snapshot["files"] if "res://" + e["path"] == sc), None)
         if not sc_entry:
@@ -301,44 +261,48 @@ def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
             if (item.get("kind") == _decl_kind(kind) and item.get("name") == old_name
                     and item.get("owner") == "script"):
                 edits_by_path.setdefault(sc, []).append((item["start"], item["end"]))
+    return edits_by_path
 
-    ambiguities = []
-    dynamic_references = []
-    skipped_usages = []
-    # Сколько правок-ССЫЛОК реально попало в план (P2). Объявления сюда не
-    # считаются: сам символ и override в подклассах — носители имени, и их
-    # наличие не доказывает, что хоть одна ссылка будет переименована.
-    reference_edits = 0
-    # Адреса уже занятых ДОКАЗАННЫХ правок: (путь, начало, конец). Правку
-    # недоказанной ссылки нельзя наложить на уже занятый диапазон — получится
-    # двойная замена и порча текста, поэтому проверяем адресно.
-    proven_spans = set()
-    for span_path, spans in edits_by_path.items():
-        for span_start, span_end in spans:
-            proven_spans.add((span_path, span_start, span_end))
-    # Частичное применение: снятые галочки не меняются, но попадают в отчёт,
-    # иначе «переименовано» враньёт пользователю в лицо. Само множество
-    # excluded разобрано ВЫШЕ — там же, где принято решение об объявлении:
-    # одна точка правды на объявление и на ссылки.
 
-    for entry in snapshot["files"]:
-        path = "res://" + entry["path"]
-        if not can_write_project_path(
-                path, project_root, allow_addons=allow_addons,
-                allow_self_edit=allow_self_edit, addon_dir=addon_dir):
-            continue
-        _absolute, raw, text, _bom = _read_source(project_root, path)
-        if entry.get("sha256") != _sha256(raw):
-            raise StaleRenameError("Семантический индекс устарел для %s" % path)
-        tokens = gd_semantic_parser.tokenize(text)
+class _ReferenceScan:
+    """Mutable evidence for one preview, shared across files in snapshot order."""
+
+    def __init__(self, target, snapshot, excluded, allow_unverified):
+        self.target = target
+        self.excluded = excluded
+        self.allow_unverified = allow_unverified
+        self.edits_by_path = _declaration_edits(target, snapshot, excluded)
+        self.ambiguities = []
+        self.dynamic_references = []
+        self.skipped_usages = []
+        self.reference_edits = 0
+        self.proven_spans = {(path, start, end) for path, spans in self.edits_by_path.items()
+                             for start, end in spans}
+
+    def scan(self, project_root, snapshot, policy):
+        for entry in snapshot["files"]:
+            path = "res://" + entry["path"]
+            if not can_write_project_path(path, project_root, **policy):
+                continue
+            _absolute, raw, text, _bom = _read_source(project_root, path)
+            if entry.get("sha256") != _sha256(raw):
+                raise StaleRenameError("Семантический индекс устарел для %s" % path)
+            tokens = gd_semantic_parser.tokenize(text)
+            self._references(path, entry, text, tokens)
+            self._strings(path, entry, text, tokens)
+
+    def _references(self, path, entry, text, tokens):
+        target = self.target
+        kind, old_name, target_path = target.kind, target.old_name, target.path
+        declaration, declarations = target.declaration, target.declarations
+        target_class, subclasses = target.target_class, target.subclasses
+        all_target_classes, target_enum_name = target.all_target_classes, target.target_enum_name
         typed = _typed_receivers(text)
         for fact in entry["semantic"].get("references", []):
             if fact.get("name") != old_name:
                 continue
-            if _usage_excluded(excluded, path, fact.get("line")):
-                # Место снято пользователем (галочка снята в предпросмотре):
-                # не переименовываем, но честно показываем, что осталось.
-                skipped_usages.append(
+            if _usage_excluded(self.excluded, path, fact.get("line")):
+                self.skipped_usages.append(
                     "%s:%s:%s — снято пользователем, имя не переименовано"
                     % (path, fact.get("line"), fact.get("column")))
                 continue
@@ -351,172 +315,115 @@ def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
                                   target_enum_name=target_enum_name,
                                   root_owner=declaration.get("owner"),
                                   root_declarations=declarations):
-                edits_by_path.setdefault(path, []).append((fact["start"], fact["end"]))
-                proven_spans.add((path, fact["start"], fact["end"]))
-                reference_edits += 1
+                self.edits_by_path.setdefault(path, []).append((fact["start"], fact["end"]))
+                self.proven_spans.add((path, fact["start"], fact["end"]))
+                self.reference_edits += 1
             elif (declaration.get("owner") != "script" and kind in ("function", "signal")
                   and not _owner_within(fact.get("owner"), declaration.get("owner"),
                                          declarations)):
-                # Ссылка доказанно принадлежит НЕ нашему вложенному классу
-                # (например, одноимённый метод внешнего скрипта). Это не
-                # неоднозначность, а другая сущность — молча пропускаем.
                 continue
             elif _reference_in_other_scope(fact, declaration, kind, declarations):
-                # Ссылка живёт в scope, который НЕ является scope нашего
-                # объявления: вложенный класс не наследует внешний скрипт,
-                # поэтому одноимённый член снаружи — другая сущность.
                 continue
             elif (kind in ("variable", "const", "enum", "enum_member", "class_name")
                   and fact.get("context") != "member"
                   and _owner_shadows_name(
                       fact.get("owner"), fact.get("name"),
                       entry["semantic"].get("declarations", []))):
-                # Локальная тень: локальная переменная/константа с тем же
-                # именем перекрывает нашу ссылку. Это НЕ неоднозначность,
-                # а доказанно другая сущность — молча её пропускаем.
-                #
-                # class_name добавлен в список с Этапом 1 гранулярности отказа.
-                # Раньше локальная переменная, названная как класс, попадала в
-                # недоказанные, и это давало безопасный ОТКАЗ. Теперь такие
-                # ссылки переименовываются, и без этой проверки переименование
-                # портило код: `var Enemy = 1` рядом с `return Enemy` — это уже
-                # не наш символ, и мы обязаны его не трогать.
                 continue
             else:
-                # Ссылка наша, но доказать её не удалось. Раньше она
-                # отменяла ВСЮ операцию (одна неуверенность — ноль правок).
-                # Теперь поведение зависит от флага allow_unverified.
-                if (path, fact["start"], fact["end"]) in proven_spans:
+                if (path, fact["start"], fact["end"]) in self.proven_spans:
                     continue  # Another fact already proved and scheduled this exact edit.
-                if allow_unverified:
-                    # Флаг включён: переименовываем, но ОБЯЗАТЕЛЬНО показываем
-                    # причину. Молча переименовать недоказанное — это ровно тот
-                    # молчаливый ущерб, ради устранения которого этап и делается.
-                    edits_by_path.setdefault(path, []).append(
+                if self.allow_unverified:
+                    self.edits_by_path.setdefault(path, []).append(
                         (fact["start"], fact["end"]))
-                    reference_edits += 1
+                    self.reference_edits += 1
                     reason = _unverified_reason(
                         kind, fact, text, tokens, target_path, path,
                         target_class, typed,
                         entry["semantic"].get("declarations", []),
                         subclasses, all_target_classes,
                         declaration.get("owner"), suggest_annotation=False)
-                    ambiguities.append(
+                    self.ambiguities.append(
                         {"path": path, "line": fact.get("line"),
                          "column": fact.get("column"), "reason": reason, "included": True})
                 else:
-                    ambiguities.append(
+                    self.ambiguities.append(
                         {"path": path, "line": fact.get("line"),
                          "column": fact.get("column"), "included": False,
                          "reason": "ссылка не доказана, имя не переименовано"})
+
+    def _strings(self, path, entry, text, tokens):
+        kind, old_name = self.target.kind, self.target.old_name
         for fact in entry["semantic"].get("strings", []):
             if _exact_string_value(str(fact.get("value") or "")) != old_name:
                 continue
-            # Строка с именем символа — не всегда ссылка. print("Player") —
-            # это текст, а ClassDB.instantiate("Player") — обращение к API по
-            # имени, которое мы не можем доказать статически. Раньше оба случая
-            # давали одинаковый отказ, хотя свойства в .tscn переписываются
-            # без вопросов. Теперь обычный текст не мешает, а настоящая
-            # dynamic-ссылка попадает в отчёт для ручной проверки.
             reason_kind, reason = _classify_string_reference_kind(
                 text, tokens, fact.get("start"), fact.get("end"))
             if not reason:
                 continue
             if reason_kind == "class" and kind == "class_name":
-                # Доказуемая ссылка на класс: API по контракту принимает имя
-                # класса, значит строка обязана меняться вместе с ним. Раньше
-                # она попадала в dynamic_references и в strict была отказом,
-                # хотя доказать её легко.
-                #
-                # Правка идёт по ВНУТРЕННОСТИ литерала: диапазон fact покрывает
-                # и кавычки (`"Player"`), а замена проверяет, что срез РАВЕН
-                # имени. Оставлять кавычки снаружи обязательно, иначе получится
-                # `ClassDB.instantiate(Avatar)` — синтаксическая ошибка.
                 raw = str(fact.get("value") or "")
-                quote = ""
-                if len(raw) >= 2 and raw[0] in "\"'" and raw[-1] == raw[0]:
-                    quote = raw[0]
-                if not quote:
-                    # Без кавычек заменять нечего: это не строковый литерал.
-                    dynamic_references.append(
-                        "%s:%s — %s(\"%s\"); проверьте вручную"
-                        % (path, fact.get("line"), reason, old_name))
+                # Only edit a plain quoted class name with an exact source span.
+                start, end = fact["start"] + 1, fact["end"] - 1
+                if (len(raw) >= 2 and raw[0] in "\"'" and raw[-1] == raw[0]
+                        and text[start:end] == old_name):
+                    self.edits_by_path.setdefault(path, []).append((start, end))
+                    self.reference_edits += 1
+                    self.proven_spans.add((path, start, end))
                     continue
-                inner_start = fact["start"] + len(quote)
-                inner_end = fact["end"] - len(quote)
-                if text[inner_start:inner_end] != old_name:
-                    dynamic_references.append(
-                        "%s:%s — %s(\"%s\"); проверьте вручную"
-                        % (path, fact.get("line"), reason, old_name))
-                    continue
-                edits_by_path.setdefault(path, []).append(
-                    (inner_start, inner_end))
-                reference_edits += 1
-                proven_spans.add((path, inner_start, inner_end))
-                continue
-            dynamic_references.append(
+            self.dynamic_references.append(
                 "%s:%s — %s(\"%s\"); проверьте вручную"
                 % (path, fact.get("line"), reason, old_name))
-    # Отчёт собираем ДО решения об отказе: пользователь должен увидеть причину
-    # и в случае отказа, и в случае применения.
-    unverified_references = [
-        "%s:%s:%s — %s" % (item["path"], item["line"], item["column"],
-                           item["reason"])
-        for item in ambiguities]
-    # P2: половинчатое переименование запрещено. Если объявление цели реально
-    # правится, а НИ ОДНОЙ правки-ссылки не набралось, и при этом есть снятые
-    # пользователем места — переименовывать нельзя: символ получит новое имя, а
-    # его использования останутся со старым. Отказ приходит ДО apply, поэтому
-    # файлы проекта остаются байт-в-байт прежними.
-    declaration_edited = (declaration["start"], declaration["end"]) in (
-        edits_by_path.get(target_path) or [])
-    if declaration_edited and reference_edits == 0 and skipped_usages:
-        raise RenameError(
-            "Все ссылки сняты пользователем, объявление переименовывать нельзя: %s"
-            % "; ".join(skipped_usages))
-    if ambiguities and mode == "strict" and not allow_unverified:
-        # Флаг снят (или не передан): поведение прежнее — одна недоказанная
-        # ссылка отменяет всё переименование. Это защищает клиентов, которые
-        # флаг не шлют: они получают ровно то, что получали раньше.
-        raise UnsafeRenameError(
-            "Есть недоказанные ссылки (%d); переименование остановлено. "
-            "Включи настройку «переименовывать недоказанные ссылки» или "
-            "исправь их вручную: %s"
-            % (len(ambiguities),
-               ", ".join(unverified_references[:6])))
-    if dynamic_references and mode == "strict":
-        # Строка рядом с вызовом API Godot по имени — это РЕАЛЬНАЯ ссылка на
-        # символ, которую мы не можем ни доказать, ни переписать: ClassDB
-        # .instantiate("X"), set("X", ...), call("X") и подобные. Успех здесь
-        # означал бы, что проект остался сломанным (вызов несуществующего
-        # класса/члена), поэтому в strict это отказ с понятным текстом.
-        # В probable пользователь принимает риск осознанно — см. Этап 2.4.
-        first = dynamic_references[0]
-        raise UnsafeRenameError(
-            "Найдена динамическая ссылка по строке, её нельзя переименовать "
-            "автоматически: %s. Таких мест: %d. Правь вручную либо повтори с "
-            "mode=probable, приняв риск (проверь список мест перед записью)."
-            % (first, len(dynamic_references)))
-    # Ссылочная правка могла пройти, а объявление-override — нет; проверяем
-    # итог по всему плану, а не по одному пути.
+
+    def validate(self, mode):
+        declaration, target_path = self.target.declaration, self.target.path
+        unverified_references = [
+            "%s:%s:%s — %s" % (item["path"], item["line"], item["column"],
+                               item["reason"])
+            for item in self.ambiguities]
+        declaration_edited = (declaration["start"], declaration["end"]) in (
+            self.edits_by_path.get(target_path) or [])
+        if declaration_edited and self.reference_edits == 0 and self.skipped_usages:
+            raise RenameError(
+                "Все ссылки сняты пользователем, объявление переименовывать нельзя: %s"
+                % "; ".join(self.skipped_usages))
+        if self.ambiguities and mode == "strict" and not self.allow_unverified:
+            raise UnsafeRenameError(
+                "Есть недоказанные ссылки (%d); переименование остановлено. "
+                "Включи настройку «переименовывать недоказанные ссылки» или "
+                "исправь их вручную: %s"
+                % (len(self.ambiguities),
+                   ", ".join(unverified_references[:6])))
+        if self.dynamic_references and mode == "strict":
+            first = self.dynamic_references[0]
+            raise UnsafeRenameError(
+                "Найдена динамическая ссылка по строке, её нельзя переименовать "
+                "автоматически: %s. Таких мест: %d. Правь вручную либо повтори с "
+                "mode=probable, приняв риск (проверь список мест перед записью)."
+                % (first, len(self.dynamic_references)))
+        return unverified_references
+
+
+def _check_hierarchy_edits(project_root, target, snapshot, edits_by_path, new_name, policy):
+    kind, old_name, target_path = target.kind, target.old_name, target.path
+    declaration, declarations = target.declaration, target.declarations
+    target_class, subclasses = target.target_class, target.subclasses
     _assert_hierarchy_renamed(
         kind, old_name, new_name, {target_path} | subclasses,
         {(path, start, end) for path, spans in edits_by_path.items()
          for start, end in spans}, declarations,
         owner=declaration.get("owner"))
-    # Подклассы вне зоны нашей записи (addons и прочие защищённые .gd) в
-    # семантический индекс не попадают — их override мы не обновим, а базу
-    # переименуем. Это ровно тот случай, где «успех» ломает проект.
     blocked = _unwritable_subclass_overrides(
         project_root, target_path, target_class, snapshot, kind, old_name,
-        allow_addons=allow_addons, allow_self_edit=allow_self_edit,
-        addon_dir=addon_dir)
+        **policy)
     if blocked:
         raise RenameError(
             "Вне зоны записи есть подкласс с переопределением %s: %s:%s; "
             "переименование остановлено"
             % (old_name, blocked[0][0], blocked[0][1]))
 
+
+def _script_patches(project_root, edits_by_path, old_name, new_name, addon_dir):
     files = []
     for path in sorted(edits_by_path):
         absolute, raw, before, bom = _read_source(project_root, path)
@@ -544,73 +451,71 @@ def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
                       "before_hash": _sha256(raw), "before_bytes": raw,
                       "after_bytes": encoded, "diff": diff,
                       "occurrences": len(ranges)})
-    if kind == "variable" and declaration.get("owner") == "script":
-        # Только ЧЛЕНЫ скрипта бывают свойствами сцены. Локальная переменная
-        # функции в .tscn не записывается, и её имя там может совпадать с
-        # совершенно чужым свойством другого скрипта.
-        scene_edits = _collect_scene_property_edits(
-            project_root, {target_path} | subclasses, old_name, new_name,
-            allow_addons=allow_addons, allow_self_edit=allow_self_edit,
-            addon_dir=addon_dir)
-        files.extend(scene_edits)
-    # Связи сцен — такой же носитель имени, как и код: без их обновления
-    # Godot теряет подключение молча, а операция рапортует «успешно».
-    # Члены вложенных классов сюда не попадают: Inner недоступен узлам сцены,
-    # поэтому method такой связи к нашему символу отношения не имеет.
-    if not _owner_is_script_scope(declaration, declarations):
-        connection_edits = []
-    else:
-        connection_edits = _collect_scene_connection_edits(
-            project_root, {target_path} | subclasses, kind, old_name, new_name,
-            allow_addons=allow_addons, allow_self_edit=allow_self_edit,
-            addon_dir=addon_dir)
-    files.extend(connection_edits)
-    # Содержимое, имя файла и .uid едут ОДНОЙ транзакцией: пока класс
-    # переименован, а файл нет, проект находится в промежуточном состоянии.
-    file_rename = None
-    if rename_file:
-        file_rename = _plan_file_rename(
-            project_root, target_path, new_name, addon_dir)
-        if file_rename:
-            # Ссылки на переносимый путь обновляем В ТОЙ ЖЕ транзакции.
-            # Раньше этого не было: сцена оставалась на несуществующем пути,
-            # и узел молча терял скрипт (регрессия, найденная пробой S4).
-            files.extend(_collect_path_reference_edits(
-                project_root, file_rename, allow_addons=allow_addons,
-                allow_self_edit=allow_self_edit, addon_dir=addon_dir))
-        if file_rename:
-            # Diff строим вручную: build_diff_preview возвращает None на
-            # одинаковых текстах, а здесь изменение — это сам перенос пути.
-            diff = {"path": file_rename["from"], "action": "rename_symbol",
-                    "dest": file_rename["to"],
-                    "lines": [{"type": "info",
-                               "text": "Файл переименован в %s (вместе с .uid)"
-                                       % file_rename["to"]}]}
+    return files
+
+
+def _scene_patches(project_root, target, new_name, policy):
+    paths = {target.path} | target.subclasses
+    edits = []
+    if target.kind == "variable" and target.declaration.get("owner") == "script":
+        edits.extend(_collect_scene_property_edits(project_root, paths, target.old_name, new_name, **policy))
+    if _owner_is_script_scope(target.declaration, target.declarations):
+        edits.extend(_collect_scene_connection_edits(
+            project_root, paths, target.kind, target.old_name, new_name, **policy))
+    return edits
+
+
+def prepare_rename(project_root, action, allow_addons=False, addon_dir=None,
+                   allow_self_edit=False):
+    """Build a private all-file transaction without writing project files."""
+    kind, old_name, new_name, target_path, line, column, mode, rename_file, allow_unverified = _validate_action(action)
+    if not can_write_project_path(
+            target_path, project_root, allow_addons=allow_addons,
+            allow_self_edit=allow_self_edit, addon_dir=addon_dir):
+        raise RenameError("Путь защищён текущей политикой доступа")
+    _resolve_safe_path(project_root, target_path)
+
+    snapshot = _add_allowed_addon_semantics(
+        ml_project_index.semantic_snapshot(project_root, refresh=True),
+        project_root, allow_addons, allow_self_edit, addon_dir)
+    if not snapshot.get("complete"):
+        raise RenameError("Семантический индекс неполон; безопасное переименование невозможно")
+    policy = dict(allow_addons=allow_addons, allow_self_edit=allow_self_edit, addon_dir=addon_dir)
+    target, warnings = _resolve_target(
+        project_root, snapshot, target_path, kind, old_name, new_name, line, column, addon_dir)
+    scan = _ReferenceScan(target, snapshot, _excluded_places(action.get("exclude") or ()), allow_unverified)
+    scan.scan(project_root, snapshot, policy)
+    unverified_references = scan.validate(mode)
+    _check_hierarchy_edits(project_root, target, snapshot, scan.edits_by_path, new_name, policy)
+
+    files = _script_patches(project_root, scan.edits_by_path, old_name, new_name, addon_dir)
+    files.extend(_scene_patches(project_root, target, new_name, policy))
+    file_rename = _plan_file_rename(project_root, target_path, new_name, addon_dir) if rename_file else None
+    if file_rename:
+        files.extend(_collect_path_reference_edits(project_root, file_rename, **policy))
+        diff = {"path": file_rename["from"], "action": "rename_symbol",
+                "dest": file_rename["to"],
+                "lines": [{"type": "info",
+                           "text": "Файл переименован в %s (вместе с .uid)"
+                                   % file_rename["to"]}]}
     return {
         "kind": kind, "old_name": old_name, "new_name": new_name,
         "declaration": action.get("declaration"), "files": files,
         "file_rename": file_rename,
         "file_rename_diff": diff if file_rename else None,
-        # Динамические ссылки не блокируют переименование, но обязаны быть
-        # видны пользователю ДО записи — иначе риск остаётся незамеченным.
-        "dynamic_references": dynamic_references,
+        "dynamic_references": scan.dynamic_references,
         "warnings": warnings,
         "unverified_references": unverified_references,
-        "unverified_details": [(note, item["included"]) for note, item in zip(unverified_references, ambiguities)],
-        # Число недоказанных мест; включение каждого указано в unverified_details.
+        "unverified_details": [(note, item["included"]) for note, item in zip(unverified_references, scan.ambiguities)],
         "unverified_count": len(unverified_references),
-        # renamed_count — сколько мест реально переименовано, ВКЛЮЧАЯ
-        # недоказанные. Считаем по фактическим диапазонам правок, а не как
-        # `sum(occurrences) - 1`: вычитание единицы считает объявление один раз
-        # на весь план, из-за чего счётчик занижался на число затронутых файлов
-        # и вводил в заблуждение о масштабе правки.
         "renamed_count": _count_renamed(files, target_path,
-                                         declaration.get("start")),
-        "skipped_usages": skipped_usages,
+                                         target.declaration.get("start")),
+        "skipped_usages": scan.skipped_usages,
         "mode": mode,
         "allow_unverified": allow_unverified,
         "reference_count": sum(item["occurrences"] for item in files) - 1,
     }
+
 
 def _count_renamed(files, target_path, declaration_start):
     """Сколько мест переименовано на самом деле.

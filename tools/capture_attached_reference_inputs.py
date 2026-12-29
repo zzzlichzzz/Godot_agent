@@ -6,6 +6,11 @@ import json
 from pathlib import Path
 import subprocess
 
+if __package__:
+    from .native_stage_revision import before_stages
+else:
+    from native_stage_revision import before_stages
+
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = '1191f893685708db0c8d7ec7f9deab0b3403f2bd'
@@ -20,7 +25,7 @@ def identity(raw):
 
 def capture(read_git, read_current):
     pin = json.loads((ROOT/'fixtures/corpus/browser/runtime/manifest.json').read_bytes())['native_pins']['parser_base']
-    before, after = read_git(BASE, PATH), read_current(PATH)
+    before, after = read_git(BASE, PATH), before_stages(PATH, read_current(PATH))
     if identity(before) != BEFORE or BEFORE != [pin['bytes'], pin['sha256']]:
         raise ValueError('Attached-reference baseline differs from frozen native pin')
     if identity(after) != AFTER:

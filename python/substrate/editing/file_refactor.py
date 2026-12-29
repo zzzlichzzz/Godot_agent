@@ -266,24 +266,18 @@ def _assert_no_agent_tree_relocation(project_root, path, addon_dir):
         # per-file policy preflight; do not turn an ordinary alias into authority.
 
 
-def prepare_directory_relocation(project_root, old_path, new_path,
-                                 update_references=True, allow_addons=False,
-                                 allow_self_edit=False, addon_dir=None, *, rewrite_csharp=None, omitted=None):
-    """Analyze and prepare an atomic directory relocation with reference updates."""
+def _directory_inventory(project_root, old_path, new_path, update_references, policy, omitted):
+    allow_addons = policy["allow_addons"]
+    allow_self_edit = policy["allow_self_edit"]
+    addon_dir = policy["addon_dir"]
     abs_old = _resolve_safe_path(project_root, old_path)
     abs_new = _resolve_safe_path(project_root, new_path)
 
     if not os.path.isdir(abs_old):
         raise FileNotFoundError("Исходная папка не найдена: %s" % old_path)
 
-    # Case-only rename (res://chars -> res://Chars) on a case-insensitive FS
-    # targets the SAME directory: realpath collapses both paths to the on-disk
-    # casing, so the guards below would see the source itself. It is neither
-    # self-nesting nor a destination conflict.
     case_only = _is_case_only_rename(old_path, new_path, abs_old, abs_new)
 
-    # Never move a directory into itself or its own subdirectory: the final
-    # cleanup of the old tree would wipe the freshly moved files.
     old_dir_norm = os.path.normcase(os.path.abspath(abs_old))
     new_dir_norm = os.path.normcase(os.path.abspath(abs_new))
     try:
@@ -319,12 +313,8 @@ def prepare_directory_relocation(project_root, old_path, new_path,
             rel_in_old = os.path.relpath(f_abs, abs_old).replace("\\", "/")
             f_old_godot = old_path.rstrip("/") + "/" + rel_in_old
             f_new_godot = new_path.rstrip("/") + "/" + rel_in_old
-            # The judge can prepare a refactor from an already materialized view.
             if not update_references:
                 guard_csharp_transfer(f_old_godot, f_new_godot, ())
-            # Preflight every source and destination file before reading or
-            # preparing any write.  Never silently omit a protected file from
-            # a directory move.
             for candidate in (f_old_godot, f_new_godot):
                 if not can_write_project_path(
                         candidate, project_root, allow_addons=allow_addons,
@@ -341,243 +331,238 @@ def prepare_directory_relocation(project_root, old_path, new_path,
 
     if not moved_files_map and not import_files_map:
         raise FileRefactorError("Папка %s не содержит подходящих файлов для перемещения" % old_path)
+    return moved_files_map, import_files_map
 
-    files_to_modify = []
-    total_refs = 0
 
-    old_prefix = old_path.rstrip("/") + "/"
-    new_prefix = new_path.rstrip("/") + "/"
-    old_no_slash = old_path.rstrip("/")
-    new_no_slash = new_path.rstrip("/")
-    dir_pat = re.compile(r'(?<=["\'\*])' + re.escape(old_prefix) + r'([^"\'\s,\]]*)(?=["\'\s,\]])')
-    exact_dir_pat = re.compile(r'(?<=["\'\*])' + re.escape(old_no_slash) + r'(?=["\'\s,\]])')
+class _DirectoryReferences:
+    """Match both a path below the directory and the directory itself."""
 
-    # 1. Process each moved file
-    for f_old, f_new in sorted(moved_files_map.items()):
-        f_abs_old = _resolve_safe_path(project_root, f_old)
-        f_abs_new = _resolve_safe_path(project_root, f_new)
-        source_raw, source_text, source_bom = _read_file_text(f_abs_old)
-        source_hash = _sha256(source_raw)
+    def __init__(self, old_path, new_path):
+        self.old_prefix = old_path.rstrip("/") + "/"
+        self.new_prefix = new_path.rstrip("/") + "/"
+        self.old_no_slash = old_path.rstrip("/")
+        self.new_no_slash = new_path.rstrip("/")
+        self.dir_pat = re.compile(r'(?<=["\'\*])' + re.escape(self.old_prefix) + r'([^"\'\s,\]]*)(?=["\'\s,\]])')
+        self.exact_dir_pat = re.compile(r'(?<=["\'\*])' + re.escape(self.old_no_slash) + r'(?=["\'\s,\]])')
 
-        after_bytes = source_raw
-        internal_changes = 0
+    def matches(self, text):
+        return self.dir_pat.search(text) or self.exact_dir_pat.search(text)
 
-        if f_old.lower().endswith(".gd"):
-            mod_text, internal_changes = update_internal_relative_paths(
-                source_text, f_old, f_new, project_root, moved_files_map=moved_files_map
-            )
-            mod_text, c1 = dir_pat.subn(new_prefix + r'\1', mod_text)
-            mod_text, c2 = exact_dir_pat.subn(new_no_slash, mod_text)
-            internal_changes += (c1 + c2)
-            if internal_changes > 0:
-                lint_errors = gd_lint.lint_gdscript(mod_text)
-                if lint_errors:
-                    raise FileRefactorError(
-                        "После обновления путей в %s обнаружена синтаксическая ошибка: %s"
-                        % (f_old, lint_errors[0])
-                    )
-                after_bytes = (b"\xef\xbb\xbf" if source_bom else b"") + mod_text.encode("utf-8")
-                move_diff = build_diff_preview(source_text, mod_text)
-                move_diff["action"] = "move_file"
-                move_diff["path"] = f_old
-                move_diff["dest"] = f_new
-                move_diff["lines"].insert(0, {"type": "info", "text": "Файл перемещён в %s (обновлено путей: %d)" % (f_new, internal_changes)})
-            else:
-                move_diff = {
-                    "path": f_old,
-                    "action": "move_file",
-                    "dest": f_new,
-                    "lines": [{"type": "info", "text": "Файл перемещён в %s" % f_new}],
-                }
-        elif f_old.lower().endswith((".tscn", ".tres")):
-            mod_text = source_text
-            tscn_changes = 0
-            for old_target, new_target in moved_files_map.items():
-                pat = re.compile(r'(?<=["\'\*])' + re.escape(old_target) + r'(?=["\'\s,\]])')
-                mod_text, c = pat.subn(new_target, mod_text)
-                tscn_changes += c
-            mod_text, c1 = dir_pat.subn(new_prefix + r'\1', mod_text)
-            mod_text, c2 = exact_dir_pat.subn(new_no_slash, mod_text)
-            internal_changes = tscn_changes + c1 + c2
-            if internal_changes > 0:
-                after_bytes = (b"\xef\xbb\xbf" if source_bom else b"") + mod_text.encode("utf-8")
-                move_diff = build_diff_preview(source_text, mod_text)
-                move_diff["action"] = "move_file"
-                move_diff["path"] = f_old
-                move_diff["dest"] = f_new
-                move_diff["lines"].insert(0, {"type": "info", "text": "Файл перемещён в %s (обновлено ссылок: %d)" % (f_new, internal_changes)})
-            else:
-                move_diff = {
-                    "path": f_old,
-                    "action": "move_file",
-                    "dest": f_new,
-                    "lines": [{"type": "info", "text": "Файл перемещён в %s" % f_new}],
-                }
-        else:
-            move_diff = {
-                "path": f_old,
-                "action": "move_file",
-                "dest": f_new,
-                "lines": [{"type": "info", "text": "Файл перемещён в %s" % f_new}],
-            }
+    def replace(self, text):
+        text, nested = self.dir_pat.subn(self.new_prefix + r'\1', text)
+        text, direct = self.exact_dir_pat.subn(self.new_no_slash, text)
+        return text, nested + direct
 
-        files_to_modify.append({
-            "action": "move_file",
-            "path": f_old,
-            "dest": f_new,
-            "absolute": f_abs_old,
-            "dest_absolute": f_abs_new,
-            "before_hash": source_hash,
-            "before_bytes": source_raw,
-            "after_bytes": after_bytes,
-            "diff": move_diff,
-            "occurrences": internal_changes,
-        })
-        total_refs += internal_changes
 
-    # 2. Process companion .import files
-    for imp_old, imp_new in sorted(import_files_map.items()):
-        imp_abs_old = _resolve_safe_path(project_root, imp_old)
-        imp_abs_new = _resolve_safe_path(project_root, imp_new)
-        imp_raw, imp_text, imp_bom = _read_file_text(imp_abs_old)
-        imp_hash = _sha256(imp_raw)
-
-        # Corresponding asset paths (strip .import)
-        asset_old = imp_old[:-7] if imp_old.endswith(".import") else imp_old
-        asset_new = imp_new[:-7] if imp_new.endswith(".import") else imp_new
-
-        mod_imp_text = re.sub(
-            r'(\bsource_file\s*=\s*["\'])' + re.escape(asset_old) + r'(["\'])',
-            r'\g<1>' + asset_new + r'\2',
-            imp_text
+def _directory_move(project_root, f_old, f_new, moved_files_map, rules):
+    f_abs_old = _resolve_safe_path(project_root, f_old)
+    f_abs_new = _resolve_safe_path(project_root, f_new)
+    source_raw, source_text, source_bom = _read_file_text(f_abs_old)
+    source_hash = _sha256(source_raw)
+    mod_text = source_text
+    internal_changes = 0
+    script = f_old.lower().endswith(".gd")
+    resource = f_old.lower().endswith((".tscn", ".tres"))
+    if script:
+        mod_text, internal_changes = update_internal_relative_paths(
+            source_text, f_old, f_new, project_root, moved_files_map=moved_files_map
         )
-        if mod_imp_text != imp_text:
-            imp_after_bytes = (b"\xef\xbb\xbf" if imp_bom else b"") + mod_imp_text.encode("utf-8")
-        else:
-            imp_after_bytes = imp_raw
+    elif resource:
+        for old_target, new_target in moved_files_map.items():
+            pat = re.compile(r'(?<=["\'\*])' + re.escape(old_target) + r'(?=["\'\s,\]])')
+            mod_text, c = pat.subn(new_target, mod_text)
+            internal_changes += c
+    if script or resource:
+        mod_text, changed = rules.replace(mod_text)
+        internal_changes += changed
+    if script and internal_changes:
+        lint_errors = gd_lint.lint_gdscript(mod_text)
+        if lint_errors:
+            raise FileRefactorError(
+                "После обновления путей в %s обнаружена синтаксическая ошибка: %s"
+                % (f_old, lint_errors[0])
+            )
+    if internal_changes:
+        after_bytes = mod_text.encode("utf-8-sig" if source_bom else "utf-8")
+        move_diff = build_diff_preview(source_text, mod_text)
+        unit = "путей" if script else "ссылок"
+        message = "Файл перемещён в %s (обновлено %s: %d)" % (f_new, unit, internal_changes)
+    else:
+        after_bytes = source_raw
+        move_diff = {"lines": []}
+        message = "Файл перемещён в %s" % f_new
+    move_diff.update(path=f_old, action="move_file", dest=f_new)
+    move_diff["lines"].insert(0, {"type": "info", "text": message})
+    return {
+        "action": "move_file",
+        "path": f_old,
+        "dest": f_new,
+        "absolute": f_abs_old,
+        "dest_absolute": f_abs_new,
+        "before_hash": source_hash,
+        "before_bytes": source_raw,
+        "after_bytes": after_bytes,
+        "diff": move_diff,
+        "occurrences": internal_changes,
+    }
 
-        imp_diff = build_diff_preview(imp_text, mod_imp_text)
-        imp_diff["action"] = "move_file"
-        imp_diff["path"] = imp_old
-        imp_diff["dest"] = imp_new
-        imp_diff["lines"].insert(0, {"type": "info", "text": "Файл импорта (.import) перемещён в %s" % imp_new})
 
-        files_to_modify.append({
-            "action": "move_file",
-            "path": imp_old,
-            "dest": imp_new,
-            "absolute": imp_abs_old,
-            "dest_absolute": imp_abs_new,
-            "before_hash": imp_hash,
-            "before_bytes": imp_raw,
-            "after_bytes": imp_after_bytes,
-            "diff": imp_diff,
-            "occurrences": 1 if mod_imp_text != imp_text else 0,
-            "is_companion": True,
-        })
+def _directory_import(project_root, imp_old, imp_new):
+    imp_abs_old = _resolve_safe_path(project_root, imp_old)
+    imp_abs_new = _resolve_safe_path(project_root, imp_new)
+    imp_raw, imp_text, imp_bom = _read_file_text(imp_abs_old)
+    imp_hash = _sha256(imp_raw)
 
-    # 3. External reference updates across project
-    if update_references:
-        external_refs = {}
-        for f_old, f_new in moved_files_map.items():
-            refs = find_file_references(
-                project_root, f_old, allow_addons=allow_addons,
-                allow_self_edit=allow_self_edit, addon_dir=addon_dir)
-            for r in refs:
-                if r["path"] in moved_files_map:
+    asset_old = imp_old[:-7] if imp_old.endswith(".import") else imp_old
+    asset_new = imp_new[:-7] if imp_new.endswith(".import") else imp_new
+
+    mod_imp_text = re.sub(
+        r'(\bsource_file\s*=\s*["\'])' + re.escape(asset_old) + r'(["\'])',
+        r'\g<1>' + asset_new + r'\2',
+        imp_text
+    )
+    if mod_imp_text != imp_text:
+        imp_after_bytes = (b"\xef\xbb\xbf" if imp_bom else b"") + mod_imp_text.encode("utf-8")
+    else:
+        imp_after_bytes = imp_raw
+
+    imp_diff = build_diff_preview(imp_text, mod_imp_text)
+    imp_diff["action"] = "move_file"
+    imp_diff["path"] = imp_old
+    imp_diff["dest"] = imp_new
+    imp_diff["lines"].insert(0, {"type": "info", "text": "Файл импорта (.import) перемещён в %s" % imp_new})
+
+    return {
+        "action": "move_file",
+        "path": imp_old,
+        "dest": imp_new,
+        "absolute": imp_abs_old,
+        "dest_absolute": imp_abs_new,
+        "before_hash": imp_hash,
+        "before_bytes": imp_raw,
+        "after_bytes": imp_after_bytes,
+        "diff": imp_diff,
+        "occurrences": 1 if mod_imp_text != imp_text else 0,
+        "is_companion": True,
+    }
+
+
+def _external_directory_references(project_root, moved_files_map, rules, policy):
+    external_refs = {}
+    for f_old, f_new in moved_files_map.items():
+        refs = find_file_references(project_root, f_old, **policy)
+        for r in refs:
+            if r["path"] in moved_files_map:
+                continue
+            if r["path"] not in external_refs:
+                external_refs[r["path"]] = {
+                    "path": r["path"],
+                    "absolute": r["absolute"],
+                    "raw": r["raw"],
+                    "text": r["text"],
+                    "bom": r["bom"],
+                    "replacements": [],
+                }
+            exact_pat = re.compile(r'(?<=["\'\*])' + re.escape(f_old) + r'(?=["\'\s,\]])')
+            external_refs[r["path"]]["replacements"].append(("exact", exact_pat, f_new, r["exact_matches"]))
+            if r.get("rel_matches"):
+                external_refs[r["path"]]["replacements"].append(("rel", r["rel_matches"], f_new, len(r["rel_matches"])))
+
+    # Include direct directory references even if no file in that directory was referenced.
+    include_addons = policy["allow_addons"] or policy["allow_self_edit"]
+    root_path = os.path.abspath(project_root)
+    for root, dirs, files in os.walk(root_path):
+        dirs[:] = [d for d in dirs
+                   if d not in _SKIP_DIRS
+                   or (d.casefold() == "addons" and include_addons)]
+        for filename in files:
+            ext = os.path.splitext(filename)[1].lower()
+            if ext not in (".gd", ".tscn", ".tres", ".gdshader", ".gdshaderinc") and filename != "project.godot":
+                continue
+            abs_f = os.path.join(root, filename)
+            godot_file = "res://" + os.path.relpath(abs_f, root_path).replace("\\", "/")
+            if godot_file in moved_files_map or godot_file.startswith(rules.old_prefix):
+                continue
+            if not can_reference_project_path(godot_file, project_root, **policy):
+                continue
+            if godot_file not in external_refs:
+                try:
+                    raw, text, bom = _read_file_text(abs_f)
+                except Exception:
                     continue
-                if r["path"] not in external_refs:
-                    external_refs[r["path"]] = {
-                        "path": r["path"],
-                        "absolute": r["absolute"],
-                        "raw": r["raw"],
-                        "text": r["text"],
-                        "bom": r["bom"],
+                if rules.matches(text):
+                    external_refs[godot_file] = {
+                        "path": godot_file,
+                        "absolute": abs_f,
+                        "raw": raw,
+                        "text": text,
+                        "bom": bom,
                         "replacements": [],
                     }
-                exact_pat = re.compile(r'(?<=["\'\*])' + re.escape(f_old) + r'(?=["\'\s,\]])')
-                external_refs[r["path"]]["replacements"].append(("exact", exact_pat, f_new, r["exact_matches"]))
-                if r.get("rel_matches"):
-                    external_refs[r["path"]]["replacements"].append(("rel", r["rel_matches"], f_new, len(r["rel_matches"])))
+    return external_refs
 
-        # Also search project files for directory path references (e.g. res://enemies or res://enemies/)
-        root_path = os.path.abspath(project_root)
-        for root, dirs, files in os.walk(root_path):
-            dirs[:] = [d for d in dirs
-                       if d not in _SKIP_DIRS
-                       or (d.casefold() == "addons" and (allow_addons or allow_self_edit))]
-            for filename in files:
-                ext = os.path.splitext(filename)[1].lower()
-                if ext not in (".gd", ".tscn", ".tres", ".gdshader", ".gdshaderinc") and filename != "project.godot":
-                    continue
-                abs_f = os.path.join(root, filename)
-                godot_file = "res://" + os.path.relpath(abs_f, root_path).replace("\\", "/")
-                if godot_file in moved_files_map or godot_file.startswith(old_prefix):
-                    continue
-                if not can_reference_project_path(
-                        godot_file, project_root, allow_addons=allow_addons,
-                        allow_self_edit=allow_self_edit, addon_dir=addon_dir):
-                    continue
-                if godot_file not in external_refs:
-                    try:
-                        raw, text, bom = _read_file_text(abs_f)
-                    except Exception:
-                        continue
-                    if dir_pat.search(text) or exact_dir_pat.search(text):
-                        external_refs[godot_file] = {
-                            "path": godot_file,
-                            "absolute": abs_f,
-                            "raw": raw,
-                            "text": text,
-                            "bom": bom,
-                            "replacements": [],
-                        }
 
-        for path, data in external_refs.items():
-            before_text = data["text"]
-            after_text = before_text
-            file_occurrences = 0
+def _directory_patches(external_refs, rules):
+    for path, data in external_refs.items():
+        before_text = data["text"]
+        after_text = before_text
+        file_occurrences = 0
+        # Relative offsets refer to the original text. Apply those before any regex edits.
+        rel_ops = []
+        for kind, item, f_new, count in data["replacements"]:
+            if kind == "rel":
+                for start, end, _cand in item:
+                    rel_ops.append((start, end, f_new))
+                file_occurrences += count
+        for start, end, f_new in sorted(rel_ops, key=lambda op: op[0], reverse=True):
+            after_text = after_text[:start] + f_new + after_text[end:]
 
-            # Apply ALL relative replacements in one globally offset-sorted
-            # pass: per-item sorting breaks offsets when a replacement changes
-            # the string length before another item's match (audit 2.4).
-            rel_ops = []
-            for kind, item, f_new, count in data["replacements"]:
-                if kind == "rel":
-                    for start, end, _cand in item:
-                        rel_ops.append((start, end, f_new))
-                    file_occurrences += count
-            for start, end, f_new in sorted(rel_ops, key=lambda op: op[0], reverse=True):
-                after_text = after_text[:start] + f_new + after_text[end:]
+        for kind, pat, f_new, count in data["replacements"]:
+            if kind == "exact":
+                after_text, c = pat.subn(f_new, after_text)
+                file_occurrences += c
 
-            for kind, pat, f_new, count in data["replacements"]:
-                if kind == "exact":
-                    after_text, c = pat.subn(f_new, after_text)
-                    file_occurrences += c
+        after_text, changed = rules.replace(after_text)
+        file_occurrences += changed
+        if after_text != before_text:
+            if path.lower().endswith(".gd"):
+                lint_errors = gd_lint.lint_gdscript(after_text)
+                if lint_errors:
+                    raise FileRefactorError(
+                        "После обновления ссылки в %s обнаружена синтаксическая ошибка: %s"
+                        % (path, lint_errors[0])
+                    )
+            yield reference_patch(data, after_text, file_occurrences)
 
-            after_text, c1 = dir_pat.subn(new_prefix + r'\1', after_text)
-            after_text, c2 = exact_dir_pat.subn(new_no_slash, after_text)
-            file_occurrences += (c1 + c2)
 
-            if after_text != before_text:
-                if path.lower().endswith(".gd"):
-                    lint_errors = gd_lint.lint_gdscript(after_text)
-                    if lint_errors:
-                        raise FileRefactorError(
-                            "После обновления ссылки в %s обнаружена синтаксическая ошибка: %s"
-                            % (path, lint_errors[0])
-                        )
-                files_to_modify.append(reference_patch(data, after_text, file_occurrences))
-                total_refs += file_occurrences
+def prepare_directory_relocation(project_root, old_path, new_path,
+                                 update_references=True, allow_addons=False,
+                                 allow_self_edit=False, addon_dir=None, *, rewrite_csharp=None, omitted=None):
+    """Analyze and prepare an atomic directory relocation with reference updates."""
+    policy = dict(allow_addons=allow_addons, allow_self_edit=allow_self_edit, addon_dir=addon_dir)
+    moved_files_map, imports = _directory_inventory(
+        project_root, old_path, new_path, update_references, policy, omitted)
+    rules = _DirectoryReferences(old_path, new_path)
+    files_to_modify = [_directory_move(project_root, src, dest, moved_files_map, rules)
+                       for src, dest in sorted(moved_files_map.items())]
+    # Import companions are represented separately and do not inflate the public count.
+    total_refs = sum(item["occurrences"] for item in files_to_modify)
+    files_to_modify.extend(_directory_import(project_root, src, dest) for src, dest in sorted(imports.items()))
+    csharp_sources = None
+    if update_references:
+        external = _external_directory_references(project_root, moved_files_map, rules, policy)
+        for patch in _directory_patches(external, rules):
+            files_to_modify.append(patch)
+            total_refs += patch["occurrences"]
         count, csharp_sources = add_csharp_references(
             files_to_modify, project_root, moved_files_map, allow_addons, allow_self_edit, addon_dir, rewrite_csharp,
-            directory=(old_no_slash, new_no_slash), omitted=omitted)
+            directory=(rules.old_no_slash, rules.new_no_slash), omitted=omitted)
         total_refs += count
 
     return {
         "action": "rename_file",
         "is_directory": True,
-        "csharp_sources": csharp_sources if update_references else None,
+        "csharp_sources": csharp_sources,
         "old_path": old_path,
         "new_path": new_path,
         "moved_files": moved_files_map,
@@ -800,6 +785,242 @@ def prepare_file_rename(project_root, old_godot_path, new_godot_path,
     }
 
 
+def _validate_file_operations(project_root, files, is_directory, policy):
+    for item in files:
+        moving = item.get("action") == "move_file"
+        paths = (item.get("path"), item.get("dest")) if moving else (item.get("path"),)
+        allowed = can_write_project_path if moving else can_reference_project_path
+        for candidate in paths:
+            if not candidate:
+                continue
+            if is_directory:
+                _assert_no_agent_tree_relocation(project_root, candidate, policy["addon_dir"])
+            if not allowed(candidate, project_root, **policy):
+                raise FileRefactorError(
+                    "Путь защищён текущей политикой доступа: %s" % candidate)
+        if item.get("action") == "move_file":
+            if not os.path.isfile(item["absolute"]):
+                raise StaleFileRefactorError("Исходный файл больше не существует: %s" % item["path"])
+            with open(item["absolute"], "rb") as h:
+                if _sha256(h.read()) != item["before_hash"]:
+                    raise StaleFileRefactorError("Исходный файл изменился: %s" % item["path"])
+            if os.path.exists(item["dest_absolute"]) and not _is_case_only_rename(
+                    item["path"], item["dest"], item["absolute"], item["dest_absolute"]):
+                raise FileExistsError("Целевой файл уже появился: %s" % item["dest"])
+        elif item.get("action") == "patch_file":
+            if not os.path.isfile(item["absolute"]):
+                raise StaleFileRefactorError("Файл со ссылками удалён: %s" % item["path"])
+            with open(item["absolute"], "rb") as h:
+                if _sha256(h.read()) != item["before_hash"]:
+                    raise StaleFileRefactorError("Файл изменился после предпросмотра: %s" % item["path"])
+
+
+def _rename_states(files, old_path, new_path, dir_case_only):
+    states = []
+    for item in files:
+        if item.get("action") == "move_file":
+            src_path = item["path"]
+            dst_path = item["dest"]
+            src_abs = item["absolute"]
+            has_uid = os.path.isfile(src_abs + ".uid")
+            case_only = _is_case_only_rename(src_path, dst_path, src_abs, item["dest_absolute"])
+
+            if dir_case_only:
+                # Directory case-only rename: the file stays in place (same
+                # physical entry — the directory-entry rename below covers
+                # the res:// casing, .uid companions included). Record a
+                # plain content state so rollback restores the bytes.
+                states.append({"path": src_path, "before_bytes": item["before_bytes"],
+                               "after_bytes": item["after_bytes"]})
+            elif case_only:
+                # Same physical file on a case-insensitive FS: record a single
+                # entry with a rename marker instead of delete+create states.
+                states.append({"path": src_path, "before_bytes": b"", "after_bytes": b"",
+                               "case_only_dest": dst_path})
+                if has_uid:
+                    states.append({"path": src_path + ".uid", "before_bytes": b"", "after_bytes": b"",
+                                   "case_only_dest": dst_path + ".uid"})
+            else:
+                states.append({"path": src_path, "before_bytes": b"", "after_bytes": None})
+                states.append({"path": dst_path, "before_bytes": None, "after_bytes": b""})
+
+                if has_uid:
+                    states.append({"path": src_path + ".uid", "before_bytes": b"", "after_bytes": None})
+                    states.append({"path": dst_path + ".uid", "before_bytes": None, "after_bytes": b""})
+
+        elif item.get("action") == "external_move_record":
+            # The move already happened outside (FileSystemDock); only
+            # journal a rollback anchor - nothing to execute on disk.
+            states.append({
+                "path": item["path"],
+                "before_bytes": None,
+                "after_bytes": None,
+                "external_move_dest": item["dest"],
+                "external_move_is_dir": bool(item.get("is_directory")),
+            })
+
+        elif item.get("action") == "patch_file":
+            states.append({
+                "path": item["path"],
+                "before_bytes": item["before_bytes"],
+                "after_bytes": item["after_bytes"],
+            })
+
+    if dir_case_only:
+        # Journal the directory-entry rename itself: rollback restores the
+        # old letter casing via the case_only_dest marker (file contents
+        # are covered by the content states above). before/after are None
+        # so no snapshot is taken of a directory.
+        states.append({"path": old_path, "before_bytes": None, "after_bytes": None,
+                       "case_only_dest": new_path})
+    return states
+
+
+def _write_and_sync(handle, data):
+    handle.write(data)
+    handle.flush()
+    os.fsync(handle.fileno())
+
+
+def _apply_reference_patches(files, content_writes):
+    pending = {}
+    try:
+        for item in files:
+            if item.get("action") != "patch_file":
+                continue
+            parent = os.path.dirname(item["absolute"])
+            os.makedirs(parent, exist_ok=True)
+            fd, temp_path = tempfile.mkstemp(prefix=".agent_refactor_", dir=parent)
+            pending[temp_path] = item
+            with os.fdopen(fd, "wb") as handle:
+                _write_and_sync(handle, item["after_bytes"])
+
+        for temp_path, item in list(pending.items()):
+            content_writes.append((item["absolute"], item["before_bytes"]))
+            _replace_file(temp_path, item["absolute"])
+            del pending[temp_path]
+    finally:
+        # Finish staging cleanup before the journal reservation can be released.
+        failures = []
+        for temp_path in pending:
+            try:
+                os.remove(temp_path)
+            except FileNotFoundError:
+                pass
+            except OSError as error:
+                failures.append(error)
+        if failures:
+            raise MoveRecoveryError("Не удалось убрать временные файлы: %r" % failures)
+
+
+def _apply_moves(project_root, files, dir_case_only, moved_items, content_writes):
+    for item in files:
+        if item.get("action") != "move_file":
+            continue
+        if dir_case_only:
+            # The directory transaction changes the spelling of every child in one step.
+            target = item["absolute"]
+        else:
+            project_tools.move_project_file(project_root, item["path"], item["dest"])
+            moved_items.append((item["dest"], item["path"]))
+            target = item["dest_absolute"]
+        if item.get("after_bytes") is not None and item.get("after_bytes") != item.get("before_bytes"):
+            content_writes.append((target, item["before_bytes"]))
+            with open(target, "wb") as handle:
+                _write_and_sync(handle, item["after_bytes"])
+
+
+def _cleanup_old_directory(project_root, old_path, new_path):
+    abs_old_dir = _resolve_safe_path(project_root, old_path)
+    abs_new_dir = _resolve_safe_path(project_root, new_path)
+    try:
+        nested_cleanup = os.path.commonpath((
+            os.path.normcase(os.path.abspath(abs_old_dir)),
+            os.path.normcase(os.path.abspath(abs_new_dir)),
+        )) == os.path.normcase(os.path.abspath(abs_old_dir))
+    except ValueError:
+        nested_cleanup = False
+    if not nested_cleanup:
+        for root_d, subdirs, _files in os.walk(abs_old_dir, topdown=False):
+            for sub in subdirs:
+                try:
+                    os.rmdir(os.path.join(root_d, sub))
+                except OSError:
+                    pass
+        try:
+            os.rmdir(abs_old_dir)
+        except OSError:
+            pass
+
+
+def _compensate_rename(project_root, entry_id, old_path, new_path, case_tx, content_writes, moved_items, exc):
+    # Compensation is itself fallible.  Only remove the reservation
+    # after every inverse filesystem/content operation succeeded.
+    recovery_errors = []
+    case_rollback_failed = False
+    if isinstance(exc, MoveRecoveryError):
+        # A lower-level move already reported that its own recovery
+        # could not restore the filesystem.  Keep the journal anchor.
+        recovery_errors.append(exc)
+
+    if case_tx is not None:
+        try:
+            case_tx.rollback()
+        except Exception as recovery_error:
+            recovery_errors.append(recovery_error)
+            # Once the structural inverse failed, later content/file
+            # compensations could write through an unknown alias and
+            # destroy the evidence needed for manual recovery.
+            case_rollback_failed = True
+
+    if not case_rollback_failed:
+        # Content writes happened after file moves, so restore them
+        # before moving files back. This is the inverse of the apply
+        # order and keeps every compensation step deterministic.
+        for target_path, before_bytes in reversed(content_writes):
+            try:
+                with open(target_path, "wb") as h:
+                    _write_and_sync(h, before_bytes)
+            except Exception as recovery_error:
+                recovery_errors.append(recovery_error)
+
+        for dst, src in reversed(moved_items):
+            try:
+                project_tools.move_project_file(project_root, dst, src)
+            except Exception as recovery_error:
+                recovery_errors.append(recovery_error)
+
+    if recovery_errors:
+        recovery = MoveRecoveryError(
+            "Не удалось полностью откатить переименование; исходная ошибка: %s; "
+            "ошибки компенсации: %r; ручное восстановление требуется для путей "
+            "%r -> %r; project_root=%s; файлы и snapshots сохранены; "
+            "journal_entry_id=%s"
+            % (exc, recovery_errors, old_path, new_path,
+               os.path.abspath(project_root), entry_id)
+        )
+        recovery.journal_entry_id = entry_id
+        raise recovery from exc
+
+    history_manager.abort_change(project_root, entry_id)
+
+
+def _notify_rename(project_root, files):
+    changed_paths = [item["dest"] for item in files if item.get("action") == "move_file"] + [
+        item["path"] for item in files if item.get("action") == "patch_file"
+    ]
+    deleted_paths = [item["path"] for item in files if item.get("action") == "move_file"]
+    try:
+        librarian.note_files_changed(project_root, changed_paths, deleted=deleted_paths)
+    except Exception:
+        pass
+    try:
+        ml_project_index.update_entries(project_root, changed_rels=changed_paths)
+    except Exception:
+        pass
+    return changed_paths
+
+
 def apply_prepared_file_rename(project_root, prepared, chat_id=None, chat_title=None,
                                chain_id=None, allow_addons=False,
                                allow_self_edit=False, addon_dir=None):
@@ -813,11 +1034,6 @@ def apply_prepared_file_rename(project_root, prepared, chat_id=None, chat_title=
     old_path = prepared["old_path"]
     new_path = prepared["new_path"]
     is_directory = bool(prepared.get("is_directory", False))
-
-    # Case-only directory rename (res://chars -> res://Chars): on a
-    # case-insensitive FS both paths are the same directory entry, so the
-    # per-file moves below cannot express the rename — the directory entry
-    # itself must be renamed once, and the files only get content updates.
     dir_case_only = False
     abs_old_dir = abs_new_dir = None
     if is_directory:
@@ -827,123 +1043,17 @@ def apply_prepared_file_rename(project_root, prepared, chat_id=None, chat_title=
         abs_new_dir = _resolve_safe_path(project_root, new_path)
         dir_case_only = _is_case_only_rename(old_path, new_path, abs_old_dir, abs_new_dir)
 
+    policy = dict(allow_addons=allow_addons, allow_self_edit=allow_self_edit, addon_dir=addon_dir)
     with _project_lock(project_root):
-        # Freshness and policy checks happen together before the first write.
-        for item in files:
-            policy_paths = [item.get("path") or ""]
-            if item.get("action") == "move_file":
-                policy_paths.append(item.get("dest") or "")
-            for candidate in policy_paths:
-                if not candidate:
-                    continue
-                if is_directory:
-                    _assert_no_agent_tree_relocation(
-                        project_root, candidate, addon_dir)
-                if item.get("action") == "move_file":
-                    allowed = can_write_project_path(
-                        candidate, project_root, allow_addons=allow_addons,
-                        allow_self_edit=allow_self_edit, addon_dir=addon_dir)
-                else:
-                    allowed = can_reference_project_path(
-                        candidate, project_root, allow_addons=allow_addons,
-                        allow_self_edit=allow_self_edit, addon_dir=addon_dir)
-                if not allowed:
-                    raise FileRefactorError(
-                        "Путь защищён текущей политикой доступа: %s" % candidate)
-            if item.get("action") == "move_file":
-                if not os.path.isfile(item["absolute"]):
-                    raise StaleFileRefactorError("Исходный файл больше не существует: %s" % item["path"])
-                with open(item["absolute"], "rb") as h:
-                    if _sha256(h.read()) != item["before_hash"]:
-                        raise StaleFileRefactorError("Исходный файл изменился: %s" % item["path"])
-                if os.path.exists(item["dest_absolute"]) and not _is_case_only_rename(
-                        item["path"], item["dest"], item["absolute"], item["dest_absolute"]):
-                    raise FileExistsError("Целевой файл уже появился: %s" % item["dest"])
-            elif item.get("action") == "patch_file":
-                if not os.path.isfile(item["absolute"]):
-                    raise StaleFileRefactorError("Файл со ссылками удалён: %s" % item["path"])
-                with open(item["absolute"], "rb") as h:
-                    if _sha256(h.read()) != item["before_hash"]:
-                        raise StaleFileRefactorError("Файл изменился после предпросмотра: %s" % item["path"])
-
-        # 2. Prepare states for history_manager
-        states = []
-        batch_paths = []
-
-        for item in files:
-            if item.get("action") == "move_file":
-                src_path = item["path"]
-                dst_path = item["dest"]
-                src_abs = item["absolute"]
-                has_uid = os.path.isfile(src_abs + ".uid")
-                case_only = _is_case_only_rename(src_path, dst_path, src_abs, item["dest_absolute"])
-
-                if dir_case_only:
-                    # Directory case-only rename: the file stays in place (same
-                    # physical entry — the directory-entry rename below covers
-                    # the res:// casing, .uid companions included). Record a
-                    # plain content state so rollback restores the bytes.
-                    states.append({"path": src_path, "before_bytes": item["before_bytes"],
-                                   "after_bytes": item["after_bytes"]})
-                    batch_paths.append(src_path)
-                elif case_only:
-                    # Same physical file on a case-insensitive FS: record a single
-                    # entry with a rename marker instead of delete+create states.
-                    states.append({"path": src_path, "before_bytes": b"", "after_bytes": b"",
-                                   "case_only_dest": dst_path})
-                    batch_paths.append(src_path)
-                    if has_uid:
-                        states.append({"path": src_path + ".uid", "before_bytes": b"", "after_bytes": b"",
-                                       "case_only_dest": dst_path + ".uid"})
-                        batch_paths.append(src_path + ".uid")
-                else:
-                    states.append({"path": src_path, "before_bytes": b"", "after_bytes": None})
-                    states.append({"path": dst_path, "before_bytes": None, "after_bytes": b""})
-                    batch_paths.extend([src_path, dst_path])
-
-                    if has_uid:
-                        states.append({"path": src_path + ".uid", "before_bytes": b"", "after_bytes": None})
-                        states.append({"path": dst_path + ".uid", "before_bytes": None, "after_bytes": b""})
-                        batch_paths.extend([src_path + ".uid", dst_path + ".uid"])
-
-            elif item.get("action") == "external_move_record":
-                # The move already happened outside (FileSystemDock); only
-                # journal a rollback anchor - nothing to execute on disk.
-                states.append({
-                    "path": item["path"],
-                    "before_bytes": None,
-                    "after_bytes": None,
-                    "external_move_dest": item["dest"],
-                    "external_move_is_dir": bool(item.get("is_directory")),
-                })
-                batch_paths.append(item["path"])
-
-            elif item.get("action") == "patch_file":
-                states.append({
-                    "path": item["path"],
-                    "before_bytes": item["before_bytes"],
-                    "after_bytes": item["after_bytes"],
-                })
-                batch_paths.append(item["path"])
-
-        if dir_case_only:
-            # Journal the directory-entry rename itself: rollback restores the
-            # old letter casing via the case_only_dest marker (file contents
-            # are covered by the content states above). before/after are None
-            # so no snapshot is taken of a directory.
-            states.append({"path": old_path, "before_bytes": None, "after_bytes": None,
-                           "case_only_dest": new_path})
-            batch_paths.append(old_path)
-
-        batch_paths = list(dict.fromkeys(batch_paths))
-
+        _validate_file_operations(project_root, files, is_directory, policy)
+        states = _rename_states(files, old_path, new_path, dir_case_only)
+        batch_paths = list(dict.fromkeys(state["path"] for state in states))
         entry_id = history_manager.record_batch_change(
             project_root, "rename_file", batch_paths,
             chat_id=chat_id, chat_title=chat_title, states=states,
             chain_id=chain_id
         )
 
-        temps = []
         content_writes = []
         moved_items = []
         case_tx = None
@@ -957,85 +1067,18 @@ def apply_prepared_file_rename(project_root, prepared, chat_id=None, chat_title=
                 case_new_rel = new_path.removeprefix("res://").strip("/")
                 case_tx = project_tools.begin_case_only_dir_casing(
                     project_root, case_old_rel, case_new_rel)
-
-            # 3. Write patch files using safe temp replacement
-            for item in files:
-                if item.get("action") == "patch_file":
-                    parent = os.path.dirname(item["absolute"])
-                    os.makedirs(parent, exist_ok=True)
-                    fd, temp_path = tempfile.mkstemp(prefix=".agent_refactor_", dir=parent)
-                    with os.fdopen(fd, "wb") as h:
-                        h.write(item["after_bytes"])
-                        h.flush()
-                        os.fsync(h.fileno())
-                    temps.append((temp_path, item["absolute"]))
-
-            for temp_path, target_path in temps:
-                patch_item = next(item for item in files
-                                 if item.get("action") == "patch_file"
-                                 and item.get("absolute") == target_path)
-                content_writes.append((target_path, patch_item["before_bytes"]))
-                _replace_file(temp_path, target_path)
-
-            # 4. Move target files + uid, and write updated content if after_bytes differs
-            for item in files:
-                if item.get("action") == "move_file":
-                    if dir_case_only:
-                        # Same physical file (and .uid companion): nothing to
-                        # move — the single directory rename below fixes the
-                        # casing. Only the content may change (internal refs,
-                        # .import source_file).
-                        if item.get("after_bytes") is not None and item.get("after_bytes") != item.get("before_bytes"):
-                            content_writes.append((item["absolute"], item["before_bytes"]))
-                            with open(item["absolute"], "wb") as h:
-                                h.write(item["after_bytes"])
-                                h.flush()
-                                os.fsync(h.fileno())
-                        continue
-                    project_tools.move_project_file(project_root, item["path"], item["dest"])
-                    moved_items.append((item["dest"], item["path"]))
-                    if item.get("after_bytes") is not None and item.get("after_bytes") != item.get("before_bytes"):
-                        content_writes.append((item["dest_absolute"], item["before_bytes"]))
-                        with open(item["dest_absolute"], "wb") as h:
-                            h.write(item["after_bytes"])
-                            h.flush()
-                            os.fsync(h.fileno())
-
-            # If directory move, clean up the old directory tree.
+            _apply_reference_patches(files, content_writes)
+            _apply_moves(project_root, files, dir_case_only, moved_items, content_writes)
             if is_directory:
                 if dir_case_only:
-                    # The parent transaction deliberately excludes the leaf;
-                    # append the final case-only directory rename to it.
                     old_leaf = case_old_rel.split("/")[-1]
                     new_leaf = case_new_rel.split("/")[-1]
                     case_tx.rename(
                         os.path.join(case_tx.new_parent, old_leaf),
                         os.path.join(case_tx.new_parent, new_leaf))
-                abs_old_dir = _resolve_safe_path(project_root, old_path)
-                abs_new_dir = _resolve_safe_path(project_root, new_path)
-                # Never delete the directory we just moved files into.
-                try:
-                    nested_cleanup = os.path.commonpath((
-                        os.path.normcase(os.path.abspath(abs_old_dir)),
-                        os.path.normcase(os.path.abspath(abs_new_dir)),
-                    )) == os.path.normcase(os.path.abspath(abs_old_dir))
-                except ValueError:
-                    nested_cleanup = False
-                if not nested_cleanup:
-                    # Remove only directories left empty by the move; files
-                    # outside the relocation map must survive (no data loss).
-                    for root_d, subdirs, _files in os.walk(abs_old_dir, topdown=False):
-                        for sub in subdirs:
-                            try:
-                                os.rmdir(os.path.join(root_d, sub))
-                            except OSError:
-                                pass
-                    try:
-                        os.rmdir(abs_old_dir)
-                    except OSError:
-                        pass
+                _cleanup_old_directory(project_root, old_path, new_path)
 
-            # 5. Commit change to history, then finalize the casing
+            # Commit change to history, then finalize the casing
             # transaction.  A commit failure must still be able to roll back
             # both the leaf and all parent components.
             history_manager.commit_change(project_root, entry_id)
@@ -1043,81 +1086,10 @@ def apply_prepared_file_rename(project_root, prepared, chat_id=None, chat_title=
                 case_tx.commit()
 
         except Exception as exc:
-            # Compensation is itself fallible.  Only remove the reservation
-            # after every inverse filesystem/content operation succeeded.
-            recovery_errors = []
-            case_rollback_failed = False
-            if isinstance(exc, MoveRecoveryError):
-                # A lower-level move already reported that its own recovery
-                # could not restore the filesystem.  Keep the journal anchor.
-                recovery_errors.append(exc)
-
-            if case_tx is not None:
-                try:
-                    case_tx.rollback()
-                except Exception as recovery_error:
-                    recovery_errors.append(recovery_error)
-                    # Once the structural inverse failed, later content/file
-                    # compensations could write through an unknown alias and
-                    # destroy the evidence needed for manual recovery.
-                    case_rollback_failed = True
-
-            if not case_rollback_failed:
-                # Content writes happened after file moves, so restore them
-                # before moving files back. This is the inverse of the apply
-                # order and keeps every compensation step deterministic.
-                for target_path, before_bytes in reversed(content_writes):
-                    try:
-                        with open(target_path, "wb") as h:
-                            h.write(before_bytes)
-                            h.flush()
-                            os.fsync(h.fileno())
-                    except Exception as recovery_error:
-                        recovery_errors.append(recovery_error)
-
-                for dst, src in reversed(moved_items):
-                    try:
-                        project_tools.move_project_file(project_root, dst, src)
-                    except Exception as recovery_error:
-                        recovery_errors.append(recovery_error)
-
-            if recovery_errors:
-                recovery = MoveRecoveryError(
-                    "Не удалось полностью откатить переименование; исходная ошибка: %s; "
-                    "ошибки компенсации: %r; ручное восстановление требуется для путей "
-                    "%r -> %r; project_root=%s; файлы и snapshots сохранены; "
-                    "journal_entry_id=%s"
-                    % (exc, recovery_errors, old_path, new_path,
-                       os.path.abspath(project_root), entry_id)
-                )
-                recovery.journal_entry_id = entry_id
-                raise recovery from exc
-
-            history_manager.abort_change(project_root, entry_id)
+            _compensate_rename(project_root, entry_id, old_path, new_path, case_tx,
+                               content_writes, moved_items, exc)
             raise
-
-        finally:
-            for temp_path, _ in temps:
-                try:
-                    if os.path.exists(temp_path):
-                        os.remove(temp_path)
-                except OSError:
-                    pass
-
-        # Update index
-        changed_paths = [item["dest"] for item in files if item.get("action") == "move_file"] + [
-            item["path"] for item in files if item.get("action") == "patch_file"
-        ]
-        deleted_paths = [item["path"] for item in files if item.get("action") == "move_file"]
-        try:
-            librarian.note_files_changed(project_root, changed_paths, deleted=deleted_paths)
-        except Exception:
-            pass
-        try:
-            ml_project_index.update_entries(project_root, changed_rels=changed_paths)
-        except Exception:
-            pass
-
+        changed_paths = _notify_rename(project_root, files)
         return {
             "entry_id": entry_id,
             "old_path": old_path,

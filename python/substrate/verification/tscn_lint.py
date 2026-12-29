@@ -950,19 +950,7 @@ def _scan_node_path_refs(text):
     return problems
 
 
-def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=None):
-    """Главная функция. Возвращает (fixed_text, problems):
-    - fixed_text — текст с автоматически исправленным load_steps (если он был
-      неверным); в остальном идентичен входному.
-    - problems — список строк с неоднозначными проблемами, которые должна
-      исправить сама модель (пустой список — ничего не ломается).
-    Функция ничего не бросает и ничего не печатает — только анализирует текст."""
-    problems = []
-    if "[gd_scene" not in text:
-        return text, problems  # не сцена (например, .tres) — не наша забота
-
-    fixed = text
-
+def _repair_section_headers(fixed, problems):
     # --- 0) строка заголовка секции должна закрываться «]» на той же строке ---
     # иначе регулярки ниже дотягиваются до следующей «]» где угодно ниже, и Godot
     # падает с «Unexpected end of file» при открытии такого файла.
@@ -1002,21 +990,10 @@ def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=Non
             "Заверши заголовок символом «]» на той же строке." % (i + 1, stripped)
         )
         out_lines.append(raw_line)
-    fixed = "\n".join(out_lines)
+    return "\n".join(out_lines)
 
-    if problems:
-        return fixed, problems
 
-    # --- 0.55) v78: незакрытые скобки/кавычки в значениях свойств — Godot
-    # падает с «Parse Error»; чинить вслепую нельзя (обрыв значения) — модели.
-    problems.extend(_scan_value_balance(fixed))
-    problems.extend(_scan_property_syntax(fixed))  # v80: ves sintaksis odnim otchetom
-    problems.extend(_scan_scene_semantics(fixed))  # v82: imena uzlov, dubli id, instance ne-sceny, konstruktory, resursnye svoystva
-    problems.extend(_scan_scene_semantics_v83(fixed))  # v83: bad node name/empty name, sub_resource bez type, nevalidnoe imya metoda
-    problems.extend(_find_resource_cycles(fixed))  # v83: ciklicheskie zavisimosti resursov
-    if problems:
-        return fixed, problems
-
+def _normalize_scene(fixed, problems):
     # --- 0.6) ссылающийся внутренний ресурс должен идти РАНЬШЕ ресурса, на
     # который он ссылается (так документирован сам формат .tscn): переставляем
     # [ext_resource]/[sub_resource] перед первым [node], не трогая узлы/коннекты.
@@ -1031,34 +1008,19 @@ def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=Non
     # --- 0.68) v50: sub_resource со ссылкой на другой sub_resource должен
     # идти ПОЗЖЕ него — переставляем топологически.
     fixed = _toposort_sub_resources(fixed)
+    return fixed
 
-    text = fixed  # дальнейший анализ — по уже исправленному (автопочиненному) тексту
 
-    # --- v80: parent="..." i [connection] from/to dolzhny ukazyvat na obyavlennye uzly ---
-    problems.extend(_check_connections_and_parents(text))
-    # v86.3: NodePath("...") в свойствах должен указывать на объявленный узел
-    problems.extend(_scan_node_path_refs(text))
-
-    ext_ids = set()
-    sub_ids = set()
-    for m in _EXT_RE.finditer(text):
-        a = _attrs(m.group(1))
-        rid = a.get("id")
+def _resource_ids(text, pattern):
+    ids = set()
+    for match in pattern.finditer(text):
+        rid = _attrs(match.group(1)).get("id")
         if isinstance(rid, str):
-            ext_ids.add(rid)
-    for m in _SUB_RE.finditer(text):
-        a = _attrs(m.group(1))
-        rid = a.get("id")
-        if isinstance(rid, str):
-            sub_ids.add(rid)
+            ids.add(rid)
+    return ids
 
-    # --- 0.7) v45: единственная битая ссылка на единственный объявленный
-    # ресурс такого вида — чиним однозначно, без участия модели.
-    refixed = _fix_single_candidate_refs(text, ext_ids, sub_ids)
-    if refixed != text:
-        fixed = refixed
-        text = fixed
 
+def _check_dependencies(text, project_root, planned_paths, problems):
     # --- 0.45) v78: [ext_resource] указывает на файл, которого НЕТ в проекте.
     # Типовой провал: сцена объявляет скрипт/сцену/текстуру, но сам файл никто
     # не создал — Godot не откроет такую сцену («Missing dependencies»).
@@ -1089,6 +1051,8 @@ def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=Non
                 'сцены), и только потом сцену. Либо убери объявление и все ссылки на него, '
                 'если файл не нужен.' % (rpath, rtype))
 
+
+def _check_sub_resource_types(text, problems):
     # --- 0.5) узлы, ошибочно объявленные как [sub_resource] ---
     for m in _SUB_RE.finditer(text):
         a = _attrs(m.group(1))
@@ -1111,6 +1075,9 @@ def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=Non
                 "удали эту секцию [sub_resource] и ссылки SubResource на неё."
                 % (rtype, rtype, rtype))
 
+
+def _repair_load_steps(text, ext_ids, sub_ids):
+    fixed = text
     # --- 1) load_steps: механически пересчитываем и тихо исправляем ---
     hm = _HEADER_RE.search(text)
     if hm:
@@ -1128,7 +1095,10 @@ def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=Non
                     lambda mm: mm.group(1) + str(expected_steps),
                     fixed, count=1,
                 )
+    return fixed
 
+
+def _instance_lookup(text, project_root):
     # --- 2) дерево узлов: parent-пути, дубли, типы ---
     # --- v72: karta instansov: pravki uzlov i parent-puti vnutri instansa ---
     ext_scene_paths = {}
@@ -1175,7 +1145,11 @@ def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=Non
             if rel == fz or rel.startswith(fz + "/"):
                 return False
         return (src, rel)
+    return ext_scene_paths, inst_map, _vanished_in_inst
 
+
+def _check_nodes(text, project_root, addon_dir, problems):
+    ext_scene_paths, inst_map, _vanished_in_inst = _instance_lookup(text, project_root)
     known_paths = set()
     root_seen = False
     type_by_path = {}
@@ -1223,28 +1197,35 @@ def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=Non
             elif _van:
                 problems.append("\u0443\u0437\u0435\u043b \xab%s\xbb (\u0431\u0435\u0437 type=) \u2014 \u044d\u0442\u043e \u043f\u0440\u0430\u0432\u043a\u0430 \u0443\u0437\u043b\u0430 \u0412\u041d\u0423\u0422\u0420\u0418 \u0438\u043d\u0441\u0442\u0430\u043d\u0441\u0430 \u0441\u0446\u0435\u043d\u044b %s, \u043d\u043e \u0443\u0437\u043b\u0430 \xab%s\xbb \u0432 \u0442\u043e\u0439 \u0441\u0446\u0435\u043d\u0435 \u041d\u0415\u0422. Godot \u043c\u043e\u043b\u0447\u0430 \u0432\u044b\u0431\u0440\u043e\u0441\u0438\u0442 \u0435\u0433\u043e \u0432\u043c\u0435\u0441\u0442\u0435 \u0441\u043e \u0432\u0441\u0435\u043c\u0438 \u0434\u0435\u0442\u044c\u043c\u0438: \u043f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435 \xabNode ... was modified from inside an instance, but it has vanished\xbb. \u041f\u0440\u043e\u0432\u0435\u0440\u044c \u0442\u043e\u0447\u043d\u043e\u0435 \u0438\u043c\u044f \u0443\u0437\u043b\u0430 \u0432 \u0438\u0441\u0445\u043e\u0434\u043d\u043e\u0439 \u0441\u0446\u0435\u043d\u0435 (\u0432\u044b\u0437\u043e\u0432\u0438 list_scene) \u0438\u043b\u0438 \u0434\u043e\u0431\u0430\u0432\u044c type=\"...\", \u0447\u0442\u043e\u0431\u044b \u043e\u0431\u044a\u044f\u0432\u0438\u0442\u044c \u041d\u041e\u0412\u042b\u0419 \u0443\u0437\u0435\u043b." % (name, _van[0], _van[1]))
 
-        node_type = a.get("type")
-        _shape_owner = None
-        if node_type in _COLLISION_SHAPE_2D:
-            _shape_owner = _COLLISION_OWNER_2D
-        elif node_type in _COLLISION_SHAPE_3D:
-            _shape_owner = _COLLISION_OWNER_3D
-        if _shape_owner is not None:
-            if parent is None:
-                problems.append("\u0443\u0437\u0435\u043b \xab%s\xbb (%s) \u2014 \u043a\u043e\u0440\u0435\u043d\u044c \u0441\u0446\u0435\u043d\u044b: \u0443 \u0444\u043e\u0440\u043c\u044b \u043a\u043e\u043b\u043b\u0438\u0437\u0438\u0438 \u043d\u0435\u0442 \u0440\u043e\u0434\u0438\u0442\u0435\u043b\u044f-\u0444\u0438\u0437\u0438\u0447\u0435\u0441\u043a\u043e\u0433\u043e \u0442\u0435\u043b\u0430, \u043a\u043e\u043b\u043b\u0438\u0437\u0438\u044f \u0440\u0430\u0431\u043e\u0442\u0430\u0442\u044c \u041d\u0415 \u0431\u0443\u0434\u0435\u0442. \u0421\u0434\u0435\u043b\u0430\u0439 \u043a\u043e\u0440\u043d\u0435\u043c \u0444\u0438\u0437\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u0442\u0435\u043b\u043e \u0438\u043b\u0438 \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0438 \u0444\u043e\u0440\u043c\u0443 \u043f\u043e\u0434 \u043d\u0435\u0433\u043e." % (name, node_type))
-            else:
-                _pt = root_type if parent == "." else type_by_path.get(parent)
-                if _pt is not None and _pt not in _shape_owner:
-                    _pn = root_name if parent == "." else parent
-                    problems.append("\u0443\u0437\u0435\u043b \xab%s\xbb (%s): \u0440\u043e\u0434\u0438\u0442\u0435\u043b\u044c \xab%s\xbb \u0438\u043c\u0435\u0435\u0442 \u0442\u0438\u043f %s \u2014 \u044d\u0442\u043e \u043d\u0435 \u0444\u0438\u0437\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u0442\u0435\u043b\u043e/\u043e\u0431\u043b\u0430\u0441\u0442\u044c (\u043d\u0443\u0436\u0435\u043d Area2D, StaticBody2D, CharacterBody2D, RigidBody2D, Area3D \u0438 \u0442.\u043f.). \u041a\u043e\u043b\u043b\u0438\u0437\u0438\u044f \u0440\u0430\u0431\u043e\u0442\u0430\u0442\u044c \u041d\u0415 \u0431\u0443\u0434\u0435\u0442: Godot \u043f\u043e\u043c\u0435\u0447\u0430\u0435\u0442 \u0442\u0430\u043a\u043e\u0439 \u0443\u0437\u0435\u043b \u043f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435\u043c \xabonly serves to provide a collision shape to a CollisionObject\xbb. \u041f\u0435\u0440\u0435\u043d\u0435\u0441\u0438 \u0443\u0437\u0435\u043b \u043f\u043e\u0434 \u043d\u0443\u0436\u043d\u043e\u0435 \u0444\u0438\u0437\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u0442\u0435\u043b\u043e (\u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 parent=\"Player\")." % (name, node_type, _pn, _pt))
-        if node_type and project_root:
-            try:
-                if gd_api_cache.has_cache(project_root, addon_dir) and not gd_api_cache.get_class(project_root, node_type, addon_dir):
-                    problems.append(
-                        "\u0443\u0437\u0435\u043b \u00ab%s\u00bb: type=\"%s\" \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d \u0432 \u0441\u043f\u0440\u0430\u0432\u043e\u0447\u043d\u0438\u043a\u0435 \u0440\u0435\u0430\u043b\u044c\u043d\u043e\u0433\u043e API Godot (\u043e\u043f\u0435\u0447\u0430\u0442\u043a\u0430 \u0438\u043b\u0438 \u043d\u0435\u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u044e\u0449\u0438\u0439 \u043a\u043b\u0430\u0441\u0441)" % (name, node_type))
-            except Exception:
-                pass
+        _check_node_type(a.get("type"), name, parent, root_type, root_name, type_by_path,
+                         project_root, addon_dir, problems)
 
+
+def _check_node_type(node_type, name, parent, root_type, root_name, type_by_path,
+                     project_root, addon_dir, problems):
+    _shape_owner = None
+    if node_type in _COLLISION_SHAPE_2D:
+        _shape_owner = _COLLISION_OWNER_2D
+    elif node_type in _COLLISION_SHAPE_3D:
+        _shape_owner = _COLLISION_OWNER_3D
+    if _shape_owner is not None:
+        if parent is None:
+            problems.append("\u0443\u0437\u0435\u043b \xab%s\xbb (%s) \u2014 \u043a\u043e\u0440\u0435\u043d\u044c \u0441\u0446\u0435\u043d\u044b: \u0443 \u0444\u043e\u0440\u043c\u044b \u043a\u043e\u043b\u043b\u0438\u0437\u0438\u0438 \u043d\u0435\u0442 \u0440\u043e\u0434\u0438\u0442\u0435\u043b\u044f-\u0444\u0438\u0437\u0438\u0447\u0435\u0441\u043a\u043e\u0433\u043e \u0442\u0435\u043b\u0430, \u043a\u043e\u043b\u043b\u0438\u0437\u0438\u044f \u0440\u0430\u0431\u043e\u0442\u0430\u0442\u044c \u041d\u0415 \u0431\u0443\u0434\u0435\u0442. \u0421\u0434\u0435\u043b\u0430\u0439 \u043a\u043e\u0440\u043d\u0435\u043c \u0444\u0438\u0437\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u0442\u0435\u043b\u043e \u0438\u043b\u0438 \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0438 \u0444\u043e\u0440\u043c\u0443 \u043f\u043e\u0434 \u043d\u0435\u0433\u043e." % (name, node_type))
+        else:
+            _pt = root_type if parent == "." else type_by_path.get(parent)
+            if _pt is not None and _pt not in _shape_owner:
+                _pn = root_name if parent == "." else parent
+                problems.append("\u0443\u0437\u0435\u043b \xab%s\xbb (%s): \u0440\u043e\u0434\u0438\u0442\u0435\u043b\u044c \xab%s\xbb \u0438\u043c\u0435\u0435\u0442 \u0442\u0438\u043f %s \u2014 \u044d\u0442\u043e \u043d\u0435 \u0444\u0438\u0437\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u0442\u0435\u043b\u043e/\u043e\u0431\u043b\u0430\u0441\u0442\u044c (\u043d\u0443\u0436\u0435\u043d Area2D, StaticBody2D, CharacterBody2D, RigidBody2D, Area3D \u0438 \u0442.\u043f.). \u041a\u043e\u043b\u043b\u0438\u0437\u0438\u044f \u0440\u0430\u0431\u043e\u0442\u0430\u0442\u044c \u041d\u0415 \u0431\u0443\u0434\u0435\u0442: Godot \u043f\u043e\u043c\u0435\u0447\u0430\u0435\u0442 \u0442\u0430\u043a\u043e\u0439 \u0443\u0437\u0435\u043b \u043f\u0440\u0435\u0434\u0443\u043f\u0440\u0435\u0436\u0434\u0435\u043d\u0438\u0435\u043c \xabonly serves to provide a collision shape to a CollisionObject\xbb. \u041f\u0435\u0440\u0435\u043d\u0435\u0441\u0438 \u0443\u0437\u0435\u043b \u043f\u043e\u0434 \u043d\u0443\u0436\u043d\u043e\u0435 \u0444\u0438\u0437\u0438\u0447\u0435\u0441\u043a\u043e\u0435 \u0442\u0435\u043b\u043e (\u043d\u0430\u043f\u0440\u0438\u043c\u0435\u0440 parent=\"Player\")." % (name, node_type, _pn, _pt))
+    if node_type and project_root:
+        try:
+            if gd_api_cache.has_cache(project_root, addon_dir) and not gd_api_cache.get_class(project_root, node_type, addon_dir):
+                problems.append(
+                    "\u0443\u0437\u0435\u043b \u00ab%s\u00bb: type=\"%s\" \u043d\u0435 \u043d\u0430\u0439\u0434\u0435\u043d \u0432 \u0441\u043f\u0440\u0430\u0432\u043e\u0447\u043d\u0438\u043a\u0435 \u0440\u0435\u0430\u043b\u044c\u043d\u043e\u0433\u043e API Godot (\u043e\u043f\u0435\u0447\u0430\u0442\u043a\u0430 \u0438\u043b\u0438 \u043d\u0435\u0441\u0443\u0449\u0435\u0441\u0442\u0432\u0443\u044e\u0449\u0438\u0439 \u043a\u043b\u0430\u0441\u0441)" % (name, node_type))
+        except Exception:
+            pass
+
+
+def _check_resource_uses(text, ext_ids, sub_ids, problems):
     # --- 3) ссылки на ExtResource/SubResource внутри узлов и ресурсов ---
     for m in _EXTCALL_RE.finditer(text):
         ref_id = m.group(1)
@@ -1292,6 +1273,8 @@ def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=Non
             'Godot удалит его при пересохранении сцены. Сошлись на него в свойстве '
             'узла/ресурса или убери объявление.' % (rid, rid))
 
+
+def _check_dotted_properties(text, problems):
     # --- 5) v55: свойство «через точку» (mesh.size = ...) — такого синтаксиса в
     # формате .tscn НЕТ: Godot молча выбросит строку, и свойство пропадёт.
     for i, line in enumerate(text.split("\n")):
@@ -1306,10 +1289,39 @@ def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=Non
                 'внутри [sub_resource type="PlaneMesh" ...]) и сошлись на него через SubResource(...).'
                 % (i + 1, dm.group(1)))
 
-    seen = set()
-    uniq = []
-    for p in problems:
-        if p not in seen:
-            uniq.append(p)
-            seen.add(p)
-    return fixed, uniq
+
+def lint_and_fix_tscn(text, project_root=None, addon_dir=None, planned_paths=None):
+    """Вернуть текст с однозначными исправлениями и упорядоченный список проблем.
+
+    При повреждённом синтаксисе не переставлять секции и не менять ссылки.
+    Зависимости проверяются с учётом файлов из того же плана.
+    """
+    problems = []
+    if "[gd_scene" not in text:
+        return text, problems  # не сцена (например, .tres) — не наша забота
+
+    fixed = _repair_section_headers(text, problems)
+    if problems:
+        return fixed, problems
+
+    problems.extend(_scan_value_balance(fixed))
+    problems.extend(_scan_property_syntax(fixed))
+    problems.extend(_scan_scene_semantics(fixed))
+    problems.extend(_scan_scene_semantics_v83(fixed))
+    problems.extend(_find_resource_cycles(fixed))
+    if problems:
+        return fixed, problems
+
+    text = _normalize_scene(fixed, problems)
+    problems.extend(_check_connections_and_parents(text))
+    problems.extend(_scan_node_path_refs(text))
+    ext_ids = _resource_ids(text, _EXT_RE)
+    sub_ids = _resource_ids(text, _SUB_RE)
+    text = _fix_single_candidate_refs(text, ext_ids, sub_ids)
+    _check_dependencies(text, project_root, planned_paths, problems)
+    _check_sub_resource_types(text, problems)
+    fixed = _repair_load_steps(text, ext_ids, sub_ids)
+    _check_nodes(text, project_root, addon_dir, problems)
+    _check_resource_uses(text, ext_ids, sub_ids, problems)
+    _check_dotted_properties(text, problems)
+    return fixed, list(dict.fromkeys(problems))

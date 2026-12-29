@@ -14,11 +14,13 @@ from tests.py.mcp_release_revision import before_mcp_release
 from tests.py.patch_diagnostic_revision import before_patch_diagnostics
 from .mcp_diagnostic_revision import CASE as MCP_DIAGNOSTIC_CASE, transport_diagnostic
 from .scene_plan_revision import CASE_IDS as SCENE_PLAN_CASES, transport_scene_plan
+from tools.native_stage_revision import before_file_transfers
 
 
 def pin(path):
     rel = path.relative_to(ROOT).as_posix()
-    raw = before_mcp_release(rel, before_patch_diagnostics(rel, path.read_bytes()))
+    raw = before_file_transfers(rel, path.read_bytes())
+    raw = before_mcp_release(rel, before_patch_diagnostics(rel, raw))
     return {'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest(),
             'LF': raw.count(b'\n'), 'CRLF': raw.count(b'\r\n')}
 
@@ -51,6 +53,14 @@ def test_native_corpus_integrity():
 @pytest.mark.parametrize('case', cases(), ids=lambda value: value['id'])
 def test_native_parity(case, tmp_path):
     expected = json.loads((CORPUS/'observations'/(case['id']+'.json')).read_text('utf-8'))
+    # ADR-0155: the pinned fixture contains no C# sources. Both successful
+    # previews must now carry the empty scan digest, or None for an opted-out scan.
+    if case['id'] in (REFACTOR_FILES.keys() | ALIASES.keys()) and case['function'].startswith('prepare_'):
+        digest = None if case['id'] == 'file_refactor-rename-no-references' else hashlib.sha256(b'').hexdigest()
+        for field in ('prepared', 'again'):
+            plan = expected['result'][field]
+            assert 'csharp_sources' not in plan
+            plan['csharp_sources'] = digest
     capture = captured_case_identity(case, tmp_path/'canonical') if case['id'] in ALIASES else nullcontext()
     with capture:
         actual = observe(case, tmp_path/'canonical')

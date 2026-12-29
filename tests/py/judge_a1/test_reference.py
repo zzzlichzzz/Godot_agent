@@ -7,10 +7,11 @@ import pytest
 
 from .observations import CORPUS, ROOT, TARGETS, cases, observe
 from .runtime_path_capture import PATH_IDS, transport_runtime_metadata
+from tools.native_stage_revision import before_stages
 
 
 def _pin(path):
-    raw = path.read_bytes()
+    raw = before_stages(path.relative_to(ROOT).as_posix(), path.read_bytes())
     return {'bytes': len(raw), 'sha256': hashlib.sha256(raw).hexdigest(),
             'LF': raw.count(b'\n'), 'CRLF': raw.count(b'\r\n')}
 
