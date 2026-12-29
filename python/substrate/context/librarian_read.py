@@ -113,11 +113,12 @@ class LibrarianRead:
                 from . import ml_project_index as index
                 from .librarian_index import refresh, SupplementalScripts
                 cs = SupplementalScripts(index, file_match) if lookup or reference else None
+                snapshot_digests = {}
                 with self.view(allow_addons=allow_addons, allow_self_edit=allow_self_edit,
                                indexed=True, suffixes=index.EXTS | {'.godot'}, stable_index=True,
-                               supplement=cs) as root:
+                               supplement=cs, snapshot_digests=snapshot_digests) as root:
                     if self.project_view:
-                        self._index_state = refresh(root, self._index_state)
+                        self._index_state = refresh(root, self._index_state, snapshot_digests)
                     policy = dict(addon_dir=view_addon(root, self._project, self.addon_dir),
                                   allow_addons=allow_addons, allow_self_edit=allow_self_edit)
                     if lookup is not None or (cs and cs.files):

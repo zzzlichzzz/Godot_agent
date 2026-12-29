@@ -72,11 +72,34 @@ def test_csharp_supplement_is_limited_to_the_current_authorized_read(tmp_path):
     options = dict(indexed=True, stable_index=True, suffixes={'.gd'})
     with project_view(project, addon, **options) as plain:
         assert not list(Path(plain).rglob('*.cs'))
-    with project_view(project, addon, supplement=scripts, **options) as view:
+    digests = {}
+    with project_view(project, addon, supplement=scripts, snapshot_digests=digests, **options) as view:
         assert view == plain and not list(Path(view).rglob('*.cs'))
+        assert digests == {}
         assert scripts.incomplete and scripts.files[1] == ('B.cs', None)
         assert list(scripts.scripts(4)) == [('A.cs', 'class Sample {}'), ('B.cs', None), ('C.cs', None), ('D.cs', None)]
     assert not Path(view).exists()
     with pytest.raises(AppError):
         with project_view(project, addon, action={'action': 'patch_file'}, supplement=scripts):
             pytest.fail('write preparation must not accept supplemental script reads')
+
+
+def test_digests_are_scoped_to_one_stable_read(tmp_path):
+    from hashlib import sha256
+    from python.substrate.fs.project_view import project_view
+    project = tmp_path / 'project'
+    addon = project / 'addons' / 'agent'
+    addon.mkdir(parents=True)
+    (addon / 'private.gd').write_bytes(b'private')
+    (project / 'secret.txt').write_bytes(b'filtered')
+    (project / 'main.gd').write_bytes(b'public')
+    digests = {}
+    options = dict(indexed=True, suffixes={'.gd'}, snapshot_digests=digests)
+    with pytest.raises(AppError, match='отпечатков'):
+        with project_view(project, addon, **options):
+            pytest.fail('ordinary views must not export index digests')
+    with project_view(project, addon, stable_index=True, **options):
+        assert digests == {'main.gd': sha256(b'public').digest()}
+    with pytest.raises(AppError, match='отпечатков'):
+        with project_view(project, addon, stable_index=True, **options):
+            pytest.fail('a stale digest must not enter a new snapshot')

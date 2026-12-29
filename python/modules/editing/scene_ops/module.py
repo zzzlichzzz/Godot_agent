@@ -24,10 +24,3 @@ MODULE = ModuleSpec(
     capabilities=("editing.scene_ops",),
     entrypoints={"call": app.call},
 )
-# contributes: write_preview, write_apply (операции сцены)
-# Правила: R-02, R-03, R-05. Компилятор операций структурных правок сцены:
-# схемы операций и staged-файл; сама запись - воронка (R-12) и примитивы редактора.
-# TODO: ModuleSpec(id="editing.scene_ops", version="0.1.0", kernel_api="^1",
-#                  godot="^4.6", environment="editor", entrypoints={"setup": setup},
-#                  depends=[], provides_tools=[], contributes_to=["write_preview", "write_apply"],
-#                  capabilities=["editing.scene_ops"], settings_schema={})

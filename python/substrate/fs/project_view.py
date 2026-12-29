@@ -48,7 +48,10 @@ def exact_inputs(action):
 
 @contextmanager
 def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edit=False, indexed=False,
-                 suffixes=None, stable_index=False, supplement=None, pre_read=None, omitted=None):
+                 suffixes=None, stable_index=False, supplement=None, pre_read=None, omitted=None,
+                 snapshot_digests=None):
+    if snapshot_digests is not None and (not stable_index or snapshot_digests):
+        raise AppError('invalid_input', 'Для отпечатков нужен пустой словарь и полный снимок индекса')
     if supplement is not None and not stable_index:
         raise AppError('invalid_input', 'Дополнительные исходники допустимы только для чтения индекса')
     if stable_index and (not indexed or action is not None):
@@ -118,6 +121,9 @@ def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edi
             if indexed and not stable_index: fingerprint.update(hashlib.sha256(data).digest())
             if total>256*1024*1024: raise AppError('unavailable','Снимок проекта превышает лимит байтов')
             dest.parent.mkdir(parents=True,exist_ok=True); dest.write_bytes(data)
+            if snapshot_digests is not None:
+                # Record only materialized files, never excluded or supplemental sources.
+                snapshot_digests[rel] = hashlib.sha256(data).digest()
         if not indexed:
             yield str(base); return
         # Ordinary indexed views remain content-addressed. A caller maintaining

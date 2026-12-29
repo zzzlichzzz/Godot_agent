@@ -7,6 +7,46 @@ from unittest.mock import patch
 from tests.py.context.ask_composition import isolated_activation
 
 
+def test_repeated_ask_uses_materialized_bytes_for_snapshot_digests(tmp_path):
+    from hashlib import sha256
+
+    project = tmp_path / 'project'
+    project.mkdir()
+    (project / 'project.godot').write_bytes(b'config_version=5\n')
+    script = project / 'scripts' / 'Alpha.GD'
+    script.parent.mkdir()
+    script.write_bytes(b'\xef\xbb\xbfextends Node\r\nfunc sentinel():\r\n\tpass\r\n')
+    (project / 'Extra.cs').write_bytes(b'class Extra {}')
+    expected = sha256(script.read_bytes()).digest()
+    with isolated_activation():
+        from python.runtime.bootstrap import build_agent, default_ports
+        state = str(tmp_path / 'state')
+        ports = default_ports(str(project), 'headless', state)
+        adapter = ports['librarian']
+        agent = build_agent(str(project), profile='headless', state_dir=state, ports=ports)
+        args = {'query': 'sentinel'}
+        first = agent.call('ask', args)
+        assert first['ok'], first
+        snapshot = Path(adapter._index_state['root'])
+        entries = adapter._index_state['files']
+        assert set(entries) == {'scripts/Alpha.GD'}
+        assert entries['scripts/Alpha.GD'][0] == expected
+        rereads = []
+        read_bytes = Path.read_bytes
+
+        def observe(path):
+            if path.is_relative_to(snapshot):
+                rereads.append(path.relative_to(snapshot))
+            return read_bytes(path)
+
+        with patch.object(Path, 'read_bytes', observe):
+            second = agent.call('ask', args)
+        assert second['ok'] and second['result'] == first['result']
+        assert not rereads
+        assert adapter._index_state == {'root': str(snapshot), 'files': entries}
+        assert not snapshot.exists()
+
+
 def test_public_ask_builds_once_and_refreshes_only_changed_files(tmp_path):
     project = tmp_path / 'project'
     project.mkdir()
