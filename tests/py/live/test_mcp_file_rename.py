@@ -1,5 +1,6 @@
 """Reference-aware file and directory renames through both MCP servers."""
 import json
+from time import monotonic
 
 import pytest
 
@@ -45,7 +46,16 @@ def test_rename_file_in_mixed_project(mcp, tmp_path, directory):
                              update_references=False),
                         dict(action='rename_file', old_path='res://Code', new_path='res://Other'),
                         dict(action='move_file', path='res://Code/Hero.cs', dest='res://Scripts/Hero.cs')]:
+        started = monotonic()
         denied = call(client, 'assistant_plan', action=unsupported)
+        if denied.get('kind') == 'unavailable':
+            details = denied.get('details') or {}
+            stage = details.get('stage')
+            reason = details.get('reason')
+            pytest.fail(f"assistant_plan/{unsupported['action']}: unavailable after "
+                        f"{monotonic() - started:.3f}s; "
+                        f"stage={stage if stage in ('godot_start', 'godot_io') else 'unknown'}, "
+                        f"reason={reason if reason in ('timeout', 'disconnected', 'invalid_reply', 'launch', 'missing') else 'unknown'}")
         assert denied['kind'] == 'invalid_input' and 'C#' in denied['message']
         assert 'MSBuild' in denied['message'] and 'класс' in denied['message']
         assert 'partial' in denied['hint'] and 'тип' in denied['hint']

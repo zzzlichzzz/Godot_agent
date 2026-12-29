@@ -95,12 +95,18 @@ def resume_reads(ctx, gateway, previous_read, consent, text):
 
 def receive(gateway, text, prompt):
     packet=gateway.send(text,system_text=prompt)
+    report = getattr(gateway, 'report_failure', None)
     if not isinstance(packet,dict) or any(not isinstance(packet.get(k,''),str) or len(packet.get(k,''))>200000 for k in ('raw','text')):
         raise model_error('Ответ модели не соответствует формату или превышает лимит.')
     if packet.get('finish_reason')=='error':
         raise AppError('unavailable',str(packet.get('text') or 'ошибка шлюза чата'))
-    if packet.get('finish_reason')=='interrupted':raise AppError('unavailable','Связь прервалась. Проверьте чат перед повторной отправкой.')
+    if packet.get('finish_reason')=='interrupted':
+        if report: report('transport')
+        raise AppError('unavailable','Связь прервалась. Проверьте чат перед повторной отправкой.')
     if packet.get('finish_reason')=='length' or packet.get('parse_error'):
+        if report:
+            incomplete = packet.get('finish_reason')=='length' or packet.get('parse_error')=='thinking_without_answer'
+            report('model' if incomplete else 'parser')
         reason=('Ответ обрезан: сократи сообщение и предложи меньший законченный шаг.' if packet.get('finish_reason')=='length'
                 else 'Получено рассуждение без итогового ответа. Пришли итоговый ответ.' if packet['parse_error']=='thinking_without_answer'
                 else 'Границы команды потеряны при отображении.' if packet['parse_error']=='lost_proposal_boundary'

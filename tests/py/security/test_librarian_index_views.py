@@ -103,3 +103,38 @@ def test_digests_are_scoped_to_one_stable_read(tmp_path):
     with pytest.raises(AppError, match='отпечатков'):
         with project_view(project, addon, stable_index=True, **options):
             pytest.fail('a stale digest must not enter a new snapshot')
+
+
+def test_ask_materializes_only_parents_of_indexed_files(tmp_path, monkeypatch):
+    from python.substrate.fs.project_view import project_view
+    project = tmp_path / 'game'
+    for rel in ('assets/empty', 'scripts/group', 'code', 'addons/agent', 'scripts/group/empty'):
+        (project / rel).mkdir(parents=True)
+    for rel in ('assets/icon.bin', 'scripts/group/a.gd', 'scripts/group/b.gd', 'project.godot',
+                'code/Caller.cs', 'addons/agent/hidden.gd'):
+        (project / rel).write_bytes(b'example')
+    addon = project / 'addons/agent'
+    options = dict(indexed=True, stable_index=True, suffixes={'.gd', '.godot'})
+    with project_view(project, addon, **options) as full:
+        assert (Path(full) / 'assets/empty').is_dir()
+        assert (Path(full) / 'scripts/group/empty').is_dir()
+    original = Path.mkdir
+    created = []
+
+    def mkdir(dest, *args, **kwargs):
+        for parent in (dest, *dest.parents):
+            if parent.name.startswith('godot-agent-view-'):
+                created.append(dest.relative_to(parent).as_posix())
+                break
+        return original(dest, *args, **kwargs)
+
+    monkeypatch.setattr(Path, 'mkdir', mkdir)
+    digests = {}
+    with pytest.raises(RuntimeError, match='interrupted'):
+        with project_view(project, addon, snapshot_digests=digests, **options) as view:
+            assert set(digests) == {'scripts/group/a.gd', 'scripts/group/b.gd', 'project.godot'}
+            assert {p.relative_to(view).as_posix() for p in Path(view).rglob('*')} == {
+                'scripts', 'scripts/group', *digests}
+            assert created == ['scripts', 'scripts/group']
+            raise RuntimeError('interrupted')
+    assert not Path(view).exists()

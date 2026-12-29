@@ -21,7 +21,8 @@ MAX_BYTES = 64 * 1024 * 1024
 
 class MissingGodot(AppError):
     def __init__(self):
-        super().__init__('unavailable', 'Не найден Godot. Запустите сервер из панели Godot или укажите путь к редактору в GODOT_AGENT_GODOT_BIN.')
+        super().__init__('unavailable', 'Не найден Godot. Запустите сервер из панели Godot или укажите путь к редактору в GODOT_AGENT_GODOT_BIN.',
+                         details={'stage': 'godot_start', 'reason': 'missing'})
 
 
 def engine():
@@ -29,6 +30,28 @@ def engine():
     if not binary or not os.path.isabs(binary) or not os.path.isfile(binary):
         raise MissingGodot()
     return binary
+
+
+def _valid_reply(result, op):
+    if not isinstance(result, dict):
+        return False
+    if result.keys() == {'errno'}:
+        return type(result['errno']) is int and 0 < result['errno'] < 4096
+    if result.keys() != {'value'}:
+        return False
+    value = result['value']
+    if op == 'stat':
+        return value in ('', 'file', 'dir')
+    if op == 'read':
+        return isinstance(value, str)
+    if op == 'list':
+        return (isinstance(value, list) and len(value) == 3 and isinstance(value[0], list)
+                and type(value[1]) is int and value[1] >= len(value[0]) and type(value[2]) is bool
+                and all(isinstance(row, list) and len(row) == 2 and isinstance(row[0], str)
+                        and type(row[1]) is bool for row in value[0]))
+    if op == 'classdb':
+        return isinstance(value, dict)
+    return type(value) is bool if op == 'stage' else value is True
 
 
 def request(root, op, rel='', **fields):
@@ -39,10 +62,22 @@ def request(root, op, rel='', **fields):
             if len(_sessions) >= 3: _sessions.popitem(last=False)[1].close()
             _sessions[key] = Session(*key)
         _sessions.move_to_end(key)
-        try: result = _sessions[key].request(dict(op=op,rel=rel,**fields))
-        except (OSError, ValueError, Empty, EOFError):
+        try:
+            result = _sessions[key].request(dict(op=op,rel=rel,**fields))
+            if not _valid_reply(result, op):
+                raise ValueError('Invalid Godot reply envelope')
+            if op == 'read' and 'value' in result:
+                data = b64decode(result['value'], validate=True)
+                if len(data) > fields['limit']:
+                    raise ValueError('Oversized Godot reply')
+                return data
+        except (OSError, ValueError, RecursionError, Empty, EOFError) as failure:
+            # A lost acknowledgement can follow an effect. Only a new caller may open a new session.
             _sessions.pop(key).close()
-            raise AppError('unavailable','Godot не подтвердил файловую операцию.') from None
+            reason = 'timeout' if isinstance(failure, Empty) else (
+                'invalid_reply' if isinstance(failure, (ValueError, RecursionError)) else 'disconnected')
+            raise AppError('unavailable', 'Godot не подтвердил файловую операцию.',
+                           details={'stage': 'godot_io', 'reason': reason}) from None
     if 'errno' in result: raise OSError(result['errno'],os.strerror(result['errno']),rel)
     return result['value']
 
@@ -80,7 +115,7 @@ class GodotFiles:
         except (AppError, OSError):
             return {}  # Optional primitive: preserve the on-disk API fallback.
 
-    def read_raw(self, rel): return b64decode(self._op('read',rel,limit=self.max_bytes), validate=True)
+    def read_raw(self, rel): return self._op('read',rel,limit=self.max_bytes)
     def read_text(self, rel): return self.read_raw(rel).decode('utf-8-sig','replace').replace('\r\n','\n').replace('\r','\n')
     def exists(self, rel): return bool(self._op('stat',rel))
     def is_file(self, rel): return self._op('stat',rel)=='file'

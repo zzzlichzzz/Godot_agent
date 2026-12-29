@@ -63,4 +63,6 @@ def test_invalid_scene_proposal_finishes_with_reason_and_next_turn_works(client,
     if limit>1:assert 'invalid_parent' in calls[1] and 'lint_scene' in calls[1]
     state=cold_tf6[2];row=json.loads((state/'agent_turn_timings.json').read_text('utf8'))[-1]
     assert row['native_code']=='invalid_parent' and row['structural_action']=='edit_scene' and row['outcome']=='final'
+    assert row['failure_stage'] == 'editor'
     assert post('/chat',chat_id=cid,prompt='Продолжим').json['state']=='final'
+    assert 'failure_stage' not in json.loads((state/'agent_turn_timings.json').read_bytes())[-1]

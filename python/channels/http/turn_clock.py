@@ -25,5 +25,21 @@ class TurnClock:
             return dict(update, phase='Маркер получен · сверяю ответ')
         return update
 
+    def failed(self, kind, details):
+        # An interrupted transfer ends the turn immediately. Earlier recoverable
+        # issues must not be blamed for a later, unclassified gateway error.
+        if kind == 'unavailable' and self.data.get('failure_stage') == 'transport':
+            return
+        stage = 'unknown'
+        if kind == 'internal':
+            stage = 'server'
+        elif kind == 'engine_down' or details.get('stage') in ('godot_start', 'godot_io'):
+            stage = 'editor'
+        elif kind == 'invalid_input' and details.get('source') == 'model':
+            stage = 'model'
+        self.data['failure_stage'] = stage
+
     def finish(self, outcome):
+        if outcome == 'stopped':
+            self.data.pop('failure_stage', None)
         return dict(self.data, total_ms=self.elapsed(), outcome=outcome)

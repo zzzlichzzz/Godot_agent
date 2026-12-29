@@ -22,7 +22,8 @@ class Session:
                     creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
         except OSError:
             shutil.rmtree(base)
-            raise AppError('unavailable','Не удалось запустить Godot для работы с файлами.') from None
+            raise AppError('unavailable', 'Не удалось запустить Godot для работы с файлами.',
+                           details={'stage': 'godot_start', 'reason': 'launch'}) from None
         self.responses = Queue()
         self._classdb = None
         Thread(target=self._reader, daemon=True).start()
@@ -51,6 +52,10 @@ class Session:
         raw = self.responses.get(timeout=30)
         if raw is None: raise EOFError
         result = json.loads(raw)
-        if classdb and 'value' in result:
+        if classdb and isinstance(result, dict) and result.keys() == {'value'}:
+            record = result['value']
+            if not (isinstance(record, dict) and isinstance(record.get('godot_version'), str)
+                    and isinstance(record.get('classes'), dict)):
+                raise ValueError('Invalid ClassDB record')
             self._classdb = raw
         return result

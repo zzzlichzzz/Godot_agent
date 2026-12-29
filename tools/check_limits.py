@@ -118,6 +118,19 @@ def module_dirs():
     return sorted(path.parent for path in MODULES.glob("*/*/module.py"))
 
 
+def area_size(area):
+    """Use the same files and totals as R-06, including tests and shared code."""
+    groups = {}
+    for path in sorted(area.rglob('*.py')):
+        relative = path.relative_to(area)
+        key = relative.parts[0] if len(relative.parts) > 1 else '.'
+        group = groups.setdefault(key, dict(source=0, tests=0))
+        group['tests' if 'tests' in relative.parts else 'source'] += line_count(path)
+    total = sum(sum(row.values()) for row in groups.values())
+    return dict(area=area.name, lines=total, to_warning=AREA_MAX - total,
+                to_limit=AREA_COHESION_MAX - total, groups=groups)
+
+
 def check_totals():
     violations, warnings = [], []
     for folder in module_dirs():
@@ -131,7 +144,7 @@ def check_totals():
                             % (folder.relative_to(ROOT).as_posix(), len(items),
                                FOLDER_MIN, FOLDER_MAX))
     for area in sorted(path for path in MODULES.glob("*") if path.is_dir()):
-        total = sum(line_count(path) for path in area.rglob("*.py"))
+        total = area_size(area)['lines']
         if total > AREA_COHESION_MAX:
             violations.append("%s: область %d строк (cohesion-потолок %d, база %d)"
                                % (area.relative_to(ROOT).as_posix(), total, AREA_COHESION_MAX, AREA_MAX))
@@ -144,7 +157,12 @@ def check_totals():
 def main(argv):
     parser = argparse.ArgumentParser(add_help=True)
     parser.add_argument("--json", action="store_true")
-    parser.parse_args(argv[1:])
+    parser.add_argument('--area', choices=sorted(p.name for p in MODULES.iterdir()
+                                                if p.is_dir() and not p.name.startswith('_')),
+                        help='Show source and test lines per owner without narrowing checks')
+    args = parser.parse_args(argv[1:])
+    if args.area:
+        print(json.dumps(area_size(MODULES / args.area), ensure_ascii=False))
     violations = check_files()
     total_violations, warnings = check_totals()
     violations.extend(total_violations)

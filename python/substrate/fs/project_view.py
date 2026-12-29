@@ -101,10 +101,27 @@ def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edi
             scope = [allow_addons, allow_self_edit, str(Path(addon).resolve()),
                      sorted(suffixes) if suffixes is not None else None]
             fingerprint.update(b'\0stable-read-index-v1\0' + json.dumps(scope).encode())
+        # The librarian indexes files only. Keep traversal and all policy checks, but
+        # avoid creating empty branches and re-opening each file's parent. Sorted
+        # directory rows precede their children; other consumers need the full tree.
+        parents = None
+        if snapshot_digests is not None:
+            parents = set()
+            for row in rows:
+                if row['type'] != 'file':
+                    continue
+                path = Path(row['path'])
+                if suffixes is None or path.suffix.lower() in suffixes:
+                    parents.update(p.as_posix() for p in path.parents)
         for row in rows:
             rel=row['path']; dest=base/rel
             if indexed and not stable_index: fingerprint.update(rel.encode()+b'\0'+row['type'].encode()+b'\0')
-            if row['type']=='dir': dest.mkdir(parents=True,exist_ok=True); continue
+            if row['type'] == 'dir':
+                if parents is None:
+                    dest.mkdir(parents=True, exist_ok=True)
+                elif rel in parents:
+                    dest.mkdir()
+                continue
             if supplement is not None and suffixes is not None and dest.suffix.lower() not in suffixes:
                 if supplement.full:
                     supplement.incomplete = True
@@ -120,7 +137,9 @@ def project_view(root, addon, *, action=None, allow_addons=False, allow_self_edi
             data=fs.read_raw(rel); total+=len(data)
             if indexed and not stable_index: fingerprint.update(hashlib.sha256(data).digest())
             if total>256*1024*1024: raise AppError('unavailable','Снимок проекта превышает лимит байтов')
-            dest.parent.mkdir(parents=True,exist_ok=True); dest.write_bytes(data)
+            if parents is None:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
             if snapshot_digests is not None:
                 # Record only materialized files, never excluded or supplemental sources.
                 snapshot_digests[rel] = hashlib.sha256(data).digest()

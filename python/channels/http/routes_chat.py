@@ -11,6 +11,8 @@ def register_chat_routes(app,agent,session,preview_diffs,rollback_preview_info):
     def invoke(name,args):
         answer=agent.call(name,args)
         if not answer['ok']:
+            if name == 'assistant_turn' and session.clock:
+                session.clock.failed(answer['kind'], answer.get('details', {}))
             return jsonify(dict(answer,error=answer.get('message','Request failed'))),status(answer)
         return answer['result']
     register_turns(bp,session,invoke,preview_diffs)

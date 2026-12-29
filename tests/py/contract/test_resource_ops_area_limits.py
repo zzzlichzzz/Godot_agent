@@ -1,5 +1,6 @@
 """D18/R-22: bounded area cohesion, selfcheck resource_ops feature mask."""
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -44,3 +45,25 @@ def test_hard_limits_unchanged(tmp_path, monkeypatch):
     monkeypatch.setattr(check, "ROOT", tmp_path)
     monkeypatch.setattr(check, "PYTHON", tmp_path / "python")
     assert len(check.check_files()) == 3
+
+
+def test_area_report_counts_all_files_and_keeps_other_checks(tmp_path, monkeypatch, capsys):
+    check = gate()
+    modules = tmp_path / 'python/modules'
+    area = modules / 'editing'
+    for name, size in [('__init__.py', 1), ('shared/core.py', 6), ('rename/app.py', 12),
+                       ('rename/tests/domain/test_name.py', 5), ('rename/tests/data.txt', 80)]:
+        path = area / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'\n'.join([b'# line'] * size))
+    (modules / 'other').mkdir()
+    (modules / 'other/large.py').write_bytes(b'#\n' * 401)
+    monkeypatch.setattr(check, 'ROOT', tmp_path)
+    monkeypatch.setattr(check, 'PYTHON', tmp_path / 'python')
+    monkeypatch.setattr(check, 'MODULES', modules)
+    assert check.main(['check_limits.py', '--area', 'editing']) == 1
+    output = capsys.readouterr().out.splitlines()
+    assert json.loads(output[0]) == dict(area='editing', lines=24, to_warning=7976, to_limit=8376,
+        groups={'.': dict(source=1, tests=0), 'shared': dict(source=6, tests=0),
+                'rename': dict(source=12, tests=5)})
+    assert 'other/large.py' in json.loads(output[-1])['detail']

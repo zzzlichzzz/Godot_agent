@@ -259,7 +259,7 @@ def test_filter_before_recursive_godot_operations(tmp_path, monkeypatch):
                 children += [('a.gd', False), ('b.cs', False)]
             return children, len(children), False
         assert op == 'read'
-        return 'SElU'  # b'HIT'
+        return b'HIT'  # _op returns the validated bytes, not the wire envelope.
     monkeypatch.setattr(fs, '_op', operation)
     ctx = ModuleContext('cli', ports={'fs': fs}, path_policy=PathPolicy(tmp_path))
     args = dict(QUERY, include_rel_prefixes=[PLAYER, PLAYER+'ignore', 'res://scripts/player'],

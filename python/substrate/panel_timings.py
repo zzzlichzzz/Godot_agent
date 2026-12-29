@@ -25,6 +25,11 @@ def _valid(row):
     if not isinstance(row, dict):
         return False
     fields = {'kind','outcome','utc_s','total_ms','chars',*times}
+    if 'failure_stage' in row:
+        fields.add('failure_stage')
+        if (row.get('kind') not in ('read','message') or row.get('outcome') == 'stopped' or
+                row['failure_stage'] not in ('transport','model','parser','tool','editor','server','unknown')):
+            return False
     if 'summary_result' in row:
         fields.add('summary_result')
         if (row.get('kind') not in ('write_report','rename_report') or

@@ -51,6 +51,8 @@ def test_eight_reads_return_individually_and_can_finish(client, cold_tf6, monkey
     turns=json.loads(log)
     assert len(turns)==9 and 'read_tool' not in turns[0]
     assert turns[2]['read_tool']=='read' and turns[2]['read_results']==['ok','directory','not_found']
+    assert [i for i, turn in enumerate(turns) if 'failure_stage' in turn] == [2]
+    assert turns[2]['failure_stage'] == 'tool'
     assert turns[6]['read_tool']=='functions' and turns[6]['read_results']==['missing_names']
     assert path not in log and 'no_such_function' not in log and 'Шаг проверен' not in log
     from python.substrate.llm.api import chat_store

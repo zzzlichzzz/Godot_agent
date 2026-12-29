@@ -37,13 +37,16 @@ def test_bounded_history_and_untrusted_prior_rows(tmp_path):
              visible_done_ms=None,verify_ms=None,total_ms=40)
     writer.append(row)
     path=tmp_path/'profile/agent_turn_timings.json'
-    path.write_text(json.dumps([row]*70 + [dict(row,phase='PRIVATE'),dict(row,kind='PRIVATE')]))
+    path.write_text(json.dumps([row]*70 + [dict(row,phase='PRIVATE'),dict(row,kind='PRIVATE'),
+                                           dict(row,failure_stage='PRIVATE')]))
     writer.append(dict(row,utc_s=456))
     rows=json.loads(path.read_text());assert len(rows)==64 and rows[-1]['utc_s']==456
     assert rows[:-1]==[row]*63
     before=path.read_bytes()
     event=dict(variants=1,decision='single',mode='direct')
     for extra in (dict(stream='PRIVATE'), dict(read_tool='PRIVATE', read_results=['ok']),
+                  dict(failure_stage='PRIVATE'), dict(failure_stage=['model']), dict(failure_stage=None),
+                  dict(failure_stage='tool',outcome='stopped'), dict(failure_stage='editor',kind='write_report'),
                   dict(structural_action='edit_scene',native_code='private'),dict(structural_action='edit_scene',native_code=[]),
                   dict(arena=[dict(event,answer='private')], arena_posts=[1]),
                   dict(arena=[dict(event,decision='private')], arena_posts=[1]),

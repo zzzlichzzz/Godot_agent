@@ -8,11 +8,37 @@ import pytest
 
 from python.substrate.engine import file_session
 from python.substrate.fs import godot_io
+from python.kernel.errors import AppError
 from tests.path_links import create_directory_link, remove_directory_link
 from tests.py.live.test_mcp_feedback import mcp, ok
 from tests.py.live.test_scene_plan_plugins import physical
 
 pytestmark = pytest.mark.needs_live
+
+
+def test_reader_loss_is_reported_once_and_next_request_reopens(tmp_path):
+    root = tmp_path / 'game'
+    root.mkdir()
+    (root / 'main.gd').write_bytes(b'extends Node\n')
+    before = physical(root)
+    files = godot_io.GodotFiles(root)
+    key = godot_io.engine(), files.project_root
+    try:
+        assert files.read_raw('main.gd') == before['main.gd']
+        session = godot_io._sessions[key]
+        session.proc.kill()
+        session.proc.wait(timeout=10)
+        with pytest.raises(AppError) as error:
+            files.list_entries()
+        assert error.value.kind == 'unavailable'
+        assert error.value.details == {'stage': 'godot_io', 'reason': 'disconnected'}
+        assert key not in godot_io._sessions and not session.temp.exists()
+        assert physical(root) == before
+        assert files.read_raw('main.gd') == before['main.gd']
+        assert godot_io._sessions[key] is not session and physical(root) == before
+    finally:
+        if key in godot_io._sessions:
+            godot_io._sessions.pop(key).close()
 
 
 def test_directory_opens_do_not_scale_with_depth(tmp_path, monkeypatch):

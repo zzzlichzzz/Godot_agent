@@ -46,9 +46,14 @@ class HttpSession:
 
     def report_read(self,tool,outcomes):
         if self.clock:self.clock.data.update(read_tool=tool,read_results=outcomes)
+        if any(label in ('budget','error','directory','not_found','denied','invalid_input','unavailable') for label in outcomes):
+            self.report_failure('tool')
+
+    def report_failure(self, stage):
+        if self.clock:self.clock.data['failure_stage']=stage
 
     def report_refusal(self,action,code):
-        if self.clock:self.clock.data.update(structural_action=action,native_code=code)
+        if self.clock:self.clock.data.update(structural_action=action,native_code=code,failure_stage='editor')
 
     def report_summary(self, result):
         if self.clock:self.clock.data['summary_result']=result
