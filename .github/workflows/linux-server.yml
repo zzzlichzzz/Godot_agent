@@ -23,6 +23,9 @@ on:
       reuse_run_id:
         type: string
         default: ''
+      linux_dotnet_rename:
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -153,6 +156,37 @@ jobs:
           command.extend(['--report', os.path.join(os.environ['RUNNER_TEMP'], 'linux-verification.json')])
           raise SystemExit(subprocess.run(command, check=False).returncode)
           PY
+      - name: Run Godot .NET rename on the installed Linux server
+        if: inputs.linux_dotnet_rename
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GODOT_AGENT_TEST_SERVER_EXE" = "$PWD/python/dist/godot_agent_server"
+          sha256sum "$GODOT_AGENT_TEST_SERVER_EXE" > "$RUNNER_TEMP/dotnet-server.sha256"
+          pushd "$RUNNER_TEMP"
+          editor=Godot_v4.8-stable_mono_linux_x86_64
+          curl -fsSL --retry 3 -o mono.zip "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$editor.zip"
+          echo 'f470bda737ca82c46049b8a94886f56242652b3d65e3dae40606a34a53d60324  mono.zip' | sha256sum -c
+          unzip -q mono.zip
+          export GODOT_AGENT_GODOT_BIN="$PWD/$editor/Godot_v4.8-stable_mono_linux.x86_64"
+          export GODOT_BIN="$GODOT_AGENT_GODOT_BIN"
+          test -x "$GODOT_BIN"
+          curl -fsSL --retry 3 -o sdk.tar.gz https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-linux-x64.tar.gz
+          echo '04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5  sdk.tar.gz' | sha512sum -c
+          mkdir rename-sdk
+          tar -xzf sdk.tar.gz -C rename-sdk
+          # The production inspector resolves the system SDK independently of PATH.
+          export DOTNET_ROOT=/usr/share/dotnet DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+          sudo mkdir -p "$DOTNET_ROOT"
+          sudo mount --bind -o ro "$PWD/rename-sdk" "$DOTNET_ROOT"
+          trap 'sudo umount "$DOTNET_ROOT"' EXIT
+          export PATH="$DOTNET_ROOT:$PATH"
+          test "$(dotnet --version)" = 10.0.405
+          "$GODOT_BIN" --headless --version
+          popd
+          python -B -m pytest -v -s tests/py/live/dotnet_script_rename.py tests/py/live/dotnet_installed_rename.py --junitxml="$RUNNER_TEMP/dotnet.xml"
+          python -B tools/check_native_junit.py dotnet "$RUNNER_TEMP/dotnet.xml"
+          sha256sum -c "$RUNNER_TEMP/dotnet-server.sha256"
       - uses: actions/upload-artifact@v7.0.2
         if: always()
         with:
@@ -163,6 +197,8 @@ jobs:
             ${{ runner.temp }}/linux-verification.json
             ${{ runner.temp }}/tests.xml
             ${{ runner.temp }}/full-release.xml
+            ${{ runner.temp }}/dotnet.xml
+            ${{ runner.temp }}/dotnet-server.sha256
       - uses: actions/upload-artifact@v7.0.2
         if: env.VERIFY_PROFILE == 'full' || env.VERIFY_PROFILE == 'release' || (env.VERIFY_PROFILE == 'patch' && (env.PATCH_ARTIFACTS == 'linux' || env.PATCH_ARTIFACTS == 'both'))
         with:

@@ -32,8 +32,18 @@ DOCK = (
     case('test_bundled_mcp_update', 'test_installed_mcp_holds_lease_and_helper_waits_before_any_write'),
     case('test_update_choice_dock', 'test_update_offer_is_optional_persistent_and_manual_check_still_works'),
 )
-EXPECTED = {'dock': DOCK, 'archive': (case('test_full_addon_release',
-    'test_complete_native_archive_previews_applies_and_rolls_back'),)}
+DOTNET = (
+    case('dotnet_script_rename', 'test_partial_class_constructors_and_qualified_references_in_panel'),
+    *(case('dotnet_script_rename', f'test_unverified_class_never_falls_back_to_text_replacement[{reason}]')
+      for reason in ('wrong-type', 'not-node', 'occupied', 'compile-error', 'directive', 'keyword',
+                     'contextual-keyword', 'global-class', 'type-string', 'escaped-reference')),
+    case('dotnet_installed_rename', 'test_installed_rename_runs_game_and_rejects_conflicting_rollback'),
+)
+EXPECTED = {
+    'dock': DOCK,
+    'archive': (case('test_full_addon_release', 'test_complete_native_archive_previews_applies_and_rolls_back'),),
+    'dotnet': DOTNET,
+}
 
 
 def validate(path, scope):

@@ -22,9 +22,26 @@ def report(tmp_path, scope='dock', mutate=lambda nodes: None):
     return path
 
 
-@pytest.mark.parametrize('scope,count', [('dock', 21), ('archive', 1)])
+@pytest.mark.parametrize('scope,count', [('dock', 21), ('archive', 1), ('dotnet', 12)])
 def test_complete_named_cases_are_accepted(tmp_path, scope, count):
     assert gate.validate(report(tmp_path, scope), scope) == count
+
+
+@pytest.mark.parametrize('skip', [False, True])
+def test_dotnet_requires_the_installed_game_and_all_roslyn_cases(tmp_path, skip):
+    def mutate(nodes):
+        game, = [node for node in nodes if node.get('classname') == 'tests.py.live.dotnet_installed_rename']
+        assert game.get('name') == 'test_installed_rename_runs_game_and_rejects_conflicting_rollback'
+        negative = [node for node in nodes if 'test_unverified_class' in node.get('name')]
+        assert len({node.get('name') for node in negative}) == 10
+        if skip:
+            ET.SubElement(negative[0], 'skipped')
+        else:
+            game.attrib.update(negative[0].attrib)
+
+    path = report(tmp_path, 'dotnet', mutate)
+    with pytest.raises(ValueError, match='skipped' if skip else 'identity mismatch'):
+        gate.validate(path, 'dotnet')
 
 
 def test_live_input_is_required_exactly_once_in_the_dock_evidence(tmp_path):

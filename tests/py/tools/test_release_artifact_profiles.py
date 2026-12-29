@@ -101,6 +101,27 @@ def test_release_linux_archive_is_checked_against_the_installed_file():
     assert 'sha256sum godot-agent-linux-x86_64.tar.gz > SHA256SUMS' in archived
 
 
+def test_linux_dotnet_rename_is_explicit_and_checks_the_installed_binary():
+    caller = (ROOT/'.github/workflows/verification.yml').read_text('utf-8')
+    source = (ROOT/'.github/workflows/linux-server.yml').read_text('utf-8')
+    for workflow in (caller, source):
+        assert re.search(r'      linux_dotnet_rename:\n(?:        description: .*\n)?'
+                         r'        type: boolean\n        default: false\n', workflow)
+    assert '      linux_dotnet_rename: ${{ inputs.linux_dotnet_rename || false }}' in caller
+    block = step(source, 'Run Godot .NET rename on the installed Linux server')
+    assert condition(block) == 'inputs.linux_dotnet_rename'
+    assert source.index(block) > source.index('Run risk-scoped patch acceptance on Linux')
+    assert 'build_http_exe' not in block and 'GITHUB_ENV' not in block
+    assert 'test "$GODOT_AGENT_TEST_SERVER_EXE" = "$PWD/python/dist/godot_agent_server"' in block
+    assert 'mono.zip\' | sha256sum -c' in block.partition('unzip -q')[0] and 'unzip -q mono.zip' in block
+    assert 'sdk.tar.gz\' | sha512sum -c' in block.partition('tar -xzf')[0] and 'tar -xzf sdk.tar.gz' in block
+    assert 'tests/py/live/dotnet_script_rename.py' in block
+    assert 'tests/py/live/dotnet_installed_rename.py' in block
+    assert '--junitxml="$RUNNER_TEMP/dotnet.xml"' in block
+    assert 'tools/check_native_junit.py dotnet "$RUNNER_TEMP/dotnet.xml"' in block
+    assert '${{ runner.temp }}/dotnet.xml' in upload(source, 'linux-verification-evidence')
+
+
 @pytest.mark.parametrize('workflow,old,new,check,args', [
     *[(workflow, '        if: '+build_condition(platform)+'\n', '',
        test_only_full_or_fresh_affected_patch_rebuilds_the_native_candidate, (workflow,))
@@ -128,6 +149,9 @@ def test_release_linux_archive_is_checked_against_the_installed_file():
      test_release_linux_archive_is_checked_against_the_installed_file, ()),
     ('linux-server.yml', 'sha256sum godot-agent-linux-x86_64.tar.gz > SHA256SUMS', 'true',
      test_release_linux_archive_is_checked_against_the_installed_file, ()),
+    *[('linux-server.yml', old, 'true', test_linux_dotnet_rename_is_explicit_and_checks_the_installed_binary, ())
+      for old in ('if: inputs.linux_dotnet_rename', 'sha512sum -c', 'tools/check_native_junit.py dotnet',
+                  'tests/py/live/dotnet_installed_rename.py')],
 ])
 def test_artifact_contract_rejects_removed_guards(tmp_path, monkeypatch, workflow, old, new, check, args):
     check(*args)  # Prove the unmodified contract passes; do not accept a vacuous mutation failure.

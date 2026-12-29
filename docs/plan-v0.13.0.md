@@ -1575,6 +1575,27 @@ Godot 4.8 .NET и .NET SDK 10. Прошли все 11 [проверок с Rosly
 `unavailable` вместо `invalid_input`. В отдельном повторе прошли все 10 сценариев
 MCP и перезапуска, затем этот случай прошёл ещё три раза. Причина не установлена.
 
+**Повторяемая проверка C# после рефакторинга.** В ручном запуске `Verification`
+параметр `linux_dotnet_rename=true` включает дополнительную проверку установленного
+Linux-сервера после основного профиля. По умолчанию параметр выключен. Godot 4.8
+.NET и SDK 10.0.405 проверяются по SHA256 и SHA512. Временное монтирование SDK
+действует только на выделенной машине этого задания до завершения шага.
+Для локального запуска задайте `GODOT_AGENT_GODOT_BIN` и `GODOT_BIN` абсолютным
+путём к Godot 4.8 .NET, `GODOT_AGENT_TEST_SERVER_EXE` — к файлу своей ОС из
+`python/dist/`. Нужен системный SDK 10. Из корня аддона:
+
+```text
+python -B -m pytest -v -s tests/py/live/dotnet_script_rename.py tests/py/live/dotnet_installed_rename.py --junitxml=reports/dotnet.xml
+python -B tools/check_native_junit.py dotnet reports/dotnet.xml
+```
+
+В JUnit обязательны 11 сценариев Roslyn и [запуск игры через установленный сервер](../tests/py/live/dotnet_installed_rename.py).
+Сборка игры использует локальные пакеты редактора и две временные копии.
+После подтверждения вывод содержит `TYPE=Champion PART=1 ABS=True`, после
+отката — `TYPE=Hero PART=1 ABS=True`, оба раза — `QUAL=1 OTHER=2 REL=True`.
+Проверяются различия предпросмотра, сохранность внешней правки при конфликте
+после перезапуска и побайтовое восстановление всех файлов.
+
 
 ## 22–26. Продолжение технического аудита · 29 декабря
 

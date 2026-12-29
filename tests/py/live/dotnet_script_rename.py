@@ -67,7 +67,8 @@ namespace Other { public class Hero { public static int Id => 2; } }
     ('[GlobalClass] public partial class Hero : Node {}', '', 'Champion'),
     ('public partial class Hero : Node {}', 'class C { string type = "Hero"; }', 'Champion'),
     ('public partial class Hero : Node {}', 'class C { @Hero value; }', 'Champion'),
-])
+], ids=['wrong-type', 'not-node', 'occupied', 'compile-error', 'directive', 'keyword',
+        'contextual-keyword', 'global-class', 'type-string', 'escaped-reference'])
 def test_unverified_class_never_falls_back_to_text_replacement(source, extra, name):
     texts = {'Hero.cs': 'using Godot; ' + source, 'More.cs': extra}
     with pytest.raises(AppError) as failure:

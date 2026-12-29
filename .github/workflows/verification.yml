@@ -29,6 +29,10 @@ on:
         description: Optional prior successful patch run ID whose matching checks may be reused
         type: string
         default: ''
+      linux_dotnet_rename:
+        description: Also verify C# rename and rollback with Godot 4.8 .NET on Linux
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -144,6 +148,7 @@ jobs:
       tests: ${{ inputs.tests || '' }}
       artifacts: ${{ inputs.artifacts || 'none' }}
       reuse_run_id: ${{ inputs.reuse_run_id || '' }}
+      linux_dotnet_rename: ${{ inputs.linux_dotnet_rename || false }}
 
   full-windows:
     name: Windows ${{ inputs.profile || 'full' }} verification
