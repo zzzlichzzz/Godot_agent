@@ -49,6 +49,8 @@ class ProbePanel:
     var reloaded: Array = []
     var closed: Array = []
     var errors: Array = []
+    var _plan_active := true
+    var reloads := 0
     var scrolls := 0
     var _hl = null
     func _init():
@@ -72,6 +74,8 @@ class ProbePanel:
     func _sync_open_script_with_disk(path): synced.append(str(path))
     func _auto_reload_changed_scene(path): reloaded.append(str(path))
     func _close_ghost_script_tab(path): closed.append(str(path))
+    func _force_reload_open_script(): reloads += 1
+    func _end_plan_execution(): _plan_active = false
     func _scroll_chat_to_end(): scrolls += 1
     func _log_error(text): errors.append(str(text))
 func _init(): call_deferred("journey")
@@ -109,6 +113,14 @@ func journey():
     await Rollback.handle_success(panel, "rollback", {"message":"restored","paths":["res://keep.gd","res://removed.gd"]})
     assert(panel.synced == ["res://keep.gd"] and panel.reloaded == ["res://keep.gd"])
     assert(panel.closed == ["res://removed.gd"] and panel.scrolls == 1)
+
+    var plans = preload("res://addons/godot_agent/editor/native/agent_panel_plan_replies.gd")
+    var count = panel._view.events.size()
+    await plans.step(panel, {"ok":true,"index":0,"changed_path":"res://world.tscn"}, false)
+    assert(not panel._plan_active and panel.reloads == 1 and panel.reloaded.back() == "res://world.tscn")
+    await Rollback.handle_success(panel, "plan_rollback_chain", {"paths":["res://keep.gd","res://gone.gd"]}, false)
+    assert(panel.synced == ["res://keep.gd", "res://keep.gd"] and panel.closed.back() == "res://gone.gd")
+    assert(panel._view.events.size() == count and panel.scrolls == 1)
 
     panel._rollback_entry_id = "plan#2"
     var body = JSON.stringify({"needs_force":true,"error":"conflict"}).to_utf8_buffer()

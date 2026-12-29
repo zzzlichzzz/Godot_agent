@@ -15,9 +15,10 @@ const API_EXPORT_URL = AgentServer.URL_PROJECT_UPDATE_API_CACHE
 const API_CACHE_STATUS_URL = AgentServer.URL_PROJECT_API_CACHE_STATUS
 const PLAN_STOP_URL = AgentServer.URL_CHAT_PLAN_STOP
 const PLAN_ROLLBACK_CHAIN_URL = AgentServer.URL_CHAT_PLAN_ROLLBACK_CHAIN
-# Коды, после которых повтор бессмысленен: сервер отклонил запрос окончательно.
-# Проверяется ОДИН раз для всех видов, а не в каждой копии отдельно.
-const FINALIZE_TERMINAL_CODES := [400, 403, 409, 410, 413]
+const PlanReplies = preload("agent_panel_plan_replies.gd")
+const Transactions = preload("agent_panel_transactions.gd")
+const RenameReplies = preload("agent_panel_rename_replies.gd")
+const Preview = preload("agent_panel_preview.gd")
 const AgentPanelRollback = preload("agent_panel_rollback.gd")
 
 static func _response_requires_project_scan(kind: String) -> bool:
@@ -327,14 +328,7 @@ static func _on_request_completed(panel, kind: String, new_chat: bool, result: i
 
 	if response_code == 200 and json != null:
 		if kind == "chat" and not json.get("site_mismatch", false): panel._manual_sign_in = false
-		# ЗАДАЧА 3: единственный полный scan() во всём плагине, и он остаётся
-		# именно здесь. Причина — пути здесь неизвестны, а не лень: это общий
-		# вход для ответа на ЛЮБОЙ из трёх десятков запросов, и для большинства
-		# из них панель не знает, что сервер записал на диск (обычный ответ
-		# чата может прийти с молчаливой правкой). Перечисления изменённых
-		# файлов здесь нет, взять его неоткуда, поэтому единственный честный
-		# вариант — пересчитать проект. Везде, где сервер отдаёт changed_paths,
-		# полный скан заменён точечным обновлением (см. _refresh_changed_paths).
+		# Сохраняем общий scan для квитанций с неизвестным составом изменений.
 		if _response_requires_project_scan(kind):
 			EditorInterface.get_resource_filesystem().scan()
 
@@ -353,612 +347,211 @@ static func _on_request_completed(panel, kind: String, new_chat: bool, result: i
 		if kind == "init":
 			panel._view.add_success(panel._t("reinit_done"))
 			return
+		await _success(panel, kind, json, same_view)
+	else:
+		await _failure(panel, kind, response_code, json, same_view)
 
-		if kind == "confirm" and bool(json.get("plan_started", false)):
-			panel._reopen_scenes_after_write()  # v49: подтверждение запустило план — вернуть сцены
+
+static func _success(panel, kind: String, json: Dictionary, same_view: bool) -> void:
+	match kind:
+		"confirm":
+			if bool(json.get("plan_started", false)):
+				await PlanReplies.started(panel, json, same_view)
+				return
+			if Transactions.execute(panel, json): return
+			if panel._last_pending_action_type != "" or not same_view:
+				Transactions.sync_receipt(panel, json, same_view)
 			if not same_view: return
-			panel._last_pending_action_type = ""
-			panel._last_pending_action_path = ""
-			panel._last_pending_action_dest = ""
-			var has_answer_plan: bool = json.has("answer") and json["answer"] != null and str(json["answer"]) != ""
-			if has_answer_plan:
-				panel._view.add_agent_message(str(json["answer"]))
-			panel._start_plan_execution(int(json.get("plan_total", 0)))
-			await panel.get_tree().process_frame
-			panel._scroll_chat_to_end()
+		"plan_step":
+			await PlanReplies.step(panel, json, same_view)
 			return
-
-		if kind == "plan_step":
-			var p_index := int(json.get("index", 0))
-			var p_total = int(json.get("total", panel._plan_total))
-			var p_chain = str(json.get("chain_id", panel._plan_chain_id))
-			panel._plan_chain_id = p_chain
-			panel._plan_index = p_index
-			var p_msg := str(json.get("message", ""))
-			var p_ok := bool(json.get("ok", false))
-			var p_done := bool(json.get("done", false))
-			var p_stopped := bool(json.get("stopped", false))
-			# Обновляем карточку-чеклист плана (чистый визуал, логика не меняется).
-			if panel._active_plan_card and panel._active_plan_card.steps_container.get_child_count() > p_index:
-				var step_item = panel._active_plan_card.steps_container.get_child(p_index) as PlanStepItem
-				if step_item:
-					step_item.description_label.text = p_msg
-				if p_done:
-					panel._active_plan_card.update_step(p_index, "done")
-				elif p_ok:
-					panel._active_plan_card.update_step(p_index, "active")
-				else:
-					panel._active_plan_card.update_step(p_index, "error")
-			if p_ok:
-				panel._view.add_system(p_msg)
-			else:
-				panel._view.add_warning(p_msg)
-			# Шаг уже записан на диск, поэтому карточка идёт без кнопок —
-			# только «файл +N -M» с возможностью развернуть код.
-			var p_diff = json.get("step_diff")
-			if p_ok and p_diff is Dictionary:
-				var p_diff_path := str((p_diff as Dictionary).get("path", ""))
-				if p_diff_path == "":
-					p_diff_path = str(json.get("changed_path", ""))
-				panel._view.add_applied_diff(p_diff_path, p_diff)
-			var p_ch_path = json.get("changed_path")
-			var p_ch_block = json.get("changed_block")
-			if p_ch_path != null and p_ch_block != null and str(p_ch_block) != "":
-				if panel._hl: panel._hl.apply(str(p_ch_path), str(p_ch_block))
-			panel._force_reload_open_script()
-			if p_ch_path != null:
-				panel._auto_reload_changed_scene(str(p_ch_path))
-			if p_done:
-				panel._end_plan_execution()
-				if panel._active_plan_card:
-					panel._active_plan_card.queue_free()
-					panel._active_plan_card = null
-				panel._view.add_success(panel._t("plan_done"))
-			elif p_stopped:
-				panel._end_plan_execution()
-				if panel._active_plan_card:
-					panel._active_plan_card.queue_free()
-					panel._active_plan_card = null
-				panel._view.add_warning(panel._t("plan_stopped_desc") % [p_index, p_total])
-				panel._show_plan_rollback_dialog(p_chain, panel._t("plan_rb_step_desc") % [p_index, p_total])
-			else:
-				panel._request_plan_step()
-			await panel.get_tree().process_frame
+		"plan_stop":
+			await PlanReplies.stopped(panel, json, same_view)
 			return
-
-		if kind == "plan_stop":
-			var s_index = int(json.get("index", panel._plan_index))
-			var s_total = int(json.get("total", panel._plan_total))
-			var s_chain = str(json.get("chain_id", panel._plan_chain_id))
-			panel._end_plan_execution()
-			if panel._active_plan_card:
-				panel._active_plan_card.queue_free()
-				panel._active_plan_card = null
-			panel._view.add_warning(panel._t("plan_stopped_manual") % [s_index, s_total])
-			if s_index > 0:
-				panel._show_plan_rollback_dialog(s_chain, panel._t("plan_rb_step_desc") % [s_index, s_total])
-			await panel.get_tree().process_frame
-			panel._scroll_chat_to_end()
+		"rollback_preview", "rollback", "plan_rollback_chain":
+			await AgentPanelRollback.handle_success(panel, kind, json, same_view)
 			return
-
-		if kind == "plan_rollback_chain":
-			var pr_msg = str(json.get("message", panel._t("rollback_done")))
-			panel._view.add_success(panel._t("success_prefix") + pr_msg)
-			panel._note_autoload_removed(json)
-			if bool(json.get("requires_editor_restart", false)):
-				panel._view.add_warning("Перезапустите редактор Godot, чтобы восстановленные настройки проекта полностью применились.")
-			var pr_paths = json.get("paths")
-			if pr_paths is Array:
-				for pp in pr_paths:
-					if FileAccess.file_exists(str(pp)):
-						panel._sync_open_script_with_disk(str(pp))
-						panel._auto_reload_changed_scene(str(pp))
-					else:
-						panel._close_ghost_script_tab(str(pp))
-			if panel._hl: panel._hl.clear()
-			panel._maybe_prompt_project_reload(json)
-			await panel.get_tree().process_frame
-			panel._scroll_chat_to_end()
+		"check_log":
+			await _log_reply(panel, json)
 			return
+	if kind in Transactions.FINALIZE:
+		Transactions.finalized(panel, kind, json)
+		return
+	if kind in RenameReplies.KINDS:
+		RenameReplies.received(panel, kind, json)
+		return
+	if kind == "api_export":
+		var cnt := int(json.get("classes_count", 0))
+		panel._view.add_success(panel._t("api_export_done") % cnt)
+		return
 
-		if kind == "api_export":
-			var cnt := int(json.get("classes_count", 0))
-			panel._view.add_success(panel._t("api_export_done") % cnt)
-			return
+	if kind == "api_cache_status":
+		panel._api_cache_check_attempts = 0
+		var has_cache = bool(json.get("has_cache", false))
+		var cached_version = str(json.get("cached_version", ""))
+		var current_version = Engine.get_version_info().get("string", "")
+		if not has_cache or cached_version != current_version:
+			panel._export_api_to_server(true)
+		return
+	if kind == "runtime_check_bind":
+		panel._execute_bound_runtime_check(json)
+		return
 
-		if kind == "api_cache_status":
-			panel._api_cache_check_attempts = 0
-			var has_cache = bool(json.get("has_cache", false))
-			var cached_version = str(json.get("cached_version", ""))
-			var current_version = Engine.get_version_info().get("string", "")
-			if not has_cache or cached_version != current_version:
-				panel._export_api_to_server(true)
-			return
+	if kind == "runtime_result":
+		panel._pending_runtime_request = {}
+		if panel._runtime_timeout_timer:
+			panel._runtime_timeout_timer.stop()
 
-		if kind == "confirm" and bool(json.get("execute_in_editor", false)):
-			var editor_action_kind := str(json.get("editor_action_kind", "scene"))
-			if editor_action_kind == "project_settings":
-				panel._execute_project_settings_action(json)
-			elif editor_action_kind == "resource":
-				panel._execute_resource_action(json)
-			elif editor_action_kind == "scene":
-				panel._execute_scene_action(json)
-			else:
-				panel._log_error("Неизвестный тип editor-транзакции: " + editor_action_kind)
-			return
+	if kind == "runtime_check_result":
+		panel._clear_runtime_check_state()
+	await _chat_reply(panel, kind, json)
 
-		if kind == "confirm" and json.get("runtime_request") is Dictionary:
-			panel._start_runtime_inspect(json)
-			return
 
-		if kind == "confirm" and json.get("runtime_check_request") is Dictionary:
-			panel._start_runtime_check(json)
-			return
-
-		if kind == "runtime_check_bind":
-			panel._execute_bound_runtime_check(json)
-			return
-
-		if kind == "runtime_result":
-			panel._pending_runtime_request = {}
-			if panel._runtime_timeout_timer:
-				panel._runtime_timeout_timer.stop()
-
-		if kind == "runtime_check_result":
-			panel._clear_runtime_check_state()
-
-		if kind == "resource_finalize":
-			var resource_path = str(panel._pending_resource_action.get("resource", ""))
-			if bool(json.get("success", false)):
-				panel._view.add_agent_message(str(json.get("answer", "Структурные изменения ресурса применены.")),
-					str(json.get("history_entry_id", "")))
-			elif bool(json.get("restored", false)):
-				panel._view.add_warning(str(json.get("answer", "Исходный ресурс восстановлен.")))
-				if panel._resource_executor:
-					panel._resource_executor.reload_after_recovery(resource_path)
-			else:
-				panel._view.add_error(str(json.get("answer", "Не удалось безопасно завершить транзакцию ресурса.")))
-			panel._pending_resource_action = {}
-			panel._pending_resource_expected_hash = ""
-			panel._pending_resource_semantic_hash = ""
-			panel._pending_resource_dependency_fingerprint = ""
-			panel._discard_pending_finalize("resource")
-			panel._last_pending_action_type = ""
-			panel._last_pending_action_paths = PackedStringArray()
-			return
-
-		if kind == "project_settings_finalize":
-			if bool(json.get("success", false)):
-				panel._view.add_agent_message(str(json.get("answer", "Настройки проекта применены.")),
-					str(json.get("history_entry_id", "")))
-				panel._view.add_warning("Перезапустите редактор Godot, чтобы все настройки и autoload гарантированно обновились.")
-			elif bool(json.get("restored", false)):
-				panel._view.add_warning(str(json.get("answer", "Исходный project.godot восстановлен. Перезапустите редактор.")))
-			else:
-				panel._view.add_error(str(json.get("answer", "Не удалось безопасно завершить транзакцию настроек.")))
-			panel._pending_project_settings_action = {}
-			panel._pending_project_settings_expected_hash = ""
-			panel._pending_project_settings_semantic_hash = ""
-			panel._discard_pending_finalize("project_settings")
-			panel._last_pending_action_type = ""
-			panel._last_pending_action_paths = PackedStringArray()
-			return
-
-		if kind == "scene_finalize":
-			var scene_path = str(panel._pending_scene_action.get("scene", ""))
-			if bool(json.get("success", false)):
-				panel._view.add_agent_message(str(json.get("answer", "Структурные изменения сцены применены.")),
-					str(json.get("history_entry_id", "")))
-			elif bool(json.get("restored", false)):
-				panel._view.add_warning(str(json.get("answer", "Исходная сцена восстановлена.")))
-				if panel._scene_executor:
-					panel._scene_executor.reload_after_recovery(scene_path)
-			else:
-				panel._view.add_error(str(json.get("answer", "Не удалось безопасно завершить транзакцию сцены.")))
-			panel._pending_scene_action = {}
-			panel._pending_scene_expected_hash = ""
-			panel._pending_scene_semantic_hash = ""
-			panel._discard_pending_finalize("scene")
-			panel._last_pending_action_type = ""
-			panel._last_pending_action_paths = PackedStringArray()
-			return
-
-		if kind in ["rollback_preview", "rollback"]:
-			await AgentPanelRollback.handle_success(panel, kind, json)
-			return
-
-		if kind == "check_log":
-			var was_auto = panel._auto_check
-			panel._auto_check = false
-			var found := int(json.get("found", 0))
-			var log_info := str(json.get("log_time", "?"))
-			if found == 0:
-				if was_auto:
-					panel._view.add_system(panel._t("log_auto_ok") % log_info)
-				else:
-					panel._view.add_success(panel._t("log_ok") % log_info)
-			else:
-				var head = panel._t("log_errs_auto") if was_auto else panel._t("log_errs")
-				panel._view.add_system(head + str(found) + " (" + panel._t("log_from") + " " + log_info + ")\n" + str(json.get("summary", "")))
-				if panel.action_label and panel.pending_action_box:
-					var desc_text = panel._t("send_errors_q") % str(found)
-					panel._set_pending_action(true, desc_text)
-					panel._pending_log_send = true
-					panel._guard_confirm_buttons()
-					panel._view.add_confirmation_card(
-						desc_text,
-						func(): panel._on_confirm_pressed(),
-						func(): panel._on_reject_pressed()
-					)
-			await panel.get_tree().process_frame
-			return
-
-		if kind == "safe_rename_preview":
-			var prep = json.get("prepared", {})
-			panel._safe_rename_prepared = prep
-			var ref_count := int(prep.get("reference_count", 0))
-			var file_count := int(prep.get("file_count", 0))
-			var aff_count := (prep.get("affected_paths", []) as Array).size()
-			if panel._safe_rename_status_label:
-				panel._safe_rename_status_label.text = panel._t("safe_rename_preview_found") % [ref_count, file_count, aff_count]
-			var diffs = prep.get("diffs", [])
-			if diffs is Array and not diffs.is_empty() and panel._view:
-				var head_msg := "Предпросмотр безопасного переименования: %s -> %s" % [prep.get("old_path"), prep.get("new_path")]
-				var comp_scr := str(prep.get("companion_script", ""))
-				if comp_scr != "":
-					head_msg += "\n(Прикреплённый скрипт сцены: %s)" % comp_scr
-				panel._view.add_system(head_msg)
-				for d in diffs:
-					if d is Dictionary:
-						panel._view.add_readonly_diff(str(d.get("path", "")), d)
-			return
-
-		if kind == "safe_rename_apply":
-			if bool(json.get("ok", false)):
-				var old_p := str(json.get("old_path", ""))
-				var new_p := str(json.get("new_path", ""))
-				panel._sync_resource_uid(old_p, new_p)
-				var ref_cnt := int(json.get("reference_count", 0))
-				var file_cnt := int(json.get("file_count", 0))
-				var changed_paths = json.get("changed_paths", [])
-				# ЗАДАЧА 3: сервер перечислил изменённые файлы — обновляем их
-				# поимённо вместо полного пересчёта проекта.
-				panel._refresh_changed_paths([old_p, new_p, changed_paths])
-				if changed_paths is Array:
-					for cp in changed_paths:
-						panel._sync_open_script_with_disk(str(cp))
-						panel._auto_reload_changed_scene(str(cp))
-				panel._close_ghost_script_tab(old_p)
-				if FileAccess.file_exists(new_p) and new_p.ends_with(".gd"):
-					var scr = ResourceLoader.load(new_p, "", ResourceLoader.CACHE_MODE_REPLACE)
-					if scr is Script:
-						scr.reload(true)
-						EditorInterface.edit_script(scr, -1, 0, false)
-				panel._remap_scenes_to_reopen(old_p, new_p)
-				panel._reopen_scenes_after_write()
-				var msg = panel._t("safe_rename_success") % [old_p, new_p, ref_cnt, file_cnt]
-				if panel._view:
-					panel._view.add_agent_message(msg, str(json.get("entry_id", "")))
-				if panel._safe_rename_dialog:
-					panel._safe_rename_dialog.hide()
-				panel._maybe_prompt_project_reload(json)
-			else:
-				var err_msg = str(json.get("error", "Ошибка применения переименования"))
-				if panel._safe_rename_status_label:
-					panel._safe_rename_status_label.text = err_msg
-				panel._log_error(err_msg)
-			return
-
-		if kind == "safe_node_rename_preview":
-			var prep = json.get("prepared", {})
-			panel._safe_node_rename_prepared = prep
-			var ref_count := int(prep.get("reference_count", 0))
-			var file_count := int(prep.get("file_count", 0))
-			var aff_count := (prep.get("affected_paths", []) as Array).size()
-			if panel._safe_node_rename_status_label:
-				panel._safe_node_rename_status_label.text = panel._t("safe_node_rename_preview_found") % [ref_count, file_count, aff_count]
-			var diffs = prep.get("diffs", [])
-			if diffs is Array and not diffs.is_empty() and panel._view:
-				panel._view.add_system("Предпросмотр безопасного переименования узла: %s -> %s в %s" % [prep.get("node_path"), prep.get("new_name"), prep.get("scene")])
-				for d in diffs:
-					if d is Dictionary:
-						panel._view.add_readonly_diff(str(d.get("path", "")), d)
-			return
-
-		if kind == "safe_node_rename_apply":
-			if bool(json.get("ok", false)):
-				var scene_p := str(json.get("scene", ""))
-				var old_p := str(json.get("node_path", ""))
-				var new_p := str(json.get("new_name", ""))
-				var ref_cnt := int(json.get("reference_count", 0))
-				var file_cnt := int(json.get("file_count", 0))
-				var changed_paths = json.get("changed_paths", [])
-				# ЗАДАЧА 3: список изменённых файлов известен — точечное обновление.
-				panel._refresh_changed_paths([scene_p, changed_paths])
-				if changed_paths is Array:
-					for cp in changed_paths:
-						panel._sync_open_script_with_disk(str(cp))
-						panel._auto_reload_changed_scene(str(cp))
-				var msg = panel._t("safe_node_rename_success") % [old_p, new_p, scene_p, ref_cnt, file_cnt]
-				if panel._view:
-					panel._view.add_agent_message(msg, str(json.get("entry_id", "")))
-				if panel._safe_node_rename_dialog:
-					panel._safe_node_rename_dialog.hide()
-			else:
-				var err_msg = str(json.get("error", "Ошибка применения переименования узла"))
-				if panel._safe_node_rename_status_label:
-					panel._safe_node_rename_status_label.text = err_msg
-				panel._log_error(err_msg)
-			# ЗАДАЧА 3: собственное переименование завершено (успех или
-			# отказ) — перехват снова активен.
-			panel._node_rename_suppress = maxi(0, panel._node_rename_suppress - 1)
-			return
-
-		# После подтверждённого WRITE-действия — синхронизируем открытую вкладку.
-		# При пакетном чтении файлов _last_pending_action_type пуст — ничего не трогаем.
-		if kind == "confirm" and (panel._last_pending_action_type != "" or not same_view):
-			var changed_paths = json.get("changed_paths")
-			if changed_paths is Array:
-				for changed_path in changed_paths:
-					panel._sync_open_script_with_disk(str(changed_path))
-					panel._auto_reload_changed_scene(str(changed_path))
-			else:
-				panel._force_reload_open_script()
-			if panel._last_pending_action_path != "":
-				panel._auto_reload_changed_scene(panel._last_pending_action_path)
-			if panel._last_pending_action_dest != "":
-				panel._auto_reload_changed_scene(panel._last_pending_action_dest)
-			panel._reopen_scenes_after_write()  # v49: вернуть сцены, закрытые перед записью, — уже в новом виде
-			if not same_view and panel._pending_action_active: return
-			panel._last_pending_action_type = ""
-			panel._last_pending_action_path = ""
-			panel._last_pending_action_dest = ""
-			panel._last_pending_action_paths = PackedStringArray()
-			# A receipt can outlive its transcript. Never start a follow-up in the new view.
-			if not same_view: return
-			# Открываем изменённый файл и подсвечиваем строки, написанные агентом.
-			var ch_path = json.get("changed_path")
-			var ch_block = json.get("changed_block")
-			if ch_path != null and ch_block != null and str(ch_block) != "":
-				if panel._hl: panel._hl.apply(str(ch_path), str(ch_block))
-
-		# Текстовый ответ ИИ (не печатаем пустые ответы)
-		var has_answer: bool = json.has("answer") and json["answer"] != null and str(json["answer"]) != ""
-		if has_answer:
-			# history_entry_id есть только у сообщения о ПРИМЕНЁННОМ изменении
-			# (ответ на подтверждение действия или шаг плана). Именно оно и
-			# получает кнопку отката, и именно своё изменение откатывает.
-			# Обычный ответ модели приходит без адреса — кнопки у него нет.
-			panel._view.add_agent_message(str(json["answer"]),
-				str(json.get("history_entry_id", "")))
-		var battle_choice = json.get("battle_choice")
-		if battle_choice is Dictionary:
-			panel._show_battle_choice_summary(battle_choice)
-
-		# Промежуточное подтверждение файла из пачки на чтение:
-		# сервер НЕ ходил в браузер, просто спрашивает про следующий файл.
-		if json.get("read_request") is Dictionary:
-			preload("agent_read_consent.gd").offer(panel, json.read_request)
-			return
-		if has_answer: panel._request_chats("titles", {}, false)
-		var nxt = json.get("next_confirmation")
-		if nxt != null and panel.action_label and panel.pending_action_box:
-			var desc = str(nxt.get("description", panel._t("agent_wants_file")))
-			panel._set_pending_action(true, desc)
+static func _log_reply(panel, json: Dictionary) -> void:
+	var was_auto = panel._auto_check
+	panel._auto_check = false
+	var found := int(json.get("found", 0))
+	var log_info := str(json.get("log_time", "?"))
+	if found == 0:
+		if was_auto:
+			panel._view.add_system(panel._t("log_auto_ok") % log_info)
+		else:
+			panel._view.add_success(panel._t("log_ok") % log_info)
+	else:
+		var head = panel._t("log_errs_auto") if was_auto else panel._t("log_errs")
+		panel._view.add_system(head + str(found) + " (" + panel._t("log_from") + " " + log_info + ")\n" + str(json.get("summary", "")))
+		if panel.action_label and panel.pending_action_box:
+			var desc_text = panel._t("send_errors_q") % str(found)
+			panel._set_pending_action(true, desc_text)
+			panel._pending_log_send = true
 			panel._guard_confirm_buttons()
 			panel._view.add_confirmation_card(
-				desc,
+				desc_text,
 				func(): panel._on_confirm_pressed(),
 				func(): panel._on_reject_pressed()
 			)
-			await panel.get_tree().process_frame
-			return
+	await panel.get_tree().process_frame
 
-		# WRITE-действие, требующее подтверждения
-		var pending = json.get("pending_action")
-		if pending != null and panel.action_label and panel.pending_action_box:
-			var identity = json.get("preview", {})
-			if identity is Dictionary and identity.has("digest"):
-				panel.set_meta("confirm_identity", {"plan_id": identity.plan_id, "digest": identity.digest, "chat_id": panel._current_chat_id})
-			var description = json.get("pending_action_description", panel._t("agent_wants_action"))
-			if description == null: description = panel._t("agent_wants_action")
-			# Красивый предпросмотр: сервер присылает ЧИСТЫЙ код (без JSON-обёртки)
-			# и, если смог посчитать, разобранный дифф — что добавится и что удалится.
-			var pcode = json.get("pending_action_code")
-			var pdiff = json.get("pending_action_diff")
-			var pdiffs = json.get("pending_action_diffs")
-			var diff_data: Dictionary = pdiff if pdiff is Dictionary else {}
-			panel._last_pending_action_type = str(pending.get("action", ""))
-			panel._last_pending_action_path = str(pending.get("path", ""))
-			if panel._last_pending_action_path.is_empty():
-				panel._last_pending_action_path = str(pending.get("scene", ""))
-			panel._last_pending_action_dest = str(pending.get("dest", ""))
-			# Список мест с галочками (Этап 4.3): показываем в карточке ДО
-			# подтверждения, чтобы снятые места были видны пользователю.
-			panel._pending_rename_usages = []
-			var raw_usages = json.get("pending_action_usages", json.get("suggested_usages", []))
-			if raw_usages is Array:
-				panel._pending_rename_usages = raw_usages
-			panel._last_pending_action_paths = PackedStringArray()
-			var raw_paths = pending.get("paths", [])
-			if raw_paths is Array and not raw_paths.is_empty():
-				for raw_path in raw_paths:
-					panel._last_pending_action_paths.append(str(raw_path))
-			elif pending.has("affected_paths"):
-				for raw_path in pending.get("affected_paths", []):
-					panel._last_pending_action_paths.append(str(raw_path))
-			panel._set_pending_action(true, str(description))
-			panel._guard_confirm_buttons()
-			if panel._last_pending_action_type in ["edit_scene", "create_scene"]:
-				var scene_preview = panel._prepare_scene_action(pending, json.get("scene_prepare", {}))
-				if not bool(scene_preview.get("ok", false)):
-					panel._view.add_warning("Godot отклонил предпросмотр сцены: " + str(scene_preview.get("error", "")))
-					panel._on_reject_pressed()
-					return
-				var preview_lines = scene_preview.get("changes", [])
-				if preview_lines is Array and not preview_lines.is_empty():
-					panel._view.add_system("Предпросмотр структурных изменений:\n• " + "\n• ".join(preview_lines))
-			elif panel._last_pending_action_type == "edit_project_settings":
-				var settings_preview = panel._prepare_project_settings_action(
-					pending, json.get("project_settings_prepare", {}))
-				if not bool(settings_preview.get("ok", false)):
-					panel._view.add_warning("Godot отклонил настройки проекта: " + str(settings_preview.get("error", "")))
-					panel._on_reject_pressed()
-					return
-				var settings_lines = settings_preview.get("changes", [])
-				if settings_lines is Array and not settings_lines.is_empty():
-					panel._view.add_system("Предпросмотр настроек проекта:\n• " + "\n• ".join(settings_lines))
-			elif panel._last_pending_action_type == "edit_resource":
-				var resource_preview = panel._prepare_resource_action(
-					pending, json.get("resource_prepare", {}))
-				if not bool(resource_preview.get("ok", false)):
-					panel._view.add_warning("Godot отклонил ресурс: " + str(resource_preview.get("error", "")))
-					panel._on_reject_pressed()
-					return
-				var resource_lines = resource_preview.get("changes", [])
-				if resource_lines is Array and not resource_lines.is_empty():
-					panel._view.add_system("Предпросмотр структурных изменений ресурса:\n• " +
-						"\n• ".join(resource_lines))
 
-			# Дифф сам по себе достаточен для карточки: patch_file, который
-			# только УДАЛЯЕТ код, приходит с пустым replace — раньше такой
-			# правке доставалась безликая карточка подтверждения.
-			if pdiffs is Array and not (pdiffs as Array).is_empty():
-				for raw_diff in pdiffs:
-					if raw_diff is Dictionary:
-						var readonly_diff := raw_diff as Dictionary
-						panel._view.add_readonly_diff(str(readonly_diff.get("path", "")), readonly_diff)
-				var usage_card: PanelContainer = panel._view.add_confirmation_card(
-					str(description),
-					func(): panel._on_confirm_pressed(),
-					func(): panel._on_reject_pressed()
-				)
-				panel._attach_rename_usage_checklist(usage_card)
-			elif (pcode != null and str(pcode) != "") or not diff_data.is_empty():
-				var file_path = panel._last_pending_action_path if panel._last_pending_action_path != "" else panel._last_pending_action_dest
-				var card = panel._view.add_diff_preview(file_path, str(pcode) if pcode != null else "", diff_data)
-				if card:
-					card.diff_applied.connect(func(_p): panel._on_confirm_pressed())
-					card.diff_rejected.connect(func(_p): panel._on_reject_pressed())
-			else:
-				var fallback_card: PanelContainer = panel._view.add_confirmation_card(
-					str(description),
-					func(): panel._on_confirm_pressed(),
-					func(): panel._on_reject_pressed()
-				)
-				panel._attach_rename_usage_checklist(fallback_card)
-		elif panel.pending_action_box:
-			panel._set_pending_action(false)
-			# Ни текста, ни действий — не молчим, чтобы ответ не "пропадал" бесследно.
-			if not has_answer and (kind == "chat" or kind == "confirm"):
-				panel._view.add_system(panel._t("empty_response"))
+static func _chat_reply(panel, kind: String, json: Dictionary) -> void:
+	# Текстовый ответ ИИ (не печатаем пустые ответы)
+	var has_answer: bool = json.has("answer") and json["answer"] != null and str(json["answer"]) != ""
+	if has_answer:
+		# history_entry_id есть только у сообщения о ПРИМЕНЁННОМ изменении
+		# (ответ на подтверждение действия или шаг плана). Именно оно и
+		# получает кнопку отката, и именно своё изменение откатывает.
+		# Обычный ответ модели приходит без адреса — кнопки у него нет.
+		panel._view.add_agent_message(str(json["answer"]),
+			str(json.get("history_entry_id", "")))
+	var battle_choice = json.get("battle_choice")
+	if battle_choice is Dictionary:
+		panel._show_battle_choice_summary(battle_choice)
 
-		if kind == "confirm" and json.get("continuation_request") is Dictionary:
-			_request_continuation(panel, json.continuation_request)
-		elif kind == "confirm" and json.get("continuation_limit", false):
-			panel._view.add_warning("Достигнут предел автоматического продолжения. Уже подтверждённые изменения сохранены.")
-		elif kind == "confirm" and json.get("report_request", json.get("rename_report_request")) is Dictionary:
-			_request_write_report(panel, json.get("report_request", json.get("rename_report_request")), json.has("rename_report_request"))
+	# Промежуточное подтверждение файла из пачки на чтение:
+	# сервер НЕ ходил в браузер, просто спрашивает про следующий файл.
+	if json.get("read_request") is Dictionary:
+		preload("agent_read_consent.gd").offer(panel, json.read_request)
+		return
+	if has_answer: panel._request_chats("titles", {}, false)
+	var nxt = json.get("next_confirmation")
+	if nxt != null and panel.action_label and panel.pending_action_box:
+		var desc = str(nxt.get("description", panel._t("agent_wants_file")))
+		panel._set_pending_action(true, desc)
+		panel._guard_confirm_buttons()
+		panel._view.add_confirmation_card(
+			desc,
+			func(): panel._on_confirm_pressed(),
+			func(): panel._on_reject_pressed()
+		)
 		await panel.get_tree().process_frame
-	else:
-		if kind == "continuation":
-			if panel._view:
-				panel._view.clear_pending_system()
-				var detail := str(json.get("error", "")) if json is Dictionary else ""
-				panel._view.add_warning("Не удалось продолжить задачу. Уже подтверждённые изменения сохранены; следующий шаг не применён." + (" " + detail if detail != "" else ""))
-		elif kind in ["chat", "read_decision"]:
-			# Неудачная отправка (таймаут, сервер не ответил, не-200 ответ):
-			# снимаем «Агент анализирует проект...» и сообщаем об ошибке, иначе
-			# строка висит вечно и выглядит как бесконечный коннект (v107).
-			if panel._view:
-				panel._view.clear_pending_system()
-				if not (json is Dictionary and json.get("error") is String and not json.error.is_empty()):
-					panel._view.add_system(panel._t("err_send"))
-			panel._restore_chat_draft()
-			if json is Dictionary and json.get("details", {}).get("retry_prompt", false):
-				panel._view.add_warning(str(json.get("error", "")) + " Чтобы повторить, нажмите «Отправить».")
-				return
-		if kind == "runtime_check_bind":
-			panel._send_runtime_check_result("bridge_unavailable", {})
+		return
+
+	# WRITE-действие, требующее подтверждения
+	var pending = json.get("pending_action")
+	if pending != null and panel.action_label and panel.pending_action_box:
+		if not Preview.offer(panel, pending, json): return
+	elif panel.pending_action_box:
+		panel._set_pending_action(false)
+		# Ни текста, ни действий — не молчим, чтобы ответ не "пропадал" бесследно.
+		if not has_answer and (kind == "chat" or kind == "confirm"):
+			panel._view.add_system(panel._t("empty_response"))
+
+	if kind == "confirm" and json.get("continuation_request") is Dictionary:
+		_request_continuation(panel, json.continuation_request)
+	elif kind == "confirm" and json.get("continuation_limit", false):
+		panel._view.add_warning("Достигнут предел автоматического продолжения. Уже подтверждённые изменения сохранены.")
+	elif kind == "confirm" and json.get("report_request", json.get("rename_report_request")) is Dictionary:
+		_request_write_report(panel, json.get("report_request", json.get("rename_report_request")), json.has("rename_report_request"))
+	await panel.get_tree().process_frame
+
+
+static func _failure(panel, kind: String, response_code: int, json, same_view: bool) -> void:
+	if kind in ["plan_step", "plan_stop"]:
+		panel._end_plan_execution()
+		if not same_view: return
+	if kind == "plan_rollback_chain" and not same_view: return
+	if kind in Transactions.FINALIZE:
+		Transactions.refused(panel, kind, response_code, json)
+		return
+	if kind in RenameReplies.KINDS:
+		RenameReplies.refused(panel, kind, response_code, json)
+		return
+	if kind == "continuation":
+		if panel._view:
+			panel._view.clear_pending_system()
+			var detail := str(json.get("error", "")) if json is Dictionary else ""
+			panel._view.add_warning("Не удалось продолжить задачу. Уже подтверждённые изменения сохранены; следующий шаг не применён." + (" " + detail if detail != "" else ""))
+	elif kind in ["chat", "read_decision"]:
+		# Неудачная отправка (таймаут, сервер не ответил, не-200 ответ):
+		# снимаем «Агент анализирует проект...» и сообщаем об ошибке, иначе
+		# строка висит вечно и выглядит как бесконечный коннект (v107).
+		if panel._view:
+			panel._view.clear_pending_system()
+			if not (json is Dictionary and json.get("error") is String and not json.error.is_empty()):
+				panel._view.add_system(panel._t("err_send"))
+		panel._restore_chat_draft()
+		if json is Dictionary and json.get("details", {}).get("retry_prompt", false):
+			panel._view.add_warning(str(json.get("error", "")) + " Чтобы повторить, нажмите «Отправить».")
 			return
-		if kind == "runtime_check_result":
-			if response_code in [400, 403, 409, 410, 413]:
-				panel._log_error("Сервер окончательно отклонил результат локальной игровой проверки.")
-				panel._clear_runtime_check_state()
-			else:
-				panel._log_error("Сервер временно не принял результат; отправка будет повторена.")
+	if kind == "runtime_check_bind":
+		panel._send_runtime_check_result("bridge_unavailable", {})
+		return
+	if kind == "runtime_check_result":
+		if response_code in [400, 403, 409, 410, 413]:
+			panel._log_error("Сервер окончательно отклонил результат локальной игровой проверки.")
+			panel._clear_runtime_check_state()
+		else:
+			panel._log_error("Сервер временно не принял результат; отправка будет повторена.")
+		return
+	if kind == "runtime_result":
+		panel._pending_runtime_request = {}
+		if panel._runtime_timeout_timer:
+			panel._runtime_timeout_timer.stop()
+		panel._log_error("Runtime inspection завершён без ответа модели: " + str(response_code))
+		return
+	if kind == "check_log" and panel._auto_check:
+		# Авто-проверка не спамит в чат: нет лога, лог уже отправлялся,
+		# сервер занят или выключен — просто тихо пропускаем.
+		panel._auto_check = false
+		if json and json.has("error"):
+			print("Авто-проверка лога пропущена: ", str(json["error"]))
+		return
+	if kind == "api_cache_status":
+		panel._schedule_api_cache_check_retry()
+		return
+	if kind == "confirm":
+		if panel._last_pending_action_type not in ["edit_scene", "create_scene", "rename_node", "reparent_node", "delete_node", "edit_project_settings", "edit_resource", "inspect_runtime", "run_check"]:
+			panel._reopen_scenes_after_write()  # v49: действие не выполнено — вернуть закрытые сцены
+		if not same_view:
+			panel._notify(panel._t("srv_error") % str(response_code), "error")
 			return
-		if kind == "runtime_result":
-			panel._pending_runtime_request = {}
-			if panel._runtime_timeout_timer:
-				panel._runtime_timeout_timer.stop()
-			panel._log_error("Runtime inspection завершён без ответа модели: " + str(response_code))
-			return
-		# Отказ сервера на отчёте о транзакции. ЗАДАЧА 2: правило «после
-		# терминального кода не повторяемся вечно» было написано трижды и
-		# разошлось; теперь оно одно, а вид транзакции выбирает, что забыть.
-		if kind in ["scene_finalize", "project_settings_finalize", "resource_finalize"]:
-			var finalize_kind = kind.trim_suffix("_finalize")
-			if not (response_code in FINALIZE_TERMINAL_CODES):
-				panel._schedule_finalize_retry(finalize_kind)
-				return
-			var fallback := "Сервер отклонил завершение транзакции."
-			if json:
-				fallback = str(json.get("answer", json.get("error", fallback)))
-			panel._view.add_error(fallback)
-			match finalize_kind:
-				"scene":
-					panel._pending_scene_action = {}
-					panel._pending_scene_expected_hash = ""
-					panel._pending_scene_semantic_hash = ""
-				"project_settings":
-					panel._pending_project_settings_action = {}
-					panel._pending_project_settings_expected_hash = ""
-					panel._pending_project_settings_semantic_hash = ""
-				"resource":
-					panel._pending_resource_action = {}
-					panel._pending_resource_expected_hash = ""
-					panel._pending_resource_semantic_hash = ""
-					panel._pending_resource_dependency_fingerprint = ""
-			panel._discard_pending_finalize(finalize_kind)
-			panel._last_pending_action_type = ""
-			panel._last_pending_action_paths = PackedStringArray()
-			return
-		if kind == "check_log" and panel._auto_check:
-			# Авто-проверка не спамит в чат: нет лога, лог уже отправлялся,
-			# сервер занят или выключен — просто тихо пропускаем.
-			panel._auto_check = false
-			if json and json.has("error"):
-				print("Авто-проверка лога пропущена: ", str(json["error"]))
-			return
-		if kind == "api_cache_status":
-			panel._schedule_api_cache_check_retry()
-			return
-		if kind in ["safe_rename_preview", "safe_rename_apply", "safe_node_rename_preview", "safe_node_rename_apply"]:
-			var sr_err := str(json.get("error", "Ошибка операции переименования")) if json is Dictionary else ("Ошибка HTTP " + str(response_code))
-			if kind.begins_with("safe_node_rename_"):
-				if panel._safe_node_rename_status_label:
-					panel._safe_node_rename_status_label.text = sr_err
-				if kind == "safe_node_rename_apply":
-					panel._node_rename_suppress = maxi(0, panel._node_rename_suppress - 1)
-			else:
-				if panel._safe_rename_status_label:
-					panel._safe_rename_status_label.text = sr_err
-			panel._log_error(sr_err)
-			return
-		if kind == "confirm":
-			if panel._last_pending_action_type not in ["edit_scene", "create_scene", "rename_node", "reparent_node", "delete_node", "edit_project_settings", "edit_resource", "inspect_runtime", "run_check"]:
-				panel._reopen_scenes_after_write()  # v49: действие не выполнено — вернуть закрытые сцены
-			if not same_view:
-				panel._notify(panel._t("srv_error") % str(response_code), "error")
-				return
-		var err_msg = panel._t("srv_no_reply")
-		if json and json.has("error") and json["error"] != null:
-			err_msg = str(json["error"])
-		if kind in ["rollback", "plan_rollback_chain"]:
-			await AgentPanelRollback.handle_error(panel, kind, json, response_code, err_msg)
-			return
-		panel._log_error((panel._t("srv_error") % str(response_code)) + err_msg)
+	var err_msg = panel._t("srv_no_reply")
+	if json and json.has("error") and json["error"] != null:
+		err_msg = str(json["error"])
+	if kind in ["rollback", "plan_rollback_chain"]:
+		await AgentPanelRollback.handle_error(panel, kind, json, response_code, err_msg)
+		return
+	panel._log_error((panel._t("srv_error") % str(response_code)) + err_msg)
 
 static func _log_error(panel, msg: String) -> void:
 	# Раньше текст уходил в chat_log — а его прячет agent_chat_view.setup(),

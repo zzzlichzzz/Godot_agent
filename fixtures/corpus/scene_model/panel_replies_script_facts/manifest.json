@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "before_commit": "e842843f0924d2bdabad3d47a8f156259de58cbb",
+  "capture": "tools.capture_native_semantics.extract; frozen independent extractor pinned by scene_deps manifest",
+  "reference": {
+    "commit": "ba0535d4dec43c32750e601a6ca86e377abc6af3",
+    "path": "godot_agent/python/godot_tools/scene_deps.py",
+    "sha256": "dbd502afeca7fa2fe97d49a995438c551d313d1713e6591865ab2bf3b053067b",
+    "bytes": 19866
+  },
+  "script_facts": [
+    {
+      "path": "editor/native/agent_panel_plan_replies.gd",
+      "bytes": 3948,
+      "sha256": "6ecddab51ae8c63cabf6a465e2fae6e2a9cf3a18988bded9165dddbfb03db0ba",
+      "LF": 94,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/agent_panel_preview.gd",
+      "bytes": 5332,
+      "sha256": "33971784d8c8f2ff738b1afd5dc0efcffb2ae9e2414030215902f966e4fa965b",
+      "LF": 95,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/agent_panel_rename_replies.gd",
+      "bytes": 6065,
+      "sha256": "d23fec30609ba0711c5304f6fb63f7e91a6091f9c243fb23b1dfde78d18e8bab",
+      "LF": 126,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    },
+    {
+      "path": "editor/native/agent_panel_transactions.gd",
+      "bytes": 5864,
+      "sha256": "be0451a00ecbb34b9950c67f58764fa6783ce321ebc6a3353ec7cca7509adc4a",
+      "LF": 122,
+      "CRLF": 0,
+      "handlers": [],
+      "custom_signals": [],
+      "connected": {}
+    }
+  ]
+}

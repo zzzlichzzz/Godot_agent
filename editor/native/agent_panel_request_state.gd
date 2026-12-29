@@ -78,7 +78,7 @@ func _completed(result: int, code: int, _headers: PackedStringArray, body: Packe
 			"check_log":
 				panel._auto_check = false
 				return
-			"confirm":
+			"confirm", "plan_step", "plan_stop", "plan_rollback_chain":
 				await panel._on_request_completed(pending.kind, false, result, code, body, false)
 				return
 	await panel._on_request_completed(pending.kind, pending.new_chat, result, code, body)

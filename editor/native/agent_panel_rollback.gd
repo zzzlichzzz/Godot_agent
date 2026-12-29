@@ -1,6 +1,6 @@
 extends RefCounted
 
-static func handle_success(panel, kind: String, json) -> void:
+static func handle_success(panel, kind: String, json, same_view := true) -> void:
 	if kind == "rollback_preview":
 		if bool(json.get("found", false)):
 			if bool(json.get("blocked", false)):
@@ -23,12 +23,13 @@ static func handle_success(panel, kind: String, json) -> void:
 			panel._rollback_entry_id = ""
 		return
 
-	if kind == "rollback":
-		var message := str(json.get("message", panel._t("rollback_done")))
-		panel._view.add_success(panel._t("success_prefix") + message)
-		panel._note_autoload_removed(json)
-		if bool(json.get("requires_editor_restart", false)):
-			panel._view.add_warning("Перезапустите редактор Godot, чтобы восстановленные настройки проекта полностью применились.")
+	if kind in ["rollback", "plan_rollback_chain"]:
+		if same_view:
+			var message := str(json.get("message", panel._t("rollback_done")))
+			panel._view.add_success(panel._t("success_prefix") + message)
+			panel._note_autoload_removed(json)
+			if bool(json.get("requires_editor_restart", false)):
+				panel._view.add_warning("Перезапустите редактор Godot, чтобы восстановленные настройки проекта полностью применились.")
 		# Обновляем открытые вкладки с диска и закрываем вкладки удалённых файлов.
 		var paths = json.get("paths")
 		if paths is Array:
@@ -40,10 +41,11 @@ static func handle_success(panel, kind: String, json) -> void:
 					panel._close_ghost_script_tab(str(path))
 		var changed_path = json.get("changed_path")
 		var changed_block = json.get("changed_block")
-		if changed_path != null and changed_block != null and str(changed_block) != "":
+		if kind == "rollback" and changed_path != null and changed_block != null and str(changed_block) != "":
 			if panel._hl: panel._hl.apply(str(changed_path), str(changed_block))
 		else:
 			if panel._hl: panel._hl.clear()
+		if not same_view: return
 		panel._maybe_prompt_project_reload(json)
 		await panel.get_tree().process_frame
 		panel._scroll_chat_to_end()
