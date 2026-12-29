@@ -32,20 +32,29 @@ def same_read(current, previous):
     except AppError:
         return False  # Allow the model to correct invalid arguments after read_feedback.
 
+class MissingScene(AppError):
+    """A missing editor selection requires user input."""
+
+
+def batch_read(ctx, gateway, action, consent):
+    try:
+        return prepared_read(ctx, gateway, action, consent), None
+    except AppError as error:
+        return None, error.message
+
+
 def prepared_read(ctx,gateway,action,consent):
     """Resolve the editor scene and validate one read before it becomes a ticket."""
     kind=action.get('action')
-    try:action=unwrap_read(action)
-    except AppError as error:return None,error.message
+    action=unwrap_read(action)
     if consent is not None and kind in ('list_scene','lint_scene') and not ('path' in action or 'scene' in action):
         path=gateway.active_scene_path()
         if not path:
-            return None,'Нет сохранённой активной сцены. Укажите путь res:// к сцене или сохраните её и повторите запрос.'
+            raise MissingScene('invalid_input', 'Нет сохранённой активной сцены. Укажите путь res:// к сцене или сохраните её и повторите запрос.')
         action=dict(action,path=path)
     if consent is not None:
-        try:action=checked_read(ctx.registry,action)
-        except AppError as error:return None,error.message
-    return action,None
+        action=checked_read(ctx.registry,action)
+    return action
 
 def read_batch(gateway):
     batch=getattr(gateway,'read_batch',None)
@@ -64,6 +73,89 @@ def unfinished(number):
                 'Действие не выполнено, файлы не изменены. Можно продолжить этот чат и попросить меньший законченный шаг.',
                 action=None,plan=None,turns_used=number)
 
+def resume_reads(ctx, gateway, previous_read, consent, text):
+    batch=read_batch(gateway)
+    if previous_read is not None:
+        feedback=read_feedback(ctx,previous_read,getattr(gateway,'report_read',None))
+        if batch is not None:
+            batch['feedback'].append(feedback)
+            while batch.get('remaining'):
+                queued=batch['remaining'].pop(0)
+                prepared,error=batch_read(ctx,gateway,queued,consent)
+                if error:
+                    batch['errors'].append(error);continue
+                if same_read(prepared,previous_read):
+                    batch['errors'].append('Повторное чтение пропущено.');continue
+                return None, dict(state='pending_read',text='',action=prepared,plan=None,turns_used=1)
+            feedback='\n'.join([*batch['feedback'],*('Ошибка чтения: '+error for error in batch.get('errors',[]))])
+            gateway.clear_read_batch();batch=None
+        return feedback, None
+    return text, None
+
+
+def receive(gateway, text, prompt):
+    packet=gateway.send(text,system_text=prompt)
+    if not isinstance(packet,dict) or any(not isinstance(packet.get(k,''),str) or len(packet.get(k,''))>200000 for k in ('raw','text')):
+        raise model_error('Ответ модели не соответствует формату или превышает лимит.')
+    if packet.get('finish_reason')=='error':
+        raise AppError('unavailable',str(packet.get('text') or 'ошибка шлюза чата'))
+    if packet.get('finish_reason')=='interrupted':raise AppError('unavailable','Связь прервалась. Проверьте чат перед повторной отправкой.')
+    if packet.get('finish_reason')=='length' or packet.get('parse_error'):
+        reason=('Ответ обрезан: сократи сообщение и предложи меньший законченный шаг.' if packet.get('finish_reason')=='length'
+                else 'Получено рассуждение без итогового ответа. Пришли итоговый ответ.' if packet['parse_error']=='thinking_without_answer'
+                else 'Границы команды потеряны при отображении.' if packet['parse_error']=='lost_proposal_boundary'
+                else 'Не удалось разобрать JSON или его границы.')
+        return packet, reason
+    return packet, None
+
+
+class WriteProposals:
+    def __init__(self, ctx, gateway, repair):
+        self.ctx, self.gateway, self.repair = ctx, gateway, repair
+        self.noop_seen = False
+        self.refused = None
+
+    def offer(self, action, raw, packet, number):
+        """Return a response or the prompt for the next attempt."""
+        ctx, gateway, repair = self.ctx, self.gateway, self.repair
+        if self.refused and action==self.refused[0]:
+            return dict(state='final',text=self.refused[1],action=None,plan=None,turns_used=number)
+        try:stages=split_package(action,ctx.path_policy)
+        except AppError as error:
+            if error.kind!='invalid_input':raise
+            return repair.request(number,'Смешанный пакет: проверь формат шагов и документированные операции.')
+        checked=ctx.call_tool('judge',{'full_text':raw})
+        # The legacy judge does not model staged dependencies. It still proves
+        # exact frame/action identity; the module validates the whole envelope
+        # and judges/prepares every actual stage separately, before its preview.
+        if (not checked['acceptable'] and stages is None) or checked.get('action')!=action:
+            return repair.request(number,judge_hint(checked,action))
+        try:preview=prepare_call({'action':action},ctx)
+        except AppError as error:
+            if error.kind!='invalid_input':raise
+            if not error.details.get('structural_action'):
+                return repair.request(number,validation_reason(error.message,error.details) or 'Не удалось подготовить действие: проверь обязательные поля и их типы.')
+            code=error.details['native_code']
+            if getattr(gateway,'report_refusal',None):gateway.report_refusal(error.details['structural_action'],code)
+            if not self.refused and number<repair.limit and code in ('invalid_parent','invalid_node_type','invalid_root_type',
+                    'node_not_local','property_missing','property_type','type_mismatch','value_schema','unknown_operation'):
+                self.refused=(action,error.message)
+                return error.message+' Исправь предложение или объясни отказ. Если нужна только проверка сцены, используй lint_scene.'
+            return dict(state='final',text=error.message,action=None,plan=None,turns_used=number)
+        if preview['state']=='ALREADY_SATISFIED':
+            if preview.get('batch'):return package_finished()
+            if self.noop_seen or number>=repair.limit:
+                return dict(state='final',text='Задача не завершена: предложение не меняет текущие файлы, '
+                            'а следующий необходимый шаг модель не предложила. Новых изменений нет; '
+                            'ранее подтверждённые изменения сохранены.',action=None,plan=None,turns_used=number)
+            self.noop_seen=True
+            return ('Предложенное изменение уже соответствует текущим байтам; '
+                  'новой записи не было. Это не подтверждение завершения всей задачи. '
+                  'Предложи следующий недостающий шаг, не повторяя это действие, '
+                  'либо дай точный итог, если все результаты действительно выполнены.')
+        return {'state':'pending_confirmation','text':packet.get('text',''),'action':action,'plan':preview,'turns_used':number}
+
+
 def call(args,ctx):
     if 'after' in args:return advance_package(args['after'],ctx)
     try:gateway=ctx.port('interactive_gateway')
@@ -74,40 +166,19 @@ def call(args,ctx):
     consent=getattr(gateway,'approved_read',None)
     prompt=system_prompt(ctx,preview=True,on_demand=consent is not None)
     previous_read=consent.get() if consent is not None else None
-    repeated_read=False;refused=None;asked_for_shape=False;pending_read_intent=None
+    repeated_read=False;asked_for_shape=False;pending_read_intent=None
     pending_read_queue=[];pending_read_errors=[];unframed_asked=0
-    batch=read_batch(gateway)
-    if previous_read is not None:
-        feedback=read_feedback(ctx,previous_read,getattr(gateway,'report_read',None))
-        if batch is not None:
-            batch['feedback'].append(feedback)
-            while batch.get('remaining'):
-                queued=batch['remaining'].pop(0)
-                prepared,error=prepared_read(ctx,gateway,queued,consent)
-                if error:
-                    batch['errors'].append(error);continue
-                if same_read(prepared,previous_read):
-                    batch['errors'].append('Повторное чтение пропущено.');continue
-                return dict(state='pending_read',text='',action=prepared,plan=None,turns_used=1)
-            feedback='\n'.join([*batch['feedback'],*('Ошибка чтения: '+error for error in batch.get('errors',[]))])
-            gateway.clear_read_batch();batch=None
-        text=feedback
-    noop_seen=False
+    text, ticket = resume_reads(ctx, gateway, previous_read, consent, text)
+    if ticket is not None:
+        return ticket
+    proposals = WriteProposals(ctx, gateway, repair)
     for number in range(1,args.get('max_turns',8)+1):
-        packet=gateway.send(text,system_text=prompt)
-        if not isinstance(packet,dict) or any(not isinstance(packet.get(k,''),str) or len(packet.get(k,''))>200000 for k in ('raw','text')):
-            raise model_error('Ответ модели не соответствует формату или превышает лимит.')
-        if packet.get('finish_reason')=='error':
-            raise AppError('unavailable',str(packet.get('text') or 'ошибка шлюза чата'))
-        if packet.get('finish_reason')=='interrupted':raise AppError('unavailable','Связь прервалась. Проверьте чат перед повторной отправкой.')
-        if packet.get('finish_reason')=='length' or packet.get('parse_error'):
-            reason=('Ответ обрезан: сократи сообщение и предложи меньший законченный шаг.' if packet.get('finish_reason')=='length'
-                    else 'Получено рассуждение без итогового ответа. Пришли итоговый ответ.' if packet['parse_error']=='thinking_without_answer'
-                    else 'Границы команды потеряны при отображении.' if packet['parse_error']=='lost_proposal_boundary'
-                    else 'Не удалось разобрать JSON или его границы.')
+        packet, reason = receive(gateway, text, prompt)
+        if reason:
             if repair.requested or number>=repair.limit:
                 return unfinished(number)
             parts=[];text=repair.request(number,reason+' Если предлагаешь действие, помести один JSON в отдельный конечный блок: строка ```agent_action, JSON, строка ```, затем ===DONE===.');continue
+        prepared_intent = False
         candidates=packet.get('unframed_candidates')
         if not isinstance(candidates,list):
             candidate=packet.get('unframed_candidate')
@@ -118,13 +189,14 @@ def call(args,ctx):
                     and packet['raw'].strip() in (marker,marker+'\n===DONE===')):
                 prepared=[];errors=[]
                 for item in original:
-                    value,error=prepared_read(ctx,gateway,item,consent)
+                    value,error=batch_read(ctx,gateway,item,consent)
                     if error:errors.append(error)
                     else:prepared.append(value)
                 if not prepared:
                     text=repair.ask(number,'Не удалось проверить чтения: '+' '.join(errors)
                                     +' Пришли одно исправленное чтение отдельным блоком agent_action.')
                     continue
+                prepared_intent = True
                 packet=dict(packet,action=prepared[0],text='',literal_report=False)
                 pending_read_queue=prepared[1:];pending_read_errors=errors
         if (consent is not None and not parts and candidates and packet.get('action') is None
@@ -163,19 +235,16 @@ def call(args,ctx):
         if packet.get('literal_report') and not action and packet.get('done'):
             return dict(state='final',text=packet['text'],action=None,plan=None,turns_used=number)
         if kind in READ_ACTIONS:
-            try:action=unwrap_read(action)
-            except AppError as error:
-                text=repair.request(number,error.message);continue
-            if consent is not None and kind in ('list_scene','lint_scene') and not ('path' in action or 'scene' in action):
-                path=gateway.active_scene_path()
-                if not path:
-                    return dict(state='final',text='Нет сохранённой активной сцены. Укажите путь res:// к сцене или сохраните её и повторите запрос.',action=None,plan=None,turns_used=number)
-                action=dict(action,path=path)
-            if consent is not None:
-                try:action=checked_read(ctx.registry,action)
+            if not prepared_intent:
+                try:
+                    action = prepared_read(ctx, gateway, action, consent)
+                except MissingScene as error:
+                    return dict(state='final', text=error.message, action=None, plan=None, turns_used=number)
                 except AppError as error:
-                    if error.kind!='invalid_input':raise
-                    text=repair.request(number,error.message);continue
+                    if error.kind != 'invalid_input':
+                        raise
+                    text = repair.request(number, error.message)
+                    continue
             if same_read(action,previous_read):
                 if repeated_read:
                     return dict(state='final',text='Модель повторно запросила те же данные. Чтение остановлено; изменений нет.',action=None,plan=None,turns_used=number)
@@ -198,45 +267,11 @@ def call(args,ctx):
             parts=[]
             raw='```agent_action\n'+json.dumps(action,ensure_ascii=False)+'\n```'
         if kind in WRITE:
-            if refused and action==refused[0]:
-                return dict(state='final',text=refused[1],action=None,plan=None,turns_used=number)
-            try:stages=split_package(action,ctx.path_policy)
-            except AppError as error:
-                if error.kind!='invalid_input':raise
-                text=repair.request(number,'Смешанный пакет: проверь формат шагов и документированные операции.');continue
-            checked=ctx.call_tool('judge',{'full_text':raw})
-            # The legacy judge does not model staged dependencies. It still proves
-            # exact frame/action identity; the module validates the whole envelope
-            # and judges/prepares every actual stage separately, before its preview.
-            if (not checked['acceptable'] and stages is None) or checked.get('action')!=action:
-                text=repair.request(number,judge_hint(checked,action));continue
-            try:preview=prepare_call({'action':action},ctx)
-            except AppError as error:
-                if error.kind!='invalid_input':raise
-                if not error.details.get('structural_action'):
-                    text=repair.request(number,validation_reason(error.message,error.details) or 'Не удалось подготовить действие: проверь обязательные поля и их типы.');continue
-                code=error.details['native_code']
-                if getattr(gateway,'report_refusal',None):gateway.report_refusal(error.details['structural_action'],code)
-                if not refused and number<args.get('max_turns',8) and code in ('invalid_parent','invalid_node_type','invalid_root_type',
-                        'node_not_local','property_missing','property_type','type_mismatch','value_schema','unknown_operation'):
-                    refused=(action,error.message)
-                    parts=[]
-                    text=error.message+' Исправь предложение или объясни отказ. Если нужна только проверка сцены, используй lint_scene.'
-                    continue
-                return dict(state='final',text=error.message,action=None,plan=None,turns_used=number)
-            if preview['state']=='ALREADY_SATISFIED':
-                if preview.get('batch'):return package_finished()
-                if noop_seen or number>=args.get('max_turns',8):
-                    return dict(state='final',text='Задача не завершена: предложение не меняет текущие файлы, '
-                                'а следующий необходимый шаг модель не предложила. Новых изменений нет; '
-                                'ранее подтверждённые изменения сохранены.',action=None,plan=None,turns_used=number)
-                noop_seen=True
-                text=('Предложенное изменение уже соответствует текущим байтам; '
-                      'новой записи не было. Это не подтверждение завершения всей задачи. '
-                      'Предложи следующий недостающий шаг, не повторяя это действие, '
-                      'либо дай точный итог, если все результаты действительно выполнены.')
+            result = proposals.offer(action, raw, packet, number)
+            if isinstance(result, str):
+                text = result
                 continue
-            return {'state':'pending_confirmation','text':packet.get('text',''),'action':action,'plan':preview,'turns_used':number}
+            return result
         if kind and kind not in ('done','none'):
             if consent is None or kind=='command' or ctx.registry.get(kind):
                 raise AppError('denied','Модель не может вызывать эту операцию напрямую.')
@@ -245,5 +280,5 @@ def call(args,ctx):
         if checked['acceptable'] and packet.get('done'):
             return {'state':'final','text':packet.get('text',''),'action':None,'plan':None,'turns_used':number}
         text='Исправь ответ; заверши маркером DONE. '+json.dumps(checked,ensure_ascii=False)[:12000]
-    if refused:return dict(state='final',text=refused[1],action=None,plan=None,turns_used=number)
+    if proposals.refused:return dict(state='final',text=proposals.refused[1],action=None,plan=None,turns_used=number)
     return unfinished(number)

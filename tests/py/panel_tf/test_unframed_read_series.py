@@ -178,3 +178,25 @@ def test_denying_the_first_read_drops_the_rest_of_the_series(client, cold_tf6, m
     assert denied.status_code == 200 and denied.json['state'] == 'final'
     assert session.gateway.read_batch is None
     assert len(composer.submits) == 2
+
+
+def test_scene_read_uses_explicit_nested_path_and_keeps_denial_fatal(monkeypatch):
+    from types import SimpleNamespace
+    import pytest
+    from python.kernel.errors import AppError
+    from python.modules.assistant.write.operations import turn
+
+    monkeypatch.setattr(turn, 'system_prompt', lambda *a, **kw: '')
+    request = {'action': 'list_scene', 'arguments': {'scene': 'res://explicit.tscn'}}
+    gateway = SimpleNamespace(approved_read=SimpleNamespace(get=lambda: None),
+                              active_scene_path=lambda: pytest.fail('explicit path ignored'),
+                              send=lambda *a, **kw: {'action': request})
+    ctx = SimpleNamespace(port=lambda _: gateway, registry={})
+    with pytest.raises(AppError) as denied:
+        turn.call({'text': 'scene'}, ctx)
+    assert denied.value.kind == 'denied'
+    gateway.send = lambda *a, **kw: {'action': {'action': 'list_scene'}}
+    gateway.active_scene_path = lambda: None
+    reply = turn.call({'text': 'scene'}, ctx)
+    assert reply['state'] == 'final' and 'Нет сохранённой активной сцены' in reply['text']
+    assert reply['action'] is None and reply['turns_used'] == 1

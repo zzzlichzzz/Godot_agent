@@ -206,3 +206,31 @@ def test_untagged_sdk_refuses_real_project_before_execute():
         start = text.index('func execute(')
         assert 'if not _t1_owned_overlay():' in text[start:start+400]
         assert 'rebuild_funnel_required' in text[start:start+400]
+
+
+@pytest.mark.parametrize('change', ['input', 'source', 'hash', 'envelope'])
+def test_overlay_rejects_tampering_and_cleans_scratch(setup, change):
+    adapter, project, state, calls = setup
+    run = adapter.runner
+
+    def tamper(argv, **options):
+        result = run(argv, **options)
+        scratch = Path(argv[argv.index('--path') + 1])
+        if '--import' in argv:
+            if change == 'input':
+                (scratch / 'project.godot').write_bytes(b'config_version=4\n')
+        elif change == 'source':
+            (project / 'material.tres').write_bytes(BASE.replace(b'cyncsb', b'cyncsa'))
+        elif change == 'hash':
+            (scratch / 'material.tres').write_bytes(BASE)
+        elif change == 'envelope':
+            Path(argv[-1]).write_bytes(b'{"preview":{"ok":true}}')
+        return result
+
+    adapter.runner = tamper
+    with pytest.raises(AppError) as caught:
+        adapter.prepare(action())
+    assert caught.value.kind == ('unavailable' if change == 'envelope' else 'conflict')
+    assert len(calls) == (1 if change == 'input' else 2)
+    assert adapter.last_dependencies == {} and not list(state.iterdir())
+    assert (project / 'material.tres').read_bytes() == (BASE.replace(b'cyncsb', b'cyncsa') if change == 'source' else BASE)
