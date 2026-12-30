@@ -1,5 +1,6 @@
 """Load corpus records and select explicitly declared replay adapters."""
 from functools import wraps
+from hashlib import sha256
 import json
 from pathlib import Path
 from tools.checkout_fixtures import prepare as prepare_checkout_fixtures
@@ -41,6 +42,23 @@ def librarian_manifest(folder):
     return isinstance(record, dict) and record.get("module") == "context.ask"
 
 
+def search_window_expected(record):
+    """#41: fixed offsets in the original levels fixture, independent of search."""
+    expect = record['expect']
+    if record['id'] != '010-long-line-clipped':
+        return expect
+    assert (record['tool'], record['fixture'], record['args']) == ('search', 'minimal', {'query': 'level_03'})
+    data = (ROOT / 'fixtures/projects/minimal/data/levels.json').read_bytes()
+    assert sha256(data).hexdigest() == '878a21893e0b77d30cf5112f5754ff6acebc2dc4c3f73eb077940eb9b7e303ee'
+    line = data.decode('utf8').splitlines()[0]
+    result = expect['result']
+    row, = result['matches']
+    tail = '… [строка обрезана, всего 691 символов]\n2: '
+    assert row['snippet'] == '1: ' + line[:300] + tail
+    focused = dict(row, snippet='1: …' + line[210:508] + tail)
+    return dict(expect, result=dict(result, matches=[focused]))
+
+
 def api_snapshot_expected(record, version='4.6-fixture'):
     """ADR-0145: fixed lookups in the pinned fixtures, independent of the scanner."""
     expect = record['expect']
@@ -70,7 +88,6 @@ def super_call_expected(record):
     result = expect.get('result', {})
     if (record['tool'], record.get('fixture'), record['id']) == ('write_apply', 'rename', '003'):
         # Exactly the proven parent call; independent of the bytes produced by the writer.
-        from hashlib import sha256
         original = (Path(__file__).resolve().parents[1] / 'fixtures/projects/rename/src/enemy.gd').read_bytes()
         files = result['files'].copy()
         assert sha256(original).hexdigest() == files['src/enemy.gd'] and original.count(b'super.take_damage(3)') == 1

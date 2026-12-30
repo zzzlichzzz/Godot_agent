@@ -142,7 +142,7 @@ def collect(query, rel, found, counts, *, skip=0, hit_groups=None):
             counts[index] += 1
             if skip < counts[index]:
                 rows.append({"path": path, "line": group[0] + 1,
-                             "snippet": snippet(lines, group, query, haystack[group[0]], needle)})
+                             "snippet": snippet(lines, group, query, haystack, needle)})
                 if hit_groups is not None:
                     hit_groups.append(group)
             if counts[index] >= query.max_results:

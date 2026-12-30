@@ -1,9 +1,23 @@
 """D52: catalog entries use the existing structural comparison pipeline."""
 import json
+from hashlib import sha256
 
 import pytest
 
 from tools import snapshot_diff as snapshot
+
+
+def test_search_window_preserves_capture_and_rejects_hidden_hit():
+    path = snapshot.CORPUS_ROOT / 'project_text/search/010-long-line-clipped.json'
+    raw = path.read_bytes()
+    assert sha256(raw).hexdigest() == 'd8275bccb37de9a910ce7585ab66ab0c7467261e0033a645c03fcc59619d9a70'
+    case = json.loads(raw)
+    expected = snapshot.search_window_expected(case)
+    assert case == json.loads(raw)
+    assert snapshot.describe(expected, case['expect'], 'search')
+    row, = expected['result']['matches']
+    assert row['snippet'].index('level_03') == 149 and row['snippet'].endswith('691 символов]\n2: ')
+    assert snapshot.search_window_expected(dict(case, id='unrelated')) == case['expect']
 
 
 class Agent:

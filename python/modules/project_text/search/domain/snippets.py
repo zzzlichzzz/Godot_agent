@@ -1,5 +1,5 @@
-"""Preserve the first hit as evidence when context would consume a capped snippet."""
-from python.kernel.text import clip_snippet_line
+"""Keep the first match visible within the line and optional snippet budgets."""
+from python.kernel.text import clip_snippet_line, snippet_length_note
 
 from ..settings import SNIPPET_LINE_MAX
 
@@ -20,8 +20,7 @@ def _span(line, haystack, needle):
         cursor = following
 
 
-def _focused(line, label, start, end, limit):
-    room = min(SNIPPET_LINE_MAX, limit - len(label))
+def _focused(line, start, end, room):
     width = end - start
     left = max(0, start - max(0, room - width - 2) // 2)
     lead = '…' if left and width < room else ''
@@ -29,7 +28,15 @@ def _focused(line, label, start, end, limit):
     chunk = line[left:left+remaining]
     if left + len(chunk) < len(line) and end - left != remaining:
         chunk = chunk[:-1] + '…'
-    return label + lead + chunk
+    return lead + chunk
+
+
+def _default_line(line, haystack, needle):
+    if len(line) > SNIPPET_LINE_MAX and needle in haystack:
+        start, end = _span(line, haystack, needle)
+        if start and end > SNIPPET_LINE_MAX:
+            return _focused(line, start, end, SNIPPET_LINE_MAX) + snippet_length_note(line)
+    return clip_snippet_line(line, SNIPPET_LINE_MAX)
 
 
 def snippet(lines, group, query, haystack, needle):
@@ -38,15 +45,19 @@ def snippet(lines, group, query, haystack, needle):
     low = max(0, hit - query.context_lines)
     high = min(len(lines), group[-1] + query.context_lines + 1)
     if limit is not None:
-        start, end = _span(lines[hit], haystack, needle)
+        start, end = _span(lines[hit], haystack[hit], needle)
         label = f'{hit+1}: '
         before = sum(len(f'{i+1}: {clip_snippet_line(lines[i], SNIPPET_LINE_MAX)}\n') for i in range(low, hit))
         if end > SNIPPET_LINE_MAX or before + len(label) + end >= limit:
-            return _focused(lines[hit], label, start, end, limit)
+            room = min(SNIPPET_LINE_MAX, limit - len(label))
+            return label + _focused(lines[hit], start, end, room)
     parts = []
     used = 0
     for number in range(low, high):
-        part = f'{number+1}: {clip_snippet_line(lines[number], SNIPPET_LINE_MAX)}'
+        line = lines[number]
+        text = (_default_line(line, haystack[number], needle) if limit is None
+                else clip_snippet_line(line, SNIPPET_LINE_MAX))
+        part = f'{number+1}: {text}'
         if parts:
             part = '\n' + part
         if limit is not None and used + len(part) > limit:

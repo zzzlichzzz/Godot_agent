@@ -14,7 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from tools.corpus_replay import api_snapshot_expected, corpus_routes, fixture_ports, records, selected_folders, super_call_expected
+from tools.corpus_replay import (api_snapshot_expected, corpus_routes, fixture_ports, records,
+                                 search_window_expected, selected_folders, super_call_expected)
 from tools.patch_diagnostic_reference import corpus_expected as patch_diagnostic_expected
 CORPUS_ROOT = ROOT / "fixtures" / "corpus"
 FIXTURES = ROOT / "fixtures" / "projects"
@@ -361,6 +362,8 @@ def run_corpus(agent_cache, folder, only=None):
                 agent_cache[str(fixture)] = build_agent(project_root=fixture,
                     profile="headless", ports=fixture_ports(fixture, "headless"))
             expect = record.get("expect") or {}
+            if folder == CORPUS_ROOT / 'project_text' / 'search':
+                expect = search_window_expected(record)
             if folder in (CORPUS_ROOT / 'verification' / 'api_check', CORPUS_ROOT / 'verification' / 'check'):
                 expect = api_snapshot_expected(record)
             if folder == CORPUS_ROOT / 'assistant' / 'judge': expect = patch_diagnostic_expected(record)

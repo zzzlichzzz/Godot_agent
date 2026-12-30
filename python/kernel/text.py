@@ -23,7 +23,12 @@ def clip_snippet_line(line, limit):
     """
     if len(line) <= limit:
         return line
-    return line[:limit] + "… [строка обрезана, всего %d символов]" % len(line)
+    return line[:limit] + "…" + snippet_length_note(line)
+
+
+def snippet_length_note(line):
+    """Пометка полной длины одинакова для начала строки и окна вокруг совпадения."""
+    return " [строка обрезана, всего %d символов]" % len(line)
 
 
 def redact_paths(text, roots=()):
