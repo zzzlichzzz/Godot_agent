@@ -1,91 +1,60 @@
-"""modules/code_intel/functions/domain/core.py - список и тела функций .gd (R-11).
-
-Перенос `godot_tools/gd_functions.py` эталона: распознавание одно (регулярное
-выражение заголовка), тело — строки с отступом глубже заголовка, пустые строки
-внутри тела его не обрывают, хвостовые обрезаются, прилегающие сверху
-`#`-комментарии и `@`-аннотации входят в сниппет. Ни `os`, ни `pathlib`, ни
-диска: на вход текст, на выходе данные.
-
-При изменении границ сниппета сравнивай результат с корпусом `code_intel.functions`.
-"""
-
-import re
-
-from python.kernel.text import split_lines
-
-#: Заголовок объявления: `func имя(`; отступ и `static` допускаются.
-FUNC_RE = re.compile(r"^(\s*)(?:static\s+)?func\s+([A-Za-z_]\w*)\s*[(]")
+"""Список и точные границы функций GDScript в переданном тексте (R-11)."""
+from python.formats.gdscript.methods import layout
+from python.kernel.text import normalize_newlines
 
 
 def indent_width(line):
-    """Ширина отступа: табуляция считается одним символом (так делает эталон)."""
-    return len(line) - len(line.lstrip(" \t"))
+    """В эталонном формате тела табуляция считается одним символом."""
+    return len(line) - len(line.lstrip(' \t'))
 
 
 def list_names(text):
-    """Имена объявленных функций в порядке объявления (дубли повторяются)."""
-    names = []
-    for line in split_lines(text or ""):
-        match = FUNC_RE.match(line)
-        if match is not None:
-            names.append(match.group(2))
-    return names
+    """Все объявления в порядке файла, включая дубли и вложенные функции."""
+    headers, _, _ = layout(normalize_newlines(text or ''))
+    return [name for name, _ in headers.values()]
 
 
 def extract(text, names):
-    """Тела запрошенных функций: `(found, missing)`.
-
-    `found` — в порядке запроса: `{name, snippet, start_line, end_line}` с
-    нумерацией строк с 1. `missing` — запрошенные имена, которых нет в файле.
-    При дубле имени берётся первое объявление (так эталон).
-    """
-    lines = split_lines(text or "")
-    spans = _spans(lines)
+    """Для каждого запроса вернуть первое объявление в каждом классе."""
+    source = normalize_newlines(text or '')
+    lines = source.split('\n')
+    spans = _spans(lines, *layout(source))
     found, missing = [], []
-    for name in _names(names):
-        span = spans.get(name)
-        if span is None:
+    for value in names or ():
+        name = str(value)
+        if name not in spans:
             missing.append(name)
             continue
-        start, end = span
-        found.append({"name": name,
-                      "snippet": "\n".join(lines[start:end + 1]),
-                      "start_line": start + 1,
-                      "end_line": end + 1})
+        for start, end in spans[name]:
+            found.append(dict(name=name, snippet='\n'.join(lines[start:end+1]),
+                              start_line=start+1, end_line=end+1))
     return found, missing
 
 
-def _names(names):
-    return [str(name) for name in (names or ())]
-
-
-def _spans(lines):
-    """Границы тел по первому объявлению: `{name: (start, end)}`, индексы с 0."""
-    spans = {}
-    index, total = 0, len(lines)
-    while index < total:
-        match = FUNC_RE.match(lines[index])
-        if match is None:
-            index += 1
+def _spans(lines, headers, continued, annotations):
+    spans, seen = {}, set()
+    end = -1
+    for index, (name, owner) in headers.items():
+        if index <= end:  # Вложенная функция уже входит в тело внешней.
             continue
         head = indent_width(lines[index])
-        name = match.group(2)
-        body, last_body = index + 1, index
-        while body < total:
-            stripped = lines[body].strip()
-            if stripped and indent_width(lines[body]) <= head:
-                break
-            if stripped:
-                last_body = body
-            body += 1
-        start = index
-        while start > 0:
-            above = lines[start - 1].strip()
-            if above.startswith("#") or above.startswith("@"):
-                start -= 1
+        end = index
+        for n in range(index+1, len(lines)):
+            if not lines[n].strip():
                 continue
-            break
-        if name not in spans:
-            spans[name] = (start, last_body)
-        index = body if body > index else index + 1
+            if n not in continued and indent_width(lines[n]) <= head:
+                break
+            end = n
+        if (owner, name) in seen:
+            continue
+        seen.add((owner, name))
+        start = index
+        while start:
+            if start-1 in annotations:
+                start = annotations[start-1]
+            elif start-1 not in continued and lines[start-1].lstrip().startswith('#'):
+                start -= 1
+            else:
+                break
+        spans.setdefault(name, []).append((start, end))
     return spans
