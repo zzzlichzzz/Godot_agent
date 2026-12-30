@@ -432,6 +432,15 @@ preview; skipped no-op не создаёт повторный PREPARED, стар
      изменение базы или скрипта до confirm делает план устаревшим. Проверки:
      `tests/py/security/test_inherited_link_isolation.py`,
      `tests/py/live/test_mcp_inherited_links.py`.
+   - [№42](../adr/0146-inherited-scene-links.md): после `scripted_resource` повторный
+     сбор с такими же проверками скалярных полей допустим только для непустой
+     серии `add_node` к `.` рядом с нетронутыми экземплярами. Корень редактируемой
+     сцены не заменяется. Скриптовый `.tres` и его код остаются за ссылкой вне
+     временного проекта. Если загрузка нужна по другому пути, сохраняется отказ
+     с местом в ресурсе. При повторном сборе действуют те же ограничения, при
+     подтверждении сверяются байты всех зависимостей, включая каталог и его скрипт.
+     Проверки: `tests/py/security/test_scripted_resource_links.py`,
+     `tests/py/live/test_mcp_scripted_resource_links.py`.
   - [ADR-0142](../adr/0142-inert-resource-export-defaults.md): plain typed native
      non-Script Resource exports допускают отсутствие initializer, `null` или
      один канонический `.tres` preload. Доверенный ClassDB подтверждает тип,

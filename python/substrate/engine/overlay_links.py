@@ -1,4 +1,5 @@
 """Isolated placeholders for PackedScene links that need no source contents."""
+import os
 import re
 from collections import Counter
 from typing import NamedTuple
@@ -67,6 +68,18 @@ def reference_sources(action):
         chosen = edited if _touches(instance, nodes, ports) else candidates
         chosen.add(op['source_scene'][6:])
     return candidates - edited
+
+
+def check_instance_dependencies(pending, target, graph):
+    """Follow loaded and reference-only edges before building a placeholder."""
+    seen = set()
+    while pending:
+        rel = pending.pop()
+        if os.path.normcase(rel) == os.path.normcase(target):
+            raise AppError('invalid_input', 'Вставка PackedScene создаёт цикл зависимости сцен.')
+        if rel not in seen:
+            seen.add(rel)
+            pending.update(graph[rel])
 
 
 def _scene_lines(raw):
@@ -186,12 +199,16 @@ def _scan_saved_links(raw, *, check_uses=True, scalars=False, inherited=False):
     return resources, uses, bare, required_names, overrides
 
 
-def saved_links(action, raw, *, scalars=False):
+def adds_root_children(operations):
+    return bool(operations) and all(op['op'] == 'add_node' and op['parent'] == '.' for op in operations)
+
+
+def saved_links(action, raw, *, scalars=False, allow_inherited=True):
     """Select saved declarations that are only used as untouched, simple instances."""
     operations = action['operations']
     if b'type="PackedScene"' not in raw or any(op['op'] == 'reparent_node' for op in operations):
         return {}
-    inherited = scalars and operations and all(op['op'] == 'add_node' and op['parent'] == '.' for op in operations)
+    inherited = scalars and allow_inherited and adds_root_children(operations)
     if (scan := _scan_saved_links(raw, scalars=scalars, inherited=inherited)) is None:
         return {}
     resources, uses, bare, required_names, overrides = scan

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from python.kernel.animation_paths import property_track_path
 from python.kernel.errors import AppError
 from python.kernel.paths import PathPolicy, normalize_rel
-from .overlay_links import (check_reference_asset, check_saved_links,
+from .overlay_links import (adds_root_children, check_instance_dependencies, check_reference_asset, check_saved_links,
                             reference_sources, relative_node_port_lines, restore_link_uids, saved_links)
 from .overlay_plugins import HARNESS_CONFIG, OverlaySettings
 from .overlay_autoloads import AutoloadRemoval, removes_only
@@ -75,7 +75,7 @@ class _OverlayInputs:
     before: dict
     sources: set
     interfaces: dict
-    scalars: bool
+    scalar_reason: str | None
     settings: OverlaySettings
     removal: AutoloadRemoval | None
     inputs: dict
@@ -162,7 +162,7 @@ class EngineOverlay:
                                details=dict(isolation_reason=reason, source='res://' + source, line=line))
             raise AppError('denied', 'недопустимая зависимость structural операции')
 
-    def _capture(self, action, target, sources, *, interfaces=None, scalars=False):
+    def _capture(self, action, target, sources, *, interfaces=None, scalar_reason=None):
         pending = {'project.godot'} | {v[6:] for v in walk_values(action, sources)
                                        if isinstance(v, str) and v.startswith('res://')}
         captured = {}; graph = {}; total = 0; saved = {}
@@ -180,8 +180,10 @@ class EngineOverlay:
                 raw = self.files.read_raw(rel) if self.files else path.read_bytes(); total += len(raw)
                 if total > MAX_BYTES: raise AppError('invalid_input', 'structural snapshot превышает лимит')
                 captured[rel] = raw
-                deferred = saved_links(action, raw, scalars=scalars) if rel == target and action['action'] == 'edit_scene' else {}
-                saved.update(deferred)
+                deferred = {}
+                if rel == target and action['action'] == 'edit_scene':
+                    deferred = saved_links(action, raw, scalars=bool(scalar_reason), allow_inherited=scalar_reason == 'tool')
+                    saved.update(deferred)
                 # A remove-only preview loads a blank project, never the original settings or their dependencies.
                 if rel == 'project.godot' and removes_only(action):
                     required = set()
@@ -222,16 +224,6 @@ class EngineOverlay:
                            hint='Проверьте локальный журнал редактора и код завершения. План не создан.',
                            details=dict(phase=phase, reason='nonzero_exit', exit_code=result.returncode))
 
-    def _check_instance_dependencies(self, pending, target, graph):
-        seen = set()
-        while pending:
-            rel = pending.pop()
-            if os.path.normcase(rel) == os.path.normcase(target):
-                raise AppError('invalid_input', 'Вставка PackedScene создаёт цикл зависимости сцен.')
-            if rel not in seen:
-                seen.add(rel)
-                pending.update(graph[rel])
-
     def prepare(self, action):
         self.last_dependencies = {}
         rel = self._target(action); plain(self.state)
@@ -249,7 +241,7 @@ class EngineOverlay:
             staged, response = self._execute(action, snapshot, scratch, project)
             # Reuse the guarded type paths; a byte change already invalidates the plan.
             current = self._capture(action, rel, snapshot.sources, interfaces=snapshot.interfaces,
-                                    scalars=snapshot.scalars)[0]
+                                    scalar_reason=snapshot.scalar_reason)[0]
             if current != snapshot.before or (exists() and rel not in snapshot.before):
                 raise AppError('conflict', 'проект изменился во время structural prepare')
             after, preview, result = self._verified_output(action, rel, response, project, staged)
@@ -258,22 +250,24 @@ class EngineOverlay:
     def _prepare_inputs(self, action, rel):
         sources = reference_sources(action)
         # Keep the full interface for ordinary native and script properties.
-        # Only a refused @tool can require the narrower, untouched-link proof.
-        scalars = False
+        scalar_reason = None
         try:
             snapshot = self._capture(action, rel, sources)
         except AppError as error:
-            if (action['action'] != 'edit_scene' or error.kind != 'denied'
-                    or error.details.get('isolation_reason') != 'tool'):
+            if action['action'] != 'edit_scene' or error.kind != 'denied':
                 raise
-            scalars = True
-            snapshot = self._capture(action, rel, sources, scalars=True)
+            scalar_reason = error.details.get('isolation_reason')
+            # ADR-0146: a scripted .tres may only stay behind an untouched link.
+            if scalar_reason != 'tool' and not (
+                    scalar_reason == 'scripted_resource' and adds_root_children(action['operations'])):
+                raise
+            snapshot = self._capture(action, rel, sources, scalar_reason=scalar_reason)
         before, loaded, graph, interfaces, saved = snapshot
         if 'project.godot' not in before: raise AppError('invalid_input', 'project.godot отсутствует')
         if action['action'] != 'create_scene' and rel not in before: raise AppError('invalid_input', 'structural target отсутствует')
         instances = {op['source_scene'][6:] for op in action['operations'] if op['op'] == 'instantiate_scene'}
         saved_by_path = {link.path: link for link in saved.values()}
-        self._check_instance_dependencies(instances | saved_by_path.keys(), rel, graph)
+        check_instance_dependencies(instances | saved_by_path.keys(), rel, graph)
         removal = AutoloadRemoval.capture(before[rel], action) if removes_only(action) else None
         settings = OverlaySettings(b'config_version=5\n') if removal else OverlaySettings.capture(before['project.godot'])
         inputs = {name: before[name] for name in loaded}
@@ -281,7 +275,7 @@ class EngineOverlay:
         inputs = isolated_inputs(inputs, self.addon, interfaces, before)
         original_uids, retained, layout, linked_scripts = self._placeholders(
             action, rel, before, loaded, sources, saved_by_path, inputs)
-        return _OverlayInputs(before, sources, interfaces, scalars, settings, removal, inputs,
+        return _OverlayInputs(before, sources, interfaces, scalar_reason, settings, removal, inputs,
                               original_uids, retained, layout, linked_scripts)
 
     def _placeholders(self, action, rel, before, loaded, sources, saved_by_path, inputs):
