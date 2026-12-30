@@ -165,7 +165,7 @@ class PanelServices:
                 driver = gateway.current_driver()
                 if not reload: return page.page_status(record, driver)
                 page.reload(record, driver)
-                if type(seq) is int and seq >= 0 and record.get('site_id') in ('arena','arena_battle'):
+                if type(seq) is int and seq >= 0 and record.get('site_id') in ('qwen','arena','arena_battle'):
                     # Only edits made after this explicit navigation may reach the fresh document.
                     self._reload_fences[chat_id] = max(seq, self._reload_fences.get(chat_id, 0))
                     gateway._mirror_held.discard(chat_id)
@@ -196,7 +196,10 @@ class PanelServices:
             if not selected:return skipped('no_parser')
             url=rec.get('url') or selected['new_chat_url']
             if rec.get('id') in getattr(gateway,'_mirror_held',()):return skipped('send_unresolved')
-            if selected['id']=='deepseek':
+            if selected['id']=='qwen':
+                from python.substrate.llm.parsers.qwen_composer import QwenPage
+                parser=QwenPage(driver,url,getattr(getattr(gateway,'selected_page',None),'window',None))
+            elif selected['id']=='deepseek':
                 from python.substrate.llm.parsers.deepseek_delivery import DeepSeekDelivery
                 parser=DeepSeekDelivery(driver)
             elif selected['id']=='kimi':

@@ -45,16 +45,22 @@ def test_log_correct_userdata_argument_and_sent_after_success(http_client,client
     assert marker.is_file() and physical(project)==before
     assert http.post('/project/send_log_errors',json={},headers=headers).status_code==400
 
-def test_live_input_owned_existing_parser_without_submit_or_start(http_client,monkeypatch):
+def test_live_input_owned_existing_parser_without_submit_or_start(http_client):
     http,_,project,_,headers=http_client;before=physical(project)
-    session=http.application.extensions['godot_session'];driver=object();calls=[]
-    session.gateway=SimpleNamespace(current_driver=lambda:driver,_record={'kind':'site','site_id':'qwen','url':'https://invalid.offline.example/'})
-    parser=SimpleNamespace(mirror_input=lambda d,t,prefer_url:(calls.append((d,t,prefer_url)),True)[1])
-    module=import_module('python.runtime.panel_services');original=module.import_module
-    monkeypatch.setattr(module,'import_module',lambda name:parser if name.startswith('python.substrate.llm.parsers.') else original(name))
+    session=http.application.extensions['godot_session'];calls=[]
+    url='https://chat.qwen.ai/c/fixture'
+    field=object()
+    def execute(script,*args):
+        if not args:return field
+        calls.append(args);return True
+    driver=SimpleNamespace(current_window_handle='selected',current_url='https://invalid.offline.example/',execute_script=execute)
+    session.gateway=SimpleNamespace(current_driver=lambda:driver,_record={'kind':'site','site_id':'qwen','url':url})
+    blocked=http.post('/chat/live_input',json={'seq':0,'text':'wrong tab'},headers=headers)
+    assert blocked.status_code==200 and blocked.json['applied'] is False and not calls
+    driver.current_url=url
     response=http.post('/chat/live_input',json={'seq':1,'text':'SYNTHETIC OFFLINE INPUT'},headers=headers)
     assert response.status_code==200 and response.json['applied'] is True,response.json
-    assert calls==[(driver,'SYNTHETIC OFFLINE INPUT','https://invalid.offline.example/')]
+    assert calls==[(field,url,'SYNTHETIC OFFLINE INPUT',True)]
     assert http.post('/chat/live_input',json={'seq':1,'text':'stale'},headers=headers).json['applied'] is False
     session.busy=True
     assert http.post('/chat/live_input',json={'seq':2,'text':'busy'},headers=headers).json['reason']=='busy'

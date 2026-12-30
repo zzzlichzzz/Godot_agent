@@ -1,32 +1,45 @@
 """Transport failures of the current Qwen completion, on the exact composer tab."""
 import re
 from threading import Lock
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from .cdp_ws import CDPSession, find_page_ws_url_for_target
+
+
+def completion(url):
+    page = urlsplit(url)
+    return (page.scheme == 'https' and page.netloc in ('chat.qwen.ai','chat.qwen.ai:443')
+            and page.path.rstrip('/') == '/api/v2/chat/completions')
 
 
 class QwenRequestWatch:
     def __init__(self, cdp):
         self.cdp = cdp
         self.lock = Lock()
-        self.current = self.failure = None
+        self.current = self.failure = self.chat_id = None
         cdp.on_event('Network.requestWillBeSent', self.request)
         cdp.on_event('Network.responseReceived', self.response)
         cdp.on_event('Network.loadingFailed', self.failed)
 
     def request(self, event):
         req = event.get('request', {})
-        url = urlsplit(req.get('url', ''))
-        if (req.get('method') == 'POST' and url.scheme == 'https' and url.netloc in ('chat.qwen.ai','chat.qwen.ai:443')
-                and url.path.rstrip('/') == '/api/v2/chat/completions'):
+        url = req.get('url', '')
+        if req.get('method') == 'POST' and completion(url):
+            ids = parse_qs(urlsplit(url).query, keep_blank_values=True).get('chat_id', [])
             with self.lock:
-                if self.current is None: self.current = event['requestId']
+                if self.current is not None or len(ids) > 1:
+                    self.failure = 'неоднозначный запрос'
+                else:
+                    self.current = event['requestId']
+                    if ids: self.chat_id = ids[0]
 
     def response(self, event):
-        status = event['response']['status']
-        if 400 <= status <= 599:
+        response = event['response']
+        status = response['status']
+        if status != 200:
             self.mark(event, 'HTTP %d' % status)
+        elif not completion(response['url']) or response.get('mimeType','').split(';')[0].strip().lower() != 'text/event-stream':
+            self.mark(event, 'неожиданный поток ответа')
 
     def failed(self, event):
         code = event.get('errorText', '')

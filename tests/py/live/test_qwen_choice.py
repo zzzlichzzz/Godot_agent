@@ -12,6 +12,7 @@ window.votes=JSON.parse(sessionStorage.votes||'[]');window.sends=0;window.networ
 document.querySelector('textarea').onkeydown=e=>{if(e.key!=='Enter')return;
  e.preventDefault();let user=document.createElement('div');user.className='qwen-chat-message-user';
  user.innerText=e.target.value;document.body.append(user);e.target.value='';sends++;
+ window.branches=null; // A continuation starts a fresh network response in the same document.
  let shell=document.createElement('div');shell.className='qwen-chat-message-assistant';document.body.append(shell);
  const footer='<div class="response-message-footer"><div class="qwen-chat-package-comp-new-action-control-icons"></div></div>';
  if(location.pathname==='/c/selected' && votes.length){
@@ -22,7 +23,7 @@ document.querySelector('textarea').onkeydown=e=>{if(e.key!=='Enter')return;
  let list=document.createElement('div');list.className='smrm-list';shell.append(list);
  function card(key,text){let el=document.createElement('div');el.className='smrm-card';
  el.innerHTML='<div class="smrm-card__content"><div class="response-message-content"><div class="qwen-markdown"></div></div></div><div class="smrm-card__footer"><button class="smrm-card__prefer-btn">Prefer</button></div>';
- list.append(el);el.querySelector('.qwen-markdown').innerText=text;
+  (window.branches??=[]).push(text);list.append(el);el.querySelector('.qwen-markdown').innerText=text;
   el.querySelector('button').onclick=()=>{votes.push(key);sessionStorage.votes=JSON.stringify(votes);shell.replaceChildren(el.querySelector('.response-message-content'));shell.insertAdjacentHTML('beforeend',footer);history.pushState({},'','/c/selected')};}
  card('A','First answer.\\n```agent_action\\n{"action":"unknown_fixture_action"}\\n```\\n===DONE===');
  setTimeout(()=>card('B','Second answer.\\n===DONE==='),650);
@@ -45,6 +46,10 @@ def bind_local_qwen(app, driver, monkeypatch):
     monkeypatch.setattr(browser_backend,'wait_driver',lambda:driver)
     monkeypatch.setattr(QwenDelivery,'_maybe_harden_background_tab',lambda *_:None)
     monkeypatch.setattr(QwenDelivery,'_ensure_monitor',lambda *_:None)
+    # This fixture mocks the network. Keep both completed source texts independently
+    # of the DOM snapshot or the deliberately wrong primary preview.
+    monkeypatch.setattr(QwenDelivery,'_completed',lambda *_:tuple(driver.execute_script(
+        'return window.branches || (network ? [network] : [])')))
     monkeypatch.setattr(QwenDelivery,'insert_input_for_send',QwenDelivery.insert_input)
     monkeypatch.setattr(QwenDelivery,'_net_live_text',lambda *_:driver.execute_script('return network'))
     monkeypatch.setattr(QwenDelivery,'net_answer_ready',lambda *_:driver.execute_script('return !!network'))

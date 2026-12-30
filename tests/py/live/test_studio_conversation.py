@@ -43,14 +43,14 @@ def local_studio(tmp_path, request):
         yield browser
 
 
-def serve_document(browser,documents):
+def serve_document(browser,documents,*,resource_type='Document',mime='text/html'):
     from websocket import create_connection, WebSocketConnectionClosedException
     debugger=browser.capabilities['goog:chromeOptions']['debuggerAddress']
     opener=build_opener(ProxyHandler({}))
     with opener.open('http://'+debugger+'/json/list',timeout=3) as r: targets=json.load(r)
     target=next(t for t in targets if t['id']==browser.current_window_handle)
     ws=create_connection(target['webSocketDebuggerUrl'],suppress_origin=True,timeout=3)
-    ws.send(json.dumps(dict(id=1,method='Fetch.enable',params={'patterns':[{'urlPattern':p,'resourceType':'Document'} for p in documents]})))
+    ws.send(json.dumps(dict(id=1,method='Fetch.enable',params={'patterns':[{'urlPattern':p,'resourceType':resource_type} for p in documents]})))
     assert json.loads(ws.recv())['id']==1
     ws.settimeout(None)
     def serve():
@@ -61,9 +61,10 @@ def serve_document(browser,documents):
                 if event.get('method')!='Fetch.requestPaused': continue
                 i+=1
                 url=event['params']['request']['url']; page=next(v for k,v in documents.items() if url.startswith(k.rstrip('*')))
+                if callable(page): page=page(url)
                 ws.send(json.dumps(dict(id=i,method='Fetch.fulfillRequest',params={
                     'requestId':event['params']['requestId'],'responseCode':200,
-                    'responseHeaders':[{'name':'Content-Type','value':'text/html; charset=utf-8'}],
+                    'responseHeaders':[{'name':'Content-Type','value':mime+'; charset=utf-8'}],
                     'body':base64.b64encode(page.encode()).decode()})))
         except (WebSocketConnectionClosedException,OSError): pass
     Thread(target=serve,daemon=True).start()

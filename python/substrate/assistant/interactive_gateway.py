@@ -192,7 +192,8 @@ class InteractiveGateway(ChatGateway):
             delivery=DeepSeekDelivery(driver)
         elif site['id']=='qwen':
             from python.substrate.llm.parsers.qwen_delivery import QwenDelivery
-            parser=QwenDelivery(self.project_root,self.addon_dir,getattr(self,'valid_read_proposal',None))
+            parser=QwenDelivery(self.project_root,self.addon_dir,getattr(self,'valid_read_proposal',None),
+                                driver=driver,window=getattr(getattr(self,'selected_page',None),'window',None))
             parser.rank=self.judge.select
         elif site['id']=='kimi':
             from python.substrate.llm.parsers.kimi_delivery import KimiDelivery
@@ -222,9 +223,10 @@ class InteractiveGateway(ChatGateway):
                 confirmed=(studio or delivery).conversation_url if studio or delivery else None
                 if first and response is not None and not str(response.get('text','')).startswith('[Ошибка]'):
                     confirmed=first.confirmed(driver,prompt,accepted=True,parser=parser,check=self._check_cancelled)
-                elif first and response is None and site['id']=='qwen' and not self._cancelled():
+                elif (first and response is None and site['id']=='qwen' and not self._cancelled()
+                      and parser.page and parser.page.dispatched and not parser.page.conflict):
                     # Qwen can assign a permanent URL even when its reply fails.
-                    if permanent(site,driver.current_url): confirmed=first.confirmed(driver,prompt,accepted=False)
+                    if permanent(site,driver.current_url): confirmed=first.confirmed(driver,prompt,accepted=False,parser=parser)
                 if confirmed and confirmed!=url:
                     updated=save_unique(chat_store,str(self.storage_base),chat_id,site,confirmed)
                     if not updated: raise AppError('conflict','Ссылка уже привязана к другому чату или не подтверждена.')
@@ -239,6 +241,7 @@ class InteractiveGateway(ChatGateway):
                 raise
             finally:
                 if delivery and delivery.composer_touched:self._mirror_held.add(self._record['id'])
+                if site['id']=='qwen' and parser.composer_touched:self._mirror_held.add(chat_id)
                 if site['id'] in ('arena','arena_battle') and getattr(self,'report_arena',None):
                     self.report_arena(parser.events, parser.stream_posts())
             remember(response)
@@ -254,7 +257,7 @@ class InteractiveGateway(ChatGateway):
             if result_text.startswith('[Ошибка]'):
                 return self._redact(dict(text=result_text[:200000],raw='',action=None,
                     done=False,finish_reason='error',parse_error=None),api_keys.redact)
-            if (delivery or site['id'] in ('arena','arena_battle')) and (result_text.strip() or action):self._mirror_held.discard(chat_id)
+            if (delivery or site['id'] in ('qwen','arena','arena_battle')) and (result_text.strip() or action):self._mirror_held.discard(chat_id)
             raw=str(capture[-1]) if capture else result_text
             from python.substrate.llm.parsers.panel_frame import classify
             raw,result_text,action,parse_error,literal=classify(site['id'],studio or delivery or parser,

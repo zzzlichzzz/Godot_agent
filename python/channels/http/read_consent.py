@@ -30,7 +30,12 @@ def register_turns(bp, session, invoke, preview_diffs):
             session.approved_read.reset(consent);session.turn_context.reset(turn)
         if cancelled or outcome in ('error','stopped'):
             session.clear_task()
-        if cancelled:return jsonify(error='Ожидание остановлено.',kind='conflict',stopped=True),409
+        if cancelled:
+            stopped=dict(error='Ожидание остановлено.',kind='conflict',stopped=True)
+            if isinstance(result,tuple) and result[0].get_json().get('details',{}).get('retry_prompt'):
+                stopped.update(error='Ожидание остановлено. Проверьте чат перед повторной отправкой.',
+                               details={'retry_prompt':True})
+            return jsonify(stopped),409
         if isinstance(result,tuple):return result
         if result.get('state')=='final':
             session.clear_task()

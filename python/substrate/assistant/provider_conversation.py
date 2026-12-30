@@ -4,8 +4,7 @@ import time
 from python.kernel.errors import AppError
 from python.substrate.llm.browser.page_origin import kimi_provisional, manual_login, permanent, route
 
-_INPUT = {'qwen':'textarea.message-input-textarea,textarea#chat-input,[contenteditable="true"]',
-          'deepseek':'textarea#chat-input,textarea[name="search"]', 'kimi':'.chat-input-editor[contenteditable="true"]'}
+_INPUT = {'deepseek':'textarea#chat-input,textarea[name="search"]', 'kimi':'.chat-input-editor[contenteditable="true"]'}
 
 
 def save_unique(store, base, cid, site, url):
@@ -18,6 +17,9 @@ def save_unique(store, base, cid, site, url):
 
 
 def ready(driver, site):
+    if site['id'] == 'qwen':
+        from python.substrate.llm.parsers.qwen_composer import composer
+        return bool(composer(driver))
     if site['id'] in ('arena', 'arena_battle'):
         from python.substrate.llm.parsers.arena_composer import composer
         return bool(composer(driver))
@@ -58,6 +60,13 @@ class FirstReply:
                 if check: check()
                 time.sleep(.12)
                 actual, window = route(site,driver.current_url), driver.current_window_handle
+        if site['id'] == 'qwen' and getattr(parser, 'page', None):
+            # Use the same proof during delivery and after a delayed SPA transition.
+            page = parser.page
+            actual = page.require(driver)
+            if page.dispatched and window == self.window and actual != self.start:
+                return permanent(site, actual)
+            return None
         if self.window == window and actual == self.start: return None
         new_arena = site['id'] in ('arena','arena_battle') and window not in self.handles
         if (self.start == site['new_chat_url'] and permanent(site, actual) and (window == self.window or new_arena)

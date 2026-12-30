@@ -1,10 +1,9 @@
 """Real Chrome composer, delayed provider notice, explicit retry, and a quoted notice."""
-from urllib.parse import quote
-
 import pytest
 from .test_studio_conversation import local_studio
+from .test_qwen_dispatch import HOME, connect
 from tests.py.panel_tf.tf6_fixture import cold_tf6
-from tests.py.panel_tf.test_qwen_turn import setup
+from tests.py.panel_tf.test_control_envelope import panel_body
 from tests.py.transfer_t1.test_write import client
 
 
@@ -26,20 +25,19 @@ document.querySelector('textarea').onkeydown=e=>{
 
 
 @pytest.mark.needs_live
-@pytest.mark.parametrize('notice',['parent','Network error. Please try again.'])
+@pytest.mark.parametrize('local_studio,notice',[
+    ({HOME+'*':PAGE},'parent'),
+    ({HOME+'*':PAGE.replace(PAGE.split("const msg='")[1].split("';")[0],'Network error. Please try again.')},
+        'Network error. Please try again.'),
+],indirect=['local_studio'])
 def test_failed_delivery_then_explicit_retry(local_studio, client, cold_tf6, monkeypatch,notice):
-    _, cid, post = setup(client, cold_tf6, monkeypatch)
-    from python.substrate.llm.browser.backends import browser_backend
-    from python.substrate.llm.parsers.qwen_delivery import QwenDelivery
+    http, headers, state, _, (_, _, app) = cold_tf6
     browser = local_studio
-    page=PAGE if notice=='parent' else PAGE.replace(PAGE.split("const msg='")[1].split("';")[0],notice)
-    browser.get('data:text/html;charset=utf-8,'+quote(page))
-    # Isolate the test tab, clipboard and network; keep actual delivery, waiting and extraction.
-    monkeypatch.setattr(browser_backend,'wait_driver',lambda:browser)
-    monkeypatch.setattr(QwenDelivery,'switch_to_site_window',lambda *a,**k:None)
-    monkeypatch.setattr(QwenDelivery,'_maybe_harden_background_tab',lambda *_:None)
-    monkeypatch.setattr(QwenDelivery,'_ensure_monitor',lambda *_:None)
-    monkeypatch.setattr(QwenDelivery,'insert_input_for_send',QwenDelivery.insert_input)
+    connect(app, browser, monkeypatch)
+    def post(path, **kw):
+        body = dict(panel_body(app,state,**kw),allow_addons=False,allow_self_edit=False)
+        return http.post(path, headers=headers, json=body)
+    cid=post('/chats/new',site_id='qwen').json['current_id']
     r = post('/chat', chat_id=cid, prompt='one question')
     assert r.status_code!=200 and r.json.get('details')=={'retry_prompt':True}, r.json
     assert browser.execute_script('return [sends,regens]')==[1,0]

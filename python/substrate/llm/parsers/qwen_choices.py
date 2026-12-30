@@ -89,7 +89,7 @@ class QwenChoices:
         self.text = self.frame = self.action = None
         self.attempted = False
 
-    def resolve(self, driver, check):
+    def resolve(self, driver, check, *, verify=None):
         if self.frame is not None: return
         if self.attempted: raise AppError('unavailable','Qwen не подтвердил выбор ветки. Проверьте диалог на сайте.')
         group = driver.execute_script(_FRESH)
@@ -105,6 +105,7 @@ class QwenChoices:
                 _copy_missing(driver, group, check)
             if (len(options)>=2 and all(r[2] for r in options) and options==before
                     and (all(r[1] for r in options) or time.monotonic()-stable_since>=4)):
+                if verify: verify(options)
                 # The DOM may also contain literal markdown rather than a rendered pre.
                 canonical={i:(rename_block(r[1]) or (None,None,r[1]))[2] for i,r in enumerate(options) if r[1]}
                 readable=list(canonical.items())
@@ -118,6 +119,7 @@ class QwenChoices:
                     key,judgment=max(eligible,key=lambda row:row[1]['score'])
                 text=options[key][1]  # Confirm the exact visible card, not a normalized copy.
                 check(driver)
+                if verify: verify(options)
                 self.attempted = True  # Unknown outcome must never cast a second vote.
                 if driver.execute_script(_CLICK,group,options,key): break
                 self.attempted = False  # Snapshot changed before click: evaluate the new options.
