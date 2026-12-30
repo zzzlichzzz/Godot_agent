@@ -99,7 +99,7 @@ def _api_matches(kind, name):
     return any(name.lower() == api.replace('_', '') for api in API_KINDS.get(kind, ()))
 
 
-def _arguments(tokens):
+def arguments(tokens):
     """Map direct argument positions and call sizes in one pass, including nested expressions."""
     stack, counts, strings = [], {}, {}
     for i, token in enumerate(tokens):
@@ -136,7 +136,7 @@ def _from_gd(index, target, owners):
                     entry['parent_class'] == target['owner'].rsplit('.', 1)[-1])
         tokens = [t for t in gdscript.tokenize(entry['text']) if t['kind'] != 'newline']
         positions = {t['start']:i for i,t in enumerate(tokens)}
-        counts, strings = _arguments(tokens)
+        counts, strings = arguments(tokens)
         annotations = {}
         for d in entry['declarations']:
             i = positions.get(d['start'])

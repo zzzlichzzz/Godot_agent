@@ -28,7 +28,7 @@ def build(fs, policy, *, scenes=False, include_cs=False):
     GDScript получают `path` и `sha256` файла. Для `include_cs` отдельные
     `csharp` и `cs_failed` хранят деревья C# и ошибки разбора до конца запроса.
     """
-    files, skipped, scene_texts = [], [], {}
+    files, skipped, scene_texts, unreadable = [], [], {}, []
     extensions = (SCRIPT_EXT, '.cs') if include_cs else (SCRIPT_EXT,)
     cs, failed = [], {}
     if policy and hasattr(fs, 'list_entries'):
@@ -49,9 +49,10 @@ def build(fs, policy, *, scenes=False, include_cs=False):
             continue
         try:
             text = fs.read_text(rel)
-        except OSError:
+        except (OSError, UnicodeError):
             # Нечитаемый файл — не повод валить поиск: он честно в `skipped`.
             skipped.append(rel)
+            unreadable.append(rel)
             continue
         if scene: scene_texts[RES_PREFIX+rel] = text
         elif rel.lower().endswith('.cs'):
@@ -63,6 +64,8 @@ def build(fs, policy, *, scenes=False, include_cs=False):
                 failed[RES_PREFIX + rel] = 'invalid_input'
         else: files.append(_entry(rel, text))
     index = {"files": files, "skipped": skipped}
+    if unreadable:
+        index['unreadable'] = unreadable  # Только разрешённые пути; закрытые каталоги не часть поиска.
     if include_cs:
         index.update(csharp=cs, cs_failed=failed)
     if scenes: index['scenes'] = scene_texts

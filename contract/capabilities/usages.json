@@ -3,7 +3,7 @@
   "module_id": "code_intel.usages",
   "capability_id": "code_intel.usages",
   "tool_name": "usages",
-  "description": "Ищет объявления GDScript и C# и ссылки из обоих языков и сцен. Для методов движка или если язык неизвестен, сначала вызовите search по имени. Для перегрузок уточните declaration. Вход — вид символа (`function`, `signal`, `variable`, `const`, `enum`, `enum_member`, `class_name`) и его имя. Отдаёт места с координатами, типом связи (`declaration`, `call`, `member`, `identifier`, `type`, `string`, `callable`, `signal`, `scene_connection`) и уверенностью: `proven` — связь доказана, `probable` — вероятна (в `note` причина, чего не хватает, чаще всего аннотации типа), `dynamic` — ссылка по строковому литералу. Ничего не меняет: можно уточнить объявление через declaration или declaration_path.",
+  "description": "Ищет объявления GDScript и C# и ссылки из обоих языков и сцен. Для методов движка или если язык неизвестен, сначала вызовите search по имени. Для перегрузок уточните declaration. Вход — вид символа (`function`, `signal`, `variable`, `const`, `enum`, `enum_member`, `class_name`) и его имя. Отдаёт места с координатами, типом связи (`declaration`, `call`, `member`, `identifier`, `type`, `string`, `callable`, `signal`, `scene_connection`) и уверенностью: `proven` — связь доказана, `probable` — вероятна (в `note` причина, чего не хватает, чаще всего аннотации типа), `dynamic` — имя в строке или StringName. При `incomplete:true` часть источников не проверена. Ничего не меняет: можно уточнить объявление через declaration или declaration_path.",
   "input_schema": {
     "type": "object",
     "properties": {

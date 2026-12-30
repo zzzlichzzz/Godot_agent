@@ -18,7 +18,7 @@ from python.modules.code_intel.shared.symbol_query import (
     build_query, declaration_kind, locate, validate_symbol,
 )
 
-from .mixed import attach as attach_cs, cross_references, place as usage_place
+from .mixed import API_KINDS, arguments, attach as attach_cs, cross_references, place as usage_place
 
 from .evidence import (owner_shadows_name, reference_in_other_scope,
                        reference_is_safe, super_method, token_neighbors, unverified_reason)
@@ -87,40 +87,24 @@ def exact_string_value(raw):
     return raw[width:-width] if len(raw) >= width * 2 else ""
 
 
-def classify_string_reference(tokens, start):
-    """Строка рядом с API, работающим по имени, — ссылка; иначе None.
-
-    Решает БЛИЖАЙШИЙ идентификатор слева: `print("Player")` — текст,
-    `Node.call("Player")` — ссылка по имени.
-    """
-    pos = None
-    for index, token in enumerate(tokens):
-        if token.get("start") == start and token.get("kind") == "string":
-            pos = index
-            break
-    if pos is None:
-        return None
-    previous = tokens[pos - 1] if pos else None
-    if previous is not None and previous["value"] == "(":
-        previous = tokens[pos - 2] if pos >= 2 else None
-    if previous is None:
-        return None
-    call = previous
-    if previous["value"] == ".":
-        # Точка непосредственно перед именем вызова — редкая, но возможная форма.
-        call = tokens[pos - 2] if pos >= 2 else None
-        owner = tokens[pos - 3] if pos >= 3 else None
-        if owner is None or call is None:
-            return None
-    elif pos >= 4 and tokens[pos - 3]["value"] == ".":
-        owner = tokens[pos - 4]
-    else:
-        owner = None
-    if owner is not None and owner["value"] == "ClassDB":
-        known = DYNAMIC_STRING_CALLS.get(call["value"])
-        if known:
-            return known
-    return DYNAMIC_STRING_CALLS.get(call["value"])
+def _strings(tokens, path, query, bound):
+    """Only the name argument of a call; an already resolved constructor is a single proven hit."""
+    guards = {t['start'] for t, _ in pairs(tokens, query.old_name)} if query.kind == 'function' else set()
+    code = [t for t in tokens if t['kind'] != 'newline']
+    _, literals = arguments(code)
+    for i, api in literals.items():
+        token = code[i]
+        if not token['closed'] or exact_string_value(token['value']) != query.old_name:
+            continue
+        if (path, token['line'], token['column']+1) in bound:
+            continue
+        if api.lower() in API_KINDS.get(query.kind, ()):
+            reason = DYNAMIC_STRING_CALLS.get(api, api + '() по имени')
+        elif api in DYNAMIC_STRING_CALLS and not any(api in group for group in API_KINDS.values()):
+            reason = DYNAMIC_STRING_CALLS[api]
+        else:
+            continue
+        yield usage_place(path, token, 'string', NOTE if token['start'] in guards else reason, True)
 
 
 def require_source(index, path):
@@ -143,6 +127,12 @@ def _gd_places(index, query, target_entry, declaration):
             if sub_class:
                 all_target_classes.add(sub_class)
     usages = []
+    if query.kind in ('function', 'signal') and declaration['owner'] == 'script':
+        owners = bound_names.script_owners(index, declaration)
+        for path, text in bound_names.sources(index, owners):
+            usages.extend(dict(path=path, line=l, column=c, link=link, confidence='proven', note=None)
+                          for l, c, link in bound_names.places(path, text, query.kind, query.old_name, owners))
+    bound = {(p['path'], p['line'], p['column']) for p in usages}
     resolve_super = (super_method(index, query.old_name) if query.kind == "function"
                      and declaration["owner"] == "script" else None)
     for entry in index["files"]:
@@ -178,21 +168,8 @@ def _gd_places(index, query, target_entry, declaration):
                         target_class, declarations, subclass_paths,
                         all_target_classes, declaration.get("owner"), typed)
                     or "не доказано: связь с символом не установлена")})
-        guards = {t['start'] for t,_ in pairs(tokens,query.old_name)} if query.kind == 'function' else set()
-        for fact in entry["strings"]:
-            if exact_string_value(str(fact.get("value") or "")) != query.old_name:
-                continue
-            reason = classify_string_reference(tokens, fact.get("start"))
-            if reason:
-                usages.append({
-                    "path": entry["path"], "line": fact.get("line"),
-                    "column": fact.get("column") or 1, "link": "string",
-                    "confidence": "dynamic", "note": NOTE if fact['start'] in guards else reason})
-    if query.kind in ('function','signal') and declaration['owner'] == 'script':
-        owners = bound_names.script_owners(index,declaration)
-        for path,text in bound_names.sources(index,owners):
-            usages.extend(dict(path=path,line=l,column=c,link=link,confidence='proven',note=None)
-                          for l,c,link in bound_names.places(path,text,query.kind,query.old_name,owners))
+        if entry['strings']:
+            usages.extend(_strings(tokens, entry['path'], query, bound))
     return usages
 
 
@@ -218,7 +195,7 @@ def find(index, query, *, with_context=False):
             "proven_count": sum(1 for item in usages if item["confidence"] == "proven"),
             "probable_count": sum(1 for item in usages if item["confidence"] == "probable"),
              "dynamic_count": sum(1 for item in usages if item["confidence"] == "dynamic")}
-    if index.get('cs_failed') or ('csharp' in index and index.get('skipped')):
+    if index.get('cs_failed') or index.get('unreadable'):
         result['incomplete'] = True
     if with_context and csharp:
         return attach_cs(result, target_entry, declaration)
@@ -236,6 +213,9 @@ def analyze(index, query):
     и риски строками. Формат строки эталонный: его
     читают человек и модель, поэтому в объекты он не превращается.
     """
+    if index.get('unreadable'):
+        raise AppError('invalid_input', 'Неполный анализ: не удалось прочитать часть видимых скриптов или сцен.',
+                       hint='Проверьте доступность и размер файлов, затем повторите анализ перед переименованием.')
     result = find(index, query)
     usages = result["usages"]
     return {

@@ -1,0 +1,65 @@
+{
+  "files": {
+    "Hero.gd": "extends Node\nsignal boosted(amount: int)\nconst TEXT = \"\"\"ignored\nfunc fake(): pass\n\"\"\"\n# func ghost(): pass\nclass A:\n    ## Scale by two.\n    static func scale_value(\n        v: int,\n        factor := 2\n    ) -> int:\n        return v * factor\n\nclass B:\n    static func scale_value(v: int) -> int:\n        return v + 1\n\nfunc apply_boost(\n    amount: int\n) -> void:\n    boosted.emit(amount)\n\nfunc _ready():\n    apply_boost(1)\n    call(&\"apply_boost\", 2)\n    boosted.connect(report)\n\nfunc report(_amount: int): pass\n",
+    "Outer.cs": "using Godot;\npublic partial class Outer : Node {\n    string Demo = \"void Fake() {}\";\n    // void Ghost() {}\n    public int Scale(\n        int value,\n        int factor = 2\n    ) => value * factor;\n    public int Scale(int x) { return x; }\n    public class Nested {\n        public string Scale(string s) => s.ToUpperInvariant();\n    }\n    public int Use() => Scale(1, 2);\n}\n",
+    "Caller.gd": "extends Node\nfunc call_method(other):\n    other.apply_boost(2)\n    other.Scale(4, 3)\n",
+    "Use.gd": "extends Node\nfunc f(other):\n    other.callv(&\"apply_boost\", [3])\n    var cb = Callable(other, &\"apply_boost\")\n    other.call_deferred(\n        &\"apply_boost\", 7)\n    other.emit_signal(&\"boosted\", 4)\n    print(&\"apply_boost\")\n    other.call(\"other\", &\"apply_boost\")\n"
+  },
+  "gd": {
+    "names": [
+      "scale_value",
+      "scale_value",
+      "apply_boost",
+      "_ready",
+      "report"
+    ],
+    "spans": [
+      [
+        8,
+        13
+      ],
+      [
+        16,
+        17
+      ],
+      [
+        19,
+        22
+      ],
+      [
+        24,
+        27
+      ],
+      [
+        29,
+        29
+      ]
+    ]
+  },
+  "cs": {
+    "names": [
+      "Scale",
+      "Scale",
+      "Scale",
+      "Use"
+    ],
+    "spans": [
+      [
+        4,
+        8
+      ],
+      [
+        9,
+        9
+      ],
+      [
+        11,
+        11
+      ],
+      [
+        13,
+        13
+      ]
+    ]
+  }
+}
