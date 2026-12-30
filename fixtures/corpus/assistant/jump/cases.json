@@ -1,0 +1,53 @@
+{
+  "answer": "Готово. После прыжка с земли повторный прыжок возможен только после приземления. Проверено в Godot.\n===DONE===",
+  "scenario": {
+    "goal": "После прыжка с земли повторный прыжок возможен только после приземления.",
+    "steps": [
+      "с земли",
+      "в воздухе",
+      "после приземления"
+    ],
+    "expected": [
+      true,
+      false,
+      true
+    ]
+  },
+  "script": "extends CharacterBody2D\nvar jumped := false\nfunc try_jump():\n    if %s:\n        velocity.y = -180.0\n        jumped = true\n",
+  "cases": {
+    "ok": {
+      "condition": "is_on_floor()",
+      "events": [
+        true,
+        false,
+        true
+      ],
+      "status": "matched",
+      "difference": []
+    },
+    "midair": {
+      "condition": "true",
+      "events": [
+        true,
+        true,
+        true
+      ],
+      "status": "mismatch",
+      "difference": [
+        2
+      ]
+    },
+    "once": {
+      "condition": "is_on_floor() and not jumped",
+      "events": [
+        true,
+        false,
+        false
+      ],
+      "status": "mismatch",
+      "difference": [
+        3
+      ]
+    }
+  }
+}

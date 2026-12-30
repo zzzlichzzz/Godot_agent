@@ -3,7 +3,7 @@
   "module_id": "assistant.judge",
   "capability_id": "assistant.judge",
   "tool_name": "judge",
-  "description": "Детерминированная оценка ответа по проекту; только чтение, без применения действий.",
+  "description": "Оценка ответа по проекту без применения действий и запуска игры. Без scenario оценка касается только ответа. С scenario сравнивает ожидаемые события с наблюдениями клиента: behavior.status=matched, mismatch или unverified. Проверяйте source, differences и next_step. Совпадение не доказывает факт запуска или версию игры.",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -11,6 +11,47 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 200000
+      },
+      "scenario": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "maxItems": 32,
+            "minItems": 1
+          },
+          "expected": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            },
+            "maxItems": 32,
+            "minItems": 1
+          },
+          "observed": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            },
+            "maxItems": 32
+          }
+        },
+        "required": [
+          "goal",
+          "expected"
+        ],
+        "additionalProperties": false,
+        "description": "Условия задачи и результаты отдельной проверки по порядку. Укажите по одной метке steps на условие или опустите steps. До проверки опустите observed. Не берите значения из ответа модели."
       }
     },
     "required": [
@@ -104,6 +145,99 @@
           "type": "string"
         },
         "maxItems": 12
+      },
+      "behavior": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "maxItems": 32,
+            "minItems": 1
+          },
+          "expected": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            },
+            "maxItems": 32,
+            "minItems": 1
+          },
+          "observed": {
+            "type": "array",
+            "items": {
+              "type": "boolean"
+            },
+            "maxItems": 32
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "none",
+              "caller"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "mismatch",
+              "unverified"
+            ]
+          },
+          "differences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "step": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32
+                },
+                "expected": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "observed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "step",
+                "expected",
+                "observed"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 32
+          },
+          "next_step": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "goal",
+          "steps",
+          "expected",
+          "observed",
+          "source",
+          "status",
+          "differences",
+          "next_step"
+        ],
+        "additionalProperties": false
       },
       "action": {
         "type": [
