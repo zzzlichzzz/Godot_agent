@@ -9,6 +9,7 @@ from pathlib import Path
 import stat
 
 from python.kernel.errors import AppError
+from python.substrate.assistant.api_profile import ApiProfile
 from python.substrate.context.librarian_read import _LOCK, _contains
 
 
@@ -102,50 +103,37 @@ class ChatGateway:
     def send(self, prompt, *, system_text=None, provider=None, model=None, max_chars=200000):
         if not self.project_root.is_dir():
             raise AppError('not_found', 'корень проекта не найден')
-        self._guard_storage()
         with _LOCK:
+            self._guard_storage()
             from python.substrate.llm import runtime_bindings
             runtime_bindings.register()
             from python.substrate.llm.backends.api_backend import ApiBackend
             from python.substrate.llm.api import api_keys, chat_store
             from python.substrate.llm.parsers import parser_base
-            previous_env = os.environ.get(api_keys.ENV_CONFIG_DIR)
-            previous = (api_keys._cfg_cache, api_keys._secrets_cache,
-                        api_keys._dirs_ready, api_keys._session_spent,
-                        parser_base._save_corpus_sample)
-            log = StringIO()
-            try:
-                os.environ[api_keys.ENV_CONFIG_DIR] = str(self.config_dir)
-                api_keys._cfg_cache = {'key': False, 'value': None}
-                api_keys._secrets_cache = {'list': None}
-                api_keys._dirs_ready = {}
-                api_keys._session_spent = self._spent
-                parser_base._save_corpus_sample = lambda _raw, _error: None
-                self._guard_storage()
-                with redirect_stdout(log):
-                    defaults = api_keys.get_defaults()
-                    if self._record is None:
-                        pid, pinned_model = _selection(defaults, api_keys.get_model, provider, model)
-                        record = chat_store.create_chat(str(self.storage_base), title=self._new_title(chat_store, prompt))
-                        self._record = chat_store.update_chat(str(self.storage_base), record['id'],
-                                                             provider=pid, model=pinned_model)
-                    fixed = system_text if system_text is not None else self.system_prompt()
-                    backend = ApiBackend(self._record, str(self.storage_base), system_text_provider=lambda: fixed)
-                    from python.substrate.llm.parsers.response_safety import api_reply, guarded_parser
-                    with guarded_parser(parser_base):
-                        reply = backend.send(prompt)
-                        value = api_reply(parser_base, reply, max_chars)
-                    return self._redact(value, api_keys.redact)
-            finally:
+            # Refresh the on-disk selection for each send; only spending spans turns.
+            with ApiProfile(spent=self._spent).scope(api_keys, self.config_dir):
+                previous_sample = parser_base._save_corpus_sample
+                log = StringIO()
                 try:
-                    logging.getLogger('godot_agent.chat').info(api_keys.redact(log.getvalue()))
+                    parser_base._save_corpus_sample = lambda _raw, _error: None
+                    self._guard_storage()
+                    with redirect_stdout(log):
+                        defaults = api_keys.get_defaults()
+                        if self._record is None:
+                            pid, pinned_model = _selection(defaults, api_keys.get_model, provider, model)
+                            record = chat_store.create_chat(str(self.storage_base), title=self._new_title(chat_store, prompt))
+                            self._record = chat_store.update_chat(str(self.storage_base), record['id'],
+                                                                 provider=pid, model=pinned_model)
+                        fixed = system_text if system_text is not None else self.system_prompt()
+                        backend = ApiBackend(self._record, str(self.storage_base), system_text_provider=lambda: fixed)
+                        from python.substrate.llm.parsers.response_safety import api_reply, guarded_parser
+                        with guarded_parser(parser_base):
+                            reply = backend.send(prompt)
+                            value = api_reply(parser_base, reply, max_chars)
+                        return self._redact(value, api_keys.redact)
                 finally:
-                    (api_keys._cfg_cache, api_keys._secrets_cache, api_keys._dirs_ready,
-                     api_keys._session_spent, parser_base._save_corpus_sample) = previous
-                    if previous_env is None:
-                        os.environ.pop(api_keys.ENV_CONFIG_DIR, None)
-                    else:
-                        os.environ[api_keys.ENV_CONFIG_DIR] = previous_env
+                    parser_base._save_corpus_sample = previous_sample
+                    logging.getLogger('godot_agent.chat').info(api_keys.redact(log.getvalue()))
 
     @staticmethod
     def _redact(value, redact):

@@ -2,17 +2,6 @@
 from importlib import import_module
 from pathlib import Path
 
-NODE_REFACTORS=('rename_node','reparent_node','delete_node')
-
-def nodes(root,action,policy):
-    module=import_module('python.substrate.editing.node_refactor')
-    args=[root,action['scene'],action.get('target_node_path') or action.get('node')]
-    kind=action['action']
-    if kind=='rename_node': result=module.prepare_node_rename(*args,action['new_name'],**policy)
-    elif kind=='reparent_node': result=module.prepare_node_reparent(*args,action['new_parent'],**policy)
-    else: result=module.prepare_node_deletion(*args,**policy)
-    return {'files':result['files'],'warnings':result.get('warnings',[])}
-
 def refactor(root,action,policy):
     kind=action['action']
     if kind=='rename_symbol':
@@ -52,5 +41,11 @@ def refactor(root,action,policy):
         label='Включена недоказанная ссылка' if included else 'Недоказанная ссылка не включена'
         warnings.append(label+': '+item)
     output=dict(files=files,warnings=warnings)
-    if kind=='rename_symbol': output['excluded_places']=_excluded_places(action.get('exclude'))
+    if kind=='rename_symbol':
+        output['excluded_places']=_excluded_places(action.get('exclude'))
+    else:
+        keys = ('old_path', 'new_path', 'companion_script', 'is_directory', 'moved_files',
+                'reference_count', 'affected_paths')
+        output['description'] = dict({key: prepared.get(key) for key in keys},
+            file_count=len(prepared['files']), diffs=[item['diff'] for item in prepared['files']])
     return output

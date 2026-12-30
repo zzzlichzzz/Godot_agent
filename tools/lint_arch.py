@@ -121,6 +121,8 @@ def check_edges(path):
     if source_layer is None:
         return violations
     here = ".".join(path.relative_to(ROOT).with_suffix("").parts[:-1])
+    if source_layer == 'runtime':
+        violations.extend(check_runtime_imports(path, rel))
     for name in imports_of(path):
         target_layer = layer_of(name)
         if target_layer is None:
@@ -148,6 +150,31 @@ def check_edges(path):
             violations.append("%s: %s не может импортировать %s (%s)"
                               % (rel, source_layer, target_layer, name))
     return violations
+
+
+def check_runtime_imports(path, rel):
+    """Startup can depend on shared code; feature implementations belong to discovery."""
+    tree = ast.parse(path.read_text(encoding='utf-8'), str(path))
+    errors = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            if node.level:
+                base = '.'.join(rel[:-3].split('/')[:-node.level])
+                base = '.'.join(filter(None, (base, node.module)))
+            else:
+                base = node.module or ''
+            names = [base + '.' + item.name for item in node.names]
+        elif isinstance(node, ast.Import):
+            names = [item.name for item in node.names]
+        else:
+            continue
+        for name in names:
+            parts = name.split('.')
+            if parts[:2] != ['python', 'modules'] or len(parts) < 4 or parts[3] == 'shared':
+                continue
+            if parts[4:5] == ['domain'] or rel in ('python/runtime/bootstrap.py', 'python/runtime/http_services.py'):
+                errors.append('%s:%d: зависимость запуска или внутреннего домена %s' % (rel, node.lineno, name))
+    return errors
 
 
 def _target_parts(name):

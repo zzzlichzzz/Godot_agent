@@ -21,7 +21,7 @@ def test_plan_replies_keep_the_originating_view_and_release_controls(dock_http, 
     run(START + '''
     var end = "''' + end + '''"
     var view = p._view._chat_container
-    p._last_pending_action_type = "plan"
+    p._pending.offer(p, "plan", {"action":"plan"})
     p._send_confirm_request(false)
     if not require(p._request.kind == "confirm", "confirm dispatch"): return
     p.http_request.cancel_request()

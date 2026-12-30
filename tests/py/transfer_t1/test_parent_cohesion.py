@@ -9,4 +9,6 @@ def test_parent_proof_extension_fits_frozen_real_area_budget():
     assert (checker.FILE_MAX,checker.MODULE_MAX,checker.AREA_MAX,checker.AREA_COHESION_MAX)==(400,3000,8000,8400)
     violations,warnings=checker.check_totals()
     assert not violations,violations
-    assert any('python/modules/editing:' in line for line in warnings)
+    size = checker.area_size(root/'python/modules/editing')
+    assert 0 < size['lines'] <= checker.AREA_MAX, size
+    assert not any('python/modules/editing:' in line for line in warnings), warnings

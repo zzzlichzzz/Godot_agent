@@ -56,21 +56,29 @@ def test_other_sources_are_never_normalized():
 
 
 OUTER = [(revision.SCENE, revision.SCENE_PLAN), (revision.TRANSACTION, revision.CSHARP_PATCH),
-         (revision.BOOTSTRAP, revision.CSHARP_PATCH)]
+         (revision.BOOTSTRAP, revision.CSHARP_PATCH), (revision.BOOTSTRAP, revision.COMPOSITION)]
+
+
+def endpoint(path, revisions):
+    raw = (ROOT / path).read_bytes()
+    if revisions is revision.CSHARP_PATCH:
+        return revision._reverse(revision.COMPOSITION, path, raw, 'Bad endpoint: ', 'Bad preimage: ')
+    return raw
 
 
 @pytest.mark.parametrize('path, revisions', OUTER)
 def test_outer_revision_reaches_the_existing_release_endpoint(path, revisions):
-    raw = (ROOT / path).read_bytes()
+    raw = endpoint(path, revisions)
     previous = revision._reverse(revisions, path, raw, 'Unreviewed endpoint: ', 'Historical preimage drifted: ')
     assert [len(previous), hashlib.sha256(previous).hexdigest()] == revisions[path]['before']
-    assert [len(previous), hashlib.sha256(previous).hexdigest()] == revision.REVISIONS[path]['after']
+    inner = revision.CSHARP_PATCH if revisions is revision.COMPOSITION else revision.REVISIONS
+    assert [len(previous), hashlib.sha256(previous).hexdigest()] == inner[path]['after']
 
 
 @pytest.mark.parametrize('path, revisions', OUTER)
 @pytest.mark.parametrize('mutation', ('endpoint', 'reverse', 'preimage', 'old'))
 def test_outer_revision_refuses_drift_and_damaged_reverse_steps(path, revisions, mutation):
-    raw = (ROOT / path).read_bytes()
+    raw = endpoint(path, revisions)
     spec = copy.deepcopy(revisions[path])
     if mutation == 'endpoint':
         raw += b'\n# unrelated\n'

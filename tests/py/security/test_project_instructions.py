@@ -69,6 +69,44 @@ def test_only_append_after_confirmation_and_reverse_exact_bytes(setup, before):
     assert other.read_bytes() == b'leave me alone'
 
 
+def test_unknown_instruction_command_cannot_dispatch_a_tool(setup):
+    path, call, _ = setup
+    plan = call()
+    with pytest.raises(AppError) as error:
+        call('write_apply', plan, approved=True)
+    assert error.value.kind == 'invalid_input' and not path.exists()
+
+
+def test_only_fixed_calls_use_the_normal_dispatcher(setup, monkeypatch):
+    from python.protocol.dispatch import Dispatcher
+    from python.runtime import module_loader
+    path, invoke, _ = setup
+    calls = []
+    dispatch = Dispatcher.call
+
+    def observe(self, name, args):
+        calls.append(name)
+        with pytest.raises(AppError) as denied:
+            dispatch(self, 'assistant_turn', dict(text='never sent'))
+        assert denied.value.kind == 'unknown_tool'
+        with pytest.raises(AppError) as invalid:
+            dispatch(self, name, dict(args, extra=True))
+        assert invalid.value.kind == 'invalid_input'
+        return dispatch(self, name, args)
+
+    monkeypatch.setattr(Dispatcher, 'call', observe)
+    plan = invoke()
+    assert calls == [] and not path.exists()
+    assert invoke('apply', plan, approved=True)['state'] == 'COMMITTED'
+    assert invoke('rollback', plan, approved=True)['state'] == 'ROLLED_BACK'
+    assert calls == ['assistant_confirm', 'write_apply', 'assistant_rollback', 'write_rollback']
+    assert not path.exists()
+    monkeypatch.setattr(module_loader, 'load_one', lambda path: None)
+    with pytest.raises(AppError) as missing:
+        invoke()
+    assert missing.value.kind == 'unavailable' and not path.exists()
+
+
 def test_decline_and_stale_or_foreign_confirmation(setup):
     path, call, _ = setup
     first = call()

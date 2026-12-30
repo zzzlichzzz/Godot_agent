@@ -602,6 +602,56 @@ def split_net_text_and_action(full_text):
     return text, action_raw
 
 
+def _stable_answer(driver, extract_fn, log_tag, attempts, delay):
+    """Read until two consecutive DOM snapshots agree on the visible text."""
+    result = extract_fn(driver) or {}
+    prev_text = result.get("text") or u""
+    total = max(1, int(attempts))
+    for i in range(1, total):
+        time.sleep(delay)
+        nxt = extract_fn(driver) or {}
+        nxt_text = nxt.get("text") or u""
+        if nxt_text == prev_text:
+            result = nxt
+            break
+        print(u"%s текст ответа изменился между чтениями — перечитываю (%d/%d, v86.23)…"
+              % (log_tag, i, total - 1))
+        prev_text = nxt_text
+        result = nxt
+    return result
+
+
+def _network_answer(result, missing, height_short, net_fallback_fn, log_tag):
+    """Only replace a truncated DOM snapshot with a longer, more complete answer."""
+    if net_fallback_fn is None:
+        return None
+    try:
+        net_text = net_fallback_fn() or u""
+    except Exception:
+        return None
+    text = result.get("text") or u""
+    if len(net_text) <= len(text):
+        return None
+    # Preserve label bodies outside the JSON fence for the tolerant action reader.
+    net_body, net_raw = split_net_text_and_action(net_text)
+    if net_raw is not None and missing_ref_bodies(net_raw, net_raw):
+        net_raw = net_text
+    if net_raw is None and u'"action"' in net_text:
+        net_raw = net_text
+    check_raw = net_raw if net_raw is not None else result.get("actionRaw")
+    net_missing = answer_transfer_incomplete(check_raw, net_text)
+    if net_missing and len(net_missing) >= len(missing):
+        return None
+    _why = (u"пустой/обрезанный DOM по высоте блока (%.0fpx)"
+            % float(result.get("blockHeight") or 0)) if height_short \
+        else (u"не хватало: " + u", ".join(missing))
+    print(u"%s сетевой фолбэк решил проблему докачки (причина: %s; DOM=%d симв. → сеть=%d симв., действие выделено=%s, осталось меток: %s, v105)."
+          % (log_tag, _why, len(text), len(net_text),
+             u"да" if net_raw is not None else u"нет",
+             u", ".join(net_missing) if net_missing else u"нет"))
+    return dict(result, text=net_body, actionRaw=net_raw)
+
+
 def extract_answer_settled(driver, extract_fn, is_generating_fn=None,
                            log_tag=u"[parser_base]", attempts=4, delay=2.0,
                            max_wait=240.0, post_gen_tries=8, poll=2.5,
@@ -618,20 +668,7 @@ def extract_answer_settled(driver, extract_fn, is_generating_fn=None,
        есть — дальше сработают терпимый разбор (v86.18) и автодосыл
        (v86.22).
     extract_fn(driver) -> dict с ключами text/actionRaw."""
-    result = extract_fn(driver) or {}
-    prev_text = result.get("text") or u""
-    total = max(1, int(attempts))
-    for i in range(1, total):
-        time.sleep(delay)
-        nxt = extract_fn(driver) or {}
-        nxt_text = nxt.get("text") or u""
-        if nxt_text == prev_text:
-            result = nxt
-            break
-        print(u"%s текст ответа изменился между чтениями — перечитываю (%d/%d, v86.23)…"
-              % (log_tag, i, total - 1))
-        prev_text = nxt_text
-        result = nxt
+    result = _stable_answer(driver, extract_fn, log_tag, attempts, delay)
     start = time.time()
     tries_after_gen = 0
     while True:
@@ -645,53 +682,9 @@ def extract_answer_settled(driver, extract_fn, is_generating_fn=None,
             return result
         still = bool(is_generating_fn(driver)) if is_generating_fn else False
         if not still:
-            # v88.0: если есть сетевой фолбэк и DOM неполный — сразу
-            # подставляем текст из сети (не ждём 8 циклов × 2.5с).
-            #
-            # v105: спрашиваем сеть ТАКЖЕ когда DOM пуст/обрезан по ВЫСОТЕ блока
-            # (height_short), а не только когда не хватает тел меток (missing).
-            # Раньше калитка открывалась лишь по missing — и самый частый случай
-            # «блок ответа в DOM есть, а текста в нём нет» (SPA придержал рендер
-            # в свёрнутом окне) до сети не доходил ВООБЩЕ, хотя полный ответ уже
-            # лежал в сетевом мониторе рядом. В логах это выглядело так:
-            # «высота блока (100px) больше, чем объясняет текст (0 строк)» —
-            # и ожидание молча выгорало до конца бюджета.
-            if (missing or height_short) and net_fallback_fn is not None:
-                net_text = u""
-                try:
-                    net_text = net_fallback_fn() or u""
-                except Exception:
-                    pass
-                if net_text and len(net_text) > len(text):
-                    # v88.2: режем сетевой текст правильно: проза — в text,
-                    # ВЕСЬ блок agent_action (JSON + тела ===МЕТОК===) — в
-                    # actionRaw, иначе решатель меток не найдёт тела и
-                    # действие пропадёт («действие: нет»).
-                    net_body, net_raw = split_net_text_and_action(net_text)
-                    if net_raw is not None and missing_ref_bodies(net_raw, net_raw):
-                        # тела меток оказались вне ограды — отдаём весь текст,
-                        # терпимый разбор сам вытащит JSON и найдёт тела рядом.
-                        net_raw = net_text
-                    if net_raw is None and u'"action"' in net_text:
-                        # ограды нет вовсе (сайт отдал без ```): весь текст как raw.
-                        net_raw = net_text
-                    check_raw = net_raw if net_raw is not None else result.get("actionRaw")
-                    net_missing = answer_transfer_incomplete(check_raw, net_text)
-                    if not net_missing or len(net_missing) < len(missing):
-                        # height_short и missing взаимно исключают друг друга
-                        # (см. вычисление height_short выше) — печатаем то,
-                        # что реально сработало.
-                        _why = (u"пустой/обрезанный DOM по высоте блока (%.0fpx)"
-                                % float(result.get("blockHeight") or 0)) if height_short \
-                            else (u"не хватало: " + u", ".join(missing))
-                        print(u"%s сетевой фолбэк решил проблему докачки (причина: %s; DOM=%d симв. → сеть=%d симв., действие выделено=%s, осталось меток: %s, v105)."
-                              % (log_tag, _why, len(text), len(net_text),
-                                 u"да" if net_raw is not None else u"нет",
-                                 u", ".join(net_missing) if net_missing else u"нет"))
-                        result = dict(result)
-                        result["text"] = net_body
-                        result["actionRaw"] = net_raw
-                        return result
+            replacement = _network_answer(result, missing, height_short, net_fallback_fn, log_tag)
+            if replacement is not None:
+                return replacement
             tries_after_gen += 1
             if tries_after_gen > post_gen_tries:
                 if missing:

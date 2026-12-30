@@ -49,5 +49,7 @@ def test_native_script_fact_scope_and_frozen_manifest_are_exact():
     replies=json.loads((ROOT/'fixtures/corpus/scene_model/panel_replies_script_facts/manifest.json').read_bytes())['script_facts']
     assert [row['path'] for row in replies]==['editor/native/agent_panel_'+name+'.gd' for name in (
         'plan_replies', 'preview', 'rename_replies', 'transactions')]
-    later={row['path'] for row in additions+io+maintenance+update+server+release+mcp+diagnostics+dock+instructions+panel+replies}-set(paths)
+    pending=json.loads((ROOT/'fixtures/corpus/scene_model/panel_pending_script_facts/manifest.json').read_bytes())['script_facts']
+    assert [row['path'] for row in pending]==['editor/native/agent_panel_pending.gd']
+    later={row['path'] for row in additions+io+maintenance+update+server+release+mcp+diagnostics+dock+instructions+panel+replies+pending}-set(paths)
     assert len(paths)==len(set(paths))==36 and set(paths)==expected-later and not set(paths)&known

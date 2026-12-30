@@ -22,6 +22,8 @@ MANIFEST['script_facts'] += json.loads((ROOT/
     'fixtures/corpus/scene_model/panel_refactor_script_facts/manifest.json').read_bytes())['script_facts']
 MANIFEST['script_facts'] += json.loads((ROOT/
     'fixtures/corpus/scene_model/panel_replies_script_facts/manifest.json').read_bytes())['script_facts']
+MANIFEST['script_facts'] += json.loads((ROOT/
+    'fixtures/corpus/scene_model/panel_pending_script_facts/manifest.json').read_bytes())['script_facts']
 SERVER_LAUNCH_FACTS=json.loads((ROOT/
     'fixtures/corpus/scene_model/server_launch_script_facts/manifest.json').read_bytes())['script_facts']
 RELEASE_WORKFLOW_FACTS=json.loads((ROOT/

@@ -28,6 +28,8 @@ def test_public_module_registered_and_closed_result(tmp_path):
                                   {'text':'ok','budget_chars':0}])
 def test_public_invalid_args_rejected_before_provider(tmp_path,args):
     project=tmp_path/'project'; project.mkdir(); port=Scripted([])
-    agent=build_agent(project,profile='headless',state_dir=tmp_path/'state',ports={'chat_gateway':port})
+    ports=default_ports(project,'headless',tmp_path/'state'); ports['chat_gateway']=port
+    agent=build_agent(project,profile='headless',state_dir=tmp_path/'state',ports=ports)
+    assert {'chat','judge'} <= {tool['name'] for tool in agent.tools()}
     value=agent.call('chat',args)
     assert value['ok'] is False and value['kind']=='invalid_input' and not port.prompts

@@ -291,28 +291,6 @@ def restore_expected(plan, target):
     return step["expected_hash"] if step.get("op") in ("move", "replace_raw") else expected_of(plan, target)
 
 
-def preflight_rollback_directories(ctx, plan, receipts):
-    """A newly started rollback must not strand foreign children of owned directories."""
-    steps = {step['target']: step for step in plan['steps']}
-    effects = (steps[r['step_id']] for r in receipts)
-    removed = [(s['payload']['dest'] if s['op'] == 'move' else s['target']).rpartition('/')
-               for s in effects if s['op'] in ('mkdir', 'create', 'move')]
-    writer = ctx.port('writer')
-    directories = {r['step_id']: r for r in receipts if steps[r['step_id']]['op'] == 'mkdir'}
-    for target, receipt in directories.items():
-        rel = guard_path(ctx, script_edits.rel_of(target))
-        names = {name for parent, _, name in removed if parent == target}
-        proof = receipt['applied_hash']
-        try:
-            if proof and proof == receipt['undo_token'] and writer.directory_contains_only(rel, proof, names):
-                continue
-        except OSError:
-            pass
-        raise AppError('conflict', 'Каталог изменился после применения: ' + target,
-                       details={'path': target, 'reason': 'directory_changed'},
-                       hint='Откат не начат. Проверьте каталог на подмену и посторонние файлы (например, .gd.uid).')
-
-
 def _conflict(target, reason="post_state_mismatch"):
     raise AppError("conflict", "состояние восстановления изменено: %s" % target,
                    details={"reason": reason, "path": target})
@@ -328,58 +306,87 @@ def _backup(backups, token, expected, target):
     return data
 
 
-def restore(writer, backups, plan, target, undo_token, applied_hash="", entries=(), entry_id=""):
-    """Prove pre/post state, inverse only our bytes, then prove exact restoration."""
+def _current(writer, target, shadow):
+    if shadow is not None and target in shadow:
+        return shadow[target]
+    raw = _raw(writer, target)
+    if raw is None and writer.exists(script_edits.rel_of(target)):
+        _conflict(target)
+    return script_edits.sha256(raw) if raw is not None else ''
+
+
+def check_inverse(writer, backups, plan, step, undo_token, applied_hash, entries, entry_id, shadow):
+    """Read-only proof for one inverse. Shadow contains results of later inverses."""
+    target = step['target']
     rel = script_edits.rel_of(target)
-    step = next((item for item in plan.get("steps") or () if item["target"] == target), {})
     op, expected = step.get("op"), restore_expected(plan, target)
-    directory_steps.prove(writer,plan,entries,entry_id,target)
-    if op == "move":directory_steps.prove(writer,plan,entries,entry_id,step["payload"]["dest"])
-    if op=='mkdir':return directory_steps.restore(writer,target,undo_token,applied_hash)
+    directory_steps.prove(writer, plan, entries, entry_id, target)
+    if op == 'mkdir':
+        return op, None
     if op == "dir_case":
         dest = script_edits.rel_of(step["payload"]["dest"])
-        if not writer.same_directory(rel, dest):
+        if rel == dest or rel.casefold() != dest.casefold() or not writer.same_directory(rel, dest):
             _conflict(target)
-        writer.rename_dir_case(dest, rel)
-        if writer.actual_rel(rel) != rel:
-            _conflict(target)
-        return ""
+        return op, dest
     if op == "move":
         dest = step["payload"]["dest"]
+        directory_steps.prove(writer, plan, entries, entry_id, dest)
         case = _case_identity(writer, target, dest)
-        if intent_unstarted(writer, plan, target) and not case:
-            return expected
+        current = _current(writer, dest, shadow)
+        if (shadow is None and not current and not case and not step['payload'].get('already_moved')
+                and _current(writer, target, shadow) == expected):
+            return None, None
+        if case:
+            spelling = dest
+            # A final dir_case is undone first. During preflight its children
+            # still live under the new spelling, during restore under the old.
+            last = plan['steps'][-1]
+            if shadow is not None and last['op'] == 'dir_case' and dest.startswith(last['target'] + '/'):
+                spelling = last['payload']['dest'] + dest[len(last['target']):]
+            if writer.actual_rel(script_edits.rel_of(dest)) != script_edits.rel_of(spelling):
+                _conflict(dest)
         if step.get("compensates") != "move":
             _conflict(target, "no_compensation")
-        raw = _raw(writer, dest)
-        if raw is None or script_edits.sha256(raw) != applied_hash:
+        if not current or current != applied_hash or applied_hash != expected:
             _conflict(dest)
-        if writer.exists(rel) and not case:
+        if not case and _current(writer, target, shadow):
             _conflict(target)
         _backup(backups, undo_token, expected, target)
-        writer.move(script_edits.rel_of(dest), rel)
-        if script_edits.sha256(writer.read_raw(rel)) != expected:
-            _conflict(target)
-        return expected
-    raw = _raw(writer, target)
-    if writer.exists(rel) and raw is None:
+        return op, script_edits.rel_of(dest)
+    current = _current(writer, target, shadow)
+    if shadow is None and current == expected:
+        return None, None
+    if current != applied_hash:
         _conflict(target)
-    current = script_edits.sha256(raw) if raw is not None else ""
-    if op == "create" and step.get("compensates") == "delete":
-        if raw is None:
-            return ""
-        if not applied_hash or current != applied_hash:
+    if op == 'create':
+        if step.get('compensates', 'delete') != 'delete':
+            _conflict(target, 'no_compensation')
+        return op, None
+    return op, _backup(backups, undo_token, expected, target)
+
+
+def restore(writer, backups, plan, target, undo_token, applied_hash="", entries=(), entry_id=""):
+    """Recheck against the live project immediately before each inverse effect."""
+    step = next(item for item in plan['steps'] if item['target'] == target)
+    op, data = check_inverse(writer, backups, plan, step, undo_token, applied_hash, entries, entry_id, None)
+    expected, rel = restore_expected(plan, target), script_edits.rel_of(target)
+    if op is None:
+        return expected
+    if op == 'mkdir':
+        return directory_steps.restore(writer, target, undo_token, applied_hash)
+    if op == 'dir_case':
+        writer.rename_dir_case(data, rel)
+        if writer.actual_rel(rel) != rel:
             _conflict(target)
+        return ''
+    if op == 'create':
         writer.delete(rel)
         if writer.exists(rel):
             _conflict(target)
-        return ""
-    if current == expected:
-        return expected
-    if current != applied_hash:
-        _conflict(target)
-    data = _backup(backups, undo_token, expected, target)
-    if op == "delete" and raw is None:
+        return ''
+    if op == 'move':
+        writer.move(data, rel)
+    elif op == 'delete':
         writer.create(rel, data)
     else:
         writer.write_raw(rel, data)

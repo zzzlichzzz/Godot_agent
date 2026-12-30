@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import time
 
-from python.modules.deployment.updates import app, domain
+from python.modules.deployment.updates import app
 from python.formats import addon_release
 from python.substrate.deployment.update_store import UpdateStore
 from python.substrate.deployment import releases
@@ -59,7 +59,7 @@ def main(argv):
             cfg.read(store.addon / 'plugin.cfg', encoding='utf-8')
             current = cfg.get('plugin', 'version').strip('"')
             info['current_version'] = current
-            info['has_update'] = domain.version(info['version']) > domain.version(current)
+            info['has_update'] = app.is_newer(info['version'], current)
             if args.operation == 'prepare':
                 if not info['has_update']:
                     raise ValueError('No newer complete release')

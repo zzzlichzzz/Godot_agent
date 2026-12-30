@@ -65,7 +65,11 @@ def test_standalone_reparent_to_later_parent_keeps_native_subtree_and_write_guar
     if feedback_executable is None:
         from python.runtime.panel_services import PanelServices
         panel = PanelServices(project, project.parent / 'panel-state')
-        description = panel.describe(dict(action, target_node_path=action['node']))
+        from python.runtime.bootstrap import build_agent
+        agent = build_agent(project, profile='cli', state_dir=panel.state)
+        panel_plan = agent.call('assistant_plan', dict(action=dict(action, target_node_path=action['node'])))
+        assert panel_plan['ok'] and panel_plan['result']['diffs'] == plan['diffs']
+        description = panel_plan['result'].description
         expected = [dict(diff, action='patch_file') for diff in panel.preview_diffs(plan['diffs'])]
         assert description['diffs'] == expected and physical(project) == before
     assert TRANSFORM in after

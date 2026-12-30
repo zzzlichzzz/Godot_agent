@@ -53,6 +53,126 @@ assert 'hello.gd' in str(healthy['result'])
     subprocess.run([sys.executable, '-B', '-c', probe], cwd=stage, check=True, timeout=40)
 
 
+def test_missing_apply_disables_file_refactor_before_preparation(tmp_path):
+    client = bootstrap.build_agent(tmp_path, profile='test', state_dir=tmp_path.parent / 'state',
+                                   settings={'disabled_modules': ['editing.write_apply']})
+    for owner in ('editing.file_refactor', 'editing.resource_ops', 'editing.split_py', 'assistant.write'):
+        assert 'editing.write_apply' in client.disabled()[owner]
+    assert client.call('assistant_plan', {})['kind'] == 'unavailable'
+    assert client.call('tree', {})['ok']
+
+
+def test_optional_project_read_only_disables_brief(tmp_path):
+    project = tmp_path / 'project'
+    project.mkdir()
+    (project / 'AGENT_ARCHITECTURE.md').write_text('Independent brief', encoding='utf-8')
+    for disabled in ([], ['project_text.read']):
+        client = bootstrap.build_agent(project, profile='test', state_dir=tmp_path / 'state',
+                                       settings={'disabled_modules': disabled})
+        reply = client.call('context', {'sections': ['project', 'architecture', 'tools']})
+        assert reply['ok'], reply
+        result = reply['result']
+        assert {'project', 'tools'} <= result['sections'].keys()
+        if disabled:
+            assert 'architecture' not in result['sections']
+            assert result['unavailable'] == [{'name': 'architecture', 'reason': 'no_module'}]
+        else:
+            assert result['sections']['architecture']['summary'] == 'Independent brief'
+
+
+def test_http_discovers_and_installs_features_once(tmp_path, monkeypatch):
+    from python.channels.http.session import HttpSession
+    from python.runtime.http_services import build_http_agent
+    calls = []
+    for name in ('discover', 'install_feature_ports'):
+        def count(*args, fn=getattr(bootstrap, name), name=name, **kwargs):
+            calls.append(name)
+            return fn(*args, **kwargs)
+        monkeypatch.setattr(bootstrap, name, count)
+    project = tmp_path / 'project'
+    project.mkdir()
+    session = HttpSession()
+    monkeypatch.setenv('GODOT_AGENT_DISABLED_MODULES', 'project_text.read')
+    agent = build_http_agent(project, tmp_path / 'state', session)
+    assert calls == ['discover', 'install_feature_ports']
+    assert 'project_text.read' in agent.disabled()
+    assert not session.gateway.valid_read_proposal(dict(action='read_file', path='res://hero.gd'))
+    assert session.gateway.valid_read_proposal(dict(action='list_files'))
+
+
+def test_cold_start_without_each_implemented_module(tmp_path):
+    """No warm import cache or configured disable can hide a hard dependency."""
+    root = module_loader.ROOT
+    stage = tmp_path / 'stage'
+    stage.mkdir()
+    shutil.copy2(root / 'plugin.cfg', stage)
+    shutil.copytree(root / 'python', stage / 'python', ignore=shutil.ignore_patterns('dist', '__pycache__', 'tests'))
+    shutil.copytree(root / 'contract', stage / 'contract')
+    (stage / 'editor/core').mkdir(parents=True)
+    shutil.copy2(root / 'editor/core/project_file_io.gd', stage / 'editor/core')
+    project = tmp_path / 'project'
+    project.mkdir()
+    (project / 'hello.gd').write_text('extends Node\n')
+    implemented, failed = module_loader.discover()
+    assert implemented and not failed
+    probe = '''
+import io, json, sys
+from pathlib import Path
+from python.runtime.bootstrap import build_agent
+from python.runtime.module_loader import discover
+owner, fault, tool, *dependents = sys.argv[1:]
+project = Path('../project').resolve()
+state = Path('../state').resolve()
+loaded, errors = discover()
+assert owner not in {item.spec.id for item in loaded}
+assert all(e['module'] in dependents for e in errors), errors
+if fault == 'broken':
+    assert any(e['module'] == owner and 'broken usage import' in e['reason'] for e in errors)
+args = {} if tool == 'tree' else {'path':'res://hello.gd'}
+agent = build_agent(project, profile='cli', state_dir=state)
+answer = agent.call(tool, args)
+assert answer['ok'] and ('hello.gd' in str(answer) or 'extends Node' in str(answer)), (owner, answer)
+if owner == 'code_intel.usages':
+    from python.channels.http.session import HttpSession
+    from python.channels.mcp.stdio import serve_stdio
+    from python.runtime.http_services import build_http_agent
+    http = build_http_agent(project, state, HttpSession())
+    for client in (http, agent):
+        assert client.call('usages', {})['kind'] == 'unavailable'
+        assert client.call('write_preview', {})['kind'] == 'unavailable'
+        assert client.call('tree', {})['ok']
+    output = io.StringIO()
+    request = dict(jsonrpc='2.0', id=1, method='tools/call', params=dict(name='tree', arguments={}))
+    serve_stdio(agent, io.StringIO(json.dumps(request)+'\\n'), output)
+    assert 'hello.gd' in str(json.loads(output.getvalue())['result'])
+'''
+    def check(spec, fault):
+        tool = 'read' if 'tree' in spec.provides_tools else 'tree'
+        # A dependent importing its provider's public API may fail during discovery.
+        affected = {spec.id}
+        while more := {i.spec.id for i in implemented if affected.intersection(i.spec.requires)} - affected:
+            affected.update(more)
+        run = subprocess.run([sys.executable, '-B', '-c', probe, spec.id, fault, tool, *sorted(affected)], cwd=stage,
+                             capture_output=True, timeout=60)
+        assert run.returncode == 0, (spec.id, fault, run.stderr.decode('utf8', 'replace'))
+
+    for item in sorted(implemented, key=lambda i: i.spec.id != 'code_intel.usages'):
+        folder = stage / 'python/modules' / item.spec.id.replace('.', '/')
+        removed = folder.rename(tmp_path / 'absent')
+        try:
+            check(item.spec, 'missing')
+        finally:
+            removed.rename(folder)
+        if item.spec.id == 'code_intel.usages':
+            core = folder / 'domain/core.py'
+            original = core.read_bytes()
+            try:
+                core.write_bytes(b'raise ImportError("broken usage import")\n')
+                check(item.spec, 'broken')
+            finally:
+                core.write_bytes(original)
+
+
 @pytest.mark.parametrize('fault,reason', [({'kernel_api': '^2'}, 'incompatible_kernel_api'),
     ({'godot': '^5.0'}, 'incompatible_godot'), ({'requires_ports': ('absent',)}, 'нет портов'),
     ({'environment': 'editor'}, 'нужен профиль'), ({}, 'disabled_modules')])

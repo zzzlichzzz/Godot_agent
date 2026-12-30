@@ -115,6 +115,82 @@ def receive(gateway, text, prompt):
     return packet, None
 
 
+class ReadProposals:
+    """A model can clarify its intent; each read still needs its own user decision."""
+    def __init__(self, ctx, gateway, repair, consent, previous):
+        self.ctx, self.gateway, self.repair = ctx, gateway, repair
+        self.consent, self.previous = consent, previous
+        self.repeated = False
+        self.intent = None
+        self.asked = 0
+
+    def unframed(self, packet, number):
+        """Consume the previous challenge once. Never retain a queue across proposals."""
+        intent, self.intent = self.intent, None
+        if self.consent is None or packet.get('action') is not None:
+            return None
+        if intent is not None:
+            marker, original = intent
+            if (packet.get('done') and packet.get('text') == marker
+                    and packet.get('raw', '').strip() in (marker, marker+'\n===DONE===')):
+                return self._batch(original, number)
+        candidates = packet.get('unframed_candidates')
+        if not isinstance(candidates, list):
+            candidate = packet.get('unframed_candidate')
+            candidates = [candidate] if isinstance(candidate, dict) else []
+        if not candidates or not all(isinstance(item, dict) and isinstance(item.get('action'), str)
+                                     and item['action'] in READ_ACTIONS for item in candidates):
+            return None
+        if self.asked >= 2:
+            return dict(state='final', text='Не удалось подтвердить, что JSON был запросом чтения. Данные не отправлены.',
+                        action=None, plan=None, turns_used=number)
+        self.asked += 1
+        text = self.repair.ask(number, 'JSON без метки agent_action неоднозначен: чтение ещё не запрошено.')
+        marker = 'AGENT_READ ' + secrets.token_hex(8)
+        self.intent = (marker, candidates)
+        names = ', '.join(item['action'] for item in candidates)
+        return (text+'\nЕсли предыдущие JSON были запросами чтения ('+names+'), ответь только следующей строкой без оформления:\n'
+                +marker+'\nЕсли это был пример, ответь на вопрос обычным текстом.')
+
+    def _batch(self, original, number):
+        prepared, errors = [], []
+        for item in original:
+            value, error = batch_read(self.ctx, self.gateway, item, self.consent)
+            if error:
+                errors.append(error)
+            else:
+                prepared.append(value)
+        if not prepared:
+            return self.repair.ask(number, 'Не удалось проверить чтения: '+' '.join(errors)
+                                   +' Пришли одно исправленное чтение отдельным блоком agent_action.')
+        return self._offer(prepared[0], '', number, prepared[1:], errors)
+
+    def single(self, action, text, number):
+        try:
+            action = prepared_read(self.ctx, self.gateway, action, self.consent)
+        except MissingScene as error:
+            return dict(state='final', text=error.message, action=None, plan=None, turns_used=number)
+        except AppError as error:
+            if error.kind != 'invalid_input':
+                raise
+            return self.repair.request(number, error.message)
+        return self._offer(action, text, number)
+
+    def _offer(self, action, text, number, remaining=(), errors=()):
+        if same_read(action, self.previous):
+            if self.repeated:
+                return dict(state='final', text='Модель повторно запросила те же данные. Чтение остановлено; изменений нет.',
+                            action=None, plan=None, turns_used=number)
+            self.repeated = True
+            return 'Результат этого чтения уже отправлен. Используй его; если нужна следующая страница, укажи next_offset как offset.'
+        if self.consent is not None:
+            if remaining or errors:
+                queue_reads(self.gateway, remaining, errors)
+            return dict(state='pending_read', text=text, action=action, plan=None, turns_used=number)
+        self.previous, self.repeated = action, False
+        return read_feedback(self.ctx, action)
+
+
 class WriteProposals:
     def __init__(self, ctx, gateway, repair):
         self.ctx, self.gateway, self.repair = ctx, gateway, repair
@@ -172,51 +248,24 @@ def call(args,ctx):
     consent=getattr(gateway,'approved_read',None)
     prompt=system_prompt(ctx,preview=True,on_demand=consent is not None)
     previous_read=consent.get() if consent is not None else None
-    repeated_read=False;asked_for_shape=False;pending_read_intent=None
-    pending_read_queue=[];pending_read_errors=[];unframed_asked=0
+    asked_for_shape = False
     text, ticket = resume_reads(ctx, gateway, previous_read, consent, text)
     if ticket is not None:
         return ticket
     proposals = WriteProposals(ctx, gateway, repair)
+    reads = ReadProposals(ctx, gateway, repair, consent, previous_read)
     for number in range(1,args.get('max_turns',8)+1):
         packet, reason = receive(gateway, text, prompt)
         if reason:
+            reads.intent = None
             if repair.requested or number>=repair.limit:
                 return unfinished(number)
             parts=[];text=repair.request(number,reason+' Если предлагаешь действие, помести один JSON в отдельный конечный блок: строка ```agent_action, JSON, строка ```, затем ===DONE===.');continue
-        prepared_intent = False
-        candidates=packet.get('unframed_candidates')
-        if not isinstance(candidates,list):
-            candidate=packet.get('unframed_candidate')
-            candidates=[candidate] if isinstance(candidate,dict) else []
-        if pending_read_intent is not None:
-            marker,original=pending_read_intent;pending_read_intent=None
-            if (packet.get('done') and packet.get('action') is None and packet.get('text')==marker
-                    and packet['raw'].strip() in (marker,marker+'\n===DONE===')):
-                prepared=[];errors=[]
-                for item in original:
-                    value,error=batch_read(ctx,gateway,item,consent)
-                    if error:errors.append(error)
-                    else:prepared.append(value)
-                if not prepared:
-                    text=repair.ask(number,'Не удалось проверить чтения: '+' '.join(errors)
-                                    +' Пришли одно исправленное чтение отдельным блоком agent_action.')
-                    continue
-                prepared_intent = True
-                packet=dict(packet,action=prepared[0],text='',literal_report=False)
-                pending_read_queue=prepared[1:];pending_read_errors=errors
-        if (consent is not None and not parts and candidates and packet.get('action') is None
-                and all(isinstance(item,dict) and isinstance(item.get('action'),str)
-                        and item['action'] in READ_ACTIONS for item in candidates)):
-            if unframed_asked>=2:
-                return dict(state='final',text='Не удалось подтвердить, что JSON был запросом чтения. Данные не отправлены.',action=None,plan=None,turns_used=number)
-            unframed_asked+=1
-            text=repair.ask(number,'JSON без метки agent_action неоднозначен: чтение ещё не запрошено.')
-            marker='AGENT_READ '+secrets.token_hex(8)
-            pending_read_intent=(marker,candidates)
-            names=', '.join(item['action'] for item in candidates)
-            text+=('\nЕсли предыдущие JSON были запросами чтения ('+names+'), ответь только следующей строкой без оформления:\n'
-                   +marker+'\nЕсли это был пример, ответь на вопрос обычным текстом.')
+        result = None if parts else reads.unframed(packet, number)
+        if result is not None:
+            if not isinstance(result, str):
+                return result
+            text = result
             continue
         action=packet.get('action')
         kind=action.get('action') if isinstance(action,dict) else None
@@ -241,28 +290,12 @@ def call(args,ctx):
         if packet.get('literal_report') and not action and packet.get('done'):
             return dict(state='final',text=packet['text'],action=None,plan=None,turns_used=number)
         if kind in READ_ACTIONS:
-            if not prepared_intent:
-                try:
-                    action = prepared_read(ctx, gateway, action, consent)
-                except MissingScene as error:
-                    return dict(state='final', text=error.message, action=None, plan=None, turns_used=number)
-                except AppError as error:
-                    if error.kind != 'invalid_input':
-                        raise
-                    text = repair.request(number, error.message)
-                    continue
-            if same_read(action,previous_read):
-                if repeated_read:
-                    return dict(state='final',text='Модель повторно запросила те же данные. Чтение остановлено; изменений нет.',action=None,plan=None,turns_used=number)
-                repeated_read=True
-                text='Результат этого чтения уже отправлен. Используй его; если нужна следующая страница, укажи next_offset как offset.'
-                continue
-            if consent is not None:
-                if pending_read_queue or pending_read_errors:
-                    queue_reads(gateway,pending_read_queue,pending_read_errors)
-                return dict(state='pending_read',text='\n'.join(filter(None,(packet.get('text',''),spelling_note))),
-                            action=action,plan=None,turns_used=number)
-            previous_read=action;repeated_read=False;text=read_feedback(ctx,action);continue
+            label = '\n'.join(filter(None, (packet.get('text', ''), spelling_note)))
+            result = reads.single(action, label, number)
+            if not isinstance(result, str):
+                return result
+            text = result
+            continue
         if kind=='plan' and action.get('continues'):
             parts.extend(action['steps']);text='Продолжи план; ни один шаг ещё не применён.';continue
         if parts:

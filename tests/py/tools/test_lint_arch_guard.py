@@ -43,6 +43,20 @@ def _write(python, rel, text):
     return path
 
 
+def test_runtime_never_needs_an_optional_feature_domain(tmp_path, monkeypatch):
+    python = _project(tmp_path, monkeypatch)
+    for statement in ('from python.modules.code_intel.usages.domain.core import locate',
+                      'from python.modules.code_intel.usages import domain as d',
+                      'import python.modules.code_intel.usages.domain',
+                      'from ..modules.code_intel.usages.domain import core'):
+        path = _write(python, 'runtime/rename_bindings.py', statement)
+        assert len(lint.check_edges(path)) == 1
+    path = _write(python, 'runtime/bootstrap.py', 'from python.modules.code_intel.usages import app')
+    assert lint.check_edges(path)
+    path = _write(python, 'runtime/bootstrap.py', 'from python.modules.code_intel.shared import symbol_query')
+    assert lint.check_edges(path) == []
+
+
 def test_domain_io_import_is_a_violation(tmp_path, monkeypatch):
     """(а) `import os` в `domain/` — нарушение с путём файла и модулем."""
     python = _project(tmp_path, monkeypatch)

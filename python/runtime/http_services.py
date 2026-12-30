@@ -1,7 +1,6 @@
 """Runtime composition: channels receive ports, never substrate imports."""
 import builtins
 from importlib import util
-import os
 from pathlib import Path
 import sys
 import uuid
@@ -10,8 +9,9 @@ from python.kernel.errors import AppError
 
 class NativeServerReferences:
     def __init__(self,project_root,user_data_dir):
+        from python.substrate.assistant.api_profile import ApiProfile
         self.project=str(Path(project_root).resolve());self.user_data=str(Path(user_data_dir).resolve())
-        self._owner=uuid.uuid4().hex;self._modules={};self._api_cache=None
+        self._owner=uuid.uuid4().hex;self._modules={};self._profile=ApiProfile()
 
     def _load(self,stem,state=None):
         name='python.substrate.assistant.server._'+self._owner+'_'+stem
@@ -58,20 +58,12 @@ class NativeServerReferences:
             files.check(gateway.config_dir,directory=True)
             for name in ('api_keys.json','models_cache.json','catalog_cache.json'):
                 files.check(gateway.config_dir/name);files.check(gateway.config_dir/(name+'.tmp'))
-            env=api_keys.ENV_CONFIG_DIR;old_env=os.environ.get(env)
-            previous=(api_keys._cfg_cache,api_keys._secrets_cache,api_keys._dirs_ready,api_keys._session_spent)
-            try:
-                os.environ[env]=str(gateway.config_dir)
-                cache=self._api_cache or ({'key':False,'value':None},{'list':None},{},{})
-                (api_keys._cfg_cache,api_keys._secrets_cache,api_keys._dirs_ready,api_keys._session_spent)=cache
-                with provider_scope(providers):
-                    yield
-            finally:
-                self.state.clear_request_activity()
-                self._api_cache=(api_keys._cfg_cache,api_keys._secrets_cache,api_keys._dirs_ready,api_keys._session_spent)
-                (api_keys._cfg_cache,api_keys._secrets_cache,api_keys._dirs_ready,api_keys._session_spent)=previous
-                if old_env is None:os.environ.pop(env,None)
-                else:os.environ[env]=old_env
+            with self._profile.scope(api_keys, gateway.config_dir):
+                try:
+                    with provider_scope(providers):
+                        yield
+                finally:
+                    self.state.clear_request_activity()
 
     def validate_settings(self,data):
         from python.substrate.llm.api.settings_check import validate
@@ -98,12 +90,9 @@ def normalize_editor_snapshot(snapshot):
 
 def build_http_agent(project,state,session,refs=None):
     from python.substrate.panel_timings import TimingLog
-    from python.runtime.bootstrap import build_agent,default_ports
+    from python.runtime.bootstrap import build_agent
     from python.substrate.assistant.interactive_gateway import InteractiveGateway
     from python.substrate.llm.api import chat_store
-    ports=default_ports(project,'cli',state_dir=state/'rebuild_state')
-    session.journal=ports["journal"]
-    session.project_writer=ports["writer"]
     def selected():
         explicit,_=session.turn_context.get()
         chat_id=explicit or (refs.state.STATE.get('current_chat_id') if refs is not None else None)
@@ -112,7 +101,7 @@ def build_http_agent(project,state,session,refs=None):
         return record
     gateway=InteractiveGateway(project,state,Path(__file__).parents[2],selection=selected,
                                progress=session.report_progress,approved_read=session.approved_read,bind_chat=session.bind_turn_chat)
-    gateway.storage_base=state;ports['interactive_gateway']=gateway;session.gateway=gateway
+    gateway.storage_base=state;session.gateway=gateway
     from .panel_markup import answer_renderer
     def present_answer(cid,text):
         record=gateway._record or {}
@@ -124,17 +113,22 @@ def build_http_agent(project,state,session,refs=None):
     gateway.active_scene_path=lambda: (session.turn_context.get()[1] or {}).get('scene',{}).get('active')
     gateway.report_refusal=session.report_refusal
     gateway.report_arena=session.report_arena
-    gateway.judge=ports['librarian']
     gateway.turn_cancelled=session.turns.cancelled
     session.timing_writer=TimingLog(state,project).append
-    agent=build_agent(project_root=project,profile='cli',state_dir=state/'rebuild_state',ports=ports)
-    from python.modules.assistant.shared.read_proposal import valid_read_proposal
-    gateway.valid_read_proposal=lambda action: valid_read_proposal(agent._registry,action)
+    def configure(ports, registry):
+        from python.modules.assistant.shared.read_proposal import valid_read_proposal
+        from python.modules.assistant.shared.prompts import panel_prompt
+        session.journal = ports['journal']
+        session.project_writer = ports['writer']
+        ports['interactive_gateway'] = gateway
+        gateway.judge = ports['librarian']
+        gateway.valid_read_proposal = lambda action: valid_read_proposal(registry, action)
+        gateway.panel_prompt = lambda: panel_prompt(registry)
+    agent=build_agent(project_root=project,profile='cli',state_dir=state/'rebuild_state',configure_ports=configure)
     if refs is not None:
         from python.substrate.assistant.browser_instructions import PanelChatStore, digest
-        from python.modules.assistant.shared.prompts import panel_prompt
         from .write_feedback import install
-        system=panel_prompt(agent._registry)
+        system=gateway.panel_prompt()
         refs.routes.PROMPT_HASH=digest(system)
         refs.routes.chat_store=PanelChatStore(chat_store)
         install(session,gateway,selected,system)

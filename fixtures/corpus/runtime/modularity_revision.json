@@ -1,0 +1,163 @@
+{
+  "python/substrate/editing/file_refactor.py": {
+    "before": [
+      64394,
+      "1966a2e8acbcae0316a9f18e6bf532b14bc6c33b4c48c0f8d54050f7f09031d5"
+    ],
+    "after": [
+      63000,
+      "5f7a7ab0de968c2301d8bf47a9fdca547da177dfd12919d752d60984c6a8068c"
+    ],
+    "reverse": [
+      [
+        409,
+        410,
+        "def _directory_import(project_root, imp_old, imp_new):\n"
+      ],
+      [
+        549,
+        550,
+        "    files_to_modify.extend(_directory_import(project_root, src, dest) for src, dest in sorted(imports.items()))\n"
+      ],
+      [
+        572,
+        696,
+        ""
+      ],
+      [
+        723,
+        730,
+        "    if not os.path.isfile(abs_old):\n        raise FileNotFoundError(\"Исходный файл не найден: %s\" % old_path)\n\n    if os.path.exists(abs_new) and not _is_case_only_rename(old_path, new_path, abs_old, abs_new):\n        raise FileExistsError(\"Целевой файл уже существует: %s\" % new_path)\n\n    for candidate_path in (old_path, new_path):\n        if not can_write_project_path(\n                candidate_path, project_root, allow_addons=allow_addons,\n                allow_self_edit=allow_self_edit, addon_dir=addon_dir):\n            raise FileRefactorError(\n                \"Путь защищён текущей политикой доступа: %s\" % candidate_path)\n\n    if os.path.normcase(abs_old) == os.path.normcase(os.path.realpath(os.path.join(project_root, \"project.godot\"))):\n        raise FileRefactorError(\"Нельзя переименовывать project.godot\")\n\n    if old_path.lower().endswith(\".import\"):\n        asset_path = old_path[:-7]\n        if os.path.isfile(_resolve_safe_path(project_root, asset_path)):\n            raise FileRefactorError(\n                \"Не следует переименовывать файл .import напрямую. Переименуйте сам ассет (%s), и его .import обновится автоматически.\"\n                % asset_path\n            )\n\n    if old_path.lower().endswith(\".uid\"):\n        source_file = old_path[:-4]\n        if os.path.isfile(_resolve_safe_path(project_root, source_file)):\n            raise FileRefactorError(\n                \"Не следует переименовывать файл .uid напрямую. Переименуйте сам файл (%s), и его .uid обновится автоматически.\"\n                % source_file\n            )\n\n    source_raw, source_text, source_bom = _read_file_text(abs_old)\n    source_hash = _sha256(source_raw)\n\n    after_bytes = source_raw\n    internal_changes = 0\n    old_dir = os.path.dirname(old_path[6:])\n    new_dir = os.path.dirname(new_path[6:])\n    companion_script = None\n    if old_path.lower().endswith(\".tscn\"):\n        script_match = re.search(r'\\[ext_resource\\s+[^\\]]*type=\"Script\"[^\\]]*path=\"([^\"]+)\"', source_text)\n        if script_match:\n            companion_script = script_match.group(1)\n\n    if old_dir != new_dir and old_path.lower().endswith(\".gd\"):\n        mod_text, internal_changes = update_internal_relative_paths(\n            source_text, old_path, new_path, project_root\n        )\n        if internal_changes > 0:\n            lint_errors = gd_lint.lint_gdscript(mod_text)\n            if lint_errors:\n                raise FileRefactorError(\n                    \"После обновления внутренних путей в %s обнаружена синтаксическая ошибка: %s\"\n                    % (old_path, lint_errors[0])\n                )\n            after_bytes = (b\"\\xef\\xbb\\xbf\" if source_bom else b\"\") + mod_text.encode(\"utf-8\")\n            move_diff = build_diff_preview(source_text, mod_text)\n            move_diff[\"action\"] = \"move_file\"\n            move_diff[\"path\"] = old_path\n            move_diff[\"dest\"] = new_path\n            move_diff[\"lines\"].insert(0, {\"type\": \"info\", \"text\": \"Файл перемещён в %s (обновлено внутренних путей: %d)\" % (new_path, internal_changes)})\n        else:\n            move_diff = {\n                \"path\": old_path,\n                \"action\": \"move_file\",\n                \"dest\": new_path,\n                \"lines\": [{\"type\": \"info\", \"text\": \"Файл перемещён в %s\" % new_path}],\n            }\n    else:\n        move_diff = {\n            \"path\": old_path,\n            \"action\": \"move_file\",\n            \"dest\": new_path,\n            \"lines\": [{\"type\": \"info\", \"text\": \"Файл перемещён в %s\" % new_path}],\n        }\n\n    files_to_modify = [{\n        \"action\": \"move_file\",\n        \"path\": old_path,\n        \"dest\": new_path,\n        \"absolute\": abs_old,\n        \"dest_absolute\": abs_new,\n        \"before_hash\": source_hash,\n        \"before_bytes\": source_raw,\n        \"after_bytes\": after_bytes,\n        \"diff\": move_diff,\n        \"occurrences\": internal_changes,\n    }]\n\n    total_refs = internal_changes\n\n    # Companion .import file support\n    abs_old_import = abs_old + \".import\"\n    abs_new_import = abs_new + \".import\"\n    old_import_path = old_path + \".import\"\n    new_import_path = new_path + \".import\"\n\n    if os.path.isfile(abs_old_import):\n        if os.path.exists(abs_new_import) and not _is_case_only_rename(\n                old_import_path, new_import_path, abs_old_import, abs_new_import):\n            raise FileExistsError(\"Целевой файл .import уже существует: %s\" % new_import_path)\n\n        imp_raw, imp_text, imp_bom = _read_file_text(abs_old_import)\n        imp_hash = _sha256(imp_raw)\n        mod_imp_text = re.sub(\n            r'(\\bsource_file\\s*=\\s*[\"\\'])' + re.escape(old_path) + r'([\"\\'])',\n            r'\\g<1>' + new_path + r'\\2',\n            imp_text\n        )\n        if mod_imp_text != imp_text:\n            imp_after_bytes = (b\"\\xef\\xbb\\xbf\" if imp_bom else b\"\") + mod_imp_text.encode(\"utf-8\")\n        else:\n            imp_after_bytes = imp_raw\n\n        imp_diff = build_diff_preview(imp_text, mod_imp_text)\n        imp_diff[\"action\"] = \"move_file\"\n        imp_diff[\"path\"] = old_import_path\n        imp_diff[\"dest\"] = new_import_path\n        imp_diff[\"lines\"].insert(0, {\"type\": \"info\", \"text\": \"Файл импорта (.import) перемещён в %s\" % new_import_path})\n\n        files_to_modify.append({\n            \"action\": \"move_file\",\n            \"path\": old_import_path,\n            \"dest\": new_import_path,\n            \"absolute\": abs_old_import,\n            \"dest_absolute\": abs_new_import,\n            \"before_hash\": imp_hash,\n            \"before_bytes\": imp_raw,\n            \"after_bytes\": imp_after_bytes,\n            \"diff\": imp_diff,\n            \"occurrences\": 1 if mod_imp_text != imp_text else 0,\n            \"is_companion\": True,\n        })\n\n    abs_old_uid = abs_old + \".uid\"\n    abs_new_uid = abs_new + \".uid\"\n    new_uid_path = new_path + \".uid\"\n    if os.path.isfile(abs_old_uid) and os.path.exists(abs_new_uid) and not _is_case_only_rename(\n            old_path + \".uid\", new_path + \".uid\", abs_old_uid, abs_new_uid):\n        raise FileExistsError(\"Целевой файл .uid уже существует: %s\" % new_uid_path)\n\n"
+      ],
+      [
+        731,
+        734,
+        "        references = find_file_references(\n            project_root, old_path, allow_addons=allow_addons,\n            allow_self_edit=allow_self_edit, addon_dir=addon_dir)\n        exact_pattern = re.compile(\n            r'(?<=[\"\\'\\*])' + re.escape(old_path) + r'(?=[\"\\'\\s,\\]])'\n        )\n\n        for ref in references:\n            before_text = ref[\"text\"]\n            after_text = before_text\n\n            if ref.get(\"rel_matches\"):\n                for start, end, _cand in sorted(ref[\"rel_matches\"], key=lambda x: x[0], reverse=True):\n                    after_text = after_text[:start] + new_path + after_text[end:]\n\n            after_text = exact_pattern.sub(new_path, after_text)\n\n            if ref[\"path\"].lower().endswith(\".gd\"):\n                lint_errors = gd_lint.lint_gdscript(after_text)\n                if lint_errors:\n                    raise FileRefactorError(\n                        \"После обновления ссылки в %s обнаружена синтаксическая ошибка: %s\"\n                        % (ref[\"path\"], lint_errors[0])\n                    )\n\n            files_to_modify.append(reference_patch(ref, after_text, ref[\"occurrences\"]))\n            total_refs += ref[\"occurrences\"]\n"
+      ],
+      [
+        744,
+        745,
+        "        \"csharp_sources\": csharp_sources if update_references else None,\n"
+      ]
+    ]
+  },
+  "python/substrate/llm/backends/api_backend.py": {
+    "before": [
+      91906,
+      "93d22fb580b66e882a87bcfbff10218e583f8c6d091d69b75e4e15a1a8890943"
+    ],
+    "after": [
+      91316,
+      "889beb53a8a9cc857fe613444a5742bec7f0d9a56b8704f5f7500a23b39d06c3"
+    ],
+    "reverse": [
+      [
+        24,
+        25,
+        ""
+      ],
+      [
+        696,
+        736,
+        ""
+      ],
+      [
+        864,
+        865,
+        "        started = time.time()\r\n        chunks = []\r\n        chars = [0]\r\n        last_push = [0.0]\r\n        phase = u\"%s отвечает\" % (model.split(\"/\")[-1] or model)\r\n\r\n        def push(force=False):\r\n            if progress_cb is None:\r\n                return\r\n            now = time.time()\r\n            if not force and now - last_push[0] < _PROGRESS_EVERY:\r\n                return\r\n            last_push[0] = now\r\n            progress_cb({\"phase\": phase, \"chars\": chars[0],\r\n                         \"elapsed\": int(now - started),\r\n                         \"stream\": \"\".join(chunks)})\r\n\r\n        def on_delta(piece, is_reasoning):\r\n            # Размышления «думающих» моделей в чат не льём: пользователю нужен\r\n            # ответ, а не поток сознания, и в текст действия они попасть не\r\n            # должны. Их наличие видно по фазе.\r\n            if is_reasoning:\r\n                return\r\n            chunks.append(piece)\r\n            chars[0] += len(piece)\r\n            push()\r\n\r\n        def flush_stream():\r\n            \"\"\"Догнать реальность немедленно, в обход троттлинга.\r\n\r\n            Отдельное замыкание, а не сам push: у push значение force по\r\n            умолчанию False, и передать его как обработчик напрямую значит\r\n            получить сброс, который глотается троттлингом — панель осталась бы с\r\n            текстом, отставшим на такт.\r\n            \"\"\"\r\n            push(force=True)\r\n\r\n        def reset_stream():\r\n            \"\"\"Забыть показанное перед НОВОЙ попыткой того же запроса.\r\n\r\n            Нужно смене ключа и усадке истории: обе повторяют запрос с нуля, и\r\n            накопленный текст прошлой попытки к новому ответу отношения не имеет.\r\n            Без сброса живая трансляция склеила бы два разных ответа, а обрывок\r\n            прошлой попытки попал бы в сообщение об ошибке как часть этой.\r\n            \"\"\"\r\n            del chunks[:]\r\n            chars[0] = 0\r\n            push(force=True)\r\n\r\n"
+      ],
+      [
+        869,
+        874,
+        ""
+      ],
+      [
+        885,
+        885,
+        "        res = None\r\n        messages = None\r\n        used_key = None\r\n"
+      ],
+      [
+        888,
+        890,
+        "                    base_url, candidate, system_text, prompt, budget, max_tokens,\r\n                    on_delta, cancel_cb, reset_stream, flush_stream)\r\n                used_key = candidate\r\n                break\r\n"
+      ],
+      [
+        904,
+        905,
+        "                                                  partial=u\"\".join(chunks))\r\n"
+      ],
+      [
+        914,
+        915,
+        "                                                  partial=u\"\".join(chunks))\r\n"
+      ],
+      [
+        922,
+        923,
+        "                reset_stream()\r\n"
+      ],
+      [
+        924,
+        925,
+        ""
+      ],
+      [
+        926,
+        928,
+        ""
+      ],
+      [
+        963,
+        965,
+        "            if progress_cb is not None:\r\n                progress_cb({\"phase\": u\"%s дописывает ответ (%d/%d)\"\r\n"
+      ],
+      [
+        967,
+        970,
+        "                             \"chars\": chars[0],\r\n                             \"elapsed\": int(time.time() - started),\r\n                             \"stream\": u\"\".join(chunks)})\r\n"
+      ],
+      [
+        972,
+        973,
+        "                    base_url, used_key,\r\n"
+      ],
+      [
+        975,
+        976,
+        "                    max_tokens, on_delta, cancel_cb)\r\n"
+      ],
+      [
+        988,
+        989,
+        "                push(force=True)\r\n"
+      ]
+    ]
+  },
+  "python/substrate/llm/parsers/parser_base.py": {
+    "before": [
+      176306,
+      "ad78e5aa0c84b89215f741a166b76cc9226a908f845e6dc554f76ef86ce56553"
+    ],
+    "after": [
+      174292,
+      "df2516a0c1a3294f7a0bc7ed89b9abc5d90b9f84481eddf993c7d182136714e6"
+    ],
+    "reverse": [
+      [
+        604,
+        654,
+        ""
+      ],
+      [
+        670,
+        671,
+        "    result = extract_fn(driver) or {}\r\n    prev_text = result.get(\"text\") or u\"\"\r\n    total = max(1, int(attempts))\r\n    for i in range(1, total):\r\n        time.sleep(delay)\r\n        nxt = extract_fn(driver) or {}\r\n        nxt_text = nxt.get(\"text\") or u\"\"\r\n        if nxt_text == prev_text:\r\n            result = nxt\r\n            break\r\n        print(u\"%s текст ответа изменился между чтениями — перечитываю (%d/%d, v86.23)…\"\r\n              % (log_tag, i, total - 1))\r\n        prev_text = nxt_text\r\n        result = nxt\r\n"
+      ],
+      [
+        684,
+        687,
+        "            # v88.0: если есть сетевой фолбэк и DOM неполный — сразу\r\n            # подставляем текст из сети (не ждём 8 циклов × 2.5с).\r\n            #\r\n            # v105: спрашиваем сеть ТАКЖЕ когда DOM пуст/обрезан по ВЫСОТЕ блока\r\n            # (height_short), а не только когда не хватает тел меток (missing).\r\n            # Раньше калитка открывалась лишь по missing — и самый частый случай\r\n            # «блок ответа в DOM есть, а текста в нём нет» (SPA придержал рендер\r\n            # в свёрнутом окне) до сети не доходил ВООБЩЕ, хотя полный ответ уже\r\n            # лежал в сетевом мониторе рядом. В логах это выглядело так:\r\n            # «высота блока (100px) больше, чем объясняет текст (0 строк)» —\r\n            # и ожидание молча выгорало до конца бюджета.\r\n            if (missing or height_short) and net_fallback_fn is not None:\r\n                net_text = u\"\"\r\n                try:\r\n                    net_text = net_fallback_fn() or u\"\"\r\n                except Exception:\r\n                    pass\r\n                if net_text and len(net_text) > len(text):\r\n                    # v88.2: режем сетевой текст правильно: проза — в text,\r\n                    # ВЕСЬ блок agent_action (JSON + тела ===МЕТОК===) — в\r\n                    # actionRaw, иначе решатель меток не найдёт тела и\r\n                    # действие пропадёт («действие: нет»).\r\n                    net_body, net_raw = split_net_text_and_action(net_text)\r\n                    if net_raw is not None and missing_ref_bodies(net_raw, net_raw):\r\n                        # тела меток оказались вне ограды — отдаём весь текст,\r\n                        # терпимый разбор сам вытащит JSON и найдёт тела рядом.\r\n                        net_raw = net_text\r\n                    if net_raw is None and u'\"action\"' in net_text:\r\n                        # ограды нет вовсе (сайт отдал без ```): весь текст как raw.\r\n                        net_raw = net_text\r\n                    check_raw = net_raw if net_raw is not None else result.get(\"actionRaw\")\r\n                    net_missing = answer_transfer_incomplete(check_raw, net_text)\r\n                    if not net_missing or len(net_missing) < len(missing):\r\n                        # height_short и missing взаимно исключают друг друга\r\n                        # (см. вычисление height_short выше) — печатаем то,\r\n                        # что реально сработало.\r\n                        _why = (u\"пустой/обрезанный DOM по высоте блока (%.0fpx)\"\r\n                                % float(result.get(\"blockHeight\") or 0)) if height_short \\\r\n                            else (u\"не хватало: \" + u\", \".join(missing))\r\n                        print(u\"%s сетевой фолбэк решил проблему докачки (причина: %s; DOM=%d симв. → сеть=%d симв., действие выделено=%s, осталось меток: %s, v105).\"\r\n                              % (log_tag, _why, len(text), len(net_text),\r\n                                 u\"да\" if net_raw is not None else u\"нет\",\r\n                                 u\", \".join(net_missing) if net_missing else u\"нет\"))\r\n                        result = dict(result)\r\n                        result[\"text\"] = net_body\r\n                        result[\"actionRaw\"] = net_raw\r\n                        return result\r\n"
+      ]
+    ]
+  }
+}

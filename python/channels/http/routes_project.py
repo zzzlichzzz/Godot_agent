@@ -25,12 +25,12 @@ def register_project_routes(app,agent,session,services):
         data=request.get_json()
         with session.lock:
             if session.pending is not None:return jsonify(ok=False,error='Resolve pending preview first',kind='conflict'),409
-            try:requested=action(data,kind);prepared=services.describe(requested)
+            try:requested=action(data,kind)
             except AppError as exc:return service_error(exc)
-            except Exception:return jsonify(ok=False,error='Native refactor preparation refused',kind='invalid_input'),400
             answer=agent.call('assistant_plan',dict(action=requested))
             if not answer['ok']:return failure(answer)
             plan=answer['result']
+            prepared=plan.description
             if plan['state']=='PREPARED':
                 session.pending=plan;session.panel_preview=dict(action=requested,prepared=prepared,diffs=plan['diffs'],plan_id=plan['plan_id'],digest=plan['digest'])
             return jsonify(ok=True,prepared=prepared,preview=plan,pending_confirmation=plan['state']=='PREPARED')

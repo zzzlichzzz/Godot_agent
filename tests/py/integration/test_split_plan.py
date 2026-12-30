@@ -76,17 +76,11 @@ def test_original_hooked_native_refs_null_dispatch(monkeypatch,tmp_path,filesyst
     assert calls==['donor.py']*4 and tree(project)==before and not state.exists()
 
 
-def test_production_exists_calls_are_limited_to_four_editing_sites_and_move_recovery():
-    calls = [(p.relative_to(ROOT).as_posix(),line.strip()) for p in (ROOT/'python').rglob('*.py')
-             if 'tests' not in p.parts for line in p.read_text(encoding='utf-8-sig').splitlines()
-             if 'fs.exists(' in line]
-    # ee1984be added one check for a recreated move source during panel recovery.
-    recovery = 'python/runtime/panel_services.py'
-    assert [line for p, line in calls if p == recovery] == [
-        "if not target.startswith('res://') or fs.exists(target[6:]):"]
-    editing = [p for p, line in calls if p != recovery]
-    assert len(editing) == 4
-    assert set(editing) == {'python/modules/editing/split_gd/plan_io.py',
-                                     'python/modules/editing/split_py/app.py',
-                                     'python/modules/editing/split_py/apply_flow.py',
-                                     'python/modules/editing/paths_preview/ports.py'}
+def test_production_exists_calls_are_limited_to_four_editing_sites():
+    # Move recovery now uses the same writer-backed preflight as locked rollback.
+    calls = [p.relative_to(ROOT).as_posix() for p in (ROOT/'python').rglob('*.py')
+             if 'tests' not in p.parts for _ in range(p.read_text(encoding='utf-8-sig').count('fs.exists('))]
+    assert sorted(calls) == ['python/modules/editing/paths_preview/ports.py',
+                             'python/modules/editing/split_gd/plan_io.py',
+                             'python/modules/editing/split_py/app.py',
+                             'python/modules/editing/split_py/apply_flow.py']

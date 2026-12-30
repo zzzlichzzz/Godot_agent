@@ -1,6 +1,7 @@
 """Read native deltas -> preview in existing WAL. Never writes project files."""
 from python.kernel.approval import policy_snapshot
 from python.kernel.errors import AppError
+from ...shared import refactors
 from ..domain.core import validate_action, compile_plan, timestamp
 from ..domain.rename_guards import complete
 from ..domain.request_shape import INPUT_HINT
@@ -15,6 +16,10 @@ def call(args,ctx):
 
 def prepare(action,ctx,*,package=None,plan_id=None):
     """Caller holds the project lock; unchanged guards never become effects."""
+    if action['action'] in refactors.REFACTORS:
+        prepared = refactors.prepare(action, ctx.registry, ctx.call_tool)
+        plan = stage_deltas(action, ctx, prepared, package=package, plan_id=plan_id)
+        return refactors.RefactorPlan(plan, prepared['description'])
     prepared=ctx.port('native_planner').prepare(action,allow_addons=ctx.path_policy.allow_addons,
                                                allow_self_edit=ctx.path_policy.allow_self_edit)
     return stage_deltas(action,ctx,prepared,package=package,plan_id=plan_id)

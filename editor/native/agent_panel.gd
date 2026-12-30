@@ -55,15 +55,9 @@ const REFACTOR_NODE_APPLY_URL = AgentServer.URL_SCENE_REFACTOR_NODE_APPLY
 
 var _request := AgentPanelRequestState.new()
 var _is_network_busy: bool = false
-# Есть ли сейчас неотвеченное подтверждение. РАНЬШЕ этим флагом служило
-# pending_action_box.visible, из-за чего старая панель кнопок рисовалась над
-# строкой ввода одновременно с карточкой в чате. Теперь состояние живёт в
-# переменной, а сама панель не показывается никогда (см. _set_pending_action).
-var _pending_action_active: bool = false
-# Список мест переименования с галочками (Этап 4.3). Пуст, если действие не
-# связано с переименованием или список не пришёл.
-var _pending_rename_usages: Array = []
-var _rename_excluded: Dictionary = {}
+var _pending := preload("agent_panel_pending.gd").new()
+var _pending_action_active: bool:
+	get: return _pending.ticket != null
 
 # Plan-режим (цепочка действий): активен, когда пользователь подтвердил план
 # и панель сама выполняет шаги через PLAN_STEP_URL по одному.
@@ -79,10 +73,14 @@ var _plan_rollback_force_next: bool = false
 var _active_plan_card: PlanChecklistCard = null
 
 # Запоминаем детали последнего примененного WRITE-действия для сброса кэша
-var _last_pending_action_type: String = ""
-var _last_pending_action_path: String = ""
-var _last_pending_action_dest: String = ""
-var _last_pending_action_paths: PackedStringArray = PackedStringArray()
+var _last_pending_action_type: String:
+	get: return _pending.action
+var _last_pending_action_path: String:
+	get: return _pending.path
+var _last_pending_action_dest: String:
+	get: return _pending.dest
+var _last_pending_action_paths: PackedStringArray:
+	get: return _pending.paths
 var _editor_plugin: EditorPlugin = null
 # Шлюз мутаций (ЗАДАЧА 4): единственное место, где плагин пишет в файлы и
 # где решается, попадёт ли правка в историю отмены Godot. Создаётся раньше
@@ -199,7 +197,6 @@ var _safe_node_rename_new_edit: LineEdit = null
 var _safe_node_rename_status_label: Label = null
 var _safe_node_rename_scene_dialog: FileDialog = null
 var _safe_node_rename_prepared: Dictionary = {}
-var _pending_log_send: bool = false
 # Explicit access policy for project/addon edits. allow_addons is durable;
 # allow_self_edit is ephemeral and resets to false on every panel load.
 const POLICY_SETTING_FILE := "user://godot_agent_policy.txt"
@@ -808,7 +805,8 @@ func _ready() -> void:
 
 # split_gd: тело — agent_panel_part1.gd
 func _set_pending_action(active: bool, description: String = "") -> void:
-	AgentPanelPart1._set_pending_action(self, active, description)
+	if active: _pending.offer(self, description)
+	else: _pending.clear(self)
 
 
 # split_gd: тело — agent_panel_part1.gd
@@ -818,7 +816,7 @@ func _has_pending_action() -> bool:
 
 # split_gd: тело — agent_panel_part1.gd
 func _clear_pending_action_state() -> void:
-	AgentPanelPart1._clear_pending_action_state(self)
+	_pending.clear(self)
 
 
 # split_gd: тело — agent_panel_part1.gd

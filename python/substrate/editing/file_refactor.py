@@ -407,7 +407,7 @@ def _directory_move(project_root, f_old, f_new, moved_files_map, rules):
     }
 
 
-def _directory_import(project_root, imp_old, imp_new):
+def _import_move(project_root, imp_old, imp_new):
     imp_abs_old = _resolve_safe_path(project_root, imp_old)
     imp_abs_new = _resolve_safe_path(project_root, imp_new)
     imp_raw, imp_text, imp_bom = _read_file_text(imp_abs_old)
@@ -547,7 +547,7 @@ def prepare_directory_relocation(project_root, old_path, new_path,
                        for src, dest in sorted(moved_files_map.items())]
     # Import companions are represented separately and do not inflate the public count.
     total_refs = sum(item["occurrences"] for item in files_to_modify)
-    files_to_modify.extend(_directory_import(project_root, src, dest) for src, dest in sorted(imports.items()))
+    files_to_modify.extend(_import_move(project_root, src, dest) for src, dest in sorted(imports.items()))
     csharp_sources = None
     if update_references:
         external = _external_directory_references(project_root, moved_files_map, rules, policy)
@@ -570,6 +570,130 @@ def prepare_directory_relocation(project_root, old_path, new_path,
         "reference_count": total_refs,
         "affected_paths": [item.get("dest", item["path"]) for item in files_to_modify],
     }
+
+
+def _validate_file_move(project_root, old_path, new_path, abs_old, abs_new, policy):
+    if not os.path.isfile(abs_old):
+        raise FileNotFoundError("Исходный файл не найден: %s" % old_path)
+
+    if os.path.exists(abs_new) and not _is_case_only_rename(old_path, new_path, abs_old, abs_new):
+        raise FileExistsError("Целевой файл уже существует: %s" % new_path)
+
+    for candidate_path in (old_path, new_path):
+        if not can_write_project_path(candidate_path, project_root, **policy):
+            raise FileRefactorError(
+                "Путь защищён текущей политикой доступа: %s" % candidate_path)
+
+    if os.path.normcase(abs_old) == os.path.normcase(os.path.realpath(os.path.join(project_root, "project.godot"))):
+        raise FileRefactorError("Нельзя переименовывать project.godot")
+
+    if old_path.lower().endswith(".import"):
+        asset_path = old_path[:-7]
+        if os.path.isfile(_resolve_safe_path(project_root, asset_path)):
+            raise FileRefactorError(
+                "Не следует переименовывать файл .import напрямую. Переименуйте сам ассет (%s), и его .import обновится автоматически."
+                % asset_path
+            )
+
+    if old_path.lower().endswith(".uid"):
+        source_file = old_path[:-4]
+        if os.path.isfile(_resolve_safe_path(project_root, source_file)):
+            raise FileRefactorError(
+                "Не следует переименовывать файл .uid напрямую. Переименуйте сам файл (%s), и его .uid обновится автоматически."
+                % source_file
+            )
+
+
+def _file_move(project_root, old_path, new_path, abs_old, abs_new):
+    source_raw, source_text, source_bom = _read_file_text(abs_old)
+    source_hash = _sha256(source_raw)
+
+    after_bytes = source_raw
+    internal_changes = 0
+    old_dir = os.path.dirname(old_path[6:])
+    new_dir = os.path.dirname(new_path[6:])
+    companion_script = None
+    if old_path.lower().endswith(".tscn"):
+        script_match = re.search(r'\[ext_resource\s+[^\]]*type="Script"[^\]]*path="([^"]+)"', source_text)
+        if script_match:
+            companion_script = script_match.group(1)
+
+    move_diff = {
+        "path": old_path,
+        "action": "move_file",
+        "dest": new_path,
+        "lines": [{"type": "info", "text": "Файл перемещён в %s" % new_path}],
+    }
+
+    if old_dir != new_dir and old_path.lower().endswith(".gd"):
+        mod_text, internal_changes = update_internal_relative_paths(
+            source_text, old_path, new_path, project_root
+        )
+        if internal_changes > 0:
+            lint_errors = gd_lint.lint_gdscript(mod_text)
+            if lint_errors:
+                raise FileRefactorError(
+                    "После обновления внутренних путей в %s обнаружена синтаксическая ошибка: %s"
+                    % (old_path, lint_errors[0])
+                )
+            after_bytes = (b"\xef\xbb\xbf" if source_bom else b"") + mod_text.encode("utf-8")
+            move_diff = build_diff_preview(source_text, mod_text)
+            move_diff["action"] = "move_file"
+            move_diff["path"] = old_path
+            move_diff["dest"] = new_path
+            move_diff["lines"].insert(0, {"type": "info", "text": "Файл перемещён в %s (обновлено внутренних путей: %d)" % (new_path, internal_changes)})
+
+    return {
+        "action": "move_file",
+        "path": old_path,
+        "dest": new_path,
+        "absolute": abs_old,
+        "dest_absolute": abs_new,
+        "before_hash": source_hash,
+        "before_bytes": source_raw,
+        "after_bytes": after_bytes,
+        "diff": move_diff,
+        "occurrences": internal_changes,
+    }, companion_script
+
+
+def _file_companions(project_root, old_path, new_path, abs_old, abs_new):
+    for suffix in ('.import', '.uid'):
+        source, dest = abs_old + suffix, abs_new + suffix
+        if not os.path.isfile(source):
+            continue
+        if os.path.exists(dest) and not _is_case_only_rename(old_path + suffix, new_path + suffix, source, dest):
+            raise FileExistsError("Целевой файл %s уже существует: %s" % (suffix, new_path + suffix))
+        # UID bytes travel with the main move through the transaction adapter.
+        if suffix == '.import':
+            yield _import_move(project_root, old_path + suffix, new_path + suffix)
+
+
+def _file_patches(project_root, old_path, new_path, policy):
+    references = find_file_references(project_root, old_path, **policy)
+    exact_pattern = re.compile(
+        r'(?<=["\'\*])' + re.escape(old_path) + r'(?=["\'\s,\]])'
+    )
+
+    for ref in references:
+        before_text = ref["text"]
+        after_text = before_text
+
+        if ref.get("rel_matches"):
+            for start, end, _cand in sorted(ref["rel_matches"], key=lambda x: x[0], reverse=True):
+                after_text = after_text[:start] + new_path + after_text[end:]
+
+        after_text = exact_pattern.sub(new_path, after_text)
+
+        if ref["path"].lower().endswith(".gd"):
+            lint_errors = gd_lint.lint_gdscript(after_text)
+            if lint_errors:
+                raise FileRefactorError(
+                    "После обновления ссылки в %s обнаружена синтаксическая ошибка: %s"
+                    % (ref["path"], lint_errors[0])
+                )
+
+        yield reference_patch(ref, after_text, ref["occurrences"])
 
 
 def prepare_file_rename(project_root, old_godot_path, new_godot_path,
@@ -597,176 +721,17 @@ def prepare_file_rename(project_root, old_godot_path, new_godot_path,
             allow_self_edit=allow_self_edit, addon_dir=addon_dir, rewrite_csharp=rewrite_csharp, omitted=omitted
         )
 
-    if not os.path.isfile(abs_old):
-        raise FileNotFoundError("Исходный файл не найден: %s" % old_path)
-
-    if os.path.exists(abs_new) and not _is_case_only_rename(old_path, new_path, abs_old, abs_new):
-        raise FileExistsError("Целевой файл уже существует: %s" % new_path)
-
-    for candidate_path in (old_path, new_path):
-        if not can_write_project_path(
-                candidate_path, project_root, allow_addons=allow_addons,
-                allow_self_edit=allow_self_edit, addon_dir=addon_dir):
-            raise FileRefactorError(
-                "Путь защищён текущей политикой доступа: %s" % candidate_path)
-
-    if os.path.normcase(abs_old) == os.path.normcase(os.path.realpath(os.path.join(project_root, "project.godot"))):
-        raise FileRefactorError("Нельзя переименовывать project.godot")
-
-    if old_path.lower().endswith(".import"):
-        asset_path = old_path[:-7]
-        if os.path.isfile(_resolve_safe_path(project_root, asset_path)):
-            raise FileRefactorError(
-                "Не следует переименовывать файл .import напрямую. Переименуйте сам ассет (%s), и его .import обновится автоматически."
-                % asset_path
-            )
-
-    if old_path.lower().endswith(".uid"):
-        source_file = old_path[:-4]
-        if os.path.isfile(_resolve_safe_path(project_root, source_file)):
-            raise FileRefactorError(
-                "Не следует переименовывать файл .uid напрямую. Переименуйте сам файл (%s), и его .uid обновится автоматически."
-                % source_file
-            )
-
-    source_raw, source_text, source_bom = _read_file_text(abs_old)
-    source_hash = _sha256(source_raw)
-
-    after_bytes = source_raw
-    internal_changes = 0
-    old_dir = os.path.dirname(old_path[6:])
-    new_dir = os.path.dirname(new_path[6:])
-    companion_script = None
-    if old_path.lower().endswith(".tscn"):
-        script_match = re.search(r'\[ext_resource\s+[^\]]*type="Script"[^\]]*path="([^"]+)"', source_text)
-        if script_match:
-            companion_script = script_match.group(1)
-
-    if old_dir != new_dir and old_path.lower().endswith(".gd"):
-        mod_text, internal_changes = update_internal_relative_paths(
-            source_text, old_path, new_path, project_root
-        )
-        if internal_changes > 0:
-            lint_errors = gd_lint.lint_gdscript(mod_text)
-            if lint_errors:
-                raise FileRefactorError(
-                    "После обновления внутренних путей в %s обнаружена синтаксическая ошибка: %s"
-                    % (old_path, lint_errors[0])
-                )
-            after_bytes = (b"\xef\xbb\xbf" if source_bom else b"") + mod_text.encode("utf-8")
-            move_diff = build_diff_preview(source_text, mod_text)
-            move_diff["action"] = "move_file"
-            move_diff["path"] = old_path
-            move_diff["dest"] = new_path
-            move_diff["lines"].insert(0, {"type": "info", "text": "Файл перемещён в %s (обновлено внутренних путей: %d)" % (new_path, internal_changes)})
-        else:
-            move_diff = {
-                "path": old_path,
-                "action": "move_file",
-                "dest": new_path,
-                "lines": [{"type": "info", "text": "Файл перемещён в %s" % new_path}],
-            }
-    else:
-        move_diff = {
-            "path": old_path,
-            "action": "move_file",
-            "dest": new_path,
-            "lines": [{"type": "info", "text": "Файл перемещён в %s" % new_path}],
-        }
-
-    files_to_modify = [{
-        "action": "move_file",
-        "path": old_path,
-        "dest": new_path,
-        "absolute": abs_old,
-        "dest_absolute": abs_new,
-        "before_hash": source_hash,
-        "before_bytes": source_raw,
-        "after_bytes": after_bytes,
-        "diff": move_diff,
-        "occurrences": internal_changes,
-    }]
-
-    total_refs = internal_changes
-
-    # Companion .import file support
-    abs_old_import = abs_old + ".import"
-    abs_new_import = abs_new + ".import"
-    old_import_path = old_path + ".import"
-    new_import_path = new_path + ".import"
-
-    if os.path.isfile(abs_old_import):
-        if os.path.exists(abs_new_import) and not _is_case_only_rename(
-                old_import_path, new_import_path, abs_old_import, abs_new_import):
-            raise FileExistsError("Целевой файл .import уже существует: %s" % new_import_path)
-
-        imp_raw, imp_text, imp_bom = _read_file_text(abs_old_import)
-        imp_hash = _sha256(imp_raw)
-        mod_imp_text = re.sub(
-            r'(\bsource_file\s*=\s*["\'])' + re.escape(old_path) + r'(["\'])',
-            r'\g<1>' + new_path + r'\2',
-            imp_text
-        )
-        if mod_imp_text != imp_text:
-            imp_after_bytes = (b"\xef\xbb\xbf" if imp_bom else b"") + mod_imp_text.encode("utf-8")
-        else:
-            imp_after_bytes = imp_raw
-
-        imp_diff = build_diff_preview(imp_text, mod_imp_text)
-        imp_diff["action"] = "move_file"
-        imp_diff["path"] = old_import_path
-        imp_diff["dest"] = new_import_path
-        imp_diff["lines"].insert(0, {"type": "info", "text": "Файл импорта (.import) перемещён в %s" % new_import_path})
-
-        files_to_modify.append({
-            "action": "move_file",
-            "path": old_import_path,
-            "dest": new_import_path,
-            "absolute": abs_old_import,
-            "dest_absolute": abs_new_import,
-            "before_hash": imp_hash,
-            "before_bytes": imp_raw,
-            "after_bytes": imp_after_bytes,
-            "diff": imp_diff,
-            "occurrences": 1 if mod_imp_text != imp_text else 0,
-            "is_companion": True,
-        })
-
-    abs_old_uid = abs_old + ".uid"
-    abs_new_uid = abs_new + ".uid"
-    new_uid_path = new_path + ".uid"
-    if os.path.isfile(abs_old_uid) and os.path.exists(abs_new_uid) and not _is_case_only_rename(
-            old_path + ".uid", new_path + ".uid", abs_old_uid, abs_new_uid):
-        raise FileExistsError("Целевой файл .uid уже существует: %s" % new_uid_path)
-
+    policy = dict(allow_addons=allow_addons, allow_self_edit=allow_self_edit, addon_dir=addon_dir)
+    _validate_file_move(project_root, old_path, new_path, abs_old, abs_new, policy)
+    move, companion_script = _file_move(project_root, old_path, new_path, abs_old, abs_new)
+    files_to_modify = [move]
+    files_to_modify.extend(_file_companions(project_root, old_path, new_path, abs_old, abs_new))
+    total_refs = move['occurrences']
+    csharp_sources = None
     if update_references:
-        references = find_file_references(
-            project_root, old_path, allow_addons=allow_addons,
-            allow_self_edit=allow_self_edit, addon_dir=addon_dir)
-        exact_pattern = re.compile(
-            r'(?<=["\'\*])' + re.escape(old_path) + r'(?=["\'\s,\]])'
-        )
-
-        for ref in references:
-            before_text = ref["text"]
-            after_text = before_text
-
-            if ref.get("rel_matches"):
-                for start, end, _cand in sorted(ref["rel_matches"], key=lambda x: x[0], reverse=True):
-                    after_text = after_text[:start] + new_path + after_text[end:]
-
-            after_text = exact_pattern.sub(new_path, after_text)
-
-            if ref["path"].lower().endswith(".gd"):
-                lint_errors = gd_lint.lint_gdscript(after_text)
-                if lint_errors:
-                    raise FileRefactorError(
-                        "После обновления ссылки в %s обнаружена синтаксическая ошибка: %s"
-                        % (ref["path"], lint_errors[0])
-                    )
-
-            files_to_modify.append(reference_patch(ref, after_text, ref["occurrences"]))
-            total_refs += ref["occurrences"]
+        for patch in _file_patches(project_root, old_path, new_path, policy):
+            files_to_modify.append(patch)
+            total_refs += patch['occurrences']
         count, csharp_sources = add_csharp_references(
             files_to_modify, project_root, {old_path: new_path}, allow_addons, allow_self_edit, addon_dir, rewrite_csharp,
             omitted=omitted)
@@ -777,7 +742,7 @@ def prepare_file_rename(project_root, old_godot_path, new_godot_path,
         "old_path": old_path,
         "new_path": new_path,
         "companion_script": companion_script,
-        "csharp_sources": csharp_sources if update_references else None,
+        "csharp_sources": csharp_sources,
         "update_references": update_references,
         "files": files_to_modify,
         "reference_count": total_refs,

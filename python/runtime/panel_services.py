@@ -3,11 +3,10 @@ import re
 from importlib import import_module
 from pathlib import Path
 from python.kernel.errors import AppError
-from python.formats.tscn import parent_first
 from python.substrate.panel_state import ExternalPanelState
 
 class PanelServices:
-    def __init__(self,project,state,journal=None,writer=None):
+    def __init__(self,project,state,journal=None,writer=None,backups=None):
         from python.substrate.assistant.native_planner import NativePlanner
         self.project=str(project);self.state=Path(state)
         if journal is None:
@@ -16,6 +15,10 @@ class PanelServices:
             journal=FileJournal(journal_dir('cli',self.state))
         self.journal=journal
         self.writer=writer
+        if backups is None and getattr(journal, 'state_dir', None):
+            from python.substrate.store.backups import FileBackups
+            backups = FileBackups(Path(journal.state_dir).parent / 'backup')
+        self.backups = backups
         self.reader=NativePlanner(project,self.state/'rebuild_state',Path(__file__).parents[2])
         self.files=ExternalPanelState(state,project)
         self._mirror=None;self._mirror_target=None;self._reload_fences={}
@@ -110,7 +113,7 @@ class PanelServices:
         plan = prepared.get('plan') if isinstance(prepared.get('plan'), dict) else {}
         # The public result omits mkdir receipts. The WAL includes every effect.
         receipts = receipts_of(entries, entry_id)
-        blocked = self._rollback_post_state_changed(plan, receipts)
+        blocked = self._rollback_post_state_changed(plan, receipts, entries, entry_id)
         applied = result.get('applied') if isinstance(result.get('applied'), list) else []
         paths = [row['path'] for row in applied
                  if isinstance(row, dict) and isinstance(row.get('path'), str)]
@@ -127,131 +130,25 @@ class PanelServices:
                     chain_id=package_ids[0] if chain_total and package_ids else '',
                     chain_total=chain_total)
 
-    def _rollback_post_state_changed(self, plan, receipts):
-        if not receipts or self.writer is None:
-            return True
-        import hashlib
-        from python.kernel.csharp_transfer import rollback_proof
+    def _rollback_post_state_changed(self, plan, receipts, entries=None, entry_id=''):
         from python.kernel.paths import PathPolicy
-        fs = self.writer
+        from python.modules.editing.shared.rollback_checks import preflight
+        from python.runtime.context import ModuleContext
+        from python.runtime.exe_binding import policy_agent_dir
+        if self.writer is None or not receipts:
+            return True
+        if entries is None:
+            # Standalone preview callers supply the receipt list without the WAL envelope.
+            receipts = [dict({'undo_token': ''}, **row) for row in receipts]
+            entries = [dict(state='RECEIPT', entry_id=entry_id, receipt=row) for row in receipts]
+        policy = PathPolicy(self.project, agent_dir=policy_agent_dir(str(Path(__file__).parents[2])))
+        ctx = ModuleContext('cli', path_policy=policy,
+                            ports=dict(writer=self.writer, backups=getattr(self, 'backups', None)))
         try:
-            if proof := rollback_proof(plan, receipts):
-                fs.check_csharp_sources(proof, PathPolicy(self.project, agent_dir=self.reader.addon_dir), rollback=True)
+            preflight(ctx, plan, receipts, entries, entry_id)
         except (AppError, OSError):
             return True
-        steps = {step.get('target'): step for step in plan.get('steps', []) if isinstance(step, dict)}
-        for receipt in receipts:
-            if not isinstance(receipt, dict):
-                return True
-            target = receipt.get('step_id')
-            step = steps.get(target)
-            if not isinstance(target, str) or not isinstance(step, dict):
-                return True
-            operation = step.get('op')
-            if operation == 'mkdir':
-                proof = receipt.get('applied_hash')
-                if not target.startswith('res://') or not isinstance(proof, str) or not proof:
-                    return True
-                names = set()
-                for child in receipts:
-                    if not isinstance(child, dict):
-                        return True
-                    child_target = child.get('step_id')
-                    child_step = steps.get(child_target)
-                    if not isinstance(child_target, str) or not isinstance(child_step, dict):
-                        return True
-                    child_operation = child_step.get('op')
-                    if child_operation not in ('mkdir', 'create', 'move'):
-                        continue
-                    child_payload = child_step.get('payload') if isinstance(child_step.get('payload'), dict) else {}
-                    child_path = child_payload.get('dest') if child_operation == 'move' else child_target
-                    if not isinstance(child_path, str) or not child_path.startswith('res://'):
-                        return True
-                    parent, _, name = child_path.rpartition('/')
-                    if parent == target:
-                        names.add(name)
-                try:
-                    if (fs.actual_rel(target[6:]) != target[6:]
-                            or not fs.directory_contains_only(target[6:], proof, names)):
-                        return True
-                except OSError:
-                    return True
-                continue
-            dest = step.get('payload', {}).get('dest') if isinstance(step.get('payload'), dict) else None
-            if operation == 'dir_case':
-                if (not isinstance(dest, str) or not target.startswith('res://')
-                        or not dest.startswith('res://')):
-                    return True
-                source_rel, dest_rel = target[6:], dest[6:]
-                if source_rel == dest_rel or source_rel.casefold() != dest_rel.casefold():
-                    return True
-                try:
-                    if not fs.same_directory(source_rel, dest_rel) or fs.actual_rel(dest_rel) != dest_rel:
-                        return True
-                except OSError:
-                    return True
-                continue
-            current_path = dest if operation == 'move' and isinstance(dest, str) else target
-            if operation == 'move' and steps.get(current_path, {}).get('op') == 'replace_raw':
-                # The destination's own receipt proves the final, edited bytes.
-                if not any(r.get('step_id') == current_path for r in receipts if isinstance(r, dict)):
-                    return True
-                try:
-                    if not target.startswith('res://') or fs.exists(target[6:]):
-                        return True
-                except OSError:
-                    return True
-                continue
-            if not current_path.startswith('res://'):
-                return True
-            try:
-                current = fs.read_raw(current_path[6:])
-            except FileNotFoundError:
-                current = None
-            except OSError:
-                return True
-            current_hash = hashlib.sha256(current).hexdigest() if current is not None else ''
-            applied_hash = receipt.get('applied_hash', '')
-            expected_hash = step.get('expected_hash', plan.get('expected', {}).get(target, ''))
-            if current_hash in (applied_hash, expected_hash):
-                continue
-            if operation == 'move':
-                try:
-                    source = fs.read_raw(target[6:])
-                except FileNotFoundError:
-                    source = None
-                except OSError:
-                    return True
-                source_hash = hashlib.sha256(source).hexdigest() if source is not None else ''
-                if source_hash == expected_hash and current is None:
-                    continue
-            return True
         return False
-    def describe(self,action):
-        from python.kernel.csharp_transfer import transfer_pre_read
-        from python.substrate.fs.project_view import project_view
-        check = transfer_pre_read(action)
-        omitted = set()
-        with self.reader._references(), project_view(self.project,self.reader.addon_dir,pre_read=check,omitted=omitted) as root:
-            policy=dict(allow_addons=False,allow_self_edit=False,addon_dir=self.reader.addon_dir)
-            if action['action']=='rename_file':
-                from python.runtime.rename_bindings import rewrite_csharp
-                native=import_module('python.substrate.editing.file_refactor').prepare_file_rename(
-                    root,action['old_path'],action['new_path'],update_references=action['update_references'],
-                    rewrite_csharp=rewrite_csharp,omitted=omitted,**policy)
-                keys=('old_path','new_path','companion_script','is_directory','moved_files','reference_count','affected_paths')
-                result={key:native.get(key) for key in keys}
-            else:
-                module=import_module('python.substrate.editing.node_refactor')
-                base=[root,action['scene'],action['target_node_path']]
-                if action['action']=='rename_node':native=module.prepare_node_rename(*base,action['new_name'],**policy)
-                elif action['action']=='reparent_node':native=module.prepare_node_reparent(*base,action['new_parent'],order_scene=parent_first,**policy)
-                else:native=module.prepare_node_deletion(*base,**policy)
-                result=dict(scene=native['scene_res'],node_path=native['target_node_path'])
-                for key in ('new_name','new_parent','reference_count','affected_paths','deleted_nodes','warnings','scripts_only'):
-                    if key in native:result[key]=native[key]
-            result['file_count']=len(native['files']);result['diffs']=[item['diff'] for item in native['files']]
-            return result
 
     def selected_page(self, chat_id, session, *, reload=False, seq=None):
         from python.substrate.context.librarian_read import _LOCK

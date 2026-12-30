@@ -180,6 +180,33 @@ def test_denying_the_first_read_drops_the_rest_of_the_series(client, cold_tf6, m
     assert len(composer.submits) == 2
 
 
+def test_repeated_first_read_cannot_attach_its_queue_to_another_request(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from python.modules.assistant.write.operations import turn
+
+    previous = {'action': 'list_files'}
+    second = {'action': 'list_scene', 'path': 'res://other.tscn'}
+    current = {'action': 'list_files', 'max_depth': 3}
+
+    def reply(prompt, **kwargs):
+        if prompt == 'result':
+            return {'unframed_candidates': [previous, second]}
+        if match := re.search(r'^AGENT_READ [a-f0-9]{16}$', prompt, re.M):
+            return {'text': match[0], 'raw': match[0], 'done': True}
+        assert 'уже отправлен' in prompt
+        return {'action': current}
+
+    monkeypatch.setattr(turn, 'system_prompt', lambda *args, **kw: '')
+    monkeypatch.setattr(turn, 'checked_read', lambda registry, action: action)
+    monkeypatch.setattr(turn, 'read_feedback', lambda *args: 'result')
+    gateway = SimpleNamespace(approved_read=SimpleNamespace(get=lambda: previous), send=reply, queue_reads=Mock())
+    ctx = SimpleNamespace(port=lambda _: gateway, registry={})
+    reply = turn.call({'text': 'read'}, ctx)
+    assert reply['state'] == 'pending_read' and reply['action'] == current and reply['turns_used'] == 3
+    gateway.queue_reads.assert_not_called()
+
+
 def test_scene_read_uses_explicit_nested_path_and_keeps_denial_fatal(monkeypatch):
     from types import SimpleNamespace
     import pytest

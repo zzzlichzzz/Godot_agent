@@ -708,10 +708,7 @@ func add_diff_preview(file_path: String, diff_text: String, diff_data: Dictionar
 		card.setup(file_path, diff_text)
 	card.set_allow_all_texts(_t("allow_all"), _t("allow_all_tip"))
 	card.set_view_full_texts(_t("diff_show_full"), _t("diff_hide_full"))
-	# Сигналы карточки agent_panel подключает уже после возврата, поэтому
-	# и авто-применение, и «Разрешить всё» уходят в отложенный вызов.
-	if not card.apply_all_requested.is_connected(_on_diff_allow_all):
-		card.apply_all_requested.connect(_on_diff_allow_all.bind(card))
+	# Панель привязывает сигналы к конкретному предложению после возврата.
 	if _auto_approve_all:
 		card.mark_auto_approved(_t("auto_approved") % file_path)
 		card.call_deferred("emit_signal", "diff_applied", file_path)
@@ -762,12 +759,6 @@ func _plain_diff_text(diff_text: String, diff_data: Dictionary) -> String:
 		if entry is Array and (entry as Array).size() >= 4:
 			out.append(str(entry[0]) + " " + str(entry[3]))
 	return "\n".join(out)
-
-
-func _on_diff_allow_all(card: DiffPreviewCard) -> void:
-	set_auto_approve(true)
-	if card and is_instance_valid(card):
-		card.diff_applied.emit(card.get_file_path())
 
 
 func add_tool_call(tool_name: String, params: Dictionary) -> void:
@@ -997,28 +988,16 @@ func add_confirmation_card(description: String, confirm_callback: Callable, reje
 	all_btn.add_theme_color_override("font_color", _color("warning"))
 	all_btn.add_theme_color_override("font_hover_color", Color.WHITE)
 
-	var lock := func() -> void:
-		confirm_btn.disabled = true
-		reject_btn.disabled = true
-		all_btn.disabled = true
-
-	# Кнопки блокируются сразу, чтобы двойной клик не отправил ответ дважды.
-	confirm_btn.pressed.connect(func() -> void:
-		lock.call()
-		confirm_callback.call()
+	var decide := func(callback: Callable, allow_all: bool) -> void:
+		for button in [confirm_btn, reject_btn, all_btn]: button.disabled = true
+		if callback.call() == false:
+			for button in [confirm_btn, reject_btn, all_btn]: button.disabled = false
+			return
+		if allow_all: set_auto_approve(true)
 		panel.queue_free()
-	)
-	reject_btn.pressed.connect(func() -> void:
-		lock.call()
-		reject_callback.call()
-		panel.queue_free()
-	)
-	all_btn.pressed.connect(func() -> void:
-		lock.call()
-		set_auto_approve(true)
-		confirm_callback.call()
-		panel.queue_free()
-	)
+	confirm_btn.pressed.connect(decide.bind(confirm_callback, false))
+	reject_btn.pressed.connect(decide.bind(reject_callback, false))
+	all_btn.pressed.connect(decide.bind(confirm_callback, true))
 
 	hbox.add_child(confirm_btn)
 	hbox.add_child(reject_btn)

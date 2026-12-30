@@ -1,0 +1,308 @@
+{
+  "editor/native/agent_chat_view.gd": {
+    "before": [
+      46083,
+      "0c2e7256a4b868e740b5a67ffc2b00da51e3232dbdcdabc3b9f8da13a5efcc2f"
+    ],
+    "after": [
+      45596,
+      "298711fc36ff999729fd1d7baffcd7386632fa6cad68a8f8133c1b123805828c"
+    ],
+    "reverse": [
+      [
+        710,
+        711,
+        "\t# Сигналы карточки agent_panel подключает уже после возврата, поэтому\n\t# и авто-применение, и «Разрешить всё» уходят в отложенный вызов.\n\tif not card.apply_all_requested.is_connected(_on_diff_allow_all):\n\t\tcard.apply_all_requested.connect(_on_diff_allow_all.bind(card))\n"
+      ],
+      [
+        761,
+        761,
+        "\n\nfunc _on_diff_allow_all(card: DiffPreviewCard) -> void:\n\tset_auto_approve(true)\n\tif card and is_instance_valid(card):\n\t\tcard.diff_applied.emit(card.get_file_path())\n"
+      ],
+      [
+        990,
+        996,
+        "\tvar lock := func() -> void:\n\t\tconfirm_btn.disabled = true\n\t\treject_btn.disabled = true\n\t\tall_btn.disabled = true\n\n\t# Кнопки блокируются сразу, чтобы двойной клик не отправил ответ дважды.\n\tconfirm_btn.pressed.connect(func() -> void:\n\t\tlock.call()\n\t\tconfirm_callback.call()\n"
+      ],
+      [
+        997,
+        1000,
+        "\t)\n\treject_btn.pressed.connect(func() -> void:\n\t\tlock.call()\n\t\treject_callback.call()\n\t\tpanel.queue_free()\n\t)\n\tall_btn.pressed.connect(func() -> void:\n\t\tlock.call()\n\t\tset_auto_approve(true)\n\t\tconfirm_callback.call()\n\t\tpanel.queue_free()\n\t)\n"
+      ]
+    ]
+  },
+  "editor/native/agent_panel.gd": {
+    "before": [
+      83121,
+      "5ad33c460b6cf7765a8f8e6feb2001c76112305375f3b9f7333d1ea584ea98d1"
+    ],
+    "after": [
+      82426,
+      "b44a65e4e25ff01aa6b0139b59a0792bc0700861723ad474b46e0485af988e10"
+    ],
+    "reverse": [
+      [
+        57,
+        60,
+        "# Есть ли сейчас неотвеченное подтверждение. РАНЬШЕ этим флагом служило\n# pending_action_box.visible, из-за чего старая панель кнопок рисовалась над\n# строкой ввода одновременно с карточкой в чате. Теперь состояние живёт в\n# переменной, а сама панель не показывается никогда (см. _set_pending_action).\nvar _pending_action_active: bool = false\n# Список мест переименования с галочками (Этап 4.3). Пуст, если действие не\n# связано с переименованием или список не пришёл.\nvar _pending_rename_usages: Array = []\nvar _rename_excluded: Dictionary = {}\n"
+      ],
+      [
+        75,
+        83,
+        "var _last_pending_action_type: String = \"\"\nvar _last_pending_action_path: String = \"\"\nvar _last_pending_action_dest: String = \"\"\nvar _last_pending_action_paths: PackedStringArray = PackedStringArray()\n"
+      ],
+      [
+        199,
+        199,
+        "var _pending_log_send: bool = false\n"
+      ],
+      [
+        807,
+        809,
+        "\tAgentPanelPart1._set_pending_action(self, active, description)\n"
+      ],
+      [
+        818,
+        819,
+        "\tAgentPanelPart1._clear_pending_action_state(self)\n"
+      ]
+    ]
+  },
+  "editor/native/agent_panel_part1.gd": {
+    "before": [
+      61659,
+      "672510a6602ce94e6ec7f6497b8865f6c998cd01fbb620867c71b138ff275aa6"
+    ],
+    "after": [
+      58092,
+      "1f4778a485490dc5c53b111f27c95a1203e66f2b38f39c2d498a78101b2ab2ec"
+    ],
+    "reverse": [
+      [
+        330,
+        330,
+        "static func _set_pending_action(panel, active: bool, description: String = \"\") -> void:\n\t# Список мест живёт только пока ждём подтверждения: после ответа он больше\n\t# не нужен, а оставить его — значит показать старые галочки в следующем\n\t# действии.\n\tif not active:\n\t\tpanel._pending_rename_usages = []\n\t\tpanel._rename_excluded = {}\n\t# Единая точка вкл/выкл состояния «ждём ответа на подтверждение».\n\t# Саму панель не показываем — её роль выполняет карточка в чате.\n\tpanel._pending_action_active = active\n\tif panel.action_label and description != \"\":\n\t\tpanel.action_label.text = description\n\tif panel.pending_action_box:\n\t\tpanel.pending_action_box.visible = false\n\n"
+      ],
+      [
+        336,
+        336,
+        "\nstatic func _clear_pending_action_state(panel) -> void:\n\tif panel.has_meta(\"confirm_identity\"): panel.remove_meta(\"confirm_identity\")\n\t# Подтверждение относится только к чату, в котором оно было создано.\n\tpanel._set_pending_action(false)\n\tpanel._last_pending_action_type = \"\"\n\tpanel._last_pending_action_path = \"\"\n\tpanel._last_pending_action_dest = \"\"\n\tpanel._last_pending_action_paths = PackedStringArray()\n\tpanel._pending_scene_action = {}\n\tpanel._pending_scene_expected_hash = \"\"\n\tpanel._pending_scene_semantic_hash = \"\"\n\tpanel._pending_project_settings_action = {}\n\tpanel._pending_project_settings_expected_hash = \"\"\n\tpanel._pending_project_settings_semantic_hash = \"\"\n\tpanel._pending_resource_action = {}\n\tpanel._pending_resource_expected_hash = \"\"\n\tpanel._pending_resource_semantic_hash = \"\"\n\tpanel._pending_resource_dependency_fingerprint = \"\"\n\t# Finalize envelope очищается только после терминального ответа сервера.\n\t# Обычная смена/очистка pending action не должна терять уже записанный ресурс.\n\tpanel._pending_log_send = false\n"
+      ],
+      [
+        829,
+        830,
+        "\tif panel._last_pending_action_type != \"rename_symbol\" or panel._pending_rename_usages.is_empty():\n"
+      ],
+      [
+        834,
+        835,
+        "\tpanel._rename_excluded = {}\n"
+      ],
+      [
+        843,
+        844,
+        "\tfor place in panel._pending_rename_usages:\n"
+      ],
+      [
+        854,
+        855,
+        "\t\t\trest.text = \"... ещё %d мест\" % (panel._pending_rename_usages.size() - shown)\n"
+      ],
+      [
+        867,
+        868,
+        ""
+      ],
+      [
+        869,
+        870,
+        "\t\t\t\tpanel._rename_excluded.erase(pid)\n"
+      ],
+      [
+        871,
+        872,
+        "\t\t\t\tpanel._rename_excluded[pid] = true\n"
+      ],
+      [
+        876,
+        877,
+        "\tif panel._is_network_busy: return\n\t# Снятые места (снятые галочки в карточке) читаем ДО _set_pending_action(false):\n\t# он очищает _rename_excluded, и exclude уехал бы в приёмник пустым — то есть\n\t# снятая позиция применилась бы вместе с остальными.\n\tvar excluded_places: Array = []\n\tif panel._last_pending_action_type == \"rename_symbol\":\n\t\texcluded_places = panel._rename_excluded.keys()\n"
+      ],
+      [
+        888,
+        889,
+        "\tif panel._pending_log_send:\n\t\tpanel._set_pending_action(false)\n\t\tpanel._pending_log_send = false\n"
+      ],
+      [
+        890,
+        891,
+        ""
+      ],
+      [
+        893,
+        893,
+        "\t\tpanel._view.add_system(panel._t(\"errs_sending\"))\n"
+      ],
+      [
+        895,
+        898,
+        ""
+      ],
+      [
+        901,
+        902,
+        "\tpanel._set_pending_action(false)\n\tvar label = panel._t(\"approved_action\") if approved else panel._t(\"rejected_action\")\n\tpanel._view.add_system(label + panel._t(\"waiting_reply\"))\n\tvar body = {\"approved\": approved}\n\tif panel.has_meta(\"confirm_identity\"):\n\t\tbody.merge(panel.get_meta(\"confirm_identity\"), true)\n\tif approved and not excluded_places.is_empty():\n\t\t# Адреса мест — ровно те же id, что показаны галочками в карточке\n\t\t# (main.py: _usage_id_to_place -> symbol_refactor._usage_excluded).\n\t\t# Один источник адреса: панель и приёмник не считают строку каждый\n\t\t# по-своему, поэтому снимается ровно выбранное место.\n\t\tbody[\"exclude\"] = excluded_places\n\tif approved and panel._last_pending_action_type in [\"edit_scene\", \"create_scene\"]:\n\t\tbody[\"editor_semantic_hash\"] = panel._pending_scene_semantic_hash\n\telif approved and panel._last_pending_action_type == \"edit_project_settings\":\n\t\tbody[\"editor_semantic_hash\"] = panel._pending_project_settings_semantic_hash\n\telif approved and panel._last_pending_action_type == \"edit_resource\":\n\t\tbody[\"editor_semantic_hash\"] = panel._pending_resource_semantic_hash\n\t\tbody[\"dependency_fingerprint\"] = panel._pending_resource_dependency_fingerprint\n"
+      ],
+      [
+        905,
+        909,
+        ""
+      ]
+    ]
+  },
+  "editor/native/agent_panel_part2.gd": {
+    "before": [
+      37016,
+      "baf7df4e62099ecf7eeeb447300354b3d77d0221544a75b77f42a89f8c975914"
+    ],
+    "after": [
+      36820,
+      "bbc6ba3a207ba3d5f2bc7f4d559803e41f2d6e8e22663b81b2eef54cba43c570"
+    ],
+    "reverse": [
+      [
+        230,
+        230,
+        "\tpanel._pending_log_send = false\n"
+      ],
+      [
+        423,
+        425,
+        "\t\t\tpanel._set_pending_action(true, desc_text)\n\t\t\tpanel._pending_log_send = true\n\t\t\tpanel._guard_confirm_buttons()\n\t\t\tpanel._view.add_confirmation_card(\n\t\t\t\tdesc_text,\n\t\t\t\tfunc(): panel._on_confirm_pressed(),\n\t\t\t\tfunc(): panel._on_reject_pressed()\n\t\t\t)\n"
+      ],
+      [
+        451,
+        453,
+        "\t\tpanel._set_pending_action(true, desc)\n\t\tpanel._guard_confirm_buttons()\n\t\tpanel._view.add_confirmation_card(\n\t\t\tdesc,\n\t\t\tfunc(): panel._on_confirm_pressed(),\n\t\t\tfunc(): panel._on_reject_pressed()\n\t\t)\n"
+      ],
+      [
+        461,
+        462,
+        "\t\tpanel._set_pending_action(false)\n"
+      ],
+      [
+        532,
+        533,
+        ""
+      ]
+    ]
+  },
+  "editor/native/agent_panel_part3.gd": {
+    "before": [
+      62517,
+      "63c3e58b941496556fbb831c46907ede4aa647509194b4e9aebef88900bf2bf8"
+    ],
+    "after": [
+      62484,
+      "a91edb1f3ab61e2ae54cef5dc36f00886f2fa36c1eed5a99030ed6ddaa63c9ff"
+    ],
+    "reverse": [
+      [
+        365,
+        365,
+        "\tpanel._pending_log_send = false\n"
+      ]
+    ]
+  },
+  "editor/native/agent_panel_plan_replies.gd": {
+    "before": [
+      3948,
+      "6ecddab51ae8c63cabf6a465e2fae6e2a9cf3a18988bded9165dddbfb03db0ba"
+    ],
+    "after": [
+      3900,
+      "edb4fb249bb748765c5840c5ecf5e8e6f3906936fb8f6a8be64aa5ba4687db02"
+    ],
+    "reverse": [
+      [
+        5,
+        6,
+        ""
+      ],
+      [
+        7,
+        7,
+        "\tpanel._last_pending_action_type = \"\"\n\tpanel._last_pending_action_path = \"\"\n\tpanel._last_pending_action_dest = \"\"\n"
+      ]
+    ]
+  },
+  "editor/native/agent_panel_preview.gd": {
+    "before": [
+      5332,
+      "33971784d8c8f2ff738b1afd5dc0efcffb2ae9e2414030215902f966e4fa965b"
+    ],
+    "after": [
+      4377,
+      "251d4686f81cfeba3ec03c950aec435314e658c57f3278de3ed07715b9319979"
+    ],
+    "reverse": [
+      [
+        4,
+        4,
+        "\tvar identity = json.get(\"preview\", {})\n\tif identity is Dictionary and identity.has(\"digest\"):\n\t\tpanel.set_meta(\"confirm_identity\", {\"plan_id\": identity.plan_id, \"digest\": identity.digest, \"chat_id\": panel._current_chat_id})\n"
+      ],
+      [
+        6,
+        7,
+        "\tpanel._last_pending_action_type = str(pending.get(\"action\", \"\"))\n\tpanel._last_pending_action_path = str(pending.get(\"path\", \"\"))\n\tif panel._last_pending_action_path.is_empty():\n\t\tpanel._last_pending_action_path = str(pending.get(\"scene\", \"\"))\n\tpanel._last_pending_action_dest = str(pending.get(\"dest\", \"\"))\n\t# Список мест с галочками (Этап 4.3): показываем в карточке ДО\n\t# подтверждения, чтобы снятые места были видны пользователю.\n\tpanel._pending_rename_usages = []\n\tvar raw_usages = json.get(\"pending_action_usages\", json.get(\"suggested_usages\", []))\n\tif raw_usages is Array:\n\t\tpanel._pending_rename_usages = raw_usages\n\tpanel._last_pending_action_paths = PackedStringArray()\n\tvar raw_paths = pending.get(\"paths\", [])\n\tif raw_paths is Array and not raw_paths.is_empty():\n\t\tfor raw_path in raw_paths:\n\t\t\tpanel._last_pending_action_paths.append(str(raw_path))\n\telif pending.has(\"affected_paths\"):\n\t\tfor raw_path in pending.get(\"affected_paths\", []):\n\t\t\tpanel._last_pending_action_paths.append(str(raw_path))\n\tpanel._set_pending_action(true, str(description))\n\tpanel._guard_confirm_buttons()\n"
+      ],
+      [
+        47,
+        48,
+        ""
+      ],
+      [
+        64,
+        78,
+        "\t\t\tcard.diff_applied.connect(func(_p): panel._on_confirm_pressed())\n\t\t\tcard.diff_rejected.connect(func(_p): panel._on_reject_pressed())\n\t\treturn\n\tvar confirmation: PanelContainer = panel._view.add_confirmation_card(\n\t\tstr(description),\n\t\tfunc(): panel._on_confirm_pressed(),\n\t\tfunc(): panel._on_reject_pressed()\n\t)\n\tpanel._attach_rename_usage_checklist(confirmation)\n"
+      ]
+    ]
+  },
+  "editor/native/agent_panel_transactions.gd": {
+    "before": [
+      5864,
+      "be0451a00ecbb34b9950c67f58764fa6783ce321ebc6a3353ec7cca7509adc4a"
+    ],
+    "after": [
+      5219,
+      "69132b4df654559442b0fe6be42785b30bcdd8973b576cf4f5c82eb446f2cf27"
+    ],
+    "reverse": [
+      [
+        38,
+        39,
+        "\tif panel._last_pending_action_path != \"\":\n"
+      ],
+      [
+        40,
+        41,
+        "\tif panel._last_pending_action_dest != \"\":\n"
+      ],
+      [
+        43,
+        45,
+        "\tif not same_view and panel._pending_action_active: return\n\tpanel._last_pending_action_type = \"\"\n\tpanel._last_pending_action_path = \"\"\n\tpanel._last_pending_action_dest = \"\"\n\tpanel._last_pending_action_paths = PackedStringArray()\n"
+      ],
+      [
+        102,
+        102,
+        "\tmatch finalize_kind:\n\t\t\"scene\":\n\t\t\tpanel._pending_scene_action = {}\n\t\t\tpanel._pending_scene_expected_hash = \"\"\n\t\t\tpanel._pending_scene_semantic_hash = \"\"\n\t\t\"project_settings\":\n\t\t\tpanel._pending_project_settings_action = {}\n\t\t\tpanel._pending_project_settings_expected_hash = \"\"\n\t\t\tpanel._pending_project_settings_semantic_hash = \"\"\n\t\t\"resource\":\n\t\t\tpanel._pending_resource_action = {}\n\t\t\tpanel._pending_resource_expected_hash = \"\"\n\t\t\tpanel._pending_resource_semantic_hash = \"\"\n\t\t\tpanel._pending_resource_dependency_fingerprint = \"\"\n"
+      ],
+      [
+        103,
+        104,
+        "\tpanel._last_pending_action_type = \"\"\n\tpanel._last_pending_action_paths = PackedStringArray()\n"
+      ]
+    ]
+  }
+}

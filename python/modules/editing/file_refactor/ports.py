@@ -8,6 +8,24 @@ from ..shared import funnel
 from .domain import core
 
 
+class FilePreview:
+    """A read-only contribution. The caller owns the lock, WAL and confirmation."""
+    action = 'rename_file'
+
+    def bind(self, ctx):
+        self.ctx = ctx
+
+    def preview(self, action, *, snapshot=None):
+        from python.kernel.csharp_transfer import guard_csharp_action
+        guard_csharp_action(action, inspect_project=True)
+        old, new, references = core.request(dict(old_path=action.get('path') or action.get('old_path'),
+            new_path=action.get('dest') or action.get('new_path'), update_references=action.get('update_references', True)))
+        policy = self.ctx.path_policy
+        return self.ctx.port('native_planner').file_preview(
+            dict(action=self.action, old_path=old, new_path=new, update_references=references),
+            allow_addons=policy.allow_addons, allow_self_edit=policy.allow_self_edit, snapshot=snapshot)
+
+
 class Writer(Protocol):
     def read_raw(self, rel: str) -> bytes: ...
     def exists(self, rel: str) -> bool: ...

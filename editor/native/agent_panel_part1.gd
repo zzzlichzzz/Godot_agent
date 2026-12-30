@@ -328,49 +328,12 @@ static func _apply_panel_theme(panel) -> void:
 	if panel._bar_btn_settings:
 		T.style_icon_button(panel._bar_btn_settings, ["Tools", "GDScript"], "⚙")
 
-static func _set_pending_action(panel, active: bool, description: String = "") -> void:
-	# Список мест живёт только пока ждём подтверждения: после ответа он больше
-	# не нужен, а оставить его — значит показать старые галочки в следующем
-	# действии.
-	if not active:
-		panel._pending_rename_usages = []
-		panel._rename_excluded = {}
-	# Единая точка вкл/выкл состояния «ждём ответа на подтверждение».
-	# Саму панель не показываем — её роль выполняет карточка в чате.
-	panel._pending_action_active = active
-	if panel.action_label and description != "":
-		panel.action_label.text = description
-	if panel.pending_action_box:
-		panel.pending_action_box.visible = false
-
 static func _has_pending_action(panel) -> bool:
 	return (panel._pending_action_active or not panel._pending_scene_finalize_body.is_empty()
 		or not panel._pending_project_settings_finalize_body.is_empty()
 		or not panel._pending_resource_finalize_body.is_empty()
 		or not panel._pending_runtime_request.is_empty() or not panel._pending_runtime_check.is_empty()
 		or not panel._pending_runtime_check_result_body.is_empty())
-
-static func _clear_pending_action_state(panel) -> void:
-	if panel.has_meta("confirm_identity"): panel.remove_meta("confirm_identity")
-	# Подтверждение относится только к чату, в котором оно было создано.
-	panel._set_pending_action(false)
-	panel._last_pending_action_type = ""
-	panel._last_pending_action_path = ""
-	panel._last_pending_action_dest = ""
-	panel._last_pending_action_paths = PackedStringArray()
-	panel._pending_scene_action = {}
-	panel._pending_scene_expected_hash = ""
-	panel._pending_scene_semantic_hash = ""
-	panel._pending_project_settings_action = {}
-	panel._pending_project_settings_expected_hash = ""
-	panel._pending_project_settings_semantic_hash = ""
-	panel._pending_resource_action = {}
-	panel._pending_resource_expected_hash = ""
-	panel._pending_resource_semantic_hash = ""
-	panel._pending_resource_dependency_fingerprint = ""
-	# Finalize envelope очищается только после терминального ответа сервера.
-	# Обычная смена/очистка pending action не должна терять уже записанный ресурс.
-	panel._pending_log_send = false
 
 static func _escape_bbcode(panel, text: String) -> String:
 	var result = ""
@@ -864,12 +827,12 @@ static func _rename_usage_card_box(panel, card) -> VBoxContainer:
 ## (main.py: _with_exclude/_usage_id_to_place -> symbol_refactor._usage_excluded),
 ## а не считают строку каждый по-своему.
 static func _attach_rename_usage_checklist(panel, card) -> void:
-	if panel._last_pending_action_type != "rename_symbol" or panel._pending_rename_usages.is_empty():
+	if panel._last_pending_action_type != "rename_symbol" or panel._pending.usages.is_empty():
 		return
 	var box = panel._rename_usage_card_box(card)
 	if box == null:
 		return
-	panel._rename_excluded = {}
+	var owner = panel._pending.ticket
 	var caption := Label.new()
 	caption.text = "Места переименования (снимите галочку, чтобы не менять это место):"
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -878,7 +841,7 @@ static func _attach_rename_usage_checklist(panel, card) -> void:
 	list.add_theme_constant_override("separation", 2)
 	box.add_child(list)
 	var shown := 0
-	for place in panel._pending_rename_usages:
+	for place in panel._pending.usages:
 		if not (place is Dictionary):
 			continue
 		var usage := place as Dictionary
@@ -889,7 +852,7 @@ static func _attach_rename_usage_checklist(panel, card) -> void:
 			continue
 		if shown >= RENAME_USAGE_LIST_LIMIT:
 			var rest := Label.new()
-			rest.text = "... ещё %d мест" % (panel._pending_rename_usages.size() - shown)
+			rest.text = "... ещё %d мест" % (panel._pending.usages.size() - shown)
 			list.add_child(rest)
 			break
 		shown += 1
@@ -902,21 +865,16 @@ static func _attach_rename_usage_checklist(panel, card) -> void:
 		# Снятая галочка запоминается по id, а не по строке списка: id —
 		# единственный устойчивый адрес места.
 		var handler := func(pressed: bool, pid: String) -> void:
+			if not panel._pending.current(panel, owner): return
 			if pressed:
-				panel._rename_excluded.erase(pid)
+				panel._pending.excluded.erase(pid)
 			else:
-				panel._rename_excluded[pid] = true
+				panel._pending.excluded[pid] = true
 		check.toggled.connect(handler.bind(place_id))
 		list.add_child(check)
 
 static func _send_confirm_request(panel, approved: bool) -> void:
-	if panel._is_network_busy: return
-	# Снятые места (снятые галочки в карточке) читаем ДО _set_pending_action(false):
-	# он очищает _rename_excluded, и exclude уехал бы в приёмник пустым — то есть
-	# снятая позиция применилась бы вместе с остальными.
-	var excluded_places: Array = []
-	if panel._last_pending_action_type == "rename_symbol":
-		excluded_places = panel._rename_excluded.keys()
+	if panel._is_network_busy or not panel._pending.current(panel, panel._pending.ticket): return
 	if approved and panel._last_pending_action_type in ["rename_symbol", "rename_file", "rename_node", "reparent_node", "delete_node", "transaction", "create_file", "patch_file", "move_file"]:
 		var targets = panel._last_pending_action_paths.duplicate()
 		for path in [panel._last_pending_action_path, panel._last_pending_action_dest]:
@@ -928,40 +886,27 @@ static func _send_confirm_request(panel, approved: bool) -> void:
 			return
 	# Подтверждение отправки отчёта об ошибках запуска — отдельная ветка:
 	# при отказе сервер вообще не трогаем (и браузер тоже).
-	if panel._pending_log_send:
-		panel._set_pending_action(false)
-		panel._pending_log_send = false
+	if panel._pending.log_send:
 		if not approved:
+			panel._pending.clear(panel)
 			panel._view.add_system(panel._t("errs_cancelled"))
 			return
-		panel._view.add_system(panel._t("errs_sending"))
 		if panel._request.send(panel, "chat", SEND_LOG_URL, {}) != OK:
 			panel._log_error(panel._t("err_send_report"))
+			return
+		panel._pending.clear(panel)
+		panel._view.add_system(panel._t("errs_sending"))
 		return
 	if approved and panel._last_pending_action_type not in ["edit_scene", "create_scene", "rename_node", "reparent_node", "delete_node", "edit_project_settings", "edit_resource", "inspect_runtime", "run_check"]:
 		panel._close_scenes_before_write()
-	panel._set_pending_action(false)
-	var label = panel._t("approved_action") if approved else panel._t("rejected_action")
-	panel._view.add_system(label + panel._t("waiting_reply"))
-	var body = {"approved": approved}
-	if panel.has_meta("confirm_identity"):
-		body.merge(panel.get_meta("confirm_identity"), true)
-	if approved and not excluded_places.is_empty():
-		# Адреса мест — ровно те же id, что показаны галочками в карточке
-		# (main.py: _usage_id_to_place -> symbol_refactor._usage_excluded).
-		# Один источник адреса: панель и приёмник не считают строку каждый
-		# по-своему, поэтому снимается ровно выбранное место.
-		body["exclude"] = excluded_places
-	if approved and panel._last_pending_action_type in ["edit_scene", "create_scene"]:
-		body["editor_semantic_hash"] = panel._pending_scene_semantic_hash
-	elif approved and panel._last_pending_action_type == "edit_project_settings":
-		body["editor_semantic_hash"] = panel._pending_project_settings_semantic_hash
-	elif approved and panel._last_pending_action_type == "edit_resource":
-		body["editor_semantic_hash"] = panel._pending_resource_semantic_hash
-		body["dependency_fingerprint"] = panel._pending_resource_dependency_fingerprint
+	var body = panel._pending.body(panel, approved)
 	if panel._request.send(panel, "confirm", CONFIRM_URL, body) != OK:
 		panel._log_error(panel._t("err_send_confirm"))
 		panel._reopen_scenes_after_write()  # v49: запрос не ушёл — вернуть закрытые сцены
+		return
+	panel._pending.consume(panel)
+	var label = panel._t("approved_action") if approved else panel._t("rejected_action")
+	panel._view.add_system(label + panel._t("waiting_reply"))
 
 static func _send_scene_result(panel, execution: Dictionary, envelope: Dictionary) -> void:
 	panel._pending_scene_finalize_body = {

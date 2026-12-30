@@ -1,5 +1,5 @@
 """Opt-in native read/prepare adapter. Project effects are compiled elsewhere."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from importlib import import_module
 import os
 import stat
@@ -7,17 +7,15 @@ from python.kernel.errors import AppError
 from python.kernel.paths import normalize_rel
 from python.substrate.context.librarian_read import LibrarianRead, _LOCK
 from .native_bindings import NativeBindings
-from .native_actions import nodes, NODE_REFACTORS
 from python.substrate.fs.project_view import view_addon
 
 class NativePlanner(LibrarianRead):
     complete_bindings = None
     rewrite_csharp = None
     check_rename = None
-    def __init__(self,project_root,state_dir,addon_dir,engine_overlay=None,node_order=None):
+    def __init__(self,project_root,state_dir,addon_dir,engine_overlay=None):
         super().__init__(project_root,state_dir,addon_dir)
         self._engine_overlay=engine_overlay
-        self._node_order=node_order
 
     @contextmanager
     def _references(self):
@@ -59,7 +57,17 @@ class NativePlanner(LibrarianRead):
             raise AppError('stale_plan', 'Состав или содержимое исходников C# изменились после предпросмотра.')
 
     def prepare(self,action,*,allow_addons=False,allow_self_edit=False):
+        if action['action'] in ('rename_file', 'rename_node', 'reparent_node', 'delete_node'):
+            raise AppError('unavailable', 'Для рефакторинга нужен активный владелец подготовки.')
         prepared=self._prepare(action,allow_addons=allow_addons,allow_self_edit=allow_self_edit)
+        return self._with_parents(prepared)
+
+    def file_preview(self, action, *, allow_addons, allow_self_edit, snapshot=None):
+        prepared = self._prepare(action, allow_addons=allow_addons, allow_self_edit=allow_self_edit,
+                                 snapshot=snapshot)
+        return self._with_parents(prepared)
+
+    def _with_parents(self, prepared):
         parents=set()
         root=os.path.normcase(os.path.realpath(self._project))
         for item in prepared['files']:
@@ -77,14 +85,15 @@ class NativePlanner(LibrarianRead):
                     raise AppError('denied','parent должен быть обычным каталогом')
         return dict(prepared,parents=sorted(parents,key=lambda p:(p.count('/'),p)))
 
-    def _prepare(self,action,*,allow_addons=False,allow_self_edit=False):
+    def _prepare(self,action,*,allow_addons=False,allow_self_edit=False,snapshot=None):
         from python.kernel.csharp_transfer import transfer_pre_read
         check_transferred_files = transfer_pre_read(action)
-        omitted = set() if self.project_view else None
+        omitted = snapshot[1] if snapshot is not None else (set() if self.project_view else None)
         kwargs=dict(allow_addons=allow_addons,allow_self_edit=allow_self_edit,addon_dir=self.addon_dir)
-        with self._references(), self.view(action=action,allow_addons=allow_addons,
-                                           allow_self_edit=allow_self_edit,
-                                           pre_read=check_transferred_files, omitted=omitted) as root:
+        view = nullcontext(snapshot[0]) if snapshot is not None else self.view(
+            action=action, allow_addons=allow_addons, allow_self_edit=allow_self_edit,
+            pre_read=check_transferred_files, omitted=omitted)
+        with self._references(), view as root:
             kwargs['addon_dir']=view_addon(root,self._project,self.addon_dir)
             try:
                 kind=action['action']
@@ -110,11 +119,6 @@ class NativePlanner(LibrarianRead):
                     else: request={'action':'transaction','operations':[action]}
                     prepared=import_module('python.substrate.editing.transaction_actions').prepare(root,request,**kwargs)
                     return {'files':prepared.get('files',[]),'warnings':[]}
-                if kind in NODE_REFACTORS:
-                    if kind=='reparent_node':
-                        if self._node_order is None: raise AppError('unavailable','Упорядочивание узлов сцены не подключено')
-                        kwargs['order_scene']=self._node_order
-                    return nodes(root,action,kwargs)
                 if kind in ('edit_scene','create_scene','edit_resource','edit_project_settings'):
                     if self._engine_overlay is None: raise AppError('unavailable','структурный исполнитель Godot не подключён')
                     area={'edit_scene':'editing.scene_actions','create_scene':'editing.scene_actions',

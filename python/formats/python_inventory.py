@@ -127,3 +127,24 @@ def _used_names(node):
         if isinstance(inner, ast.Name) and isinstance(inner.ctx, ast.Load):
             used.add(inner.id)
     return used
+
+
+def public_names(text):
+    """Публичные имена верхнего уровня .py-текста или None (не разобрался).
+
+    Возвращает [(имя, "def"|"class")]: приватные (`_…`) пропускаются — это
+    локальная кухня файла, у ядра она не крадёт имя.
+    """
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    names = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
+                             ast.ClassDef)):
+            if node.name.startswith('_'):
+                continue
+            kind = 'class' if isinstance(node, ast.ClassDef) else 'def'
+            names.append((node.name, kind))
+    return names

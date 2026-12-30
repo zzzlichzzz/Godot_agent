@@ -50,14 +50,8 @@ def _literal_kind(rhs):
     return None
 
 
-def lint_gdscript(text):
-    """Literal reference messages, in order; metadata quirks are not corrected."""
-    if not (text or '').strip():
-        return [CATALOG['empty_file']]
-    errors = []
-    if '\ufffd' in text:
-        errors.append(CATALOG['damaged_encoding'])
-    lines = text.split('\n')
+def _scan_delimiters(text, errors):
+    """Collect string and bracket state at line boundaries for the second pass."""
     stack, infos = [], []
     in_str, triple = None, None
     str_line, line_no, depth_start = 0, 1, 0
@@ -124,39 +118,54 @@ def lint_gdscript(text):
         errors.append(CATALOG['unclosed_triple_string'] % str_line)
     for op, ln in stack:
         errors.append(CATALOG['unclosed_bracket'] % (ln, op))
+    return infos
+
+
+def _check_lines(lines, infos, errors):
+    tab_lines, space_lines = [], []
+    for idx, raw in enumerate(lines):
+        info = infos[idx] if idx < len(infos) else {'triple': False, 'ds': 0, 'de': 0}
+        if info['triple']:
+            continue
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        indent = raw[:len(raw) - len(raw.lstrip(' \t'))]
+        if info['ds'] == 0 and indent:
+            if ' \t' in indent:
+                errors.append(CATALOG['space_before_tab'] % (idx + 1))
+            elif indent[0] == '\t':
+                tab_lines.append(idx + 1)
+            else:
+                space_lines.append(idx + 1)
+        if info['ds'] == 0 and info['de'] == 0 and (_FUNC_RE.match(stripped) or _CLASS_RE.match(stripped)):
+            code = stripped.split('#')[0].rstrip()
+            if code and not code.endswith(':') and not code.endswith('\\'):
+                errors.append(CATALOG['missing_colon'] % (idx + 1))
+        if info['ds'] == 0 and info['de'] == 0:
+            code = stripped.split('#')[0].rstrip()
+            m = _VAR_TYPED_RE.match(code)
+            if m:
+                decl_type, rhs = m.group(1), m.group(2).strip()
+                if rhs.endswith(';'):
+                    rhs = rhs[:-1].strip()
+                kind = _literal_kind(rhs)
+                if kind is not None and kind not in _TYPE_ALLOWED_LITERALS[decl_type]:
+                    errors.append(CATALOG['type_mismatch'] % (idx + 1, _TYPE_RU[decl_type], _LIT_RU[kind]))
+    if tab_lines and space_lines:
+        errors.append(CATALOG['mixed_indentation'] % (tab_lines[0], space_lines[0]))
+
+
+def lint_gdscript(text):
+    """Literal reference messages, in order; metadata quirks are not corrected."""
+    if not (text or '').strip():
+        return [CATALOG['empty_file']]
+    errors = []
+    if '\ufffd' in text:
+        errors.append(CATALOG['damaged_encoding'])
+    infos = _scan_delimiters(text, errors)
     if not errors:
-        tab_lines, space_lines = [], []
-        for idx, raw in enumerate(lines):
-            info = infos[idx] if idx < len(infos) else {'triple': False, 'ds': 0, 'de': 0}
-            if info['triple']:
-                continue
-            stripped = raw.strip()
-            if not stripped:
-                continue
-            indent = raw[:len(raw) - len(raw.lstrip(' \t'))]
-            if info['ds'] == 0 and indent:
-                if ' \t' in indent:
-                    errors.append(CATALOG['space_before_tab'] % (idx + 1))
-                elif indent[0] == '\t':
-                    tab_lines.append(idx + 1)
-                else:
-                    space_lines.append(idx + 1)
-            if info['ds'] == 0 and info['de'] == 0 and (_FUNC_RE.match(stripped) or _CLASS_RE.match(stripped)):
-                code = stripped.split('#')[0].rstrip()
-                if code and not code.endswith(':') and not code.endswith('\\'):
-                    errors.append(CATALOG['missing_colon'] % (idx + 1))
-            if info['ds'] == 0 and info['de'] == 0:
-                code = stripped.split('#')[0].rstrip()
-                m = _VAR_TYPED_RE.match(code)
-                if m:
-                    decl_type, rhs = m.group(1), m.group(2).strip()
-                    if rhs.endswith(';'):
-                        rhs = rhs[:-1].strip()
-                    kind = _literal_kind(rhs)
-                    if kind is not None and kind not in _TYPE_ALLOWED_LITERALS[decl_type]:
-                        errors.append(CATALOG['type_mismatch'] % (idx + 1, _TYPE_RU[decl_type], _LIT_RU[kind]))
-        if tab_lines and space_lines:
-            errors.append(CATALOG['mixed_indentation'] % (tab_lines[0], space_lines[0]))
+        _check_lines(text.split('\n'), infos, errors)
     return errors[:MAX_ERRORS]
 
 

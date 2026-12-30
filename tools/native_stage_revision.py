@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REVISIONS = json.loads((ROOT / 'fixtures/corpus/runtime/native_stage_revision.json').read_bytes())
+MODULARITY = json.loads((ROOT / 'fixtures/corpus/runtime/modularity_revision.json').read_bytes())
 
 
 def _restore(path, raw, spec):
@@ -20,7 +21,13 @@ def _restore(path, raw, spec):
     return previous
 
 
+def before_modularity(path, raw):
+    spec = MODULARITY.get(path)
+    return raw if spec is None else _restore(path, raw, spec)
+
+
 def before_stages(path, raw):
+    raw = before_modularity(path, raw)
     spec = REVISIONS['stages'].get(path)
     return raw if spec is None else _restore(path, raw, spec)
 

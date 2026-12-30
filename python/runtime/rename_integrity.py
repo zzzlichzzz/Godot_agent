@@ -2,7 +2,7 @@
 from python.formats import gdscript
 from python.kernel.errors import AppError
 from python.kernel.paths import PathPolicy
-from python.modules.code_intel.usages.domain.core import build_query, declaration_kind
+from python.modules.code_intel.shared.symbol_query import build_query, declaration_kind
 
 
 class HierarchyGuard:

@@ -9,7 +9,7 @@ from python.kernel.write_plan import WritePlan, canonical_json, digest_of
 
 from ..shared.split_sources import addon_root, sources
 from .domain import apply, arch, core, inventory, plan, refs, walk
-from .map_io import read_map
+from .ports import read_map
 from .tools import APPLY_ARGS
 
 

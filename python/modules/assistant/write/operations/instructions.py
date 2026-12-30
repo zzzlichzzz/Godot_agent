@@ -78,6 +78,25 @@ def _preview(ctx, before, claude):
                 create=before is None, claude=claude, addition=addition)
 
 
+def run_locked(ctx, recover, command, plan_id, digest, approved):
+    """Restrict this private journal to confirmed, recompiled AGENTS.md effects."""
+    if command not in ('offer', 'preview', 'apply', 'decline', 'rollback'):
+        raise AppError('invalid_input', 'Неизвестная команда инструкций.')
+    journal = ctx.port('journal')
+    for pending in journal.plan_ids():
+        entries = journal.read(pending)
+        if wal_log.state_of(entries) in ('APPLYING', 'ROLLING_BACK'):
+            owned(ctx, pending, entries)
+            require_explicit_confirmation(entries, ctx.path_policy)
+            ctx.port('instruction_input')()
+    if any(item['action'] in ('failed', 'lock_busy') for item in recover()):
+        raise AppError('conflict', 'Не завершено восстановление AGENTS.md.')
+    result = execute(ctx, 'preview' if command == 'offer' else command, plan_id, digest, approved)
+    if result['state'] in ('INSTALLED', 'CUSTOM', 'REJECTED', 'ROLLED_BACK', 'COMMITTED'):
+        ctx.port('mark_seen')()
+    return result
+
+
 def execute(ctx, command, plan_id, digest, approved):
     if command in ('apply', 'rollback') and approved is not True:
         raise AppError('denied', 'Нужно явное подтверждение.')

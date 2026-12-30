@@ -4,8 +4,7 @@ from python.kernel.errors import AppError
 from python.kernel.limits import READ_TEXT_MAX_BYTES
 from ..shared.split_sources import addon_root, sources
 from .domain import arch, core, groups, inventory, plan, refs, walk
-from .map_io import read_map
-from .ports import FileSystem
+from .ports import FileSystem, read_map
 from .tools import ARGS, PLAN_ARGS
 
 

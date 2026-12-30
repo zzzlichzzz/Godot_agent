@@ -1,8 +1,7 @@
 """Locked, receipt-based rollback: preflight, inverse effects, RESTORED (ADR-0005 §6.6)."""
 
 from python.kernel.errors import AppError
-from python.kernel.csharp_transfer import rollback_proof, verified_transfer
-from python.modules.editing.shared import funnel, plan_log, script_edits
+from python.modules.editing.shared import funnel, plan_log, rollback_checks
 
 from . import report
 from .domain import core
@@ -34,9 +33,7 @@ def _rollback(ctx, request):
     state, receipts = core.check_can_rollback(entries, entry_id)
     plan = plan_log.plan_of(entries)
     if state == "COMMITTED":
-        if proof := rollback_proof(plan, reversed(receipts)):
-            ctx.port('writer').check_csharp_sources(proof, ctx.path_policy, rollback=True)
-        funnel.preflight_rollback_directories(ctx, plan, receipts)
+        rollback_checks.preflight(ctx, plan, receipts[::-1], entries, entry_id)
     if state != "ROLLING_BACK":
         journal.append(plan_id, {"state": "ROLLING_BACK", "entry_id": entry_id})
     done = plan_log.restored_of(entries, entry_id)
@@ -54,12 +51,7 @@ def _restore(ctx, plan, plan_id, entry_id, receipt, done):
     if target in done:
         return {"path": target, "hash": funnel.restore_expected(plan, target)}
     step = next(item for item in plan["steps"] if item["target"] == target)
-    rel = script_edits.rel_of(target)
-    if step["op"] in ("move", "dir_case"):
-        funnel.guard_transfer(ctx, rel, script_edits.rel_of(step["payload"]["dest"]),
-                              check_csharp=not verified_transfer(plan, step))
-    else:
-        funnel.guard_path(ctx, rel)
+    rollback_checks.guard(ctx, plan, step)
     writer = ctx.port("writer")
     if step["op"] != "mkdir" and funnel.intent_unstarted(writer, plan, target):
         return {"path": target, "hash": funnel.restore_expected(plan, target)}

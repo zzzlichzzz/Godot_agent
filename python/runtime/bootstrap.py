@@ -66,7 +66,6 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
     from python.substrate.assistant.native_planner import NativePlanner
     from python.substrate.engine.structural_overlay import EngineOverlay
     from python.formats.gdscript.overlay_interface import project_interface
-    from python.formats.tscn import parent_first
     from python.modules.assistant.shared.file_proposals import file_issue
     state = os.path.dirname(journal_dir(profile, state_dir))
     files = DiskFileSystem if profile == 'test' else GodotFiles
@@ -79,8 +78,7 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
             "librarian": JudgeRead(project_root, state, AGENT_DIR),
             "chat_gateway": ChatGateway(project_root, state, AGENT_DIR),
             "native_planner": NativePlanner(project_root, state, AGENT_DIR,
-                engine_overlay=EngineOverlay(project_root, state, AGENT_DIR, script_interface=project_interface),
-                node_order=parent_first),
+                engine_overlay=EngineOverlay(project_root, state, AGENT_DIR, script_interface=project_interface)),
             "journal": FileJournal(journal_dir(profile, state_dir)),
              "writer": (AtomicFileWriter if profile == 'test' else GodotWriter)(project_root),
             "backups": FileBackups(os.path.join(state, "backup")),
@@ -97,7 +95,7 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
                                                      os.environ.get('GODOT_AGENT_GODOT_BIN', ''))
     from python.runtime.rename_bindings import complete, rewrite_csharp
     ports['native_planner'].complete_bindings = complete
-    ports['native_planner'].rewrite_csharp = ports['librarian'].rewrite_csharp = rewrite_csharp
+    ports['native_planner'].rewrite_csharp = rewrite_csharp
     ports['writer'].check_csharp_sources = ports['native_planner'].check_csharp_sources
     ports['librarian'].file_issue = file_issue
     if profile != 'test':
@@ -140,7 +138,8 @@ class Agent:
 
 
 def build_agent(project_root=None, profile="headless", ports=None, settings=None,
-                allow_addons=False, allow_self_edit=False, state_dir=None, *, local_editor=False):
+                allow_addons=False, allow_self_edit=False, state_dir=None, *, local_editor=False,
+                configure_ports=None):
     """Собрать агента под профиль. Профиль выбирает адаптеры, не модули."""
     if profile not in PROFILES:
         raise ValueError("неизвестный профиль: %r (есть %s)" % (profile, PROFILES))
@@ -154,6 +153,8 @@ def build_agent(project_root=None, profile="headless", ports=None, settings=None
     if ports is None:
         ports = default_ports(root, profile, state_dir, loaded=loaded, registry=registry,
                               local_editor=local_editor, path_policy=policy)
+    if configure_ports is not None:
+        configure_ports(ports, registry)
     contexts = []
     active = []
     for item in loaded:
@@ -173,6 +174,11 @@ def build_agent(project_root=None, profile="headless", ports=None, settings=None
     dispatcher = Dispatcher(registry, roots=(root,))
     for ctx in contexts:
         ctx.bind_caller(_caller(dispatcher))
+    librarian = ports.get('librarian')
+    if hasattr(librarian, 'preview_refactor'):
+        from functools import partial
+        from python.modules.assistant.shared.refactors import prepare
+        librarian.preview_refactor = partial(prepare, registry=registry, call_tool=dispatcher.call)
     _recover(ports, active)
     local = ports.get('local_editor') if local_editor else None
     return Agent(dispatcher, registry, context_request=local.direct_request if local is not None else nullcontext)

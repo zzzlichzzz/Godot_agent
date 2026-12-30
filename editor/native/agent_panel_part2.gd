@@ -228,7 +228,6 @@ static func _on_check_log_pressed(panel) -> void:
 		panel._log_error(panel._t("resolve_action_first"))
 		return
 	panel._view.add_system(panel._t("reading_log"))
-	panel._pending_log_send = false
 	panel._auto_check = false
 	panel._rollback_force_next = false
 	if panel._request.send(panel, "check_log", CHECK_LOG_URL, {}) != OK:
@@ -422,14 +421,8 @@ static func _log_reply(panel, json: Dictionary) -> void:
 		panel._view.add_system(head + str(found) + " (" + panel._t("log_from") + " " + log_info + ")\n" + str(json.get("summary", "")))
 		if panel.action_label and panel.pending_action_box:
 			var desc_text = panel._t("send_errors_q") % str(found)
-			panel._set_pending_action(true, desc_text)
-			panel._pending_log_send = true
-			panel._guard_confirm_buttons()
-			panel._view.add_confirmation_card(
-				desc_text,
-				func(): panel._on_confirm_pressed(),
-				func(): panel._on_reject_pressed()
-			)
+			panel._pending.offer(panel, desc_text, {}, {}, true)
+			panel._pending.show_choice(panel, desc_text)
 	await panel.get_tree().process_frame
 
 
@@ -456,13 +449,8 @@ static func _chat_reply(panel, kind: String, json: Dictionary) -> void:
 	var nxt = json.get("next_confirmation")
 	if nxt != null and panel.action_label and panel.pending_action_box:
 		var desc = str(nxt.get("description", panel._t("agent_wants_file")))
-		panel._set_pending_action(true, desc)
-		panel._guard_confirm_buttons()
-		panel._view.add_confirmation_card(
-			desc,
-			func(): panel._on_confirm_pressed(),
-			func(): panel._on_reject_pressed()
-		)
+		panel._pending.offer(panel, desc, {}, nxt)
+		panel._pending.show_choice(panel, desc)
 		await panel.get_tree().process_frame
 		return
 
@@ -471,7 +459,7 @@ static func _chat_reply(panel, kind: String, json: Dictionary) -> void:
 	if pending != null and panel.action_label and panel.pending_action_box:
 		if not Preview.offer(panel, pending, json): return
 	elif panel.pending_action_box:
-		panel._set_pending_action(false)
+		if not panel._pending_action_active: panel._pending.clear(panel)
 		# Ни текста, ни действий — не молчим, чтобы ответ не "пропадал" бесследно.
 		if not has_answer and (kind == "chat" or kind == "confirm"):
 			panel._view.add_system(panel._t("empty_response"))
@@ -542,6 +530,7 @@ static func _failure(panel, kind: String, response_code: int, json, same_view: b
 	if kind == "confirm":
 		if panel._last_pending_action_type not in ["edit_scene", "create_scene", "rename_node", "reparent_node", "delete_node", "edit_project_settings", "edit_resource", "inspect_runtime", "run_check"]:
 			panel._reopen_scenes_after_write()  # v49: действие не выполнено — вернуть закрытые сцены
+		if not panel._pending_action_active: panel._pending.clear(panel)
 		if not same_view:
 			panel._notify(panel._t("srv_error") % str(response_code), "error")
 			return

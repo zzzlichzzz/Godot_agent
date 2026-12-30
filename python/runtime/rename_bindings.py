@@ -4,7 +4,7 @@ from python.formats import gdscript
 from python.kernel.errors import AppError
 from python.kernel.paths import PathPolicy
 from python.modules.code_intel.shared import symbol_index, bound_names
-from python.modules.code_intel.usages.domain.core import build_query, locate
+from python.modules.code_intel.shared.symbol_query import build_query, locate
 from python.substrate.fs.disk_fs import DiskFileSystem
 
 

@@ -10,50 +10,30 @@ from .constants import (_COLLISION_OWNER_2D, _COLLISION_OWNER_3D, _COLLISION_SHA
 from .fixes import (_convert_ctor_values, _fix_single_candidate_refs, _reorder_nodes_for_parent_order, _reorder_resource_sections, _strip_invalid_uids, _toposort_sub_resources)
 from .paths import (_check_connections_and_parents, _scan_node_path_refs)
 from .syntax_findings import _scan_value_balance, _scan_property_syntax
-def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths):
-    problems = []
-    fixed = _reorder_resource_sections(fixed)
-    fixed = _strip_invalid_uids(fixed)
-    fixed = _reorder_nodes_for_parent_order(fixed)
-    fixed = _convert_ctor_values(fixed, problems)
-    fixed = _toposort_sub_resources(fixed)
-    text = fixed
-    problems.extend(_check_connections_and_parents(text))
-    problems.extend(_scan_node_path_refs(text))
-    ext_ids = set()
-    sub_ids = set()
+
+
+def _resource_ids(matches):
+    return {rid for m in matches if isinstance(rid := fmt.attrs(m.group(1)).get('id'), str)}
+
+
+def _check_resources(text, existing_paths, planned_paths, problems):
+    _planned = set()
+    for _pp in planned_paths or []:
+        _planned.add((_pp or '').replace('res://', '').replace('\\', '/').strip('/').lower())
     for m in fmt.ext_finditer(text):
         a = fmt.attrs(m.group(1))
-        rid = a.get('id')
-        if isinstance(rid, str):
-            ext_ids.add(rid)
-    for m in fmt.sub_finditer(text):
-        a = fmt.attrs(m.group(1))
-        rid = a.get('id')
-        if isinstance(rid, str):
-            sub_ids.add(rid)
-    refixed = _fix_single_candidate_refs(text, ext_ids, sub_ids)
-    if refixed != text:
-        fixed = refixed
-        text = fixed
-    if True:
-        _planned = set()
-        for _pp in planned_paths or []:
-            _planned.add((_pp or '').replace('res://', '').replace('\\', '/').strip('/').lower())
-        for m in fmt.ext_finditer(text):
-            a = fmt.attrs(m.group(1))
-            rpath = a.get('path')
-            if not isinstance(rpath, str) or not rpath.startswith('res://'):
-                continue
-            rel = rpath[len('res://'):].replace('\\', '/').strip('/')
-            if not rel:
-                continue
-            if rel.lower() in _planned:
-                continue
-            if rel in existing_paths:
-                continue
-            rtype = a.get('type') or '?'
-            problems.append('[ext_resource path="%s"] (%s): такого файла НЕТ в проекте — Godot не откроет сцену («Missing dependencies»). СНАЧАЛА создай этот файл отдельным действием create_file (в плане поставь шаг создания файла РАНЬШЕ шага этой сцены), и только потом сцену. Либо убери объявление и все ссылки на него, если файл не нужен.' % (rpath, rtype))
+        rpath = a.get('path')
+        if not isinstance(rpath, str) or not rpath.startswith('res://'):
+            continue
+        rel = rpath[len('res://'):].replace('\\', '/').strip('/')
+        if not rel:
+            continue
+        if rel.lower() in _planned:
+            continue
+        if rel in existing_paths:
+            continue
+        rtype = a.get('type') or '?'
+        problems.append('[ext_resource path="%s"] (%s): такого файла НЕТ в проекте — Godot не откроет сцену («Missing dependencies»). СНАЧАЛА создай этот файл отдельным действием create_file (в плане поставь шаг создания файла РАНЬШЕ шага этой сцены), и только потом сцену. Либо убери объявление и все ссылки на него, если файл не нужен.' % (rpath, rtype))
     for m in fmt.sub_finditer(text):
         a = fmt.attrs(m.group(1))
         rtype = a.get('type')
@@ -61,18 +41,23 @@ def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths):
             problems.append('[sub_resource type="%s"]: %s — это УЗЕЛ (Node), а НЕ ресурс. Godot откажется грузить сцену («Can\'t create sub resource of type \'%s\' as it\'s not a resource type»). Объяви его секцией [node name="..." type="%s" parent="..."], а [sub_resource] оставь только для ресурсов (RectangleShape2D, CircleShape2D, Theme, Animation, Material и т.п.). Для цветной заглушки-прямоугольника используй ДОЧЕРНИЙ узел ColorRect со свойствами color и offset/size.' % (rtype, rtype, rtype, rtype))
         elif isinstance(rtype, str) and rtype in _VARIANT_TYPES:
             problems.append('[sub_resource type="%s"]: %s — это ЗНАЧЕНИЕ (Variant), а НЕ ресурс. Godot откажется грузить сцену («Can\'t create sub resource of type \'%s\' as it\'s not a resource type»). Такие значения пишутся ПРЯМО в строке свойства узла, например color = Color(1, 0.85, 0.1, 1) — удали эту секцию [sub_resource] и ссылки SubResource на неё.' % (rtype, rtype, rtype))
-    hm = fmt.header_search(text)
-    if hm:
-        head_attrs = fmt.attrs(hm.group(1))
-        expected_steps = len(ext_ids) + len(sub_ids) + 1
-        declared = head_attrs.get('load_steps')
-        if declared is not None:
-            try:
-                declared_n = int(declared)
-            except ValueError:
-                declared_n = None
-            if declared_n != expected_steps:
-                fixed = fmt.load_steps_sub(lambda mm: mm.group(1) + str(expected_steps), fixed, count=1)
+
+
+def _fix_load_steps(text, expected_steps):
+    header = fmt.header_search(text)
+    declared = fmt.attrs(header.group(1)).get('load_steps') if header else None
+    if declared is not None:
+        try:
+            if int(declared) == expected_steps:
+                return text
+        except ValueError:
+            pass
+        return fmt.load_steps_sub(lambda match: match.group(1) + str(expected_steps), text, count=1)
+    return text
+
+
+def _instance_lookup(text, instance_texts, inst_map):
+    """Resolve references against instances already declared in node scan order."""
     ext_scene_paths = {}
     for m in fmt.ext_finditer(text):
         a = fmt.attrs(m.group(1))
@@ -80,13 +65,12 @@ def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths):
         _rpath = a.get('path')
         if isinstance(_rid, str) and isinstance(_rpath, str) and fmt.is_scene_path(_rpath):
             ext_scene_paths[_rid] = _rpath
-    inst_map = {}
     _scene_paths_cache = {}
 
     def _inst_scene_paths(res_path):
         if res_path not in _scene_paths_cache:
             got = (None, None)
-            if True and isinstance(res_path, str) and res_path.startswith('res://'):
+            if isinstance(res_path, str) and res_path.startswith('res://'):
                 got = fmt.scene_node_paths(instance_texts.get(res_path[len('res://'):]))
             _scene_paths_cache[res_path] = got
         return _scene_paths_cache[res_path]
@@ -114,6 +98,12 @@ def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths):
             if rel == fz or rel.startswith(fz + '/'):
                 return False
         return (src, rel)
+    return ext_scene_paths, _vanished_in_inst
+
+
+def _check_nodes(text, instance_texts, api_classes, problems):
+    inst_map = {}
+    ext_scene_paths, vanished = _instance_lookup(text, instance_texts, inst_map)
     known_paths = set()
     root_seen = False
     type_by_path = {}
@@ -135,7 +125,7 @@ def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths):
             full = name
         else:
             if parent not in known_paths:
-                _van = _vanished_in_inst(parent)
+                _van = vanished(parent)
                 if _van is None:
                     problems.append('узел «%s»: parent="%s" не найден среди уже объявленных выше узлов' % (name, parent))
                 elif _van:
@@ -149,7 +139,7 @@ def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths):
         if isinstance(_inst_attr, tuple) and _inst_attr[0] == 'ExtResource' and (_inst_attr[1] in ext_scene_paths):
             inst_map['' if parent is None else full] = ext_scene_paths[_inst_attr[1]]
         if _inst_attr is None and a.get('type') is None and (parent is not None) and (a.get('instance_placeholder') is None):
-            _van = _vanished_in_inst(full)
+            _van = vanished(full)
             if _van is None:
                 problems.append('узел «%s»: нет ни type=, ни instance=, и среди предков нет инстанса сцены — Godot не сможет создать такой узел. Добавь type="..." (новый узел) или instance=ExtResource("...") (экземпляр сцены).' % name)
             elif _van:
@@ -168,12 +158,15 @@ def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths):
                 if _pt is not None and _pt not in _shape_owner:
                     _pn = root_name if parent == '.' else parent
                     problems.append('узел «%s» (%s): родитель «%s» имеет тип %s — это не физическое тело/область (нужен Area2D, StaticBody2D, CharacterBody2D, RigidBody2D, Area3D и т.п.). Коллизия работать НЕ будет: Godot помечает такой узел предупреждением «only serves to provide a collision shape to a CollisionObject». Перенеси узел под нужное физическое тело (например parent="Player").' % (name, node_type, _pn, _pt))
-        if node_type and True:
+        if node_type:
             try:
                 if bool(api_classes) and (not api_classes.get(node_type)):
                     problems.append('узел «%s»: type="%s" не найден в справочнике реального API Godot (опечатка или несуществующий класс)' % (name, node_type))
             except Exception:
                 pass
+
+
+def _check_references(text, ext_ids, sub_ids, problems):
     for m in fmt.extcall_finditer(text):
         ref_id = m.group(1)
         if ref_id not in ext_ids:
@@ -207,13 +200,27 @@ def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths):
         dm = fmt.dotted_prop_match(line)
         if dm:
             problems.append('строка %d: «%s» — свойств «через точку» в формате .tscn НЕ существует, Godot молча удалит эту строку при пересохранении. Задай свойство ВНУТРИ секции соответствующего [sub_resource] (например size = Vector2(60, 60) внутри [sub_resource type="PlaneMesh" ...]) и сошлись на него через SubResource(...).' % (i + 1, dm.group(1)))
-    seen = set()
-    uniq = []
-    for p in problems:
-        if p not in seen:
-            uniq.append(p)
-            seen.add(p)
-    return (fixed, uniq)
+
+
+def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths):
+    problems = []
+    fixed = _reorder_resource_sections(fixed)
+    fixed = _strip_invalid_uids(fixed)
+    fixed = _reorder_nodes_for_parent_order(fixed)
+    fixed = _convert_ctor_values(fixed, problems)
+    fixed = _toposort_sub_resources(fixed)
+    text = fixed
+    problems.extend(_check_connections_and_parents(text))
+    problems.extend(_scan_node_path_refs(text))
+    ext_ids = _resource_ids(fmt.ext_finditer(text))
+    sub_ids = _resource_ids(fmt.sub_finditer(text))
+    text = _fix_single_candidate_refs(text, ext_ids, sub_ids)
+    _check_resources(text, existing_paths, planned_paths, problems)
+    # Keep the original scan text even when the output header changes.
+    fixed = _fix_load_steps(text, len(ext_ids) + len(sub_ids) + 1)
+    _check_nodes(text, instance_texts, api_classes, problems)
+    _check_references(text, ext_ids, sub_ids, problems)
+    return fixed, list(dict.fromkeys(problems))
 
 
 def prepare(text):

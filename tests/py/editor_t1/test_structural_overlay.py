@@ -125,12 +125,32 @@ def test_native_harness_uses_actual_prepare_expected_hash_and_fingerprints():
     assert 'get_buffer' in text and 'HashingContext.HASH_SHA256' in text
 
 def test_default_composition_injects_one_overlay(tmp_path):
-    from python.formats.tscn import parent_first
     from python.runtime.bootstrap import default_ports
     project = tmp_path / 'project'; project.mkdir()
     ports = default_ports(str(project), 'test', state_dir=str(tmp_path / 'state'))
     assert ports['native_planner']._engine_overlay is not None
-    assert ports['native_planner']._node_order is parent_first
+
+def test_reparent_uses_scene_model_ordering(setup, monkeypatch):
+    from python.formats import tscn
+    from python.runtime.bootstrap import build_agent
+    _, project, state, _ = setup
+    scene = project / 'level.tscn'
+    source = (b'[gd_scene format=3]\n[node name="Root" type="Node"]\n'
+              b'[node name="A" type="Node" parent="."]\n[node name="B" type="Node" parent="."]\n')
+    scene.write_bytes(source)
+    ordered = []
+    parent_first = tscn.parent_first
+    def observe(text):
+        ordered.append(parent_first(text))
+        return ordered[-1]
+    monkeypatch.setattr(tscn, 'parent_first', observe)
+    agent = build_agent(project, profile='test', state_dir=state)
+    result = agent.call('assistant_plan', dict(action=dict(action='reparent_node', scene='res://level.tscn',
+                                                           node='A', new_parent='B')))
+    assert result['ok'], result
+    assert ordered == [result['result']['diffs'][0]['after']]
+    assert ordered[0].index('name="B"') < ordered[0].index('name="A"')
+    assert scene.read_bytes() == source
 
 def test_native_reparent_without_ordering_service_fails_closed(setup):
     with runtime_import_scope():

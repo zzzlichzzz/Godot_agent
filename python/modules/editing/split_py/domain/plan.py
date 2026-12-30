@@ -8,22 +8,7 @@ from .groups import DEFAULT_TARGET_LINES, suggest_groups
 from .inventory import _segment_text, _used_names, file_inventory
 
 
-def plan_split(rel, text, groups=None, target_lines=DEFAULT_TARGET_LINES, *,
-               inventory=None, map_data=None, index=None, occupied=(), scan=None):
-    """Native full generated plan; project IO/refusals belong to app.call."""
-    inventory = file_inventory(text) if inventory is None else inventory
-    lines = text.splitlines()
-    stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
-    errors, warnings = [], []
-    auto = groups is None
-    if auto:
-        groups = suggest_groups(inventory, stem, target_lines)
-        warnings.append("группы черновые (авто, ~%d строк на модуль): "
-                        "проверь состав перед apply" % target_lines)
-    by_name = {item["name"]: item for item in inventory["symbols"]}
-    for item in inventory["symbols"]:
-        item["text"] = _segment_text(lines, item["line_start"],
-                                     item["end_lineno"])
+def _assign_groups(rel, stem, groups, by_name, errors):
     folder = rel.rsplit("/", 1)[0] if "/" in rel else ""
     plan_items, group_of = [], {}
     for raw in groups:
@@ -50,16 +35,16 @@ def plan_split(rel, text, groups=None, target_lines=DEFAULT_TARGET_LINES, *,
                            "names": names})
     if not plan_items or not group_of:
         errors.append("план без символов к переносу")
-    if map_data is None:
-        warnings.append("карта архитектуры не найдена — зоны, лимиты и дубли "
-                        "имён не проверены")
-    policy = arch_map.line_policy(map_data)
+    return plan_items, group_of
+
+
+def _dependencies(inventory, plan_items, group_of, by_name, errors, warnings):
     import_pairs = [(imp, set(imp["bindings"]))
                     for imp in inventory["imports"]]
     future_texts = [imp["text"] for imp, _binds in import_pairs
                     if imp["text"].lstrip().startswith("from __future__")]
     star_texts = [imp["text"] for imp, binds in import_pairs if "*" in binds]
-    used_map, siblings, graph = {}, {}, {}
+    used_map, siblings = {}, {}
     for item in plan_items:
         used = set()
         for name in item["names"]:
@@ -77,7 +62,6 @@ def plan_split(rel, text, groups=None, target_lines=DEFAULT_TARGET_LINES, *,
             if owner and owner != item["module"]:
                 cross.setdefault(owner, []).append(name)
         siblings[item["module"]] = cross
-        graph[item["module"]] = set(cross)
     state_users = {}
     for item in plan_items:
         for name in sorted(used_map[item["module"]]):
@@ -103,11 +87,7 @@ def plan_split(rel, text, groups=None, target_lines=DEFAULT_TARGET_LINES, *,
                           "(%s): вынеси его отдельным модулем-группой"
                           % (name, ", ".join(users)))
         elif len(users) > 1:
-            # Рекомендацию «отдельным модулем» выполнили: state живёт в
-            # собственном модуле, а потребители лишь импортируют один общий
-            # объект — мутации не теряются, поэтому это не ошибка. Опасен
-            # был именно случай, когда state уезжает вместе с функциями
-            # одной группы, а его мутируют ещё из другой.
+            # Multiple groups may import state owned by a separate module.
             warnings.append("мутабельный state %s вынесен отдельным модулем "
                             "%s и нужен группам (%s) — мутируй его только "
                             "через модуль-владелец"
@@ -116,10 +96,15 @@ def plan_split(rel, text, groups=None, target_lines=DEFAULT_TARGET_LINES, *,
             warnings.append("мутабельный state %s переезжает в модуль %s — "
                             "проверь, что его больше никто не мутирует"
                             % (name, users[0]))
-    cycle = _find_cycle(graph)
+    cycle = _find_cycle({name: set(edges) for name, edges in siblings.items()})
     if cycle:
         errors.append("группы ссылаются по кругу: %s — объедини их в одну"
                       % " -> ".join(cycle))
+    return future_texts, star_texts, siblings
+
+
+def _render_modules(rel, plan_items, by_name, dependencies):
+    future_texts, star_texts, siblings = dependencies
     modules = []
     for item in plan_items:
         if any(name not in by_name for name in item["names"]):
@@ -145,6 +130,11 @@ def plan_split(rel, text, groups=None, target_lines=DEFAULT_TARGET_LINES, *,
         modules.append({"module": item["module"], "rel": item["rel"],
                         "names": list(item["names"]), "lines": module_lines,
                         "text": module_text})
+    return modules
+
+
+def _check_targets(modules, map_data, occupied, errors, warnings):
+    policy = arch_map.line_policy(map_data)
     for module in modules:
         zone = arch_map.zone_for(map_data, module["rel"]) if map_data else None
         zone = zone or {}
@@ -171,7 +161,9 @@ def plan_split(rel, text, groups=None, target_lines=DEFAULT_TARGET_LINES, *,
                 warnings.append("%s: %d строк — близко к лимиту %d"
                                 % (module["rel"], module["lines"],
                                    policy["warn"]))
-    moved_names = sorted(group_of)
+
+
+def _check_names(rel, moved_names, map_data, index, errors, warnings):
     if map_data is not None:
         index = index or {}
         stoplist = set(map_data.get("name_stoplist") or [])
@@ -191,8 +183,9 @@ def plan_split(rel, text, groups=None, target_lines=DEFAULT_TARGET_LINES, *,
             elif other_hits:
                 warnings.append("имя %s уже встречается вне ядра: %s"
                                 % (name, ", ".join(other_hits)))
-    facade_text, reexports = _render_facade(rel, lines, inventory, moved_names,
-                                            modules, by_name, warnings)
+
+
+def _check_syntax(rel, modules, facade_text, errors):
     for module in modules:
         try:
             compile(module["text"], module["rel"], "exec")
@@ -203,6 +196,36 @@ def plan_split(rel, text, groups=None, target_lines=DEFAULT_TARGET_LINES, *,
         compile(facade_text, rel, "exec")
     except (SyntaxError, ValueError) as exc:
         errors.append("%s: текст фасада не компилируется: %s" % (rel, exc))
+
+
+def plan_split(rel, text, groups=None, target_lines=DEFAULT_TARGET_LINES, *,
+               inventory=None, map_data=None, index=None, occupied=(), scan=None):
+    """Native full generated plan; project IO/refusals belong to app.call."""
+    inventory = file_inventory(text) if inventory is None else inventory
+    lines = text.splitlines()
+    stem = rel.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    errors, warnings = [], []
+    auto = groups is None
+    if auto:
+        groups = suggest_groups(inventory, stem, target_lines)
+        warnings.append("группы черновые (авто, ~%d строк на модуль): "
+                        "проверь состав перед apply" % target_lines)
+    by_name = {item["name"]: item for item in inventory["symbols"]}
+    for item in inventory["symbols"]:
+        item["text"] = _segment_text(lines, item["line_start"],
+                                     item["end_lineno"])
+    plan_items, group_of = _assign_groups(rel, stem, groups, by_name, errors)
+    if map_data is None:
+        warnings.append("карта архитектуры не найдена — зоны, лимиты и дубли "
+                        "имён не проверены")
+    dependencies = _dependencies(inventory, plan_items, group_of, by_name, errors, warnings)
+    modules = _render_modules(rel, plan_items, by_name, dependencies)
+    _check_targets(modules, map_data, occupied, errors, warnings)
+    moved_names = sorted(group_of)
+    _check_names(rel, moved_names, map_data, index, errors, warnings)
+    facade_text, reexports = _render_facade(rel, lines, inventory, moved_names,
+                                            modules, by_name, warnings)
+    _check_syntax(rel, modules, facade_text, errors)
     prepared = {
         "donor": rel,
         "donor_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),

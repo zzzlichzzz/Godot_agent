@@ -36,16 +36,13 @@ static func sync_receipt(panel, json: Dictionary, same_view: bool) -> void:
 			panel._auto_reload_changed_scene(str(changed_path))
 	else:
 		panel._force_reload_open_script()
-	if panel._last_pending_action_path != "":
+	if not panel._pending_action_active and panel._last_pending_action_path != "":
 		panel._auto_reload_changed_scene(panel._last_pending_action_path)
-	if panel._last_pending_action_dest != "":
+	if not panel._pending_action_active and panel._last_pending_action_dest != "":
 		panel._auto_reload_changed_scene(panel._last_pending_action_dest)
 	panel._reopen_scenes_after_write()  # v49: вернуть сцены, закрытые перед записью, — уже в новом виде
-	if not same_view and panel._pending_action_active: return
-	panel._last_pending_action_type = ""
-	panel._last_pending_action_path = ""
-	panel._last_pending_action_dest = ""
-	panel._last_pending_action_paths = PackedStringArray()
+	if panel._pending_action_active: return
+	panel._pending.clear(panel)
 	# A receipt can outlive its transcript. Never start a follow-up in the new view.
 	if not same_view: return
 	# Открываем изменённый файл и подсвечиваем строки, написанные агентом.
@@ -103,20 +100,5 @@ static func refused(panel, kind: String, response_code: int, json) -> void:
 
 
 static func _clear(panel, finalize_kind: String) -> void:
-	match finalize_kind:
-		"scene":
-			panel._pending_scene_action = {}
-			panel._pending_scene_expected_hash = ""
-			panel._pending_scene_semantic_hash = ""
-		"project_settings":
-			panel._pending_project_settings_action = {}
-			panel._pending_project_settings_expected_hash = ""
-			panel._pending_project_settings_semantic_hash = ""
-		"resource":
-			panel._pending_resource_action = {}
-			panel._pending_resource_expected_hash = ""
-			panel._pending_resource_semantic_hash = ""
-			panel._pending_resource_dependency_fingerprint = ""
 	panel._discard_pending_finalize(finalize_kind)
-	panel._last_pending_action_type = ""
-	panel._last_pending_action_paths = PackedStringArray()
+	if not panel._pending_action_active: panel._pending.clear(panel)

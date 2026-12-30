@@ -12,6 +12,22 @@ SPATIAL = 'editor/core/scene_property_adapter.gd'
 BOOTSTRAP = 'python/runtime/bootstrap.py'
 ROOT = Path(__file__).resolve().parents[2]
 SCENE_PLAN = json.loads((ROOT / 'fixtures/corpus/scene_model/scene_plan_revision.json').read_bytes())
+COMPOSITION = {
+    BOOTSTRAP: {
+        'before_commit': '7d876b6f0e58904ed2ec827fefa8933911f74d55',
+        'before': [13281, '440c6911133766670b90e085f4ec78304743b3daf3115d1ae977b14ee5a44748'],
+        'after': [13564, '6f88e11763fb63ea174b49c6c46843a659827141abbc500f393fb3f5b107899b'],
+        'reverse': [
+            [68, 68, '    from python.formats.tscn import parent_first\n'],
+            [80, 81, '                engine_overlay=EngineOverlay(project_root, state, AGENT_DIR, script_interface=project_interface),\n'
+                     '                node_order=parent_first),\n'],
+            [97, 98, "    ports['native_planner'].rewrite_csharp = ports['librarian'].rewrite_csharp = rewrite_csharp\n"],
+            [140, 142, '                allow_addons=False, allow_self_edit=False, state_dir=None, *, local_editor=False):\n'],
+            [155, 157, ''],
+            [176, 181, ''],
+        ],
+    },
+}
 CSHARP_PATCH = {
     BOOTSTRAP: {
         'before': [13081, '525d58b9debf62c6c9ab5422c89d9395f08118cedb085ad02ba1a795249fdff0'],
@@ -116,6 +132,8 @@ REVISIONS = {
 
 
 def before_0121(path, raw):
+    raw = _reverse(COMPOSITION, path, raw,
+                   'Unreviewed composition endpoint: ', 'Historical composition preimage drifted: ')
     raw = _reverse(CSHARP_PATCH, path, raw,
                    'Unreviewed C# patch source endpoint: ',
                    'Historical C# patch source preimage drifted: ')

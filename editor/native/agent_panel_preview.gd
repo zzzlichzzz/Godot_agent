@@ -2,32 +2,9 @@
 extends RefCounted
 
 static func offer(panel, pending: Dictionary, json: Dictionary) -> bool:
-	var identity = json.get("preview", {})
-	if identity is Dictionary and identity.has("digest"):
-		panel.set_meta("confirm_identity", {"plan_id": identity.plan_id, "digest": identity.digest, "chat_id": panel._current_chat_id})
 	var description = json.get("pending_action_description", panel._t("agent_wants_action"))
 	if description == null: description = panel._t("agent_wants_action")
-	panel._last_pending_action_type = str(pending.get("action", ""))
-	panel._last_pending_action_path = str(pending.get("path", ""))
-	if panel._last_pending_action_path.is_empty():
-		panel._last_pending_action_path = str(pending.get("scene", ""))
-	panel._last_pending_action_dest = str(pending.get("dest", ""))
-	# Список мест с галочками (Этап 4.3): показываем в карточке ДО
-	# подтверждения, чтобы снятые места были видны пользователю.
-	panel._pending_rename_usages = []
-	var raw_usages = json.get("pending_action_usages", json.get("suggested_usages", []))
-	if raw_usages is Array:
-		panel._pending_rename_usages = raw_usages
-	panel._last_pending_action_paths = PackedStringArray()
-	var raw_paths = pending.get("paths", [])
-	if raw_paths is Array and not raw_paths.is_empty():
-		for raw_path in raw_paths:
-			panel._last_pending_action_paths.append(str(raw_path))
-	elif pending.has("affected_paths"):
-		for raw_path in pending.get("affected_paths", []):
-			panel._last_pending_action_paths.append(str(raw_path))
-	panel._set_pending_action(true, str(description))
-	panel._guard_confirm_buttons()
+	panel._pending.offer(panel, str(description), pending, json)
 	if not _prepare(panel, pending, json): return false
 	_show_card(panel, str(description), json)
 	return true
@@ -68,6 +45,7 @@ static func _prepare(panel, pending: Dictionary, json: Dictionary) -> bool:
 
 
 static func _show_card(panel, description: String, json: Dictionary) -> void:
+	var owner = panel._pending.ticket
 	var pcode = json.get("pending_action_code")
 	var pdiff = json.get("pending_action_diff")
 	var pdiffs = json.get("pending_action_diffs")
@@ -84,12 +62,17 @@ static func _show_card(panel, description: String, json: Dictionary) -> void:
 		var file_path = panel._last_pending_action_path if panel._last_pending_action_path != "" else panel._last_pending_action_dest
 		var card = panel._view.add_diff_preview(file_path, str(pcode) if pcode != null else "", diff_data)
 		if card:
-			card.diff_applied.connect(func(_p): panel._on_confirm_pressed())
-			card.diff_rejected.connect(func(_p): panel._on_reject_pressed())
-		return
-	var confirmation: PanelContainer = panel._view.add_confirmation_card(
-		str(description),
-		func(): panel._on_confirm_pressed(),
-		func(): panel._on_reject_pressed()
-	)
-	panel._attach_rename_usage_checklist(confirmation)
+			card.diff_applied.connect(func(_p): _decide_diff(panel, owner, true, false))
+			card.diff_rejected.connect(func(_p): _decide_diff(panel, owner, false, false))
+			card.apply_all_requested.connect(_decide_diff.bind(panel, owner, true, true))
+			return
+	panel._pending.show_choice(panel, description)
+
+
+static func _decide_diff(panel, owner, approved: bool, allow_all: bool) -> void:
+	var automatic = panel._view.is_auto_approve()
+	if panel._pending.decide(panel, owner, approved):
+		if allow_all: panel._view.set_auto_approve(true)
+	elif not automatic and panel._pending.current(panel, owner):
+		# Diff buttons lock on click. A refused request needs a fresh choice.
+		panel._pending.show_choice(panel, panel.action_label.text)

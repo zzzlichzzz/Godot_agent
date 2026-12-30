@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from tests.py.llm.api_cases import references
+from tools.native_stage_revision import before_modularity
 from tests.py.llm.routing_cases import (
     BACKEND_TARGET, ROUTING_CORPUS, ROOT, routing_observation, routing_references,
 )
@@ -52,7 +53,8 @@ def test_routing_replay_isolates_warm_parser_statistics(tmp_path):
 @pytest.mark.parametrize('name', MANIFEST['sources'])
 def test_routing_source_bytes_and_mixed_eol(name):
     info = MANIFEST['sources'][name]
-    raw = (ROOT / (info['target'].replace('.', '/') + '.py')).read_bytes()
+    path = info['target'].replace('.', '/') + '.py'
+    raw = before_modularity(path, (ROOT / path).read_bytes())
     assert len(raw) == info['pin']['bytes']
     assert hashlib.sha256(raw).hexdigest() == info['pin']['sha256']
     assert raw.count(b'\n') == info['pin']['LF']

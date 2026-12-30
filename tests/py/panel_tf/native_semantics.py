@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from .source_inputs import PANEL_REPLIES, PANEL_REQUESTS, _before_revision, before_responsiveness
+from .source_inputs import PANEL_PENDING, PANEL_REPLIES, PANEL_REQUESTS, _before_revision, before_responsiveness
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -14,10 +14,12 @@ def historical_source(fact, current):
     path = fact['path']
     # Preserve the last capture with the old Stop handlers. Earlier captures
     # still traverse every historical layer through before_responsiveness.
-    if path in PANEL_REPLIES and [fact['bytes'], fact['sha256']] == PANEL_REPLIES[path]['before']:
-        return _before_revision(PANEL_REPLIES, path, current)
-    if path in PANEL_REQUESTS and [fact['bytes'], fact['sha256']] == PANEL_REQUESTS[path]['before']:
-        return _before_revision(PANEL_REQUESTS, path, _before_revision(PANEL_REPLIES, path, current))
+    intermediate = current
+    for layer in (PANEL_PENDING, PANEL_REPLIES, PANEL_REQUESTS):
+        if path in layer:
+            intermediate = _before_revision(layer, path, intermediate)
+            if [fact['bytes'], fact['sha256']] == layer[path]['before']:
+                return intermediate
     current = before_responsiveness(fact['path'], current)
     spec = TRANSITIONS.get(fact['path'])
     if spec is None:

@@ -6,6 +6,45 @@ import pytest
 from tests.py.browser.runtime_cases import Clock, references
 
 
+def test_settled_answer_rechecks_dom_before_using_network(monkeypatch):
+    with references() as modules:
+        base, clock = modules['parser_base'], Clock()
+        monkeypatch.setattr(base, 'time', clock)
+        raw = '{"action":"create_file","content_ref":"BODY"}'
+        snapshot = dict(text='partial', actionRaw=raw, revision=4)
+        dom = Mock(side_effect=[dict(text='first'), dict(text='partial'), snapshot, snapshot])
+        generating = Mock(side_effect=[True, False])
+        net = Mock(return_value='ready\n```agent_action\n' + raw + '\n===BODY===\ncode\n===END_BODY===\n```\n===DONE===')
+        result = base.extract_answer_settled(None, dom, generating, delay=.25, poll=1, net_fallback_fn=net)
+        assert result['text'] == 'ready' and result['revision'] == 4
+        assert raw in result['actionRaw'] and '===END_BODY===' in result['actionRaw']
+        assert snapshot['text'] == 'partial' and snapshot['actionRaw'] == raw
+        assert clock.sleeps == [.25, .25, 1] and generating.call_count == 2
+        net.assert_called_once_with()
+
+
+@pytest.mark.parametrize('mode', ['height', 'error', 'short', 'generating', 'complete'])
+def test_settled_answer_fallback_and_retry_limits(monkeypatch, mode):
+    with references() as modules:
+        base, clock = modules['parser_base'], Clock()
+        monkeypatch.setattr(base, 'time', clock)
+        snapshot = dict(text='DOM', blockHeight=20 if mode == 'complete' else 500)
+        read = Mock(return_value=snapshot)
+        net = Mock(return_value='OK' if mode == 'short' else 'Full answer\n===DONE===')
+        if mode == 'error':
+            net.side_effect = OSError('offline')
+        result = base.extract_answer_settled(None, read, lambda driver: mode == 'generating',
+                                             attempts=1, max_wait=1, post_gen_tries=1,
+                                             poll=1, net_fallback_fn=net)
+        waits = {'height': 0, 'error': 1, 'short': 1, 'generating': 2, 'complete': 0}[mode]
+        assert read.call_count == 1 + waits and clock.sleeps == [1] * waits
+        assert net.call_count == (0 if mode in ('complete', 'generating') else 1 + waits)
+        if mode == 'height':
+            assert result == dict(text='Full answer', blockHeight=500, actionRaw=None)
+        else:
+            assert result is snapshot
+
+
 @pytest.mark.parametrize('explicit', [True, False])
 def test_text_action_fallback_respects_explicit_answer(explicit):
     with references() as modules:

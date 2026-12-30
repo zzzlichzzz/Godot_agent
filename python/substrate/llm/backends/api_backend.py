@@ -22,6 +22,7 @@
     модель, переполненный контекст -> честный текст в чат, потому что
     повторять такое бессмысленно и 500-я ошибка тут ничего не объясняет.
 """
+from collections import namedtuple
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -693,6 +694,46 @@ def should_rotate_key(e):
     return False
 
 
+_SendRequest = namedtuple('_SendRequest', (
+    'prompt', 'pid', 'model', 'provider', 'base_url', 'system_text', 'budget', 'max_tokens', 'cancel_cb'))
+
+
+class _ReplyStream:
+    """Visible text and progress for one send, including retries and continuations."""
+
+    def __init__(self, model, progress_cb):
+        self.progress_cb = progress_cb
+        self.started = time.time()
+        self.chunks = []
+        self.chars = 0
+        self.last_push = 0.0
+        self.phase = u"%s отвечает" % (model.split("/")[-1] or model)
+
+    def push(self, force=False):
+        if self.progress_cb is None:
+            return
+        now = time.time()
+        if not force and now - self.last_push < _PROGRESS_EVERY:
+            return
+        self.last_push = now
+        self.progress_cb({"phase": self.phase, "chars": self.chars,
+                          "elapsed": int(now - self.started), "stream": "".join(self.chunks)})
+
+    def on_delta(self, piece, is_reasoning):
+        if not is_reasoning:
+            self.chunks.append(piece)
+            self.chars += len(piece)
+            self.push()
+
+    def flush(self):
+        self.push(force=True)
+
+    def reset(self):
+        self.chunks.clear()
+        self.chars = 0
+        self.flush()
+
+
 # ---------------------------------------------------------------------------
 # Бэкенд
 # ---------------------------------------------------------------------------
@@ -821,59 +862,16 @@ class ApiBackend(object):
                 u"её не сменить."
                 % (model, window, sys_tokens, sys_tokens + MIN_ANSWER_TOKENS))
 
-        started = time.time()
-        chunks = []
-        chars = [0]
-        last_push = [0.0]
-        phase = u"%s отвечает" % (model.split("/")[-1] or model)
-
-        def push(force=False):
-            if progress_cb is None:
-                return
-            now = time.time()
-            if not force and now - last_push[0] < _PROGRESS_EVERY:
-                return
-            last_push[0] = now
-            progress_cb({"phase": phase, "chars": chars[0],
-                         "elapsed": int(now - started),
-                         "stream": "".join(chunks)})
-
-        def on_delta(piece, is_reasoning):
-            # Размышления «думающих» моделей в чат не льём: пользователю нужен
-            # ответ, а не поток сознания, и в текст действия они попасть не
-            # должны. Их наличие видно по фазе.
-            if is_reasoning:
-                return
-            chunks.append(piece)
-            chars[0] += len(piece)
-            push()
-
-        def flush_stream():
-            """Догнать реальность немедленно, в обход троттлинга.
-
-            Отдельное замыкание, а не сам push: у push значение force по
-            умолчанию False, и передать его как обработчик напрямую значит
-            получить сброс, который глотается троттлингом — панель осталась бы с
-            текстом, отставшим на такт.
-            """
-            push(force=True)
-
-        def reset_stream():
-            """Забыть показанное перед НОВОЙ попыткой того же запроса.
-
-            Нужно смене ключа и усадке истории: обе повторяют запрос с нуля, и
-            накопленный текст прошлой попытки к новому ответу отношения не имеет.
-            Без сброса живая трансляция склеила бы два разных ответа, а обрывок
-            прошлой попытки попал бы в сообщение об ошибке как часть этой.
-            """
-            del chunks[:]
-            chars[0] = 0
-            push(force=True)
-
+        stream = _ReplyStream(model, progress_cb)
         if progress_cb is not None:
             progress_cb({"phase": u"запрос к %s" % (provider.get("name") or pid),
                          "chars": 0, "elapsed": 0, "stream": ""})
 
+        request = _SendRequest(prompt, pid, model, provider, base_url, system_text, budget, max_tokens, cancel_cb)
+        return self._send_with_keys(request, candidates, stream)
+
+    def _send_with_keys(self, request, candidates, stream):
+        prompt, pid, provider = request.prompt, request.pid, request.provider
         # ЗАПРОС С ПЕРЕБОРОМ КЛЮЧЕЙ И УСАДКОЙ ИСТОРИИ.
         #
         # Порядок вложенности не случаен: ключи снаружи, усадка внутри. Отказ
@@ -885,16 +883,11 @@ class ApiBackend(object):
         # режима — десятки секунд. Спящий режим включится только когда кончатся
         # все ключи (тогда наружу уйдёт статус повтора), и это правильный
         # порядок: сначала бесплатное, потом ожидание.
-        res = None
-        messages = None
-        used_key = None
         for pos, (key_index, candidate) in enumerate(candidates):
             try:
                 res, messages = self._stream_with_shrink(
-                    base_url, candidate, system_text, prompt, budget, max_tokens,
-                    on_delta, cancel_cb, reset_stream, flush_stream)
-                used_key = candidate
-                break
+                    request.base_url, candidate, request.system_text, prompt, request.budget, request.max_tokens,
+                    stream.on_delta, request.cancel_cb, stream.reset, stream.flush)
             except oc.Cancelled:
                 # Переводим в исключение, которое main.py уже умеет обрабатывать.
                 raise parser_base.ParserCancelled(u"Остановлено пользователем.")
@@ -909,7 +902,7 @@ class ApiBackend(object):
                     # Ключ не виноват (сервис, сеть, посредник, сам запрос) —
                     # перебирать остальные незачем.
                     return self._handle_api_error(e, provider, prompt=prompt,
-                                                  partial=u"".join(chunks))
+                                                  partial=u"".join(stream.chunks))
                 spent_mask = api_keys.mask(candidate)
                 api_keys.note_key_exhausted(
                     pid, key_index, reason=api_keys.redact(str(e)),
@@ -919,7 +912,7 @@ class ApiBackend(object):
                     # 429, спящий режим ещё подождёт и попробует снова, а к тому
                     # времени сроки у ключей могут истечь.
                     return self._handle_api_error(e, provider, prompt=prompt,
-                                                  partial=u"".join(chunks))
+                                                  partial=u"".join(stream.chunks))
                 next_mask = api_keys.mask(candidates[pos + 1][1])
                 self._switch_note += KEY_SWITCH_NOTE % (
                     spent_mask, self._switch_reason(e), next_mask)
@@ -927,9 +920,12 @@ class ApiBackend(object):
                       "(ключ %d из %d)"
                       % (self.describe(), spent_mask, next_mask,
                          pos + 2, len(candidates)))
-                reset_stream()
+                stream.reset()
                 continue
+            return self._finish_response(request, stream, res, messages, candidate)
 
+    def _finish_response(self, request, stream, res, messages, used_key):
+        prompt, model, provider, pid = request.prompt, request.model, request.provider, request.pid
         raw = res.get("text") or ""
         usage = res.get("usage")
         finish = res.get("finish_reason")
@@ -965,19 +961,19 @@ class ApiBackend(object):
             print("--> API %s: ответ упёрся в лимит вывода — прошу дописать "
                   "(%d/%d, уже %d симв.)"
                   % (self.describe(), conts, MAX_CONTINUATIONS, len(raw)))
-            if progress_cb is not None:
-                progress_cb({"phase": u"%s дописывает ответ (%d/%d)"
+            if stream.progress_cb is not None:
+                stream.progress_cb({"phase": u"%s дописывает ответ (%d/%d)"
                                       % (model.split("/")[-1] or model,
                                          conts, MAX_CONTINUATIONS),
-                             "chars": chars[0],
-                             "elapsed": int(time.time() - started),
-                             "stream": u"".join(chunks)})
+                             "chars": stream.chars,
+                             "elapsed": int(time.time() - stream.started),
+                             "stream": u"".join(stream.chunks)})
             try:
                 more = self._stream(
-                    base_url, used_key,
+                    request.base_url, used_key,
                     messages + [{"role": api_history.ROLE_ASSISTANT, "content": raw},
                                 {"role": api_history.ROLE_USER, "content": _CONTINUE_PROMPT}],
-                    max_tokens, on_delta, cancel_cb)
+                    request.max_tokens, stream.on_delta, request.cancel_cb)
             except oc.Cancelled:
                 raise parser_base.ParserCancelled(u"Остановлено пользователем.")
             except oc.ApiError as e:
@@ -990,7 +986,7 @@ class ApiBackend(object):
                       % (self.describe(), api_keys.redact(str(e))))
                 break
             finally:
-                push(force=True)
+                stream.flush()
             piece = _trim_overlap(raw, more.get("text") or "")
             usage = _merge_usage(usage, more.get("usage"))
             if not piece.strip():

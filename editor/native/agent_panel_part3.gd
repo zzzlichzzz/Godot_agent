@@ -363,7 +363,6 @@ static func _auto_check_log(panel) -> void:
 	if panel._is_network_busy: return
 	if panel._has_pending_action(): return
 	panel._auto_check = true
-	panel._pending_log_send = false
 	if panel._request.send(panel, "check_log", CHECK_LOG_URL, {}) != OK:
 		panel._auto_check = false
 

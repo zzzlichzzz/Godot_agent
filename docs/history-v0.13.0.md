@@ -1702,7 +1702,7 @@ python -B tools/check_native_junit.py dotnet reports/dotnet.xml
 в Linux-архиве проверены единственный файл, его байты и режим `0755`.
 
 У `check_limits.py` осталось одно предупреждение: в `editing/split_py` десять
-элементов при ориентире 5–9. [Чтение карты](../python/modules/editing/split_py/map_io.py)
+элементов при ориентире 5–9. [Чтение карты в той версии](https://github.com/zzzlichzzz/Godot_agent/blob/b4c756dec8878bd03e13b902b966e16a86cbf8aa/python/modules/editing/split_py/map_io.py)
 оставлено отдельно: подготовка и подтверждение плана используют одну проверку
 доступа. Для этой серии выполнен `patch`. Проверки `full`, `release` и приёмка
 архивов в начале плана относятся к опубликованной 0.13.0.

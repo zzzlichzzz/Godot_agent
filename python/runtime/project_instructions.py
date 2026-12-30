@@ -1,5 +1,6 @@
 """Private editor mode of the installed server. No HTTP, model, or project-supplied argv."""
 import argparse
+from functools import partial
 import hashlib
 import json
 import os
@@ -9,11 +10,12 @@ import stat
 import sys
 
 from python.formats.mcp_instructions import PRIORITY as PRIORITY
-from python.kernel import wal_log
-from python.kernel.approval import require_explicit_confirmation
 from python.kernel.errors import AppError
 from python.kernel.limits import READ_TEXT_MAX_BYTES
 from python.kernel.paths import PathPolicy
+from python.protocol.dispatch import Dispatcher
+from python.protocol.registry import Registry
+from python.runtime import module_loader
 from python.runtime.context import ModuleContext
 from python.substrate.panel_state import ExternalPanelState
 from python.substrate.store.backups import FileBackups
@@ -68,11 +70,35 @@ def _input(project, files):
     return files.read_raw('AGENTS.md'), False
 
 
+def _bind_instructions(ctx, project):
+    """Use the standard schemas and dispatcher with only the four fixed journal calls."""
+    registry = Registry()
+    services = {}
+    for owner, allowed in (
+        ('editing.rollback', ('write_rollback',)),
+        ('editing.write_apply', ('write_apply',)),
+        ('assistant.write', ('assistant_confirm', 'assistant_rollback')),
+    ):
+        path = module_loader.MODULES_DIR.joinpath(*owner.split('.'), 'module.py')
+        try:
+            item = module_loader.load_one(path)
+            tools = [tool for tool in item.tools if tool.name in allowed]
+            call = item.spec.entrypoints['call']
+            if len(tools) != len(allowed) or not callable(call):
+                raise ValueError('incomplete instruction binding')
+        except Exception as exc:
+            raise AppError('unavailable', 'Недоступен модуль: ' + owner) from exc
+        services[owner] = item.spec.entrypoints
+        registry.add_module(item.spec, tools, {name: partial(call, name, ctx=ctx) for name in allowed})
+    execute = services['assistant.write'].get('project_instructions')
+    recover = services['editing.rollback'].get('recover')
+    if not callable(execute) or not callable(recover) or registry.disabled():
+        raise AppError('unavailable', 'Подготовка или восстановление инструкций недоступны.')
+    ctx.bind_caller(Dispatcher(registry, roots=(project,)).call)
+    return execute, recover
+
+
 def run(project, addon, state, command, plan_id='', digest='', approved=False, *, profile='cli'):
-    from python.modules.assistant.write import app as assistant
-    from python.modules.assistant.write.operations import instructions
-    from python.modules.editing.rollback import app as rollback, recover
-    from python.modules.editing.write_apply import app as apply
     from python.substrate.fs.atomic_write import AtomicFileWriter
     from python.substrate.fs.disk_fs import DiskFileSystem
     from python.substrate.fs.godot_io import GodotFiles
@@ -91,30 +117,15 @@ def run(project, addon, state, command, plan_id='', digest='', approved=False, *
     lock = _RequestLock(shared)
     ports = dict(lock=lock, journal=journal, backups=_Backups(folder / 'backup', guard),
                  writer=(AtomicFileWriter if profile == 'test' else GodotWriter)(project),
-                 instruction_input=lambda: _input(project, files))
+                 instruction_input=lambda: _input(project, files),
+                 mark_seen=lambda: guard.write_text(marker, '1\n'))
     ctx = ModuleContext(profile, ports=ports, path_policy=PathPolicy(project, agent_dir=addon))
 
-    def dispatch(tool, args):
-        app = {'write_apply': apply, 'write_rollback': rollback,
-               'assistant_confirm': assistant, 'assistant_rollback': assistant}[tool]
-        return app.call(tool, args, ctx)
-
-    ctx.bind_caller(dispatch)
+    execute, recover = _bind_instructions(ctx, project)
     if not lock.acquire():
         raise AppError('conflict', 'Проект занят.')
     try:
-        for pending in journal.plan_ids():
-            entries = journal.read(pending)
-            if wal_log.state_of(entries) in ('APPLYING', 'ROLLING_BACK'):
-                instructions.owned(ctx, pending, entries)
-                require_explicit_confirmation(entries, ctx.path_policy)
-                _input(project, files)
-        if any(item['action'] in ('failed', 'lock_busy') for item in recover(ports)):
-            raise AppError('conflict', 'Не завершено восстановление AGENTS.md.')
-        result = instructions.execute(ctx, 'preview' if command == 'offer' else command, plan_id, digest, approved)
-        if result['state'] in ('INSTALLED', 'CUSTOM', 'REJECTED', 'ROLLED_BACK', 'COMMITTED'):
-            guard.write_text(marker, '1\n')
-        return result
+        return execute(ctx, lambda: recover(ports), command, plan_id, digest, approved)
     finally:
         lock.release()
 

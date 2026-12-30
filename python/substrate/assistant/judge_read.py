@@ -3,23 +3,18 @@ import os
 
 from python.kernel.errors import AppError
 from python.substrate.context.librarian_read import LibrarianRead, _LOCK
-from .native_actions import nodes, refactor, NODE_REFACTORS
 
 
-def _refactor_judgment(result, root, policy, rewrite_csharp, omitted):
+def _refactor_judgment(result, preview, snapshot):
     action=result.get('action') or {}; kind=action.get('action')
-    if kind not in (*NODE_REFACTORS,'rename_file'):return result
+    if preview is None or not isinstance(kind, str):return result
     issues=result['blocking']
     if len(issues)!=1 or issues[0]['category']!='schema' or issues[0]['message']!='unknown action: '+kind:return result
     try:
-        if kind == 'rename_file':
-            from python.kernel.csharp_transfer import guard_csharp_action
-            guard_csharp_action(action, inspect_project=True)
-            policy = dict(policy, rewrite_csharp=rewrite_csharp, omitted=omitted)
-        prepared=(nodes if kind in NODE_REFACTORS else refactor)(root,action,policy)
+        prepared = preview(action, snapshot=snapshot)
     except Exception as exc:
         return dict(result,blocking=[dict(issues[0],category='refactor',message=str(exc))])
-    if not prepared['files']:return result
+    if not prepared or not prepared['files']:return result
     return dict(result,acceptable=True,blocking=[],score=88,evidence=['Project refactor prepared without applying changes'])
 
 
@@ -47,7 +42,7 @@ def _patch_judgment(result, root, policy):
 
 
 class JudgeRead(LibrarianRead):
-    rewrite_csharp = None
+    preview_refactor = None
 
     def _public_value(self, value, root):
         if isinstance(value, str):
@@ -109,7 +104,7 @@ class JudgeRead(LibrarianRead):
                             action,message=invalid
                             return dict(result,action=action,acceptable=False,vote_eligible=False,score=0,
                                         blocking=[dict(severity='blocking',category='schema',message=message)])
-                        judged = _refactor_judgment(result, root, policy, self.rewrite_csharp, omitted)
+                        judged = _refactor_judgment(result, self.preview_refactor, (root, omitted))
                         return _patch_judgment(judged, root, policy)
                     if multiple:
                         all_results=[(k,evaluate(t)) for k,t in value]

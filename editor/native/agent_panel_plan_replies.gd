@@ -3,10 +3,8 @@ extends RefCounted
 
 static func started(panel, json: Dictionary, same_view: bool) -> void:
 	panel._reopen_scenes_after_write()
+	if not panel._pending_action_active: panel._pending.clear(panel)
 	if not same_view: return
-	panel._last_pending_action_type = ""
-	panel._last_pending_action_path = ""
-	panel._last_pending_action_dest = ""
 	var has_answer_plan: bool = json.has("answer") and json["answer"] != null and str(json["answer"]) != ""
 	if has_answer_plan:
 		panel._view.add_agent_message(str(json["answer"]))

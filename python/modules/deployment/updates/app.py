@@ -1,6 +1,10 @@
 """Public internal service facade; installer operations remain in this owner."""
-from .domain import digest
+from .domain import digest, version
 from .operations import apply, rollback
+
+
+def is_newer(candidate, current):
+    return version(candidate) > version(current)
 
 
 def prepare(store, archive, sha256, platform):
