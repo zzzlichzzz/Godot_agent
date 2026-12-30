@@ -3,12 +3,15 @@
   "module_id": "scene_model.scene_deps",
   "capability_id": "scene_model.scene_deps",
   "tool_name": "scene_deps",
-  "description": "Анализ неподключённых _on_*: .tscn/.scn возвращает предложенный text, added и notes; .gd возвращает text=null, added=[], notes. Не записывает текст, не обходит граф ресурсов и не валидирует циклы. Скан .gd/.tscn рекурсивный; 512KiB только для скана, основной/привязанный скрипт — max_file_bytes.",
+  "description": "Анализ неподключённых _on_*: .tscn/.scn возвращает предложенный text, added и notes; .gd возвращает text=null, added=[], notes. Скан .gd/.tscn до 512 KiB на файл; основной/привязанный скрипт — max_file_bytes. Без записи и запуска кода. Для .tscn и .gd graph=true добавляет статические связи .tscn/.tres/.gd/.cs (source, line, kind, target, status). Проверяйте graph.complete, edges и stops. Обход: до 64 файлов по 512 KiB, 4194304 байт разбора, 256 связей.",
   "input_schema": {
     "type": "object",
     "properties": {
       "path": {
         "type": "string"
+      },
+      "graph": {
+        "type": "boolean"
       }
     },
     "required": [
@@ -36,6 +39,107 @@
         "items": {
           "type": "string"
         }
+      },
+      "graph": {
+        "type": "object",
+        "properties": {
+          "complete": {
+            "type": "boolean"
+          },
+          "edges": {
+            "type": "array",
+            "maxItems": 256,
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "maxLength": 1030
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "target": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 1030
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "followed",
+                    "shared",
+                    "cycle",
+                    "dynamic",
+                    "uid",
+                    "unsupported",
+                    "denied",
+                    "not_found",
+                    "unavailable",
+                    "parser_unavailable",
+                    "file_limit",
+                    "path_limit",
+                    "byte_limit",
+                    "file_too_large",
+                    "invalid"
+                  ]
+                }
+              },
+              "required": [
+                "source",
+                "line",
+                "kind",
+                "target",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "stops": {
+            "type": "array",
+            "maxItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "maxLength": 1030
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "edge_limit",
+                    "file_too_large",
+                    "invalid",
+                    "byte_limit"
+                  ]
+                }
+              },
+              "required": [
+                "source",
+                "line",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "complete",
+          "edges",
+          "stops"
+        ],
+        "additionalProperties": false
       }
     },
     "required": [

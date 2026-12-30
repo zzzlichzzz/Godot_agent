@@ -1,0 +1,141 @@
+{
+  "small": {
+    "files": {
+      "Main.tscn": "[gd_scene load_steps=3 format=3]\n[ext_resource type=\"PackedScene\" path=\"res://Actors/Player.tscn\" id=\"1_p\"]\n[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"2_g\"]\n[node name=\"Main\" type=\"Node\"]\nscript = ExtResource(\"2_g\")\n[node name=\"Player\" parent=\".\" instance=ExtResource(\"1_p\")]\n[node name=\"Button\" type=\"Button\" parent=\".\"]\n",
+      "main.gd": "extends Node\nfunc _on_button_pressed():\n    pass\n",
+      "Actors/Player.tscn": "[gd_scene load_steps=2 format=3]\n[ext_resource type=\"Resource\" path=\"res://Data/Stats.tres\" id=\"1_stats\"]\n[node name=\"Player\" type=\"Node\"]\nmetadata/stats = ExtResource(\"1_stats\")\n",
+      "Data/Stats.tres": "[gd_resource type=\"Resource\" load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://Data/stats.gd\" id=\"1_script\"]\n[resource]\nscript = ExtResource(\"1_script\")\n",
+      "Data/stats.gd": "extends Resource\n@export var speed: float = 1.0\n"
+    },
+    "complete": true,
+    "edges": [
+      {
+        "source": "res://Main.tscn",
+        "line": 2,
+        "kind": "instance",
+        "target": "res://Actors/Player.tscn",
+        "status": "followed"
+      },
+      {
+        "source": "res://Actors/Player.tscn",
+        "line": 2,
+        "kind": "resource",
+        "target": "res://Data/Stats.tres",
+        "status": "followed"
+      },
+      {
+        "source": "res://Data/Stats.tres",
+        "line": 2,
+        "kind": "script",
+        "target": "res://Data/stats.gd",
+        "status": "followed"
+      },
+      {
+        "source": "res://Main.tscn",
+        "line": 3,
+        "kind": "script",
+        "target": "res://main.gd",
+        "status": "followed"
+      }
+    ]
+  },
+  "mixed": {
+    "files": {
+      "Main.tscn": "[gd_scene load_steps=3 format=3]\n[ext_resource type=\"PackedScene\" path=\"res://Actors/Player.tscn\" id=\"1_p\"]\n[ext_resource type=\"Script\" path=\"res://main.gd\" id=\"2_g\"]\n[node name=\"Main\" type=\"Node\"]\nscript = ExtResource(\"2_g\")\n[node name=\"Player\" parent=\".\" instance=ExtResource(\"1_p\")]\n[node name=\"Button\" type=\"Button\" parent=\".\"]\n",
+      "main.gd": "extends Node\nfunc _on_button_pressed():\n    pass\nfunc inspect_loads(path):\n    var data = preload(\"res://Data/Stats.tres\")\n    var icon = load(path)\n    var unknown = load(\"res://absent.tres\")\n    var plugin = load(\"res://addons/private.tres\")\n    var example = 'load(\"res://other.tres\")'\n    # preload(\"res://inert.gd\")\n",
+      "Actors/Player.tscn": "[gd_scene load_steps=3 format=3]\n[ext_resource type=\"Resource\" path=\"res://Data/Stats.tres\" id=\"1_stats\"]\n[ext_resource type=\"Script\" path=\"res://Actors/Player.cs\" id=\"2_c\"]\n[node name=\"Player\" type=\"Node\"]\nmetadata/stats = ExtResource(\"1_stats\")\nscript = ExtResource(\"2_c\")\n",
+      "Data/Stats.tres": "[gd_resource type=\"Resource\" load_steps=2 format=3]\n[ext_resource type=\"Script\" path=\"res://Data/stats.gd\" id=\"1_script\"]\n[resource]\nscript = ExtResource(\"1_script\")\n",
+      "Data/stats.gd": "extends Resource\n@export var speed: float = 1.0\nfunc get_scene():\n    return load(\"res://Main.tscn\")\n",
+      "Actors/Player.cs": "using Godot;\npublic partial class Player : Node {\n    public Resource GetStats() => GD.Load<Resource>(\"res://Data/Stats.tres\");\n    public Resource WithPath(string path) => ResourceLoader.Load(path);\n    public int Boost(int n) => n + 1;\n    public float Boost(float n) => n + 1f;\n}\n",
+      "addons/private.tres": "[gd_resource type=\"Resource\" format=3]\n[ext_resource type=\"Resource\" path=\"res://must-not-visit.tres\" id=\"1\"]\n[resource]\n",
+      "other.tres": "invalid unused file\n"
+    },
+    "complete": false,
+    "edges": [
+      {
+        "source": "res://Main.tscn",
+        "line": 2,
+        "kind": "instance",
+        "target": "res://Actors/Player.tscn",
+        "status": "followed"
+      },
+      {
+        "source": "res://Actors/Player.tscn",
+        "line": 2,
+        "kind": "resource",
+        "target": "res://Data/Stats.tres",
+        "status": "followed"
+      },
+      {
+        "source": "res://Data/Stats.tres",
+        "line": 2,
+        "kind": "script",
+        "target": "res://Data/stats.gd",
+        "status": "followed"
+      },
+      {
+        "source": "res://Data/stats.gd",
+        "line": 4,
+        "kind": "load",
+        "target": "res://Main.tscn",
+        "status": "cycle"
+      },
+      {
+        "source": "res://Actors/Player.tscn",
+        "line": 3,
+        "kind": "script",
+        "target": "res://Actors/Player.cs",
+        "status": "followed"
+      },
+      {
+        "source": "res://Actors/Player.cs",
+        "line": 3,
+        "kind": "GD.Load",
+        "target": "res://Data/Stats.tres",
+        "status": "shared"
+      },
+      {
+        "source": "res://Actors/Player.cs",
+        "line": 4,
+        "kind": "ResourceLoader.Load",
+        "target": null,
+        "status": "dynamic"
+      },
+      {
+        "source": "res://Main.tscn",
+        "line": 3,
+        "kind": "script",
+        "target": "res://main.gd",
+        "status": "followed"
+      },
+      {
+        "source": "res://main.gd",
+        "line": 5,
+        "kind": "preload",
+        "target": "res://Data/Stats.tres",
+        "status": "shared"
+      },
+      {
+        "source": "res://main.gd",
+        "line": 6,
+        "kind": "load",
+        "target": null,
+        "status": "dynamic"
+      },
+      {
+        "source": "res://main.gd",
+        "line": 7,
+        "kind": "load",
+        "target": "res://absent.tres",
+        "status": "not_found"
+      },
+      {
+        "source": "res://main.gd",
+        "line": 8,
+        "kind": "load",
+        "target": null,
+        "status": "denied"
+      }
+    ]
+  }
+}

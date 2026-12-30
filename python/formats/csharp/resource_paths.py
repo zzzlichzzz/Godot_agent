@@ -3,7 +3,7 @@ import posixpath
 import re
 from unicodedata import category
 
-from . import IncompleteSource, parse_bytes, spelling, walk
+from . import IncompleteSource, parse, parse_bytes, spelling, walk
 from .symbols import NAMED, TYPES, _identifier, field, value
 
 
@@ -78,11 +78,16 @@ def _argument(call):
     return parts[0]
 
 
-def _replacement(literal, moves, folded, directory):
+def _literal_path(literal):
     prefix = 2 if literal.type == 'verbatim_string_literal' else 1
     path = spelling(literal)[prefix:-1]
     if any(c in path for c in '\\"\r\n'):
         raise UncertainPath(literal, 'неподдерживаемое экранирование пути ресурса')
+    return prefix, path
+
+
+def _replacement(literal, moves, folded, directory):
+    prefix, path = _literal_path(literal)
     if path.startswith('/') or re.match(r'^(?!res://)[a-zA-Z][\w+.-]*://', path):
         return None
     # Godot resolves relative loader arguments from res://, not the caller's folder.
@@ -122,7 +127,7 @@ class ResourcePathScan:
         self.declarations = set()
         self.used = set()
 
-    def _edits(self, root):
+    def _calls(self, root):
         shadowed, aliases, static = set(), set(), set()
         members, imports = [], []
         for node in walk(root):
@@ -159,6 +164,10 @@ class ResourcePathScan:
             call = member.parent
             if call.type != 'invocation_expression' or field(call, 'function') != member:
                 raise UncertainPath(member, 'метод загрузки передан без прямого вызова')
+            yield call, loader, receiver, shadowed, imports
+
+    def _edits(self, root):
+        for call, loader, receiver, shadowed, imports in self._calls(root):
             edit = _replacement(_argument(call), self.moves, self.folded, self.directory)
             if edit:
                 # Even global::Godot.GD may resolve to a type in this project.
@@ -189,3 +198,21 @@ class ResourcePathScan:
             offset = end
         parts.append(raw[offset:])
         return b''.join(parts).decode('utf-8'), len(edits)
+
+
+def resource_links(text):
+    """Syntactic, file-local loader calls. Never infer a path from a computed argument."""
+    _, root = parse(text)
+    if root.has_error or any(c in text for c in '\x00\x85\u2028\u2029'):
+        raise IncompleteSource
+    for call, loader, receiver, shadowed, imports in ResourcePathScan({})._calls(root):
+        name = _name(field(field(call, 'function')))
+        if name not in ('Load', 'LoadThreadedRequest', 'LoadThreadedGet'):
+            continue
+        ambiguous = (loader in shadowed or (receiver.startswith('Godot.') and 'Godot' in shadowed)
+                     or (receiver == loader and not any(a <= call.start_byte < b for a, b in imports)))
+        try:
+            path = None if ambiguous else _literal_path(_argument(call))[1]
+        except UncertainPath:
+            path = None
+        yield call.start_point.row + 1, loader + '.' + name, path
