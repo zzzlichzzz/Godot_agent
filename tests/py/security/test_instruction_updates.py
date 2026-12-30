@@ -13,6 +13,7 @@ from .test_project_instructions import setup, _interrupt, _save
 ROOT = Path(__file__).resolve().parents[3]
 FIRST = '48f6b60960caa59908790ddb388454292016ec8808c570a96c39b033264faf97'
 SECOND = '94f3d5cc3fab0ec0ad386cb85bc31a4463ccc0e2a39125f5b409efe3dfc3fc2d'
+THIRD = '8f48b8cacaf0a0f9c61edc1a13cf4ac4693941930f8d0513b06f78eccb4a1d1d'
 
 
 def previous():
@@ -34,11 +35,13 @@ def test_published_block_and_mcp_initialize_are_one_template():
     assert result['instructions'].startswith(guide.PRIORITY+'\n\n')
     assert guide.PRIORITY in guide.BLOCK and 'inspect GDScript functions.' not in guide.PRIORITY
     for word in ('`ask`', 'Russian or English', 'C#', '.cs', 'overloads', 'declaration_path',
-                 'function_context', 'format=full', 'res://', '`scene_deps`', '`verify`'):
+                 'function_context', 'format=full', 'res://', '`scene_deps`', '`verify`', 'graph=true',
+                 'graph.complete', '`judge`', '`scenario`', '`observed`', 'unverified'):
         assert word in guide.PRIORITY
     assert (ROOT/'contract/mcp_instructions.md').read_bytes() == guide.BLOCK.encode()
     assert guide.BLOCKS[0] == previous() and guide.BLOCKS[-1] == guide.BLOCK
     assert hashlib.sha256(guide.BLOCKS[1].encode()).hexdigest() == SECOND
+    assert hashlib.sha256(guide.BLOCKS[2].encode()).hexdigest() == THIRD
     assert hashlib.sha256(guide.BLOCK.encode()).hexdigest() == guide.REVISION
     assert len(set(guide.BLOCKS)) == len(guide.BLOCKS)
     assert all(len(json.dumps([old, guide.BLOCK]).encode()) < 7500 for old in guide.BLOCKS)
@@ -80,6 +83,32 @@ def test_previous_decision_does_not_reopen_declined_setup(setup):
     assert call('offer') == {'state':'SEEN'} and not path.exists()
     assert not list(profile.rglob('*.jsonl'))
     assert call()['state'] == 'PREPARED'
+
+
+@pytest.mark.parametrize('last', ['COMMITTED', 'EFFECT_INTENT', 'RECEIPT'])
+def test_second_published_helper_then_new_guidance(setup, monkeypatch, last):
+    path, call, profile = setup
+    original = b'\xef\xbb\xbf# project\r\n' + previous().encode() + b'# after\n'
+    path.write_bytes(original)
+    with monkeypatch.context() as second:
+        publish(second, guide.BLOCKS[:2])
+        plan = call('offer')
+        assert call('apply', plan, approved=True)['state'] == 'COMMITTED'
+        assert call('offer') == {'state': 'SEEN'}
+    installed = original.replace(previous().encode(), guide.BLOCKS[1].encode())
+    assert path.read_bytes() == installed
+    journal, rows = _interrupt(profile, last)
+    assert rows[0]['detail']['action']['revision'] == SECOND
+    _save(journal, rows)
+    after_recovery = installed if last == 'COMMITTED' else original
+    update = call('offer')
+    assert update['state'] == 'PREPARED' and path.read_bytes() == after_recovery
+    assert update['previous'] == guide.BLOCKS[int(last == 'COMMITTED')].rstrip('\n')
+    assert 'graph=true' in update['addition'] and 'graph=true' not in update['previous']
+    assert call('apply', update, approved=True)['state'] == 'COMMITTED'
+    assert path.read_bytes() == original.replace(previous().encode(), guide.BLOCK.encode())
+    assert call('rollback', call(), approved=True)['state'] == 'ROLLED_BACK'
+    assert path.read_bytes() == after_recovery
 
 
 def test_fenced_example_is_protected_and_closed_example_allows_real_section():

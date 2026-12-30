@@ -16,9 +16,15 @@ For Godot project source and scenes, use Godot Agent MCP first:
   `function_context=true` for the body, members and call sites. Check uncertain
   and dynamic references before editing.
 - `scene`: inspect nodes, scripts, instances and resources. Use `scene_deps`
-  to check for unconnected `_on_*` handlers.
+  to check for unconnected `_on_*` handlers. For a .tscn or .gd file, add
+  `graph=true` to trace static links. Check `graph.complete`, edges and stops.
 - `read`: read an exact, known `res://` source path. Use ranges for large files.
-- `verify`: run static checks. Review what was checked and what was unavailable.
+- `verify`: check `checked`, `kinds` and `unavailable`. Check C# separately with
+  a Debug build. Passing static checks does not establish game behavior.
+- `judge`: assess an answer in `full_text`. To check behavior, supply `scenario`
+  with a `goal` and ordered booleans in `expected`. Only supply `observed` from
+  a separate authorized check. Without observations, behavior is unverified.
+  Review `behavior.status`, `differences` and `next_step`.
 
 Use the tool names exposed by the connected client. For JSON from `search` or
 `functions`, request `format=full`. Use generic `grep`, `glob` and file readers

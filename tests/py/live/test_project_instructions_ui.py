@@ -65,12 +65,13 @@ func run():
         get_tree().quit(7)
         return
     print("HEADLESS_IDLE:", owner_plugin._instructions == null)
-    if OS.get_environment("MCP_UPDATE_PROBE") == "1":
+    var previous = OS.get_environment("MCP_UPDATE_PROBE")
+    if previous != "0":
         var key = ProjectSettings.globalize_path("res://").trim_suffix("/").sha256_text()
         var folder = "user://rebuild_state/cli/instructions/" + key
         DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
         var seen = FileAccess.open(folder + "/seen", FileAccess.WRITE)
-        seen.store_line("1")
+        seen.store_line(previous)
         seen.close()
     owner_plugin._show_instructions(true)
     var ui = owner_plugin._instructions
@@ -84,9 +85,12 @@ func run():
     print("PREVIEW:", dialog.visible, ":", "Godot Agent MCP first" in views[0].text,
           ":", "CLAUDE.md" in column.get_child(0).text, ":", views[0].editable)
     print("GUIDE:", "C# methods" in views[0].text, ":", "Local rules" in views[0].text)
+    print("NEW_GUIDE:", "graph=true" in views[0].text, ":", "`scenario`" in views[0].text)
     if views.size() == 2:
-        print("UPDATE:", dialog.ok_button_text in ["Update", "Обновить"], ":", "inspect GDScript functions." in views[1].text,
+        var old_phrase = "inspect GDScript functions." if previous == "1" else "C# methods"
+        print("UPDATE:", dialog.ok_button_text in ["Update", "Обновить"], ":", old_phrase in views[1].text,
               ":", "Local rules" in views[1].text, ":", views[1].editable)
+        print("OLD_GRAPH:", "graph=true" in views[1].text)
     snapshot("BEFORE")
     dialog.get_cancel_button().pressed.emit()
     await wait_result(ui)
@@ -120,8 +124,9 @@ func run():
 
 @pytest.mark.needs_live
 @pytest.mark.parametrize('before', (None, b'\xef\xbb\xbf# Keep this\r\nLocal rules',
-    b'\xef\xbb\xbf# Local rules\r\n' + BLOCKS[0].replace('\n', '\r\n').encode() + b'# More\n'),
-    ids=('create', 'append', 'update'))
+    b'\xef\xbb\xbf# Local rules\r\n' + BLOCKS[0].replace('\n', '\r\n').encode() + b'# More\n',
+    b'\xef\xbb\xbf# Local rules\r\n' + BLOCKS[1].replace('\n', '\r\n').encode() + b'# More\n'),
+    ids=('create', 'append', 'update', 'update-second'))
 def test_offer_decline_retry_and_undo(isolated_native_project, before):
     project, env, _ = isolated_native_project
     godot = _find_godot()
@@ -137,6 +142,8 @@ def test_offer_decline_retry_and_undo(isolated_native_project, before):
     shutil.copy2(ROOT / artifact, template)
     update = before and b'godot-agent:mcp' in before
     env['MCP_UPDATE_PROBE'] = '1' if update else '0'
+    if update and b'C# methods' in before:
+        env['MCP_UPDATE_PROBE'] = hashlib.sha256(BLOCKS[1].encode()).hexdigest()
     probe = project / 'addons/entry_probe'
     probe.mkdir()
     (probe / 'plugin.cfg').write_text('[plugin]\nname="MCP instructions probe"\nscript="check.gd"\n', 'utf-8')
@@ -158,12 +165,13 @@ def test_offer_decline_retry_and_undo(isolated_native_project, before):
     original = 'absent' if before is None else hashlib.sha256(before).hexdigest()
     if update:
         assert 'UPDATE:true:true:false:false' in log, log
+        assert 'OLD_GRAPH:false' in log, log
         after = b'\xef\xbb\xbf# Local rules\r\n' + BLOCK.replace('\n', '\r\n').encode() + b'# More\n'
     else:
         after = (before or b'') + proposal(before).addition.encode()
     final = hashlib.sha256(after).hexdigest()
     for expected in ('HEADLESS_IDLE:true', 'PREVIEW:true:true:' + str(before is None).lower() + ':false',
-                     'GUIDE:true:false',
+                     'GUIDE:true:false', 'NEW_GUIDE:true:true',
                      'BEFORE:' + original, 'DECLINED:' + original, 'SUPPRESSED:true',
                      'APPLIED:' + final, 'RESTORED:' + original, 'CHAT_IDLE:true'):
         assert expected in log, log
