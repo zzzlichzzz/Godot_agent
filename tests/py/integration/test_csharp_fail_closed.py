@@ -5,6 +5,7 @@ import pytest
 
 from python.kernel.errors import AppError
 from python.kernel.paths import PathPolicy
+from tests.py.context.ask_composition import isolated_activation
 
 
 def test_rename_rejects_csharp_locator_before_index_access():
@@ -110,7 +111,18 @@ def test_csharp_file_transfer_rejects_before_content_read_or_wal(
     assert caught.value.kind == "invalid_input"
     assert ports["journal"].plan_ids() == []
 
+
 def test_assistant_rejects_csharp_transfers_before_read_or_wal(tmp_path, monkeypatch):
+    # assistant_plan activates native tools even on refusal. Leave the next
+    # headless agent the exact module identities it had before this test.
+    aliases = ('gd_functions', 'function_card')
+    before = {name: sys.modules[name] for name in aliases if name in sys.modules}
+    with isolated_activation(), monkeypatch.context() as patch:
+        _check_transfer_refusals(tmp_path, patch)
+    assert {name: sys.modules[name] for name in aliases if name in sys.modules} == before
+
+
+def _check_transfer_refusals(tmp_path, monkeypatch):
     from python.runtime.bootstrap import build_agent, default_ports
     from python.substrate.fs.godot_io import GodotFiles
 
