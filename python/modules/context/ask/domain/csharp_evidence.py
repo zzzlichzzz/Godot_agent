@@ -2,13 +2,14 @@
 from python.formats.csharp import METHOD_KINDS, methods
 from python.formats.csharp.symbols import TYPES, conditional, container, field, value
 
-from .terms import words
+from .terms import callee_parts, words
 
 _SKIP = {'comment', 'attribute_list', 'lambda_expression', 'anonymous_method_expression',
          'interpolated_string_expression', 'raw_string_literal', 'character_literal'} | METHOD_KINDS
 _PLAY = {'Play', 'PlayBackwards', 'Travel', 'Queue', 'AnimationSetNext'}
 _INPUT = {'IsActionPressed', 'IsActionJustPressed', 'IsActionReleased', 'IsActionJustReleased',
-          'GetActionStrength', 'GetNode', 'GetNodeOrNull'}
+          'GetActionStrength', 'IsAction'}
+_NODE = {'GetNode', 'GetNodeOrNull'}
 _NOISE = {'GrabFocus', 'GrabClickFocus', 'StripEdges', 'SetBlockSignals'}
 _LOG = {'Print', 'PrintErr', 'PrintRich', 'PushWarning', 'PushError', 'PrintDebug'}
 _LITERALS = {'string_literal', 'verbatim_string_literal'}
@@ -46,6 +47,16 @@ def _path_words(node):
     return parts
 
 
+def _ignored(invocation):
+    name = _call(invocation)
+    if name in _LOG:
+        return True
+    receiver = _path_words(field(invocation, 'function'))
+    if name in ('Write', 'WriteLine') and receiver & {'console', 'debug', 'trace'}:
+        return True
+    return name in _PLAY and bool(receiver & {'audio', 'sound', 'sfx'})
+
+
 def _body(node):
     """Walk executable syntax, isolating each direct playback invocation."""
     stack = [node]
@@ -56,24 +67,26 @@ def _body(node):
             continue
         if kind == 'invocation_expression':
             name = _call(item)
-            if name in _LOG:
+            if _ignored(item):
                 continue
-            if name in _PLAY | _INPUT:
+            if name in _PLAY | _INPUT | _NODE:
                 arg = _argument(item, name)
                 literal = arg and arg.type in _LITERALS
                 if name in _PLAY:
                     parts = _path_words(field(item, 'function'))
-                    if parts & {'audio', 'sound', 'sfx'}:
-                        continue
                     parts.update(words(value(arg)) if literal else _path_words(arg))
-                    yield arg or item, parts, True
+                    yield arg or item, parts, 'clip'
                     continue
                 if literal:
-                    yield arg, words(value(arg)), False
+                    yield arg, words(value(arg)), 'action' if name in _INPUT else 'code'
         if kind == 'identifier' and value(item) not in _NOISE:
-            yield item, words(value(item)), False
+            member = item.parent
+            external = (member.type in ('member_access_expression', 'member_binding_expression')
+                        and field(member) == item and member.parent.type == 'invocation_expression'
+                        and value(field(member, 'expression')) not in ('this', 'base'))
+            yield item, callee_parts(value(item), external), 'code'
         elif kind == 'prefix_unary_expression' and item.children[0].type == '!':
-            yield item, {'not'}, False
+            yield item, {'not'}, 'code'
         stack.extend(reversed(item.named_children))
 
 
@@ -82,7 +95,7 @@ def _implemented(body):
         if item.type in _SKIP or item.type in ('empty_statement', 'throw_statement', 'throw_expression'):
             continue
         expr = item.named_children[0] if item.type == 'expression_statement' and item.named_children else item
-        if expr.type != 'invocation_expression' or _call(expr) not in _LOG:
+        if expr.type != 'invocation_expression' or not _ignored(expr):
             return True
     return False
 
@@ -97,23 +110,23 @@ def _visual(node):
 def _rows(method, body, lines):
     node = method.node
     line = (field(node) or node).start_point.row + 1
-    yield line, lines[line-1], words(method.name), False
+    yield line, lines[line-1], words(method.name), 'code'
     params = field(node, 'parameters')
     for part in params.named_children if params else ():
         if part.type == 'parameter' and field(part):
             n = field(part).start_point.row + 1
-            yield n, lines[n-1], words(value(field(part))), False
+            yield n, lines[n-1], words(value(field(part))), 'code'
     statements = {}
-    for item, parts, playback in _body(body):
+    for item, parts, role in _body(body):
         n = item.start_point.row + 1
-        if playback:
-            yield n, lines[n-1], parts, True
+        if role != 'code':
+            yield n, lines[n-1], parts, role
         else:
             stmt = container(item, {'expression_statement', 'local_declaration_statement', 'return_statement',
                                     'if_statement', 'arrow_expression_clause', 'block'})
             statements.setdefault((n, stmt.id if stmt else 0), set()).update(parts)
     for (n, _), parts in statements.items():
-        yield n, lines[n-1], parts, False
+        yield n, lines[n-1], parts, 'code'
 
 
 def functions(text):

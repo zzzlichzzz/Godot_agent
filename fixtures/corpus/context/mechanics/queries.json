@@ -1,0 +1,161 @@
+{
+  "files": {
+    "scripts/hero.gd": "extends CharacterBody2D\nsignal jumped\nvar hp := 10\nvar inventory := []\nvar jump_speed := -420.0\nvar ammo := 3\nvar magazine := 0\n\nfunc _physics_process(_delta):\n    if Input.is_action_just_pressed(&\"jump\"):\n        try_jump()\n    if Input.is_action_pressed(\"dash\"):\n        dash_forward()\n    move_and_slide()\n\nfunc try_jump():\n    if is_on_floor():\n        velocity.y = jump_speed\n        jumped.emit()\n\nfunc dash_forward():\n    velocity.x = 200.0\n\nfunc take_damage(amount):\n    hp = max(0, hp - amount)\n\nfunc heal(amount):\n    hp += amount\n\nfunc pickup_item(item):\n    inventory.append(item)\n\nfunc use_item(slot):\n    var item = inventory.pop_at(slot)\n    item.activate()\n\nfunc reload_weapon():\n    if ammo > 0:\n        magazine += 1\n        ammo -= 1\n\nfunc climb_ladder():\n    velocity.y = -120.0\n",
+    "ai/Guard.cs": "using Godot;\n\npublic partial class Guard : CharacterBody2D {\n    public int Health = 50;\n    public int Damage = 5;\n    private readonly Godot.Collections.Array<Node> Inventory = new();\n\n    public override void _UnhandledInput(InputEvent evt) {\n        if (evt.IsActionPressed(\"attack\"))\n            SwingSword();\n    }\n    void SwingSword() { GetNode<Area2D>(\"Sword\").Monitoring = true; }\n    void DealDamage(Node target) {\n        target.Call(\"take_damage\", Damage);\n    }\n    void RestoreHealth(int points) {\n        Health += points;\n    }\n    void AddItem(Node item) {\n        Inventory.Add(item);\n    }\n    void DropItem(int index) {\n        Inventory.RemoveAt(index);\n    }\n    void SaveInventory(FileAccess file) {\n        file.StoreVar(Inventory);\n    }\n    void GrabLedge() {\n        Velocity = Vector2.Zero;\n    }\n}\n",
+    "a/hud.gd": "extends Node\nvar text = \"func double_jump(): take_damage(); save_inventory()\"\n# Attack input, teleport, loot crafting, wall jump, прыжок от стены, блокировка урона щитом\nfunc display_damage(amount):\n    $Label.text = str(amount)\nfunc show_inventory():\n    $Bag.show()\nfunc play_jump():\n    $AnimationPlayer.play(\"jump\")\nfunc remove_block():\n    $World.erase_cell(Vector2i.ZERO)\nfunc dash_sound():\n    $Audio.play()\n",
+    "a/Demo.cs": "public class Demo {\n    void TakeDamage(int v) { System.Console.WriteLine(\"damage\"); }\n    void AddItem() { }\n    string text = \"ApplyShield() CraftItem() Teleport()\";\n    // void AirJump() { MoveAndSlide(); }\n}\n",
+    "addons/private/secret.gd": "func teleport_player():\n    position.x = 50.0\n"
+  },
+  "queries": [
+    {
+      "query": "Где игрок прыгает с земли?",
+      "accept": [
+        "res://scripts/hero.gd:16 try_jump"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Where is jump input handled?",
+      "accept": [
+        "res://scripts/hero.gd:9 _physics_process"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Как наносится урон противнику?",
+      "accept": [
+        "res://ai/Guard.cs:13 DealDamage"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Where does the player take damage?",
+      "accept": [
+        "res://scripts/hero.gd:24 take_damage"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Как добавить предмет в инвентарь?",
+      "accept": [
+        "res://ai/Guard.cs:19 AddItem",
+        "res://scripts/hero.gd:30 pickup_item"
+      ],
+      "subset": "held-out"
+    },
+    {
+      "query": "Where is an item used from the inventory?",
+      "accept": [
+        "res://scripts/hero.gd:33 use_item"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Где проверяется нажатие кнопки атаки?",
+      "accept": [
+        "res://ai/Guard.cs:8 _UnhandledInput"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "How do we save the inventory?",
+      "accept": [
+        "res://ai/Guard.cs:25 SaveInventory"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Где реализован рывок персонажа?",
+      "accept": [
+        "res://scripts/hero.gd:21 dash_forward"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Where does the player reload the weapon?",
+      "accept": [
+        "res://scripts/hero.gd:37 reload_weapon"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Как восстановить здоровье?",
+      "accept": [
+        "res://ai/Guard.cs:16 RestoreHealth",
+        "res://scripts/hero.gd:27 heal"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "How to climb a ladder?",
+      "accept": [
+        "res://scripts/hero.gd:42 climb_ladder"
+      ],
+      "subset": "held-out"
+    },
+    {
+      "query": "Где проигрывается анимация прыжка?",
+      "accept": [
+        "res://a/hud.gd:8 play_jump"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Where is a world block removed?",
+      "accept": [
+        "res://a/hud.gd:10 remove_block"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Как игрок цепляется за уступ?",
+      "accept": [
+        "res://ai/Guard.cs:28 GrabLedge"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "How does the guard drop an item?",
+      "accept": [
+        "res://ai/Guard.cs:22 DropItem"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Как обрабатывается ввод для рывка?",
+      "accept": [
+        "res://scripts/hero.gd:9 _physics_process"
+      ],
+      "subset": "development"
+    },
+    {
+      "query": "Where does a sword attack start?",
+      "accept": [
+        "res://ai/Guard.cs:12 SwingSword"
+      ],
+      "subset": "held-out"
+    },
+    {
+      "query": "Где предмет подбирается игроком?",
+      "accept": [
+        "res://scripts/hero.gd:30 pickup_item"
+      ],
+      "subset": "held-out"
+    },
+    {
+      "query": "How is the damage number displayed?",
+      "accept": [
+        "res://a/hud.gd:4 display_damage"
+      ],
+      "subset": "development"
+    }
+  ],
+  "absent": [
+    "Как работает двойной прыжок?",
+    "Where can the player craft an item?",
+    "Как телепортировать персонажа?",
+    "Where does the shield block damage?",
+    "Где обрабатывается прыжок от стены?",
+    "How do I save the current level?"
+  ]
+}

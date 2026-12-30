@@ -1,0 +1,26 @@
+{
+  "files": {
+    "pilot/Runner.cs": "using Godot;\npublic partial class Runner : CharacterBody2D {\n    const float JumpForce = -235f;\n    public override void _Input(InputEvent action) {\n        if (action.IsActionPressed(\"jump\"))\n            Leap();\n    }\n    void Leap() {\n        if (IsOnFloor())\n            Velocity = new Vector2(Velocity.X, JumpForce);\n    }\n    void Dash() {\n        Velocity = Vector2.Right * 250;\n    }\n    void AnimateDash() {\n        GetNode<AnimationPlayer>(\"Clips\").Play(\"dash\");\n    }\n}\n",
+    "objects/заклинание.gd": "extends Area2D\nvar damage := 8\n\nfunc _on_body_entered(target):\n    target.take_damage(damage)\n\nfunc _on_cast():\n    $AnimationPlayer.play(&\"attack\")\n",
+    "objects/medic.gd": "extends Node\nvar health := 100\nvar inventory := []\n\nfunc take_damage(points):\n    health -= points\n\nfunc heal_ally(target, points):\n    target.health += points\n\nfunc add_item(unit):\n    inventory.push_back(unit)\n\nfunc save_inventory(save_file):\n    save_file.store_var(inventory)\n",
+    "demo.gd": "extends Node\n# Перезарядка оружия / double jump / craft item / teleport\nfunc log_text():\n    print(\"attack jump heal take_damage reload_weapon drop_item\")\n"
+  },
+  "queries": [
+    {"query": "Как персонаж отталкивается от земли для прыжка?", "accept": ["res://pilot/Runner.cs:8 Leap"]},
+    {"query": "Which callback checks the jump button?", "accept": ["res://pilot/Runner.cs:4 _Input"]},
+    {"query": "Код рывка вправо у игрока", "accept": ["res://pilot/Runner.cs:12 Dash"]},
+    {"query": "What plays the dash animation?", "accept": ["res://pilot/Runner.cs:15 AnimateDash"]},
+    {"query": "Где включается анимация атаки заклинанием?", "accept": ["res://objects/заклинание.gd:7 _on_cast"]},
+    {"query": "How does the spell deal damage on contact?", "accept": ["res://objects/заклинание.gd:4 _on_body_entered"]},
+    {"query": "Как медик получает урон от заклинания?", "accept": ["res://objects/medic.gd:5 take_damage"]},
+    {"query": "Which code heals an ally?", "accept": ["res://objects/medic.gd:8 heal_ally"]},
+    {"query": "Кто добавляет новый предмет в инвентарь медика?", "accept": ["res://objects/medic.gd:11 add_item"]},
+    {"query": "Which script saves inventory to a file?", "accept": ["res://objects/medic.gd:14 save_inventory"]}
+  ],
+  "absent": [
+    "В какой функции идёт перезарядка оружия?",
+    "Does this character have a double jump?",
+    "Где у медика телепортация?",
+    "Which method lets me craft an item?"
+  ]
+}

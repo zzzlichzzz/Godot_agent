@@ -7,12 +7,13 @@ from python.formats.gdscript.tokens import tokenize
 
 from .csharp_evidence import functions as cs_functions
 from .core import LIMITS
-from .terms import concepts, possible_source, words
+from .terms import callee_parts, concepts, possible_source, words
 
 _PLAY = {'play', 'play_backwards', 'travel', 'queue', 'animation_set_next'}
 _INPUT = {'is_action_pressed', 'is_action_just_pressed', 'is_action_released',
-          'is_action_just_released', 'get_action_strength', 'get_node', 'get_node_or_null'}
-_LITERAL_CALLS = _PLAY | _INPUT
+          'is_action_just_released', 'get_action_strength', 'is_action'}
+_LITERAL_CALLS = _PLAY | _INPUT | {'get_node', 'get_node_or_null'}
+_LOG = {'print', 'print_debug', 'print_rich', 'printerr', 'push_warning', 'push_error'}
 _MOTION = {'velocity', 'move', 'translate', 'position', 'colliding', 'impulse', 'acceleration'}
 _WORLD = {'voxel', 'voxels', 'grid', 'cell', 'terrain', 'tile', 'tiles'}
 _COMBAT = {'defense', 'defence', 'shield', 'parry', 'attack', 'armor', 'damage'}
@@ -27,6 +28,7 @@ class Fact(NamedTuple):
     parts: set[str]
     terms: set[str]
     playback: bool
+    action: bool = False
 
 
 def _implemented(rows):
@@ -37,7 +39,7 @@ def _implemented(rows):
         for token in row:
             value = token['value']
             if body:
-                if value in ('print', 'print_debug', 'push_warning'):
+                if value in _LOG:
                     break
                 if value not in ('pass', ';'):
                     return True
@@ -91,40 +93,58 @@ def _statement_words(parts):
     return parts
 
 
+def _fact(n, raw, parts, role):
+    parts = _statement_words(parts)
+    terms = concepts(parts) - {'input'}
+    if role == 'action':
+        terms.add('input')
+    elif {'not', 'on'} <= parts:
+        terms -= {'ground', 'wall'}
+    return Fact(n, raw.strip(), parts, terms, role == 'clip', role == 'action')
+
+
 def _facts(rows):
-    # A literal is evidence only as a direct input, node or animation argument.
-    # Arbitrary strings (log messages, documentation, etc.) do not count.
-    calls = []
-    last = ''
-    for n, raw, row in rows:
-        parts = set()
-        statement = set()
-        playback = False
-        for t in row:
-            value = t['value']
-            if t['kind'] == 'identifier' and value not in _NON_GAMEPLAY:
-                statement.update(words(value))
-            elif value == ';':
-                parts.update(_statement_words(statement))
-                statement.clear()
-            elif value == '(':
-                calls.append(last)
-                playback |= last in _PLAY
-            elif value == ')' and calls:
-                calls.pop()
-            elif value == ',' and calls:
-                calls[-1] = ''
-            elif t['kind'] == 'string' and calls and calls[-1] in _LITERAL_CALLS and '\n' not in value:
-                playback |= calls[-1] in _PLAY
-                statement.update(words(value))
-            if value != '&':
-                last = value
-        parts.update(_statement_words(statement))
-        terms = concepts(parts)
-        visual = playback or 'animation' in terms or 'play' in parts
-        if parts & {'audio', 'sound', 'sfx'} and 'animation' not in terms:
+    # Keep each direct action/clip literal separate, even with two calls on one line.
+    tokens = [t for _, _, row in rows for t in row]
+    values = [t['value'] for t in tokens] + ['', '', '', '']
+    lines = {n: raw for n, raw, _ in rows}
+    statements, literals = {}, []
+    stream = enumerate(tokens)
+    statement = 0
+    for i, t in stream:
+        n, value = t['line'], t['value']
+        if value == ';':
+            statement += 1
+        if value == '!':
+            statements.setdefault((n, statement), set()).add('not')
+        if t['kind'] != 'identifier' or value in _NON_GAMEPLAY:
             continue
-        yield Fact(n, raw.strip(), parts, terms, visual)
+        call = values[i+1] == '(' and (not i or values[i-1] != 'func')
+        if call and value in _LOG:
+            depth = 0
+            for _, arg in stream:
+                depth += (arg['value'] == '(') - (arg['value'] == ')')
+                if not depth:
+                    break
+            continue
+        external = call and i >= 2 and values[i-1] == '.' and values[i-2] not in ('self', 'super')
+        parts = statements.setdefault((n, statement), set())
+        if call and value in _LITERAL_CALLS:
+            j = i + 2 + int(values[i+2] == '&')
+            literal = (j < len(tokens) and tokens[j]['kind'] == 'string'
+                       and '\n' not in values[j] and values[j+1] in (',', ')'))
+            if value in _PLAY:
+                if not parts & {'audio', 'sound', 'sfx'}:
+                    line = tokens[j]['line'] if literal else n
+                    literals.append(_fact(line, lines[line], words(values[j]) if literal else set(), 'clip'))
+            elif literal:
+                line = tokens[j]['line']
+                role = 'action' if value in _INPUT else 'code'
+                literals.append(_fact(line, lines[line], words(values[j]), role))
+        parts.update(callee_parts(value, external))
+    facts = [_fact(n, lines[n], parts, 'code') for (n, _), parts in statements.items()
+             if not parts & {'audio', 'sound', 'sfx'}]
+    yield from sorted(facts + literals, key=lambda r: r.number)
 
 
 def _select(facts, required, visual, airborne):
@@ -132,6 +152,8 @@ def _select(facts, required, visual, airborne):
     selected = {facts[0].number: facts[0].code}
     if airborne:
         selected[airborne[0].number] = airborne[0].code
+    if 'input' in required:
+        facts = [r for r in facts if not r.action or required <= r.terms]
     if visual:
         clips = [r for r in facts[1:] if r.playback]
         if clips:
@@ -144,7 +166,10 @@ def _select(facts, required, visual, airborne):
             missing = missing - row.terms
     if not visual:
         for row in facts[1:]:
-            if not row.playback and (row.parts & _MOTION or row.terms & required):
+            if not row.playback and (row.parts & _MOTION or row.terms & required or
+                                     row.terms & {'health', 'inventory'} and required & {'take', 'heal', 'item'} or
+                                     row.parts & {'text', 'label'} and 'display' in required or
+                                     row.parts & {'ammo', 'magazine', 'clip'} and 'reload' in required):
                 selected[row.number] = row.code
                 if len(selected) >= 4:
                     break
@@ -155,10 +180,7 @@ def _select(facts, required, visual, airborne):
 def _methods(text, cs):
     if cs:
         for line, name, visual_class, rows, conditional in cs_functions(text):
-            facts = []
-            for n, raw, parts, playback in rows:
-                parts = _statement_words(parts)
-                facts.append(Fact(n, raw.strip(), parts, concepts(parts), playback))
+            facts = [_fact(*row) for row in rows]
             yield line, name, visual_class, facts, conditional
         return
     for _, line, name, visual_class, rows in _functions(text):
@@ -171,13 +193,22 @@ def candidates(text, required, visual, jump, cs=False):
         if not facts or facts[0].number != line or not required <= set().union(*(r.terms for r in facts)):
             continue
         all_words = set().union(*(r.parts for r in facts))
-        if 'block' in required and all_words & _COMBAT and not all_words & _WORLD:
+        if 'block' in required and 'damage' not in required and all_words & _COMBAT and not all_words & _WORLD:
             continue
         activity = [r for r in facts if not r.playback]
         playback = [r for r in facts if r.playback]
         controls = set().union(*(r.terms for r in activity))
         motion = any(r.parts & _MOTION for r in activity)
         named = concepts(words(name))
+        if 'input' in required:
+            if not any(r.action and required <= r.terms for r in facts):
+                continue
+        elif required & {'jump', 'dash', 'attack', 'teleport'} and not visual:
+            code = set().union(*(r.terms for r in activity if not r.action))
+            if not required <= code and not any(r.parts & {'velocity', 'impulse'} for r in activity):
+                continue
+            if not playback and not facts[1:] and words(name) & {'play', 'sound', 'audio', 'sfx'}:
+                continue
         if visual:
             if not playback and not visual_class:
                 continue
@@ -185,12 +216,12 @@ def candidates(text, required, visual, jump, cs=False):
             if not any(required <= r.terms for r in playback) and not (visual_class and required <= named):
                 continue
         elif playback or visual_class:
-            if not required <= controls or not motion:
+            if not required <= controls or not (motion or 'input' in required):
                 if any(required <= r.terms for r in playback) or visual_class:
                     yield None
                 continue
         # Prefer a concrete jump condition over e.g. the swimming variant of the same grab.
-        airborne = [r for r in facts if 'jump' in r.terms or {'floor', 'not'} <= r.parts] if jump else []
+        airborne = [r for r in facts if r.terms & {'jump', 'air'} or {'floor', 'not'} <= r.parts] if jump else []
         score = 5 * int(jump and bool(airborne)) + len(named & required) + int(motion)
         if visual:
             score += int('animation' in named or 'play' in words(name))
@@ -200,7 +231,7 @@ def candidates(text, required, visual, jump, cs=False):
 def describe(terms, budget, sources, incomplete):
     """Rank permitted source within this read only. Never infer a root cause."""
     visual = 'animation' in terms
-    required = terms - {'animation', 'jump'}
+    required = terms - {'animation', 'airborne'}
     limit = LIMITS['fragments']
     best = []
     animation_only = False
@@ -214,7 +245,7 @@ def describe(terms, budget, sources, incomplete):
         if not possible_source(required, text):
             continue
         try:
-            for hit in candidates(text, required, visual, 'jump' in terms, cs):
+            for hit in candidates(text, required, visual, 'airborne' in terms, cs):
                 if hit is None:
                     animation_only = True
                     continue
