@@ -1,0 +1,17 @@
+{
+  "editor/native/agent_instructions.gd": {
+    "before": [10073, "2061794fc1804a08d0dd8c99f79367ce8aa09037f0451a21340a44b223f933f4"],
+    "after": [11733, "d3c97e4741872a913b170d048504fdc6997893cb6ff17a7278af7ef78fd3b666"],
+    "reverse": [
+      [2, 3, "## Local, one-shot setup. Only the installed helper reads or writes project rules.\n"],
+      [33, 34, "\tvar project := ProjectSettings.globalize_path(\"res://\").trim_suffix(\"/\")\n\tif automatic and FileAccess.file_exists(\"user://rebuild_state/cli/instructions/\" + project.sha256_text() + \"/seen\"):\n"],
+      [36, 52, ""],
+      [184, 186, "\t\tif state == \"PREPARED\" and _valid_plan(result) and result.get(\"addition\") is String and result.get(\"claude\") is bool:\n"],
+      [198, 200, "\t\t_message(_t(\"Инструкции добавлены в AGENTS.md. Откройте новый чат с подключённым MCP. Для отката откройте этот пункт меню ещё раз.\",\n\t\t\t\"Instructions added to AGENTS.md. Start a new chat with MCP connected. Reopen this menu to undo.\"))\n"],
+      [227, 236, ""],
+      [247, 249, ""],
+      [264, 268, ""],
+      [273, 285, "\t\tdialog.ok_button_text = _t(\"Создать\", \"Create\") if plan.create else _t(\"Добавить\", \"Append\")\n\t\tvar preview := TextEdit.new()\n\t\tpreview.editable = false\n\t\tpreview.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY\n\t\tpreview.text = plan.addition\n\t\tpreview.custom_minimum_size = Vector2(0, 132)\n\t\tpreview.size_flags_vertical = Control.SIZE_FILL\n\t\tcolumn.add_child(preview)\n"]
+    ]
+  }
+}

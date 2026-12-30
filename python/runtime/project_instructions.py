@@ -9,7 +9,7 @@ import re
 import stat
 import sys
 
-from python.formats.mcp_instructions import PRIORITY as PRIORITY
+from python.formats.mcp_instructions import PRIORITY as PRIORITY, REVISION
 from python.kernel.errors import AppError
 from python.kernel.limits import READ_TEXT_MAX_BYTES
 from python.kernel.paths import PathPolicy
@@ -110,7 +110,9 @@ def run(project, addon, state, command, plan_id='', digest='', approved=False, *
     key = hashlib.sha256(project.as_posix().encode('utf-8')).hexdigest()
     folder = shared / 'instructions' / key
     marker = guard.check(folder / 'seen')
-    if command == 'offer' and marker.exists():
+    version = REVISION + '\n'
+    if (command == 'offer' and marker.exists() and marker.stat().st_size == len(version)
+            and marker.read_bytes() == version.encode()):
         return {'state': 'SEEN'}
     journal = _Journal(folder / 'journal', guard)
     files = (DiskFileSystem if profile == 'test' else GodotFiles)(project)
@@ -118,7 +120,8 @@ def run(project, addon, state, command, plan_id='', digest='', approved=False, *
     ports = dict(lock=lock, journal=journal, backups=_Backups(folder / 'backup', guard),
                  writer=(AtomicFileWriter if profile == 'test' else GodotWriter)(project),
                  instruction_input=lambda: _input(project, files),
-                 mark_seen=lambda: guard.write_text(marker, '1\n'))
+                 previously_seen=lambda: guard.check(marker).exists(),
+                 mark_seen=lambda: guard.write_text(marker, version))
     ctx = ModuleContext(profile, ports=ports, path_policy=PathPolicy(project, agent_dir=addon))
 
     execute, recover = _bind_instructions(ctx, project)

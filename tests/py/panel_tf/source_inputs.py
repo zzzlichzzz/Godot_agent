@@ -3,7 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 from tests.py.mcp_release_revision import (DIAGNOSTICS, INSTRUCTIONS, PANEL_HISTORY, PANEL_REFACTOR, PANEL_REQUESTS, PANEL_REPLIES,
-    PANEL_PENDING, REVISIONS as MCP_RELEASE, before_mcp_release_after_panel, before_panel_refactor)
+    PANEL_PENDING, INSTRUCTION_UPDATE, REVISIONS as MCP_RELEASE, before_mcp_release_after_panel, before_panel_refactor)
 from tests.py.release_0121_revision import OVERLAY, RESOURCE, REVISIONS as RELEASE_0121_SOURCES
 
 
@@ -33,7 +33,8 @@ RELEASE_0121 = {path: RELEASE_0121_SOURCES[path] for path in (OVERLAY, RESOURCE)
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
     RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER, MCP_RELEASE, DIAGNOSTICS, CLASSDB, OVERLAY_TREE, CHAT_DOCK,
-    RELEASE_0121, SCENE_EXECUTOR, INSTRUCTIONS, FILE_WALK, PANEL_REFACTOR, PANEL_REQUESTS, PANEL_REPLIES, PANEL_PENDING)
+    RELEASE_0121, SCENE_EXECUTOR, INSTRUCTIONS, FILE_WALK, PANEL_REFACTOR, PANEL_REQUESTS, PANEL_REPLIES, PANEL_PENDING,
+    INSTRUCTION_UPDATE)
 
 
 def _before_revision(revision, path, current):
@@ -81,6 +82,7 @@ def before_release_workflow(path, current):
 
 def before_updater(path, current):
     """Reverse only the reviewed progress/shutdown overlay, preserving prior pins."""
+    current = _before_revision(INSTRUCTION_UPDATE, path, current)
     current = _before_revision(PANEL_PENDING, path, current)
     current = _before_revision(PANEL_REPLIES, path, current)
     current = _before_revision(PANEL_REQUESTS, path, current)

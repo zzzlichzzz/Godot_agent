@@ -24,6 +24,7 @@ def test_complete_package_is_platform_specific_and_reproducible(tmp_path, monkey
         shader_sidecar: b'uid://c2ywcw22yvhpt\n',
         'editor/native/orphan.gd.uid': b'uid://b34cpa5tx6sjo\n',
         'python/channels/mcp/stdio.py': b'# MCP source\n',
+        'contract/mcp_instructions.md': b'## Godot Agent MCP\n',
         'requirements-mcp.txt': b'Flask==3.1.3\n',
         'python/dist/godot_agent_server.exe': b'MZwindows',
         'python/dist/godot_agent_server': b'\x7fELFlinux',
@@ -56,6 +57,7 @@ def test_complete_package_is_platform_specific_and_reproducible(tmp_path, monkey
             data = archive.read('addons/godot_agent/' + row['path'])
             assert row['size'] == len(data) and row['sha256'] == hashlib.sha256(data).hexdigest()
         assert 'addons/godot_agent/requirements-mcp.txt' in names
+        assert archive.read('addons/godot_agent/contract/mcp_instructions.md') == files['contract/mcp_instructions.md']
     with pytest.raises(ValueError, match='overwrite'):
         builder.build(platform, tmp_path / 'first')
     with pytest.raises(ValueError, match='outside'):

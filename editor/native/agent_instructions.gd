@@ -1,6 +1,6 @@
 @tool
 extends Node
-## Local, one-shot setup. Only the installed helper reads or writes project rules.
+## Only the installed helper reads or writes project rules.
 
 var _english := false
 var _closing := false
@@ -31,10 +31,25 @@ func open(automatic: bool, english: bool) -> void:
 		return
 	if not _operation.is_empty():
 		return
-	var project := ProjectSettings.globalize_path("res://").trim_suffix("/")
-	if automatic and FileAccess.file_exists("user://rebuild_state/cli/instructions/" + project.sha256_text() + "/seen"):
+	if automatic and _seen_current_version():
 		return
 	_start("offer" if automatic else "preview", {})
+
+
+func _seen_current_version() -> bool:
+	var project := ProjectSettings.globalize_path("res://").trim_suffix("/")
+	var marker := "user://rebuild_state/cli/instructions/" + project.sha256_text() + "/seen"
+	if not FileAccess.file_exists(marker):
+		return false
+	var seen := FileAccess.open(marker, FileAccess.READ)
+	if seen == null or seen.get_length() != 65:
+		return false
+	# Fast path only. The helper owns the text and checks the version again.
+	var addon := (get_script() as Script).resource_path.get_base_dir().get_base_dir().get_base_dir()
+	var guide := FileAccess.open(addon.path_join("contract/mcp_instructions.md"), FileAccess.READ)
+	if guide == null or guide.get_length() == 0 or guide.get_length() > 8192:
+		return false
+	return seen.get_as_text() == guide.get_as_text().sha256_text() + "\n"
 
 
 func close() -> void:
@@ -167,7 +182,8 @@ func _finish(result: Dictionary) -> void:
 				"Godot Agent: check AGENTS.md in the MCP instructions menu."))
 		return
 	if operation in ["preview", "offer"]:
-		if state == "PREPARED" and _valid_plan(result) and result.get("addition") is String and result.get("claude") is bool:
+		if state == "PREPARED" and _valid_plan(result) and result.get("addition") is String \
+				and result.get("previous") is String and result.get("claude") is bool:
 			_confirm(result, false)
 			return
 		if state == "INSTALLED" and _valid_plan(result):
@@ -180,8 +196,8 @@ func _finish(result: Dictionary) -> void:
 	if operation == "decline" and state == "REJECTED":
 		return
 	if operation == "apply" and state == "COMMITTED":
-		_message(_t("Инструкции добавлены в AGENTS.md. Откройте новый чат с подключённым MCP. Для отката откройте этот пункт меню ещё раз.",
-			"Instructions added to AGENTS.md. Start a new chat with MCP connected. Reopen this menu to undo."))
+		_message(_t("Инструкции сохранены в AGENTS.md. Откройте новый чат с подключённым MCP. Для отката откройте этот пункт меню ещё раз.",
+			"Instructions saved in AGENTS.md. Start a new chat with MCP connected. Reopen this menu to undo."))
 		return
 	if operation == "rollback" and state == "ROLLED_BACK":
 		_message(_t("Изменение AGENTS.md отменено.", "The AGENTS.md change was undone."))
@@ -209,6 +225,15 @@ func _message(text: String) -> void:
 	_dialog.popup_centered_clamped(Vector2i(540, 180))
 
 
+func _preview_text(text: String) -> TextEdit:
+	var preview := TextEdit.new()
+	preview.editable = false
+	preview.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	preview.text = text
+	preview.custom_minimum_size = Vector2(0, 132)
+	return preview
+
+
 func _confirm(plan: Dictionary, undo: bool) -> void:
 	var dialog := ConfirmationDialog.new()
 	_dialog = dialog
@@ -220,6 +245,8 @@ func _confirm(plan: Dictionary, undo: bool) -> void:
 		dialog.dialog_text = _t("Удалить созданный плагином AGENTS.md?", "Delete the AGENTS.md created by the plugin?") if plan.create else _t(
 			"Убрать блок Godot Agent и вернуть AGENTS.md к состоянию до добавления?",
 			"Remove the Godot Agent block and restore the previous AGENTS.md?")
+		if plan.get("update", false):
+			dialog.dialog_text = _t("Вернуть предыдущий текст инструкций в AGENTS.md?", "Restore the previous instructions in AGENTS.md?")
 		dialog.ok_button_text = _t("Откатить", "Undo")
 	else:
 		var scroll := ScrollContainer.new()
@@ -235,19 +262,27 @@ func _confirm(plan: Dictionary, undo: bool) -> void:
 		column.add_child(description)
 		description.text = _t("Создать AGENTS.md рядом с project.godot?", "Create AGENTS.md next to project.godot?") if plan.create else _t(
 			"Дополнить AGENTS.md в конце, сохранив ваши правила?", "Append to AGENTS.md, preserving your rules?")
+		var previous := str(plan.get("previous", ""))
+		if not previous.is_empty():
+			description.text = _t("Обновить раздел Godot Agent MCP в AGENTS.md? Остальные правила сохранятся.",
+				"Update the Godot Agent MCP section in AGENTS.md? Your other rules will stay unchanged.")
 		description.text += _t(" Новые чаты смогут прочитать приоритет инструментов Godot Agent. MCP нужно подключить отдельно.",
 			" New chats can read which Godot Agent tools to use first. Connect MCP separately.")
 		if plan.claude:
 			description.text += _t("\nВажно: OpenCode перестанет автоматически читать соседний CLAUDE.md. Его текст не переносится.",
 				"\nImportant: OpenCode will stop automatically loading the adjacent CLAUDE.md. Its contents won't be copied.")
-		dialog.ok_button_text = _t("Создать", "Create") if plan.create else _t("Добавить", "Append")
-		var preview := TextEdit.new()
-		preview.editable = false
-		preview.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-		preview.text = plan.addition
-		preview.custom_minimum_size = Vector2(0, 132)
-		preview.size_flags_vertical = Control.SIZE_FILL
-		column.add_child(preview)
+		if previous.is_empty():
+			dialog.ok_button_text = _t("Создать", "Create") if plan.create else _t("Добавить", "Append")
+			column.add_child(_preview_text(plan.addition))
+		else:
+			dialog.ok_button_text = _t("Обновить", "Update")
+			dialog.cancel_button_text = _t("Оставить как есть", "Keep current")
+			var tabs := TabContainer.new()
+			column.add_child(tabs)
+			tabs.add_child(_preview_text(plan.addition))
+			tabs.add_child(_preview_text(previous))
+			tabs.set_tab_title(0, _t("Новый текст", "Proposed"))
+			tabs.set_tab_title(1, _t("Сейчас", "Current"))
 		dialog.canceled.connect(_start.bind("decline", plan), CONNECT_ONE_SHOT)
 	dialog.confirmed.connect(_start.bind("rollback" if undo else "apply", plan), CONNECT_ONE_SHOT)
 	add_child(dialog)

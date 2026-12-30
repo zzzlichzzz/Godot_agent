@@ -14,6 +14,7 @@ PANEL_HISTORY = json.loads((ROOT / 'fixtures/corpus/scene_model/panel_history_re
 PANEL_REQUESTS = json.loads((ROOT / 'fixtures/corpus/scene_model/panel_requests_revision.json').read_bytes())
 PANEL_REPLIES = json.loads((ROOT / 'fixtures/corpus/scene_model/panel_replies_revision.json').read_bytes())
 PANEL_PENDING = json.loads((ROOT / 'fixtures/corpus/scene_model/panel_pending_revision.json').read_bytes())
+INSTRUCTION_UPDATE = json.loads((ROOT / 'fixtures/corpus/scene_model/instruction_update_revision.json').read_bytes())
 
 
 def before_mcp_release(path, raw):
@@ -35,6 +36,7 @@ def before_instructions(path, raw):
 
 
 def before_panel_refactor(path, raw):
+    raw = _reverse(INSTRUCTION_UPDATE, path, raw)
     raw = _reverse(PANEL_PENDING, path, raw)
     raw = _reverse(PANEL_REPLIES, path, raw)
     raw = _reverse(PANEL_REQUESTS, path, raw)

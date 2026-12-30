@@ -397,8 +397,8 @@ def check_gdscript():
     # ADR-0150: the same script resolves the installed sibling, builds the fixed
     # --agent-instructions argv and launches it on a worker without a shell.
     native_sites['editor/native/agent_instructions.gd'] = (
-        '2061794fc1804a08d0dd8c99f79367ce8aa09037f0451a21340a44b223f933f4',
-        {r'OS\.create_process': (3171,)})
+        'd3c97e4741872a913b170d048504fdc6997893cb6ff17a7278af7ef78fd3b666',
+        {r'OS\.create_process': (3801,)})
     for base in GD_ROOTS:
         for path in files(base, ".gd"):
             data = path.read_bytes(); text = data.decode("utf-8", "replace")

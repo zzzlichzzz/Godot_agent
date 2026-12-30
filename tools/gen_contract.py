@@ -185,6 +185,7 @@ def artifact_type_problems(folder=None):
 
 
 def main(argv):
+    from python.formats.mcp_instructions import BLOCK
     parser = argparse.ArgumentParser(add_help=True)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--write", action="store_true")
@@ -200,6 +201,14 @@ def main(argv):
         return verdict("fail", "; ".join(problems))
     CONTRACT.mkdir(parents=True, exist_ok=True)
     stale, missing, written = [], [], []
+    guide = ROOT / 'contract' / 'mcp_instructions.md'
+    if options.write:
+        guide.write_bytes(BLOCK.encode())
+        written.append(guide.name)
+    elif not guide.is_file():
+        missing.append(guide.name)
+    elif guide.read_bytes() != BLOCK.encode():
+        stale.append(guide.name)
     for name, text in sorted(files.items()):
         path = CONTRACT / name
         if options.write:

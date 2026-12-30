@@ -14,8 +14,12 @@ from tools.capture_native_semantics import extract, load_reference
 ROOT = Path(__file__).resolve().parents[3]
 
 
+def at_pending(path):
+    return inputs._before_revision(inputs.INSTRUCTION_UPDATE, path, (ROOT / path).read_bytes())
+
+
 def at_replies(path):
-    return inputs._before_revision(inputs.PANEL_PENDING, path, (ROOT / path).read_bytes())
+    return inputs._before_revision(inputs.PANEL_PENDING, path, at_pending(path))
 
 
 def at_requests(path):
@@ -33,16 +37,18 @@ def endpoint(layer, path):
         return at_requests(path)
     if layer is inputs.PANEL_REPLIES:
         return at_replies(path)
+    if layer is inputs.PANEL_PENDING:
+        return at_pending(path)
     return (ROOT / path).read_bytes()
 
 
-@pytest.mark.parametrize('path', sorted(inputs.PANEL_REQUESTS.keys() | inputs.PANEL_PENDING.keys()))
+@pytest.mark.parametrize('path', sorted(inputs.PANEL_REQUESTS.keys() | inputs.PANEL_PENDING.keys() | inputs.INSTRUCTION_UPDATE.keys()))
 def test_request_handlers_match_the_frozen_independent_extractor_before_and_after(path):
     native = load_reference(read_source(REFERENCE, REFERENCE_PATH),
                             dict(bytes=REFERENCE_PIN[0], sha256=REFERENCE_PIN[1]))
     before, after = at_refactor(path), (ROOT / path).read_bytes()
     methods = extract(native, path, before, ())['handlers']
-    for raw in (before, at_requests(path), at_replies(path), after):
+    for raw in (before, at_requests(path), at_replies(path), at_pending(path), after):
         fact = extract(native, path, raw, methods)
         assert (fact['LF'], fact['CRLF']) == (raw.count(b'\n'), 0)
         source = raw.decode('utf8')
@@ -52,7 +58,8 @@ def test_request_handlers_match_the_frozen_independent_extractor_before_and_afte
 
 
 PANEL_LAYERS = [(layer, path) for layer in (
-    inputs.PANEL_REFACTOR, inputs.PANEL_REQUESTS, inputs.PANEL_REPLIES, inputs.PANEL_PENDING) for path in layer]
+    inputs.PANEL_REFACTOR, inputs.PANEL_REQUESTS, inputs.PANEL_REPLIES, inputs.PANEL_PENDING,
+    inputs.INSTRUCTION_UPDATE) for path in layer]
 
 
 @pytest.mark.parametrize('layer,path', PANEL_LAYERS)
@@ -124,7 +131,9 @@ def test_panel_refactor_does_not_claim_unrelated_source_bytes():
 
 def test_instructions_fact_keeps_its_original_pin_through_the_panel_refactor():
     path = 'editor/native/agent_instructions.gd'
-    raw = (ROOT / path).read_bytes()
+    raw = at_refactor(path)
+    assert [len(raw), hashlib.sha256(raw).hexdigest()] == [
+        10073, '2061794fc1804a08d0dd8c99f79367ce8aa09037f0451a21340a44b223f933f4']
     previous = inputs._before_revision(inputs.PANEL_REFACTOR, path, raw)
     assert [len(previous), hashlib.sha256(previous).hexdigest()] == inputs.PANEL_REFACTOR[path]['before']
     assert inputs.PANEL_REFACTOR[path]['before'] == [
