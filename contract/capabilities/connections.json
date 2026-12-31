@@ -3,12 +3,17 @@
   "module_id": "scene_model.connections",
   "capability_id": "scene_model.connections",
   "tool_name": "connections",
-  "description": "Связи .tscn/.scn: connections — raw parse_scene; text — только строки describe_scene с <root>. Пустые атрибуты остаются в raw; display требует signal/method. Не проверяет существование функции, не пишет файлы.",
+  "description": "Связи .tscn/.scn: connections — raw parse_scene; text — только строки describe_scene с <root>. Пустые атрибуты остаются в raw; display требует signal/method. include_code добавляет статические обработчики и связи из GDScript с источником и степенью уверенности; не запускает Godot и не пишет файлы.",
   "input_schema": {
     "type": "object",
     "properties": {
       "path": {
         "type": "string"
+      },
+      "include_code": {
+        "type": "boolean",
+        "default": false,
+        "description": "Проверить обработчики и статические connect/emit в связанных скриптах."
       }
     },
     "required": [
@@ -48,6 +53,158 @@
       },
       "text": {
         "type": "string"
+      },
+      "analysis": {
+        "type": "object",
+        "properties": {
+          "saved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "signal": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": "string"
+                },
+                "source_scene": {
+                  "type": "string"
+                },
+                "handler_status": {
+                  "type": "string",
+                  "enum": [
+                    "found",
+                    "missing",
+                    "unknown"
+                  ]
+                },
+                "handler_source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "confidence": {
+                  "type": "string",
+                  "enum": [
+                    "proven",
+                    "probable",
+                    "missing",
+                    "uncertain"
+                  ]
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "signal",
+                "method",
+                "source_scene",
+                "handler_status",
+                "handler_source",
+                "confidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "code": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "signal": {
+                  "type": "string"
+                },
+                "method": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "connect",
+                    "emit"
+                  ]
+                },
+                "confidence": {
+                  "type": "string",
+                  "enum": [
+                    "proven",
+                    "probable",
+                    "uncertain"
+                  ]
+                }
+              },
+              "required": [
+                "source",
+                "line",
+                "from",
+                "to",
+                "signal",
+                "method",
+                "kind",
+                "confidence"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "current",
+                    "available",
+                    "missing",
+                    "denied",
+                    "invalid",
+                    "unavailable",
+                    "limit"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "saved",
+          "code",
+          "sources"
+        ],
+        "additionalProperties": false
       }
     },
     "required": [

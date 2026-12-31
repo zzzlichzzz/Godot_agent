@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import pytest
 from ..domain import core
+from python.formats import gdscript
 
 ROOT = Path(__file__).resolve().parents[5]
 CORPUS = ROOT/'fixtures/corpus/scene_model/connections'
@@ -59,3 +60,57 @@ def test_file_strings_are_not_commands(monkeypatch):
             patch.setattr(builtins,name,forbidden)
         result=core.describe(raw)
     assert result==expected
+
+
+def test_code_signal_facts_keep_literal_and_dynamic_confidence_separate():
+    links = gdscript.signal_links(
+        '# $Fake.pressed.connect(_ignored)\n'
+        'var text = "button.pressed.connect(_in_string)"\n'
+        '$Button.pressed.connect(_on_pressed)\n'
+        'button.pressed.connect(handler)\n'
+        'emit_signal("changed")\n')
+    assert [(link['kind'], link['signal'], link['confidence']) for link in links] == [
+        ('connect', 'pressed', 'proven'),
+        ('connect', 'pressed', 'uncertain'),
+        ('emit', 'changed', 'proven'),
+    ]
+
+
+def test_analysis_expands_two_instances_and_checks_handler_sources():
+    base = (b'[gd_scene load_steps=2 format=3]\n'
+            b'[ext_resource type="Script" path="res://controller.gd" id="1"]\n'
+            b'[node name="Base" type="Node"]\nscript = ExtResource("1")\n'
+            b'[node name="Button" type="Button" parent="."]\n'
+            b'[connection signal="pressed" from="Button" to="." method="_on_pressed"]\n')
+    assembly = (b'[gd_scene load_steps=2 format=3]\n'
+                b'[ext_resource type="PackedScene" path="res://base.tscn" id="1"]\n'
+                b'[node name="Assembly" type="Node"]\n'
+                b'[node name="First" parent="." instance=ExtResource("1")]\n'
+                b'[node name="Second" parent="." instance=ExtResource("1")]\n')
+    script = b'extends Node\nfunc _on_pressed() -> void:\n    pass\n$Button.pressed.connect(_on_pressed)\n'
+    result = core.describe_with_analysis(
+        assembly, 'res://assembly.tscn',
+        {'res://assembly.tscn': assembly, 'res://base.tscn': base},
+        {'res://assembly.tscn': 'current', 'res://base.tscn': 'available'},
+        {'res://controller.gd': script}, {'res://controller.gd': 'available'})
+    assert [(row['from'], row['to'], row['handler_status']) for row in result['analysis']['saved']] == [
+        ('Assembly/First/Button', 'Assembly/First', 'found'),
+        ('Assembly/Second/Button', 'Assembly/Second', 'found')]
+    assert {row['to'] for row in result['analysis']['code']} == {
+        'Assembly/First', 'Assembly/Second'}
+    assert all(row['source'] == 'res://controller.gd' and row['confidence'] == 'proven'
+               for row in result['analysis']['code'])
+
+
+def test_analysis_marks_handler_without_function_as_missing():
+    scene = (b'[gd_scene format=3]\n'
+             b'[ext_resource type="Script" path="res://receiver.gd" id="1"]\n'
+             b'[node name="Root" type="Node"]\nscript = ExtResource("1")\n'
+             b'[connection signal="changed" from="." to="." method="_missing"]\n')
+    result = core.describe_with_analysis(
+        scene, 'res://scene.tscn', {'res://scene.tscn': scene},
+        {'res://scene.tscn': 'current'},
+        {'res://receiver.gd': b'extends Node\nfunc _other() -> void:\n    pass\n'},
+        {'res://receiver.gd': 'available'})
+    assert result['analysis']['saved'][0]['handler_status'] == 'missing'
+    assert result['analysis']['saved'][0]['confidence'] == 'missing'

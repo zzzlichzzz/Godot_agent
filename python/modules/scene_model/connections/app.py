@@ -4,6 +4,7 @@ from python.kernel.errors import AppError
 from python.kernel.limits import READ_TEXT_MAX_BYTES
 from python.kernel.paths import normalize_rel
 from .domain import core
+from . import read_inputs
 
 
 def call(tool,args,ctx):
@@ -31,6 +32,10 @@ def call(tool,args,ctx):
     if not rel.lower().endswith(('.tscn','.scn')):
         raise AppError('invalid_input','list_scene работает только со сценами .tscn: %s'%path)
     try:
+        if args.get('include_code', False):
+            scenes, scene_status, scripts, script_status = read_inputs.collect(raw, rel, ctx)
+            return core.describe_with_analysis(
+                raw, 'res://' + rel, scenes, scene_status, scripts, script_status)
         return core.describe(raw)
     except ValueError as exc:
         raise AppError('invalid_input',str(exc)) from None

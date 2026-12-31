@@ -53,3 +53,38 @@ def test_consumer_protocol_uses_existing_fs_shape():
         def read_raw(self,path):
             return b''
     assert isinstance(Reader(),RawReader)
+
+
+def test_include_code_reads_instances_and_reports_missing_script_sources():
+    base = (b'[gd_scene format=3]\n'
+            b'[ext_resource type="Script" path="res://receiver.gd" id="1"]\n'
+            b'[node name="Base" type="Node"]\nscript = ExtResource("1")\n'
+            b'[connection signal="changed" from="." to="." method="_on_changed"]\n')
+    main = (b'[gd_scene format=3]\n'
+            b'[ext_resource type="PackedScene" path="res://base.tscn" id="1"]\n'
+            b'[node name="Assembly" type="Node"]\n'
+            b'[node name="First" parent="." instance=ExtResource("1")]\n'
+            b'[node name="Second" parent="." instance=ExtResource("1")]\n')
+    missing = (b'[gd_scene format=3]\n'
+               b'[ext_resource type="Script" path="res://gone.gd" id="1"]\n'
+               b'[node name="Missing" type="Node"]\nscript = ExtResource("1")\n'
+               b'[connection signal="changed" from="." to="." method="_on_changed"]\n')
+    files = {'main.tscn': main, 'base.tscn': base, 'missing.tscn': missing,
+             'receiver.gd': b'extends Node\nfunc _on_changed() -> void:\n    pass\n'}
+
+    class Reader:
+        def read_raw(self, path):
+            try:
+                return files[path]
+            except KeyError:
+                raise FileNotFoundError(path) from None
+
+    ctx = SimpleNamespace(path_policy=PathPolicy(), port=lambda name: Reader())
+    result = app.call('connections', {'path': 'main.tscn', 'include_code': True}, ctx)
+    assert [row['to'] for row in result['analysis']['saved']] == ['Assembly/First', 'Assembly/Second']
+    assert {'path': 'res://base.tscn', 'status': 'available'} in result['analysis']['sources']
+
+    missing_result = app.call('connections', {'path': 'missing.tscn', 'include_code': True}, ctx)
+    saved = missing_result['analysis']['saved'][0]
+    assert saved['handler_status'] == 'unknown' and saved['confidence'] == 'uncertain'
+    assert {'path': 'res://gone.gd', 'status': 'missing'} in missing_result['analysis']['sources']
