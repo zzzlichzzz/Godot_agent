@@ -12,6 +12,7 @@ _SIGNAL_DEF_RE = re.compile(r'(?m)^[^\S\n]*signal[^\S\n]+(\w+)')
 _ENUM_BLOCK_RE = re.compile(r'(?ms)^[^\S\n]*enum\s+\w*\s*\{([^}]*)\}')
 _SELF_CALL_RE = re.compile(r'\b(self|super)\.(\w+)\s*(\()?')
 _CONNECT_SELF_RE = re.compile(r'\bself\.connect\(\s*["\'](\w+)["\']')
+_CONNECT_SUPER_RE = re.compile(r'\bsuper\.connect\(\s*["\'](\w+)["\']')
 _CONNECT_BARE_RE = re.compile(r'(?<![.\w])connect\(\s*["\'](\w+)["\']')
 
 
@@ -80,7 +81,8 @@ def check(text, classes, members):
     masked_full = mask(text, True, True)
     masked_comments = mask(text, False, True)
     local_funcs, local_fields, local_signals = local_symbols(masked_full)
-    known_members = set(methods) | props | local_funcs | local_fields
+    api_members = set(methods) | props
+    known_members = api_members | local_funcs | local_fields
     known_signals = signals | local_signals | local_fields
     problems = []
     seen = set()
@@ -92,8 +94,9 @@ def check(text, classes, members):
 
     for mm in _SELF_CALL_RE.finditer(masked_full):
         scope, name, paren = mm.group(1), mm.group(2), mm.group(3)
+        scope_members = known_members if scope == 'self' else api_members
         line_no = masked_full.count("\n", 0, mm.start()) + 1
-        if name in known_members:
+        if name in scope_members:
             if paren and name in methods:
                 open_idx = mm.end() - 1
                 close_idx = find_matching_paren(masked_full, open_idx)
@@ -113,7 +116,7 @@ def check(text, classes, members):
             "(возможно, опечатка или несуществующий в этой версии Godot API)"
             % (line_no, scope, name, kind, base))
 
-    for rx in (_CONNECT_SELF_RE, _CONNECT_BARE_RE):
+    for rx in (_CONNECT_SELF_RE, _CONNECT_SUPER_RE, _CONNECT_BARE_RE):
         for mm in rx.finditer(masked_comments):
             sig_name = mm.group(1)
             if sig_name in known_signals:

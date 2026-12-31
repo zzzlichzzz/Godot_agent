@@ -33,8 +33,11 @@ def test_literal_corpus_core(case):
 
 @pytest.mark.parametrize('text,classes,members,expected', [
     ('self.x()', {}, ({}, set(), set()), ('', False, 'no_extends')),
-    ('extends Node\nself.x()', {}, ({}, set(), set()), ('Node', False, 'no_cache')),
-    ('extends Unknown\nself.x()', {'Node': {}}, ({}, set(), set()), ('Unknown', False, 'base_not_in_cache')),
+    ('extends Node\nfunc probe():\n    self.nope()\n    super.nope()\n'
+     '    self.connect("missing", Callable())', {}, ({}, set(), set()), ('Node', False, 'no_cache')),
+    ('extends Unknown\nfunc probe():\n    self.nope()\n    super.nope()\n'
+     '    self.connect("missing", Callable())', {'Node': {}}, ({}, set(), set()),
+     ('Unknown', False, 'base_not_in_cache')),
 ])
 def test_unavailable_precedence(text, classes, members, expected):
     problems, base, checked, reason = core.check(text, classes, members)
@@ -68,6 +71,30 @@ def test_comment_is_not_an_argument_and_varargs_keep_a_minimum():
 def test_local_declarations_literal():
     text = 'static func f():\n@export var p\n@export_range(0, 2) static var q\nconst C = 1\nsignal s\nenum E {A, B = 3}\n'
     assert core.local_symbols(text) == ({'f'}, {'p', 'q', 'C', 'A', 'B'}, {'s'})
+
+
+def test_super_uses_base_members_and_connect_checks_known_signals():
+    source = '''extends Node
+signal local_signal
+func own():
+    pass
+func run():
+    self.own()
+    super.own()
+    self.connect("missing_self", Callable())
+    self.connect("local_signal", Callable())
+    super.connect("missing_super", Callable())
+    super.connect("local_signal", Callable())
+    connect("known_signal", Callable())
+'''
+    methods = {'connect': [2, 3]}
+    members = (methods, set(), {'known_signal'})
+    problems, base, checked, reason = core.check(source, {'Node': {}}, members)
+    assert (base, checked, reason) == ('Node', True, '')
+    assert len(problems) == 3
+    assert 'super.own' in problems[0]
+    assert 'missing_self' in problems[1]
+    assert 'missing_super' in problems[2]
 
 
 def test_horizontal_whitespace_budget():
