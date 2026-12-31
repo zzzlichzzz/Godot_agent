@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.py.live.test_mcp_feedback import ok
+from tests.py.live.test_mcp_feedback import call, ok
 from tests.py.live.test_scene_plan_plugins import ROOT, Stdio
 
 pytestmark = pytest.mark.needs_live
@@ -187,7 +187,9 @@ def test_standalone_diagnostics_setup_is_actionable_without_exposing_local_state
 
 
 @pytest.mark.parametrize('enabled', [False, True], ids=['default-off', 'opt-in'])
-def test_real_editor_game_diagnostics_are_explicit_bounded_and_run_bound(tmp_path, monkeypatch, enabled):
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_real_editor_game_diagnostics_are_explicit_bounded_and_run_bound(tmp_path, monkeypatch, enabled,
+                                                                       feedback_executable):
     godot = Path(os.environ.get('GODOT_AGENT_GODOT_BIN', ''))
     if not godot.is_file():
         pytest.skip('real Godot required; skip is not acceptance')
@@ -199,7 +201,7 @@ def test_real_editor_game_diagnostics_are_explicit_bounded_and_run_bound(tmp_pat
     monkeypatch.setenv('GODOT_AGENT_MCP_EDITOR_STATE', str(exchange))
     monkeypatch.setenv('GODOT_AGENT_MCP_DIAGNOSTICS', '1')
     monkeypatch.setenv('GODOT_AGENT_CONFIG_DIR', str(tmp_path / 'config'))
-    client = Stdio(project, tmp_path / 'mcp-state', tmp_path / 'mcp.log')
+    client = Stdio(project, tmp_path / 'mcp-state', tmp_path / 'mcp.log', feedback_executable)
     env = dict(os.environ, GODOT_AGENT_DIAGNOSTICS_TEST_ACTION=str(tmp_path / 'action.txt'),
                GODOT_AGENT_DIAGNOSTICS_TEST_GAME_LOG=str(tmp_path / 'game.log'))
     if not enabled:
@@ -230,6 +232,20 @@ def test_real_editor_game_diagnostics_are_explicit_bounded_and_run_bound(tmp_pat
         assert 'diagnostics' in get()['sections'], get()
         assert 'DIAGNOSTICS_ARGS_OK' in log.read_text(encoding='utf-8')
         _wait(lambda: has_text('editor-diagnostic-canary'), editor, log, 'Editor warning missing')
+        for names in (['tools', 'diagnostics'], [' diagnostics '], ['diagnostics', 'runtime']):
+            refusal = call(client, 'context', sections=names, include_sources=True)
+            assert refusal['kind'] == 'invalid_input' and 'canary' not in str(refusal)
+        plain = ok(client, 'context', sections=['editor', 'tools', 'runtime'], include_sources=True)
+        assert plain['available'] == ['editor', 'runtime', 'tools'] and 'canary' not in str(plain)
+        with monkeypatch.context() as patch:
+            patch.delenv('GODOT_AGENT_MCP_DIAGNOSTICS')
+            off = Stdio(project, tmp_path / 'off-state', tmp_path / 'off.log', feedback_executable)
+            try:
+                absent = ok(off, 'context', sections=['diagnostics'], include_sources=True)
+                assert absent['unavailable'] == [dict(name='diagnostics', reason='diagnostics_disabled')]
+                assert absent['sources'] == {'diagnostics': 'local_editor'} and 'canary' not in str(absent)
+            finally:
+                off.close()
         action.write_text('main', encoding='utf-8')
         first = _wait(lambda: has_text('removed_legacy_api_canary'), editor, log, 'Runtime error missing')
         assert first['runtime'] == dict(running=True, status='paused', run_id=first['runtime']['run_id'])
@@ -243,7 +259,7 @@ def test_real_editor_game_diagnostics_are_explicit_bounded_and_run_bound(tmp_pat
         other = tmp_path / 'other'
         other.mkdir()
         (other / 'project.godot').write_bytes(b'config_version=5\n')
-        other_client = Stdio(other, tmp_path / 'other-state', tmp_path / 'other.log')
+        other_client = Stdio(other, tmp_path / 'other-state', tmp_path / 'other.log', feedback_executable)
         try:
             absent = ok(other_client, 'context', sections=['diagnostics'])
             assert absent['unavailable'] == [dict(name='diagnostics', reason='no_bridge')]

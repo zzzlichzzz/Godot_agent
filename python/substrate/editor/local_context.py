@@ -32,19 +32,22 @@ class LocalEditorContext:
         self._policy = path_policy or PathPolicy(self.project)
         self.state = Path(state)
         self._metadata = GodotFiles(str(self.project), max_bytes=_METADATA_BYTES)
-        self._direct = ContextVar('local_editor_direct_request', default=False)
+        self._direct = ContextVar('local_editor_direct_request', default=None)
         self._diagnostic_provenance_key = os.urandom(32)
 
     @contextmanager
-    def direct_request(self):
-        token = self._direct.set(True)
+    def direct_request(self, sections=None):
+        # An indirect tool call must not inherit diagnostics permission from
+        # an unrelated direct context request on the same thread.
+        token = self._direct.set(sections == ['diagnostics'])
         try:
             yield
         finally:
             self._direct.reset(token)
 
-    def _require_direct(self):
-        if not self._direct.get():
+    def _require_direct(self, section=None):
+        diagnostics = self._direct.get()
+        if diagnostics is None or (section == 'diagnostics' and not diagnostics):
             raise _unavailable('no_module')
 
     def _mailbox(self):
@@ -66,7 +69,7 @@ class LocalEditorContext:
         return mailbox
 
     def snapshot(self, section):
-        self._require_direct()
+        self._require_direct(section)
         if section not in _SECTIONS:
             raise ValueError('Unknown editor context section')
         if section == 'diagnostics' and os.environ.get('GODOT_AGENT_MCP_DIAGNOSTICS') != '1':

@@ -56,11 +56,14 @@ def test_other_sources_are_never_normalized():
 
 
 OUTER = [(revision.SCENE, revision.SCENE_PLAN), (revision.TRANSACTION, revision.CSHARP_PATCH),
-         (revision.BOOTSTRAP, revision.CSHARP_PATCH), (revision.BOOTSTRAP, revision.COMPOSITION)]
+         (revision.BOOTSTRAP, revision.CSHARP_PATCH), (revision.BOOTSTRAP, revision.COMPOSITION),
+         (revision.BOOTSTRAP, revision.EDITOR_CONTEXT)]
 
 
 def endpoint(path, revisions):
     raw = (ROOT / path).read_bytes()
+    if revisions is not revision.EDITOR_CONTEXT:
+        raw = revision._reverse(revision.EDITOR_CONTEXT, path, raw, 'Bad endpoint: ', 'Bad preimage: ')
     if revisions is revision.CSHARP_PATCH:
         return revision._reverse(revision.COMPOSITION, path, raw, 'Bad endpoint: ', 'Bad preimage: ')
     return raw
@@ -72,6 +75,8 @@ def test_outer_revision_reaches_the_existing_release_endpoint(path, revisions):
     previous = revision._reverse(revisions, path, raw, 'Unreviewed endpoint: ', 'Historical preimage drifted: ')
     assert [len(previous), hashlib.sha256(previous).hexdigest()] == revisions[path]['before']
     inner = revision.CSHARP_PATCH if revisions is revision.COMPOSITION else revision.REVISIONS
+    if revisions is revision.EDITOR_CONTEXT:
+        inner = revision.COMPOSITION
     assert [len(previous), hashlib.sha256(previous).hexdigest()] == inner[path]['after']
 
 

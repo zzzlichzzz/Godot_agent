@@ -22,7 +22,7 @@ def test_diagnostics_requires_direct_request_and_separate_opt_in(tmp_path, monke
     with pytest.raises(AppError) as exc:
         port.snapshot('diagnostics')
     assert exc.value.details == {'reason': 'no_module'}
-    with port.direct_request(), pytest.raises(AppError) as exc:
+    with port.direct_request(['diagnostics']), pytest.raises(AppError) as exc:
         port.snapshot('diagnostics')
     assert exc.value.details == {'reason': 'diagnostics_disabled'}
     assert not calls
@@ -82,7 +82,7 @@ def build(tmp_path, monkeypatch):
                 csv.writer(stream).writerow(['error', path, i+1, 12, 'CS0117', 'Нет метода, "Test"', csproj])
 
     write()
-    with port.direct_request():
+    with port.direct_request(['diagnostics']):
         yield SimpleNamespace(project=project, report=report, source=source, reply=reply, metadata=metadata,
                               snapshot=lambda: port.snapshot('diagnostics'), write=write)
 

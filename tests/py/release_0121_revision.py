@@ -12,6 +12,17 @@ SPATIAL = 'editor/core/scene_property_adapter.gd'
 BOOTSTRAP = 'python/runtime/bootstrap.py'
 ROOT = Path(__file__).resolve().parents[2]
 SCENE_PLAN = json.loads((ROOT / 'fixtures/corpus/scene_model/scene_plan_revision.json').read_bytes())
+EDITOR_CONTEXT = {
+    BOOTSTRAP: {
+        'before_commit': '8ab49cd2eb8c23419103d681bc77d2e3ab464b5b',
+        'before': [13564, '6f88e11763fb63ea174b49c6c46843a659827141abbc500f393fb3f5b107899b'],
+        'after': [13677, 'c22af9171d2e1a557cf858c16ef0b1d14f3e1c52108be6f2dd0e2d8122aa49cb'],
+        'reverse': [
+            [85, 86, '            "editor": EditorClient()}\n'],
+            [123, 125, "            with self._context_request() if tool == 'context' else nullcontext():\n"],
+        ],
+    },
+}
 COMPOSITION = {
     BOOTSTRAP: {
         'before_commit': '7d876b6f0e58904ed2ec827fefa8933911f74d55',
@@ -132,6 +143,8 @@ REVISIONS = {
 
 
 def before_0121(path, raw):
+    raw = _reverse(EDITOR_CONTEXT, path, raw,
+                   'Unreviewed context endpoint: ', 'Historical context preimage drifted: ')
     raw = _reverse(COMPOSITION, path, raw,
                    'Unreviewed composition endpoint: ', 'Historical composition preimage drifted: ')
     raw = _reverse(CSHARP_PATCH, path, raw,

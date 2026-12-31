@@ -7,6 +7,7 @@ from xml.sax.saxutils import quoteattr
 import pytest
 
 from tests.py.live.test_mcp_diagnostics import Stdio, _fixture, _wait, ok
+from tests.py.live.test_mcp_feedback import call
 
 SOURCE = '''using Godot;
 public partial class Probe : Node {
@@ -94,6 +95,13 @@ def test_managed_exception_and_latest_editor_build(tmp_path, monkeypatch):
         assert failed['dotnet_build'] == 'report' and failed['runtime']['status'] == 'stopped'
         assert 'CS_WARNING' in str(runtime) and 'CS_PRINT_LOCAL' not in str(runtime)
         assert 'hidden_canary' not in str(failed) and 'hidden_canary' not in str(runtime)
+        for names in (['editor', 'diagnostics'], [' diagnostics '], ['tools', 'diagnostics']):
+            refusal = call(client, 'context', sections=names)
+            assert refusal['kind'] == 'invalid_input'
+            assert 'CS_EXCEPTION' not in str(refusal) and 'CS0117' not in str(refusal)
+        ordinary = ok(client, 'context', sections=['tools', 'editor', 'runtime'], include_sources=True)
+        assert ordinary['available'] == ['editor', 'runtime', 'tools']
+        assert 'CS_EXCEPTION' not in str(ordinary) and 'CS0117' not in str(ordinary)
         exc, = [i for i in runtime['items'] if 'InvalidOperationException' in i['message']]
         assert exc['source'] == 'runtime' and exc['kind'] == 'script_error'
         assert exc['location']['path'] == 'res://Probe.cs' and exc['location']['line'] == 7

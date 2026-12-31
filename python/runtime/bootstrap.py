@@ -83,7 +83,7 @@ def default_ports(project_root, profile, state_dir=None, *, loaded=None, registr
              "writer": (AtomicFileWriter if profile == 'test' else GodotWriter)(project_root),
             "backups": FileBackups(os.path.join(state, "backup")),
             "lock": FileLock(state),
-            "editor": EditorClient()}
+            "editor": EditorClient(project_root=project_root)}
     registry = Registry() if registry is None else registry
     if local_editor and profile == 'cli' and os.environ.get('GODOT_AGENT_MCP_EDITOR_STATE'):
         from python.substrate.editor.local_context import LocalEditorContext
@@ -121,7 +121,8 @@ class Agent:
     def call(self, tool, args):
         try:
             # ModuleContext.call_tool uses the dispatcher, not this channel entry.
-            with self._context_request() if tool == 'context' else nullcontext():
+            sections = args.get('sections') if isinstance(args, dict) else None
+            with self._context_request(sections) if tool == 'context' else nullcontext():
                 value = self._dispatcher.call(tool, args if args is not None else {})
         except AppError as exc:
             return result.fail(exc)
