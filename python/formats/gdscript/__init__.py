@@ -14,7 +14,7 @@ __all__ = ["tokenize", "parse", "line_indents", "script_parent",
 
 # C.5: coarse reference facts, without changing tokenize/parse.
 from python.formats.gdscript.handler_facts import handlers, custom_signals, method_connected, signal_links
-__all__ += ["handlers", "custom_signals", "method_connected", "signal_links"]
+__all__ += ["handlers", "custom_signals", "method_connected"]
 
 # C.6 append-only literal rewrite; tokenizer/parse unchanged.
 from .node_paths import rename_node_paths

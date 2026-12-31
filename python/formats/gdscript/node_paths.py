@@ -2,7 +2,7 @@
 import re
 
 
-def rename_node_paths(text, seen_name, new_name, unique, paths):
+def rename_node_paths(text, seen_name, new_name, unique, paths, rename_bare_name=True):
     changes = 0
     if unique:
         text, count = re.subn(r'(%|\$"%|get_node\(["\']%)' + re.escape(seen_name) + r'(\b|["\'])',
@@ -16,9 +16,11 @@ def rename_node_paths(text, seen_name, new_name, unique, paths):
         text, count = re.subn(r'(\b(?:get_node|get_node_or_null|has_node)\s*\(\s*["\']|\$["\'])' +
                              pattern + r'((?:/[^"\']*)?)(["\'])', r'\g<1>' + new + r'\2\3', text)
         changes += count
-    text, count = re.subn(r'(\bfind_child\s*\(\s*["\'])' + re.escape(seen_name) + r'(["\'])',
-                         r'\g<1>' + new_name + r'\2', text)
-    return text, changes + count
+    if rename_bare_name:
+        text, count = re.subn(r'(\bfind_child\s*\(\s*["\'])' + re.escape(seen_name) + r'(["\'])',
+                             r'\g<1>' + new_name + r'\2', text)
+        changes += count
+    return text, changes
 
 
 # C.7 append-only literal operations; accepted C.6 transform stays unchanged.

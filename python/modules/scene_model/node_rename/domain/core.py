@@ -85,7 +85,16 @@ def prepare_rename(raw, scene, spec, new_name, scripts, linter, update_scripts=T
             if any(node['path'] == '.' for node in nodes) and seen_path != '.':
                 pairs.append((seen_path, new_path))
             pairs = list(dict.fromkeys(pairs))
-            changed, occurrences = gdscript.rename_node_paths(source, seen_name, new_name, target['unique_name'], pairs)
+            bare_name_is_unambiguous = sum(node['name'] == seen_name for node in view[1]) == 1
+            rename_bare_name = bare_name_is_unambiguous or target['unique_name']
+            if rename_bare_name:
+                # Preserve the established formatter call shape for callers
+                # that provide the legacy five-argument adapter.
+                changed, occurrences = gdscript.rename_node_paths(
+                    source, seen_name, new_name, target['unique_name'], pairs)
+            else:
+                changed, occurrences = gdscript.rename_node_paths(
+                    source, seen_name, new_name, target['unique_name'], pairs, False)
             if occurrences > 0 and changed != source:
                 errors = linter(changed)
                 if errors:

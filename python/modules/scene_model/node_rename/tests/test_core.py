@@ -99,3 +99,30 @@ def test_transform_delegates_only_to_formats(monkeypatch):
     result = core.prepare_rename(raw, 'res://main.tscn', 'Arm', 'LongArm', scripts, linter)
     assert len(calls) == 2
     assert result['affected_paths'] == ['res://main.tscn']
+
+
+def test_duplicate_name_keeps_bare_lookup_ambiguous_but_updates_exact_paths():
+    scene = (b'[gd_scene load_steps=2 format=3]\n'
+             b'[ext_resource type="Script" path="res://root.gd" id="1"]\n'
+             b'[node name="Root" type="Node2D"]\nscript = ExtResource("1")\n'
+             b'[node name="BranchA" type="Node2D" parent="."]\n'
+             b'[node name="OldTarget" type="Node" parent="BranchA"]\n'
+             b'[node name="BranchB" type="Node2D" parent="."]\n'
+             b'[node name="OldTarget" type="Node" parent="BranchB"]\n'
+             b'[connection signal="fired" from="BranchA/OldTarget" to="." method="_on_target_fired"]\n')
+    script = (b'extends Node2D\n'
+              b'@onready var exact = $BranchA/OldTarget\n'
+              b'@onready var exact_call = get_node("BranchA/OldTarget")\n'
+              b'@onready var neighbor = get_node("BranchB/OldTarget")\n'
+              b'@onready var ambiguous = find_child("OldTarget")\n')
+    result = core.prepare_rename(
+        scene, 'res://main.tscn', 'BranchA/OldTarget', 'Renamed',
+        {'res://root.gd': script}, lambda _text: [])
+    files = {item['path']: base64.b64decode(item['after_bytes']).decode('utf-8')
+             for item in result['files']}
+    assert 'from="BranchA/Renamed"' in files['res://main.tscn']
+    assert 'from="BranchB/OldTarget"' not in files['res://main.tscn']
+    assert '$BranchA/Renamed' in files['res://root.gd']
+    assert 'get_node("BranchA/Renamed")' in files['res://root.gd']
+    assert 'get_node("BranchB/OldTarget")' in files['res://root.gd']
+    assert 'find_child("OldTarget")' in files['res://root.gd']
