@@ -33,7 +33,17 @@ def _config(state, tokens):
         'custom': {'keys': [{'key': key, 'cooldown_until': 0, 'cooldown_reason': ''}
                             for key in tokens],
                    'base_url': 'https://example.invalid/v1', 'model': 'synthetic-offline'}},
-        'defaults': {'provider': 'custom', 'model': 'synthetic-offline'}}), encoding='utf-8')
+                   'defaults': {'provider': 'custom', 'model': 'synthetic-offline'}}), encoding='utf-8')
+
+
+def _expected(record):
+    """Keep the frozen K1 capture intact while deriving the reviewed-path footer."""
+    expected = record['expect']
+    if record['id'] != 'read_file_then_answer':
+        return expected
+    result = dict(expected['result'])
+    result['text'] += '\nПроверены файлы: res://project.godot.'
+    return dict(expected, result=result)
 
 
 def replay(folder, compare):
@@ -69,7 +79,7 @@ def replay(folder, compare):
             agent = build_agent(project, profile='headless', state_dir=state)
             with patch.object(oc, '_open', _offline_open(oc, script[name], tokens, attempts)):
                 answer = agent.call(record['tool'], record['args'])
-            problem = compare(answer, record['expect'], '')
+            problem = compare(answer, _expected(record), '')
             if not problem and len(attempts) != len(script[name]):
                 problem = 'did not consume every frozen frame'
             if not problem and name == 'key_rotation' and len(set(attempts)) != 2:

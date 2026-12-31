@@ -33,16 +33,72 @@ def run(values, *, turns=8, budget=80000, scores=None):
 def test_final_is_string_and_done_uses_raw_response():
     result,trace,port,executed,judged=run([reply()])
     assert result=='answer' and isinstance(result,str)
-    assert trace==dict(turns_used=1,actions_executed=[],judge_summary={'score':74,'acceptable':True})
+    assert trace==dict(turns_used=1,actions_executed=[],judge_summary={'score':74,'acceptable':True},
+                       checked_files=[])
     assert port.prompts==['user-text'] and executed==[] and judged==['answer\n===DONE===']
 
 def test_read_action_even_with_done_runs_then_final_answer():
     action={'action':'read_file','paths':['res://a.gd']}
     result,trace,port,executed,judged=run([reply('read first',action),reply('final')])
-    assert result=='final' and trace['turns_used']==2 and trace['actions_executed']==['read']
-    assert executed==[(action,80000)] and 'read-content' in port.prompts[1]
+    assert result=='final\nПроверены файлы: res://a.gd.'
+    assert trace['turns_used']==2 and trace['actions_executed']==['read']
+    assert len(executed)==1 and executed[0][0]==action and 0<executed[0][1]<80000
+    assert 'read-content' in port.prompts[1]
     assert all(system=='native-system' for system in port.systems)
     assert len(judged)==2
+
+def test_multiple_reads_keep_all_prior_results_and_report_checked_files():
+    first={'action':'read_file','path':'res://one.gd'}
+    second={'action':'read_file','path':'res://two.gd'}
+    port=Scripted([reply('read one',first),reply('read two',second),reply('answer')])
+    trace={}
+    facts={first['path']:'FACT_ONE: first binding',second['path']:'FACT_TWO: second binding'}
+    def execute(action, _limit):
+        return ['read'],facts[action['path']]
+    result=import_module(CORE).run_turn('Find the complete binding chain',port.send,
+        port.system_prompt,execute,lambda _raw:dict(score=74,acceptable=True),trace=trace)
+    assert 'Find the complete binding chain' in port.prompts[2]
+    assert 'FACT_ONE: first binding' in port.prompts[2]
+    assert 'FACT_TWO: second binding' in port.prompts[2]
+    assert result.endswith('Проверены файлы: res://one.gd, res://two.gd.')
+    assert trace.get('checked_files')==['res://one.gd','res://two.gd']
+
+
+def test_failed_read_is_not_reported_as_checked():
+    action={'action':'read_file','path':'res://private.gd'}
+    port=Scripted([reply('read failed',action),reply('The file was unavailable.')])
+    trace={}
+    def execute(_action, _limit):
+        return ['read'], '[{"error":{"kind":"denied","message":"not readable"}}]'
+    result=import_module(CORE).run_turn('Explain the script',port.send,port.system_prompt,
+        execute,lambda _raw:dict(score=74,acceptable=True),trace=trace)
+    assert 'not readable' in port.prompts[1]
+    assert 'Проверены файлы:' not in result
+    assert trace.get('checked_files')==[]
+
+
+def test_empty_done_answer_is_retried_instead_of_returned():
+    result,trace,port,executed,judged=run([reply('',done=True),reply('recovered')])
+    assert result=='recovered' and trace['turns_used']==2
+    assert 'пуст' in port.prompts[1].lower()
+
+def test_turn_limit_reports_unfinished_answer_and_checked_file():
+    action={'action':'read_file','path':'res://one.gd'}
+    result,trace,port,executed,judged=run([
+        reply('reading',action),reply('still incomplete',done=False)],turns=2)
+    assert 'Лимит ходов' in result
+    assert 'не получила законченного ответа' in result.lower()
+    assert 'Проверены файлы: res://one.gd.' in result
+
+def test_cancelled_model_request_is_not_retried():
+    calls=[]
+    def send(prompt, **_kwargs):
+        calls.append(prompt)
+        raise AppError('unavailable','Ожидание остановлено.')
+    with pytest.raises(AppError,match='Ожидание остановлено'):
+        import_module(CORE).run_turn('user-text',send,lambda:'native-system',
+            lambda *_args:pytest.fail('read should not run'),lambda _raw:pytest.fail('judge should not run'))
+    assert calls==['user-text']
 
 @pytest.mark.parametrize('name', ['create_file','patch_file','move_file','copy_file','rename_symbol',
                                   'plan','write_apply','rollback','project_command','run_check','chat'])

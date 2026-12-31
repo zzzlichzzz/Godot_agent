@@ -23,6 +23,33 @@ def test_public_module_registered_and_closed_result(tmp_path):
     assert entry.spec.result['additionalProperties'] is False
     assert entry.spec.result['required']==['text','turns_used','actions_executed','judge_summary']
 
+
+def test_public_chat_keeps_multiple_reads_and_reports_only_the_checked_paths(tmp_path):
+    project=tmp_path/'project'; project.mkdir()
+    (project/'one.gd').write_text('func first_binding():\n    return "FIRST_BINDING"\n',encoding='utf-8')
+    (project/'two.gd').write_text('func second_binding():\n    return "SECOND_BINDING"\n',encoding='utf-8')
+    first={'action':'read_file','path':'res://one.gd'}
+    second={'action':'read_file','path':'res://two.gd'}
+    port=Scripted([reply('read one',first),reply('read two',second),reply('Both bindings are connected.')])
+    ports=default_ports(project,'headless',tmp_path/'state'); ports['chat_gateway']=port
+    agent=build_agent(project,profile='headless',state_dir=tmp_path/'state',ports=ports)
+    read_results=[]
+    execute_read=import_module('python.modules.assistant.chat.app').execute_read
+    def capture_read(ctx,action,budget):
+        result=execute_read(ctx,action,budget); read_results.append(result); return result
+    with patch('python.modules.assistant.chat.app.judge_reply',return_value={'score':74,'acceptable':True}), \
+         patch('python.modules.assistant.chat.app.execute_read',side_effect=capture_read):
+        response=agent.call('chat',{'text':'Find the complete binding chain.'})
+    assert response['ok'] is True
+    assert response['result']['turns_used']==3, (response,port.prompts)
+    assert response['result']['actions_executed']==['read','read'], response
+    assert len(read_results)==2 and all('"error"' not in result[1] for result in read_results), read_results
+    assert set(response['result'])=={'text','turns_used','actions_executed','judge_summary'}
+    assert response['result']['text'].endswith('Проверены файлы: res://one.gd, res://two.gd.')
+    assert 'FIRST_BINDING' in port.prompts[2] and 'SECOND_BINDING' in port.prompts[2]
+    assert 'Find the complete binding chain.' in port.prompts[2]
+
+
 @pytest.mark.parametrize('args', [{}, {'text':''}, {'text':'ok','extra':1}, {'text':'ok','max_turns':0},
                                   {'text':'ok','max_turns':9}, {'text':'ok','max_turns':True},
                                   {'text':'ok','budget_chars':0}])
