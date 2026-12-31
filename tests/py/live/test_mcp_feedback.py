@@ -941,11 +941,20 @@ def test_rollback_blocks_before_deleting_files_when_uid_appeared(mcp):
     assert physical(project) == before
     receipt = ok(client, 'assistant_confirm', plan_id=plan['plan_id'], digest=plan['digest'], approved=True)
     assert receipt['state'] == 'COMMITTED'
+    root_uid = project / 'note.txt.uid'
+    root_uid.write_bytes(b'uid://root-file-sidecar\n')
+    committed = physical(project)
+    args = dict(plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
+    blocked = call(client, 'assistant_rollback', **args)
+    assert blocked['kind'] == 'conflict', blocked
+    assert blocked['details'] == {'path': 'res://note.txt.uid', 'reason': 'post_state_mismatch'}
+    assert physical(project) == committed
+    root_uid.unlink()
+
     uid = project / 'new' / 'nested' / 'example.gd.uid'
     # Simulate the editor's post-apply import without opening the user's editor.
     uid.write_bytes(b'uid://example\n')
     committed = physical(project)
-    args = dict(plan_id=plan['plan_id'], entry_id=receipt['entry_id'])
     blocked = call(client, 'assistant_rollback', **args)
     assert blocked['kind'] == 'conflict', blocked
     assert physical(project) == committed

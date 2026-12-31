@@ -10,6 +10,7 @@
 """
 import json
 import os
+import re
 import time
 import tempfile
 import threading
@@ -235,9 +236,15 @@ def append_transcript(base_dir, chat_id, role, text):
     return None
 
 
-def append_transcript_entries(base_dir, chat_id, entries):
+def append_transcript_entries(base_dir, chat_id, entries, receipt_entry_id=''):
     """Атомарно дописывает полный ход в исходном порядке ролей."""
     clean = [(str(role), str(text)) for role, text in (entries or []) if text]
+    if receipt_entry_id:
+        if (not isinstance(receipt_entry_id, str)
+                or re.fullmatch(r'[a-zA-Z0-9_-]{1,100}#[0-9]{1,10}', receipt_entry_id) is None
+                or int(receipt_entry_id.rpartition('#')[2]) < 1
+                or len(clean) != 1 or clean[0][0] != 'system'):
+            raise ValueError('A rollback receipt must identify one system confirmation note')
     if not clean:
         return find_chat(base_dir, chat_id)
     with _lock(base_dir):
@@ -248,7 +255,10 @@ def append_transcript_entries(base_dir, chat_id, entries):
             transcript = chat.setdefault("transcript", [])
             now = time.time()
             for role, text in clean:
-                transcript.append({"role": role, "text": text, "ts": now})
+                row = {"role": role, "text": text, "ts": now}
+                if receipt_entry_id and role == 'system':
+                    row['receipt_entry_id'] = receipt_entry_id
+                transcript.append(row)
                 if (role == "user" and not chat.get("manual_title")
                         and chat.get("title") in LEGACY_DEFAULT_TITLES):
                     chat["title"] = title_from_prompt(text)

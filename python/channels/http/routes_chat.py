@@ -34,7 +34,8 @@ def register_chat_routes(app,agent,session,preview_diffs,rollback_preview_info):
             if result['state']=='COMMITTED':session.last_receipt=result
             text,paths=describe_receipt(plan,result)
             offered=write_report.offer(session,plan,result,paths)
-            return jsonify(dict(result,ok=True,message=text,changed_paths=paths,**offered,**session.finish_preview_note(text),
+            receipt_id=result.get('entry_id','') if result['state']=='COMMITTED' else ''
+            return jsonify(dict(result,ok=True,message=text,changed_paths=paths,**offered,**session.finish_preview_note(text,receipt_id),
                                 plan_started=False,plan_finished=result['state']=='COMMITTED'))
     @bp.post('/chat/rollback')
     def rollback():

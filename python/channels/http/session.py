@@ -26,20 +26,24 @@ class HttpSession:
         if snapshot is not None:
             self.turn_context.set((chat_id, snapshot))
 
-    def remember(self, chat_id, entries):
+    def remember(self, chat_id, entries, receipt_entry_id=''):
         if self.transcript_writer is None:
             return {}
         from flask import request
         from python.kernel.errors import AppError
         try:
-            self.transcript_writer(chat_id, entries, request.headers['X-Agent-Token'])
+            token=request.headers['X-Agent-Token']
+            if receipt_entry_id:
+                self.transcript_writer(chat_id, entries, token, receipt_entry_id)
+            else:
+                self.transcript_writer(chat_id, entries, token)
             return {}
         except (OSError, AppError, ValueError, TypeError, RuntimeError):
             return {'transcript_warning': 'Не удалось сохранить этот ход. Скопируйте нужные сообщения до закрытия чата.'}
 
-    def finish_preview_note(self, text):
+    def finish_preview_note(self, text, receipt_entry_id=''):
         owner,self.pending_chat=self.pending_chat,None
-        return self.remember(owner,[('system',text)]) if owner else {}
+        return self.remember(owner,[('system',text)],receipt_entry_id) if owner else {}
 
     def report_progress(self,update):
         if self.busy:self.progress=self.clock.observe(update) if self.clock else update

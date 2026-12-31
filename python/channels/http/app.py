@@ -36,7 +36,7 @@ def create_app(project_root,state_dir,agent=None,native_routes=True,project_writ
         app.extensions['native_references']=refs
         refs.auth.install(app,jsonify)
         from .routes_panel import present_history
-        refs.routes.chats_bp.after_request(present_history)
+        refs.routes.chats_bp.after_request(lambda response: present_history(response, services.rollback_preview))
         refs.routes.chats_bp.after_request(native_fields.present_capabilities)
         app.register_blueprint(refs.routes.chats_bp)
         @app.get('/dashboard')

@@ -75,13 +75,14 @@ class NativeServerReferences:
         self.state.wait_driver=gateway.wait_driver
         self.state.browser_boot_started=gateway.browser_boot_started
 
-    def save_transcript(self, chat_id, entries, token):
+    def save_transcript(self, chat_id, entries, token, receipt_entry_id=''):
         from python.substrate.llm.api import api_keys, chat_store
         from python.substrate.panel_state import ExternalPanelState
         with self.scope():
             ExternalPanelState(self.user_data, self.project).check(chat_store._path(self.user_data))
             safe = [(role, api_keys.redact(text.replace(token, '****'))) for role, text in entries if text]
-            if not chat_id or chat_store.append_transcript_entries(self.user_data, chat_id, safe) is None:
+            if not chat_id or chat_store.append_transcript_entries(
+                    self.user_data, chat_id, safe, receipt_entry_id=receipt_entry_id) is None:
                 raise OSError('Transcript destination unavailable')
 
 def normalize_editor_snapshot(snapshot):

@@ -5,14 +5,31 @@ from python.kernel.errors import AppError
 from .write_report import offer
 from .http_contract import status
 
-def present_history(response):
+def present_history(response, rollback_preview=None):
     if request.path!='/chats/open' or response.status_code!=200: return response
     from python.runtime.panel_markup import answer_renderer
-    data=response.get_json(); render=answer_renderer(data)
+    data=response.get_json(); render=answer_renderer(data); changed=False
     if render:
         for row in data.get('transcript', ()):
             if isinstance(row,dict) and row.get('role')=='agent' and isinstance(row.get('text'),str):
                 row['display_text']=render(row['text'])
+                changed=True
+    for row in data.get('transcript', ()):
+        if not isinstance(row,dict) or 'receipt_entry_id' not in row:
+            continue
+        entry_id=row.get('receipt_entry_id')
+        info=None
+        if row.get('role')=='system' and isinstance(entry_id,str) and rollback_preview is not None:
+            try:
+                info=rollback_preview(entry_id)
+            except (AppError,OSError,ValueError,TypeError,KeyError,AttributeError,RuntimeError):
+                info=None
+        # The persisted value is only a WAL pointer. Revalidate both the
+        # committed entry and current project bytes before making it actionable.
+        if not isinstance(info,dict) or info.get('id')!=entry_id or info.get('blocked'):
+            row.pop('receipt_entry_id',None)
+        changed=True
+    if changed:
         response.set_data(current_app.json.dumps(data))
     return response
 
@@ -59,7 +76,8 @@ def confirm_pending(agent,session,body):
     result=answer['result'];session.pending=None;session.panel_preview=None
     if result['state']=='COMMITTED':session.last_receipt=result
     text,paths=receipt(plan,result)
-    saved=offer(session,plan,result,paths);saved.update(session.finish_preview_note(text))
+    receipt_id=result.get('entry_id','') if result['state']=='COMMITTED' else ''
+    saved=offer(session,plan,result,paths);saved.update(session.finish_preview_note(text,receipt_id))
     return dict(result,**saved,ok=True,answer=text,message=text,pending_action=None,plan_started=False,
                 plan_finished=result['state']=='COMMITTED',changed_paths=paths,history_entry_id=result.get('entry_id')),200
 

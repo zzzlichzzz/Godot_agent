@@ -361,6 +361,8 @@ def check_inverse(writer, backups, plan, step, undo_token, applied_hash, entries
     if op == 'create':
         if step.get('compensates', 'delete') != 'delete':
             _conflict(target, 'no_compensation')
+        if writer.exists(rel + '.uid'):
+            _conflict(target + '.uid')
         return op, None
     return op, _backup(backups, undo_token, expected, target)
 

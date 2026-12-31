@@ -38,7 +38,8 @@ func measure() -> void:
     for edge in ["left", "top", "right", "bottom"]:
         margin.add_theme_constant_override("margin_" + edge, 8)
     surface.add_child(margin)
-    load(NATIVE + "agent_locale.gd").set_lang("ru")
+    var lang := OS.get_environment("PANEL_LANG")
+    load(NATIVE + "agent_locale.gd").set_lang(lang)
     var screen = load(NATIVE + "agent_start_screen.gd").new()
     margin.add_child(screen)
     screen.set_server_running(true)
@@ -75,7 +76,8 @@ func measure() -> void:
     _view.add_user_message(question)
     var user = _view._chat_container.get_child(-1)
     ok = ok and user.content.get_parsed_text() == question and user.get_text() == question
-    ok = ok and user.time_label.text.length() == 5 and user.name_label.text == "Вы"
+    ok = ok and user.time_label.text.length() == 5
+    ok = ok and user.name_label.text == ("Вы" if lang == "ru" else "You")
     user.content.select_all()
     ok = ok and user.content.get_selected_text() == question
     user.content.deselect()
@@ -178,8 +180,9 @@ func capture(viewport: SubViewport, page: String, width: int) -> bool:
 
 
 @pytest.mark.needs_live
+@pytest.mark.parametrize('lang', ['ru', 'en'])
 @pytest.mark.parametrize('palette', ['dark', 'light'])
-def test_dock_layout_and_navigation(palette, isolated_native_project, tmp_path):
+def test_dock_layout_and_navigation(lang, palette, isolated_native_project, tmp_path):
     godot = _find_godot()
     if not godot:
         pytest.skip('Godot 4.6 binary not installed')
@@ -208,7 +211,7 @@ def test_dock_layout_and_navigation(palette, isolated_native_project, tmp_path):
     capture = os.environ.get('GODOT_AGENT_DOCK_CAPTURE') == '1'
     flags = ['--rendering-method', 'gl_compatibility'] if capture else ['--headless']
     proc = subprocess.run([godot, *flags, '--editor', '--path', str(project), '--quit-after', '900'],
-        env=dict(env, PALETTE=palette, PREVIEW=str(tmp_path), CAPTURE=str(int(capture))),
+        env=dict(env, PANEL_LANG=lang, PALETTE=palette, PREVIEW=str(tmp_path), CAPTURE=str(int(capture))),
         capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=75)
     log = proc.stdout + proc.stderr
     assert proc.returncode == 0 and 'DOCK_LAYOUT_OK' in log and 'SCRIPT ERROR' not in log, log

@@ -792,6 +792,8 @@ static func _render_transcript(panel, entries) -> void:
 			panel._view.add_user_message(text, int(e.get("ts", 0)))
 		elif role == "agent":
 			panel._view.add_agent_message(str(e.get("display_text", text)))
+		elif role == "system" and str(e.get("receipt_entry_id", "")) != "":
+			panel._view.add_agent_message(text, str(e.get("receipt_entry_id", "")))
 		else:
 			panel._view.add_system(text)
 
