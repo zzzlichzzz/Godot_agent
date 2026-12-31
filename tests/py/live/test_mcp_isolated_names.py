@@ -42,6 +42,8 @@ def _working_project(project):
 
 
 @pytest.mark.parametrize('mcp', [True], indirect=True)
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True,
+                         ids=['source', 'installed-exe'])
 def test_isolated_compiler_does_not_disprove_project_names(mcp):
     client, project = mcp
     marker = _working_project(project)
