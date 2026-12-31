@@ -31,7 +31,7 @@ def call(tool, args, ctx):
     index = None
     def snapshot(kind):
         return symbol_index.build(ctx.port('fs'), ctx.path_policy, scenes=kind in ('function','signal'),
-                                  include_cs=tool == TOOL)
+                                  include_cs=True)
     if 'declaration' in args:
         if 'declaration_path' in args:
             raise AppError('invalid_input', 'укажите либо declaration, либо declaration_path')

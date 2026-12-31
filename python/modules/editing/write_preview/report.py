@@ -39,7 +39,7 @@ def read_texts(ctx, analysis):
     return texts, newlines, expected
 
 
-def save(ctx, request, compiled, texts, expected):
+def save(ctx, request, compiled, texts, expected, rename_checks=()):
     """`DRAFT → PREPARED`: digest по входу, план целиком в журнал, ответ клиенту."""
     steps = tuple(compiled["steps"])
     targets = {step.target for step in steps}
@@ -50,7 +50,13 @@ def save(ctx, request, compiled, texts, expected):
                        expected)
     plan = WritePlan(plan_id=new_id("plan"), digest=digest, steps=steps,
                      expected=expected)
-    ctx.port("journal").write_prepared(plan.as_dict(), detail={"tool": TOOL})
+    action = dict(kind=request['kind'], old_name=request['old_name'],
+                  new_name=request['new_name'], declaration=request['declaration'],
+                  mode=request['mode'], allow_unverified=request['allow_unverified'],
+                  action='rename_symbol')
+    ctx.port("journal").write_prepared(
+        plan.as_dict(), detail={"tool": TOOL, "action": action,
+                                "rename_checks": list(rename_checks)})
     return {
         "plan_id": plan.plan_id, "digest": digest, "state": plan.state,
         "kind": request["kind"], "old_name": request["old_name"],

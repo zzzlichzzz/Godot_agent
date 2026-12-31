@@ -104,13 +104,12 @@ RENAME_REQUIRED = ["kind", "old_name", "new_name", "declaration",
 ANALYZE_RENAME = ToolSpec(
     name="analyze_rename",
     description=(
-        "Предпросмотр переименования в GDScript. Ссылки из C# проверяйте через usages отдельно. Вход — вид символа, "
-        "старое и НОВОЕ имя, необязательный locator, плюс `mode` (`strict` по "
-        "умолчанию) и `allow_unverified`. Отдаёт места в GDScript и сценах, "
-        "`affected_paths` (доказанные места и, при "
-        "allow_unverified, вероятные), `risks` (строки `path:line [link, confidence] — причина` для "
-        "вероятных и динамических ссылок) и разобранный locator. Ничего не пишет "
-        "и ничего не применяет. При ошибке чтения видимого источника возвращает invalid_input. Риски требуют проверки, даже если место включено в план."
+        "Предпросмотр переименования объявления GDScript. Показывает обращения из C# как риски, исключает их из "
+        "affected_paths и блокирует запись при неполном C#-анализе. Вход: вид символа, старое и новое имя, "
+        "необязательный locator, `mode` (`strict` по умолчанию) и `allow_unverified`. Отдаёт места GDScript и сцен, "
+        "affected_paths, риски `path:line [link, confidence] — причина` и разобранный locator. Read-only; "
+        "при неполном видимом исходнике возвращает invalid_input или unavailable. Риски требуют проверки, даже "
+        "если место включено в план."
     ),
     args={
         "type": "object",
@@ -140,7 +139,7 @@ ANALYZE_RENAME = ToolSpec(
             "required": RENAME_REQUIRED, "additionalProperties": False},
     effects="read",
     idempotent=True,
-    errors=("invalid_input", "not_found", "denied"),
+    errors=("invalid_input", "not_found", "denied", "unavailable"),
     availability="*",
     cost="heavy",
 )

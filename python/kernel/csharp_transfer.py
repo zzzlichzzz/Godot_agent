@@ -4,6 +4,7 @@ import hashlib
 import re
 
 from python.kernel.errors import AppError
+from python.kernel.write_plan import canonical_json
 
 
 def _rel(path):
@@ -63,6 +64,41 @@ def _symbol_actions(action):
             yield dict(command, action='rename_symbol')
         elif isinstance(command, dict) and command.get('type') == 'atomic_files':
             yield from _symbol_actions({'action': 'transaction', 'operations': command.get('operations')})
+
+
+def symbol_rename_queries(action):
+    """Read-only analyzer requests for every symbol rename in a staged action."""
+    fields = ('kind', 'old_name', 'new_name', 'declaration', 'mode', 'allow_unverified')
+    for item in _symbol_actions(action):
+        if _is_csharp_locator(item.get('declaration')):
+            # C# declarations remain unsupported and retain their existing guard path.
+            continue
+        query = {key: item[key] for key in fields if key in item}
+        query.setdefault('mode', 'strict')
+        query.setdefault('allow_unverified', False)
+        yield query
+
+
+def rename_analysis_fingerprint(result):
+    """Bind the complete usage/risk report to the prepared record, outside public steps."""
+    import hashlib
+    return hashlib.sha256(canonical_json(result).encode('utf-8')).hexdigest()
+
+
+def require_safe_rename_analysis(result, *, stale=False):
+    """C# links are visible evidence, never GDScript rename effects."""
+    if result.get('incomplete'):
+        kind = 'stale_plan' if stale else 'conflict'
+        raise AppError(kind, 'Переименование остановлено: видимый C#-исходник не удалось проверить полностью.',
+                       details={'reason': 'csharp_incomplete'})
+    rows = [item for item in result.get('usages', ())
+            if str(item.get('path', '')).lower().endswith('.cs')]
+    if rows:
+        paths = sorted({item['path'] for item in rows})
+        kind = 'stale_plan' if stale else 'conflict'
+        raise AppError(kind, 'Переименование остановлено: найдено обращение из C#, '
+                       'которое этот план не может проверить или изменить автоматически.',
+                       details={'reason': 'csharp_reference', 'paths': paths})
 
 
 def _scene_attachments(action):

@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from python.kernel.errors import KINDS, AppError
+from python.kernel.csharp_transfer import require_safe_rename_analysis
 from python.kernel.tool_spec import CONTRACT_SCHEMA_VERSION
 from python.modules.code_intel.usages import module as usages_module
 from python.modules.code_intel.usages import tools as usages_tools
@@ -63,8 +64,15 @@ def test_tool_name_effects_and_cost():
 
 
 def test_declared_errors_are_stable_kinds():
-    assert SPEC.errors == ("invalid_input", "not_found", "denied")
+    assert SPEC.errors == ("invalid_input", "not_found", "denied", "unavailable")
     assert set(SPEC.errors) <= set(KINDS)
+
+
+@pytest.mark.parametrize('stale,kind', [(False, 'conflict'), (True, 'stale_plan')])
+def test_incomplete_csharp_analysis_blocks_preparation_and_recheck(stale, kind):
+    with pytest.raises(AppError) as caught:
+        require_safe_rename_analysis({'incomplete': True, 'usages': []}, stale=stale)
+    assert caught.value.kind == kind
 
 
 def test_args_schema_is_the_documented_surface():

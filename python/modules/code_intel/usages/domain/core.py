@@ -136,11 +136,26 @@ def _gd_places(index, query, target_entry, declaration):
     resolve_super = (super_method(index, query.old_name) if query.kind == "function"
                      and declaration["owner"] == "script" else None)
     for entry in index["files"]:
+        independent_member = (
+            query.kind in ("function", "signal")
+            and declaration.get("owner") == "script"
+            and entry["path"] != query.path
+            and entry["path"] not in subclass_paths
+            and any(item.get("owner") == "script" and item.get("kind") == query.kind
+                    and item.get("name") == query.old_name
+                    for item in entry["declarations"]))
         tokens = gdscript.tokenize(entry["text"])
         typed = _typed(entry)
         for fact in entry["references"]:
             if fact.get("name") != query.old_name:
                 continue
+            if independent_member:
+                ref_i = next((i for i, token in enumerate(tokens)
+                              if token['start'] == fact.get('start')), None)
+                self_call = (fact.get('context') == 'member' and ref_i is not None
+                             and ref_i >= 2 and tokens[ref_i - 2]['value'] == 'self')
+                if fact.get('context') in ('call', 'identifier') or self_call:
+                    continue
             if reference_in_other_scope(fact, declaration, query.kind, declarations):
                 continue
             # Локальная тень — доказанно ДРУГАЯ сущность: место исключается.
@@ -216,6 +231,10 @@ def analyze(index, query):
     if index.get('unreadable'):
         raise AppError('invalid_input', 'Неполный анализ: не удалось прочитать часть видимых скриптов или сцен.',
                        hint='Проверьте доступность и размер файлов, затем повторите анализ перед переименованием.')
+    if index.get('cs_failed'):
+        reason = 'unavailable' if 'unavailable' in index['cs_failed'].values() else 'invalid_input'
+        raise AppError(reason, 'Неполный анализ C#: нельзя безопасно подготовить переименование.',
+                       hint='Проверьте поддержку C# и полноту разрешённых исходников, затем повторите план.')
     result = find(index, query)
     usages = result["usages"]
     return {
@@ -225,8 +244,9 @@ def analyze(index, query):
         "mode": query.mode or "strict",
         "usages": usages,
         "affected_paths": sorted({item["path"] for item in usages
-                                   if item["confidence"] == "proven" or
-                                   (item["confidence"] == "probable" and query.allow_unverified)}),
+                                   if not item["path"].lower().endswith('.cs') and
+                                   (item["confidence"] == "proven" or
+                                    (item["confidence"] == "probable" and query.allow_unverified))}),
         "risks": [risk_line(item) for item in usages
                   if item["confidence"] != "proven"],
         "by_link": result["by_link"],

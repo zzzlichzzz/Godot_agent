@@ -6,6 +6,8 @@
 """
 
 from python.kernel.errors import AppError
+from python.kernel.csharp_transfer import (rename_analysis_fingerprint,
+                                           require_safe_rename_analysis)
 from python.modules.editing import symbol_rename
 
 from . import report
@@ -20,9 +22,12 @@ def call(tool, args, ctx):
         raise AppError("unknown_tool", "модуль editing.write_preview не владеет %r"
                        % (tool,), hint="Список инструментов даёт tools/list")
     request = core.build_request(args)
-    analysis = ctx.call_tool("analyze_rename", core.analysis_args(request))
+    query = core.analysis_args(request)
+    analysis = ctx.call_tool("analyze_rename", query)
+    require_safe_rename_analysis(analysis)
     texts, newlines, expected = report.read_texts(ctx, analysis)
     compiled = symbol_rename.compile_plan(
         analysis, texts, request["mode"], request["allow_unverified"],
         request["exclude"], newlines)
-    return report.save(ctx, request, compiled, texts, expected)
+    check = {'query': query, 'fingerprint': rename_analysis_fingerprint(analysis)}
+    return report.save(ctx, request, compiled, texts, expected, (check,))

@@ -301,6 +301,18 @@ class _ReferenceScan:
         for fact in entry["semantic"].get("references", []):
             if fact.get("name") != old_name:
                 continue
+            if (declaration.get("owner") == "script" and path != target_path
+                    and path not in subclasses
+                    and any(item.get("owner") == "script"
+                            and item.get("kind") == kind
+                            and item.get("name") == old_name
+                            for item in entry["semantic"].get("declarations", []))):
+                ref_i = next((i for i, token in enumerate(tokens)
+                              if token.get("start") == fact.get("start")), None)
+                self_call = (fact.get("context") == "member" and ref_i is not None
+                             and ref_i >= 2 and tokens[ref_i - 2].get("value") == "self")
+                if fact.get("context") in ("call", "identifier") or self_call:
+                    continue
             if _usage_excluded(self.excluded, path, fact.get("line")):
                 self.skipped_usages.append(
                     "%s:%s:%s — снято пользователем, имя не переименовано"

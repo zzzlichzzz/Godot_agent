@@ -14,6 +14,7 @@ import hashlib
 
 from python.formats import csharp, gdscript
 from python.formats.csharp import symbols
+from python.kernel.limits import READ_TEXT_MAX_BYTES
 
 #: Индексируются только скрипты: сцены и данные разбирает другой формат.
 SCRIPT_EXT = ".gd"
@@ -47,9 +48,20 @@ def build(fs, policy, *, scenes=False, include_cs=False):
         if policy is not None and policy.deny_reason(rel):
             skipped.append(rel)
             continue
+        is_cs = rel.lower().endswith('.cs')
         try:
-            text = fs.read_text(rel)
+            if is_cs and hasattr(fs, 'read_raw'):
+                raw = fs.read_raw(rel)
+                if len(raw) > READ_TEXT_MAX_BYTES:
+                    failed[RES_PREFIX + rel] = 'invalid_input'
+                    continue
+                text = raw.decode('utf-8')
+            else:
+                text = fs.read_text(rel)
         except (OSError, UnicodeError):
+            if is_cs:
+                failed[RES_PREFIX + rel] = 'invalid_input'
+                continue
             # Нечитаемый файл — не повод валить поиск: он честно в `skipped`.
             skipped.append(rel)
             unreadable.append(rel)

@@ -1,6 +1,8 @@
 """Read native deltas -> preview in existing WAL. Never writes project files."""
 from python.kernel.approval import policy_snapshot
 from python.kernel.errors import AppError
+from python.kernel.csharp_transfer import (rename_analysis_fingerprint,
+    require_safe_rename_analysis, symbol_rename_queries)
 from ...shared import refactors
 from ..domain.core import validate_action, compile_plan, timestamp
 from ..domain.rename_guards import complete
@@ -20,12 +22,18 @@ def prepare(action,ctx,*,package=None,plan_id=None):
         prepared = refactors.prepare(action, ctx.registry, ctx.call_tool)
         plan = stage_deltas(action, ctx, prepared, package=package, plan_id=plan_id)
         return refactors.RefactorPlan(plan, prepared['description'])
+    rename_checks=[]
+    for query in symbol_rename_queries(action):
+        analysis=ctx.call_tool('analyze_rename',query)
+        require_safe_rename_analysis(analysis)
+        rename_checks.append({'query':query,'fingerprint':rename_analysis_fingerprint(analysis)})
     prepared=ctx.port('native_planner').prepare(action,allow_addons=ctx.path_policy.allow_addons,
                                                allow_self_edit=ctx.path_policy.allow_self_edit)
-    return stage_deltas(action,ctx,prepared,package=package,plan_id=plan_id)
+    return stage_deltas(action,ctx,prepared,package=package,plan_id=plan_id,
+                        rename_checks=rename_checks)
 
 
-def stage_deltas(action,ctx,prepared,*,package=None,plan_id=None):
+def stage_deltas(action,ctx,prepared,*,package=None,plan_id=None,rename_checks=()):
     """Journal internal or native deltas under the caller's project lock."""
     for path in [item['path'] for item in prepared['files']]+prepared.get('parents',[]):
         rel=path[6:] if path.startswith('res://') else ''
@@ -41,6 +49,7 @@ def stage_deltas(action,ctx,prepared,*,package=None,plan_id=None):
     if plan.steps:
         ctx.port('journal').write_prepared(plan.as_dict(),{'tool':'assistant.write','requires_confirmation':True,'action':action,
             'policy':policy,'created_at':timestamp(ctx.clock.now_iso()),'diffs':diffs,'warnings':prepared.get('warnings',[]),
+            'rename_checks':list(rename_checks),
             **({'package':package} if package is not None else {})})
     return {'state':'PREPARED' if plan.steps else 'ALREADY_SATISFIED','plan_id':plan.plan_id,
             'digest':plan.digest,'diffs':diffs,'steps_count':len(plan.steps),'confirm_ttl':plan.confirm_ttl,

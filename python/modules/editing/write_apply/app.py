@@ -9,6 +9,8 @@ import time
 
 from python.kernel.errors import AppError
 from python.kernel.approval import require_explicit_confirmation
+from python.kernel.csharp_transfer import (rename_analysis_fingerprint,
+    require_safe_rename_analysis, symbol_rename_queries)
 from python.modules.editing.shared import funnel, plan_log
 
 from . import report
@@ -44,5 +46,32 @@ def _apply(ctx, request):
                for step in plan_log.plan_of(entries)["steps"]):
             raise AppError("stale_plan", "план переноса уже применён")
         return decision["reuse"]["result"]
+    _recheck_symbol_bindings(ctx, entries)
     return funnel.execute(ctx, decision["plan"], report.result)
+
+
+def _recheck_symbol_bindings(ctx, entries):
+    prepared = next((row for row in entries if row.get('state') == 'PREPARED'), None)
+    if not prepared:
+        return
+    detail = prepared.get('detail') or {}
+    action = detail.get('action')
+    queries = list(symbol_rename_queries(action))
+    if detail.get('tool') == 'write_preview' and not queries:
+        raise AppError('stale_plan', 'Предпросмотр не содержит исходный запрос переименования; постройте новый план.')
+    if not queries:
+        return
+    checks = detail.get('rename_checks')
+    if (not isinstance(checks, list) or len(checks) != len(queries) or
+            any(row.get('query') != query or not row.get('fingerprint')
+                for row, query in zip(checks, queries))):
+        raise AppError('stale_plan', 'План переименования не содержит проверяемый отпечаток связей.')
+    for row in checks:
+        try:
+            analysis = ctx.call_tool('analyze_rename', row['query'])
+        except AppError as exc:
+            raise AppError('stale_plan', 'Связи переименования больше нельзя проверить; постройте новый план.') from exc
+        require_safe_rename_analysis(analysis, stale=True)
+        if rename_analysis_fingerprint(analysis) != row['fingerprint']:
+            raise AppError('stale_plan', 'Связи переименования изменились после предпросмотра.')
 
