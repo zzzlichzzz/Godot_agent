@@ -7,8 +7,11 @@ Python только спрашивает, слушает GDScript (ADR-0007, R-1
 моста только петлевой (SEC-03).
 """
 
+from contextlib import contextmanager
+import hashlib
 import json
 import os
+from pathlib import Path
 import socket
 import threading
 
@@ -23,6 +26,7 @@ HOST = "127.0.0.1"
 PORT_FILE_ENV = "GODOT_AGENT_PORT_FILE"
 #: Сколько читать из сокета за раз.
 CHUNK = 65536
+_UNBOUND = object()
 
 
 def _reason(exc):
@@ -34,13 +38,32 @@ def _reason(exc):
 class EditorClient:
     """Ленивый клиент: соединяется при первом `call`, а не при создании."""
 
-    def __init__(self, port_file=None):
+    def __init__(self, port_file=None, *, project_root=None):
         self._port_file = (port_file if port_file is not None
                            else os.environ.get(PORT_FILE_ENV, ""))
+        # Match ProjectSettings.globalize_path("res://").md5_text() in Godot.
+        # This is a project identifier; the bridge still requires its own token.
+        self._project = ""
+        if project_root is not None:
+            root = Path(os.path.abspath(project_root)).as_posix().rstrip("/") + "/"
+            self._project = hashlib.md5(root.encode("utf-8"), usedforsecurity=False).hexdigest()
         self._sock = None
         self._session = None
+        self._endpoint = None
+        self._snapshot = None
         self._buffer = b""
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+
+    @contextmanager
+    def snapshot_scope(self):
+        """Keep the first successful read and all remaining frames in one session."""
+        with self._lock:
+            self._snapshot = _UNBOUND
+            try:
+                yield self._project
+                self._refresh()
+            finally:
+                self._snapshot = None
 
     def call(self, verb, args=None):
         """Вызвать примитив: один in-flight, повторы только по политике `retry`."""
@@ -48,12 +71,19 @@ class EditorClient:
             tries = 0
             while True:
                 try:
-                    return self._call_once(verb, args)
+                    result = self._call_once(verb, args)
+                    if self._snapshot is _UNBOUND:
+                        self._snapshot = self._session
+                    return result
                 except AppError as exc:
-                    if tries >= retry.attempts(_reason(exc)):
+                    # A late frame has no request id. Even after the last retry
+                    # it must not be mistaken for the next call's reply.
+                    again = tries < retry.attempts(_reason(exc))
+                    if again or exc.kind == "engine_down":
+                        self.close()
+                    if not again:
                         raise
                     tries += 1
-                    self.close()
 
     def result_schema(self, verb):
         """Схема ответа примитива из словаря: модуль substrate не импортирует (R-11)."""
@@ -65,9 +95,11 @@ class EditorClient:
 
     def close(self):
         """Закрыть соединение; следующий `call` соединится заново."""
-        sock, self._sock = self._sock, None
-        self._session = None
-        self._buffer = b""
+        with self._lock:
+            sock, self._sock = self._sock, None
+            self._session = None
+            self._endpoint = None
+            self._buffer = b""
         if sock is not None:
             try:
                 sock.close()
@@ -108,10 +140,25 @@ class EditorClient:
                        details={"reason": str(error.get("reason") or "truncated")})
 
     # --- соединение -----------------------------------------------------
+    def _refresh(self):
+        try:
+            info = self._read_port_file()
+        except AppError:
+            self.close()
+            raise
+        if self._endpoint != info:
+            self.close()
+        if self._snapshot is not None and self._snapshot is not _UNBOUND and self._snapshot is not self._session:
+            raise AppError("engine_down", "соединение сменилось во время чтения снимка",
+                           details={"reason": "session_changed"})
+        if self._project and info["project_hash"] and self._project != info["project_hash"]:
+            raise AppError("engine_down", "мост другого проекта", details={"reason": "wrong_project"})
+        return info
+
     def _connect(self):
+        info = self._refresh()
         if self._sock is not None and self._session is not None:
             return self._sock, self._session
-        info = self._read_port_file()
         try:
             sock = socket.create_connection((HOST, info["port"]),
                                             retry.CONNECT_TIMEOUT)
@@ -123,7 +170,7 @@ class EditorClient:
         try:
             sock.settimeout(retry.HANDSHAKE_TIMEOUT)
             sock.sendall(framing.encode(session.hello(
-                info["token"], verbs_catalog.version(), info["project_hash"])))
+                info["token"], verbs_catalog.version(), self._project or info["project_hash"])))
             self._buffer = b""
             hello = self._read(sock)
             if hello.get("ok") is False:
@@ -144,10 +191,8 @@ class EditorClient:
         except AppError:
             sock.close()
             raise
-        self._sock, self._session = sock, session
+        self._sock, self._session, self._endpoint = sock, session, info
         return sock, session
-
-
 
     def _read_port_file(self):
         """Адрес и токен, которые записал редактор; нет файла - `no_bridge`."""

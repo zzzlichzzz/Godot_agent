@@ -296,10 +296,8 @@ def test_editor_branch_answers_and_cleans_up():
         assert scene["path"] == SCENE_RES, scene
         assert isinstance(scene["revision"], int), scene
         assert scene["dirty"] is False, scene
-        assert isinstance(scene["active"], bool), scene
-        # Признак редактора: заглушка `-s` отдаёт здесь `None`, живой редактор -
-        # строку (в `--headless --editor` наблюдается `"res://"`, корень проекта).
-        assert state["active_scene"] not in (None, ""), state["active_scene"]
+        assert scene["active"] is True, scene
+        assert state["active_scene"] == SCENE_RES, state["active_scene"]
         assert isinstance(state["project_hash"], str) and state["project_hash"], state
 
         selection = answers["editor_selection"]

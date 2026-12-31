@@ -23,6 +23,7 @@ class EditorSection(ContextSection):
     """Секция `editor`: без моста - `unavailable`, с мостом - снимок редактора."""
 
     __slots__ = ("_ctx",)
+    source = "editor_bridge"
 
     def __init__(self):
         super().__init__(NAME, self._collect, cost="heavy")
@@ -37,7 +38,9 @@ class EditorSection(ContextSection):
         if self._ctx is None:
             return unavailable("no_bridge")
         try:
-            return core.collect(self._ctx.port("editor"))
+            client = self._ctx.port("editor")
+            with client.snapshot_scope() as project:
+                return core.collect(client, project)
         except AppError as exc:
             reason = str((exc.details or {}).get("reason") or "")
             if exc.kind not in ("engine_down", "unavailable"):

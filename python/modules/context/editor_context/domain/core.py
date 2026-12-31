@@ -37,16 +37,40 @@ def snapshot(state, selection):
                           "properties": selection.get("properties") or []}}
 
 
-def collect(client):
-    """Снимок через мост: три примитива, каждый сверен со своей схемой."""
-    answers = {}
-    for verb in VERBS:
-        result = client.call(verb)
-        if not isinstance(result, dict):
-            raise AppError("engine_down", "ответ моста %r - не объект" % (verb,),
-                           details={"reason": "bad_result",
-                                    "problems": ["(ответ): ожидался object"]})
-        check(verb, result, client.result_schema(verb))
-        answers[verb] = result
-    return snapshot(answers[STATE], answers[SELECTION])
+def _read(client, verb):
+    result = client.call(verb)
+    if not isinstance(result, dict):
+        raise AppError("engine_down", "ответ моста %r - не объект" % (verb,),
+                       details={"reason": "bad_result",
+                                "problems": ["(ответ): ожидался object"]})
+    check(verb, result, client.result_schema(verb))
+    return result
+
+
+def _changed():
+    raise AppError("engine_down", "сцена сменилась во время чтения снимка",
+                   details={"reason": "scene_changed"})
+
+
+def collect(client, project=None):
+    """Сверить проект, активную сцену и принадлежность выделения одному снимку."""
+    ping = _read(client, PING)
+    state = _read(client, STATE)
+    if project and state["project_hash"] != project:
+        raise AppError("engine_down", "снимок другого проекта", details={"reason": "wrong_project"})
+    active = state["active_scene"]
+    scenes = state["open_scenes"]
+    marked = [scene["path"] for scene in scenes if scene["active"]]
+    if len(scenes) != ping["open_scenes"] or marked != ([active] if active else []):
+        _changed()
+    selection = _read(client, SELECTION)
+    if selection["node_path"] is not None:
+        if selection["scene"] != active:
+            _changed()
+    elif selection["scene"] or selection["script"] or selection["properties"]:
+        _changed()
+    # An empty selection carries no scene path. Check for an intervening switch.
+    if not selection["scene"] and _read(client, STATE) != state:
+        _changed()
+    return snapshot(state, selection)
 

@@ -54,18 +54,23 @@ static func bump(path: String) -> void:
 	_dirty[path] = true
 
 
+static func _active_scene() -> String:
+	var root := EditorInterface.get_edited_scene_root()
+	return root.scene_file_path if root != null else ""
+
+
 static func scenes() -> Array:
 	var out: Array = []
 	if not has_editor():
 		return out
-	var active := EditorInterface.get_current_path()
+	var active := _active_scene()
 	for item in EditorInterface.get_open_scenes():
 		var path := str(item)
 		var dirty := bool(_dirty.get(path, false))
 		out.append({"path": path,
 			"revision": int(_revisions.get(path, 0)),
 			"dirty": dirty,
-			"active": path == active,
+			"active": not active.is_empty() and path == active,
 			"unsaved_changes": 1 if dirty else 0})
 	return out
 
@@ -74,7 +79,7 @@ static func state() -> Dictionary:
 	if not has_editor():
 		return {"open_scenes": [], "active_scene": null,
 			"project_hash": project_hash()}
-	var active := EditorInterface.get_current_path()
+	var active := _active_scene()
 	return {"open_scenes": scenes(),
 		"active_scene": null if active.is_empty() else active,
 		"project_hash": project_hash()}
@@ -88,9 +93,11 @@ static func selection() -> Dictionary:
 		return {"node_path": null, "scene": null, "properties": [], "script": null}
 	var node: Node = nodes[0]
 	var root := EditorInterface.get_edited_scene_root()
-	var scene: Variant = root.scene_file_path if root != null else null
+	if root == null or (node != root and not root.is_ancestor_of(node)):
+		return {"node_path": null, "scene": null, "properties": [], "script": null}
+	var scene := root.scene_file_path
 	return {"node_path": _node_path(node, root),
-		"scene": null if scene == null or scene.is_empty() else scene,
+		"scene": null if scene.is_empty() else scene,
 		"properties": _properties(node),
 		"script": _script(node)}
 

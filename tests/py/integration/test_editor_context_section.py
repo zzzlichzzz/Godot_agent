@@ -5,9 +5,11 @@
 Правила: R-22, R-11 (домен без IO), R-09.
 """
 
+import hashlib
+
 from python.runtime.bootstrap import build_agent
 from python.substrate.editor.client import PORT_FILE_ENV
-from tests.py.integration.fake_editor import FakeEditor
+from tests.py.integration.fake_editor import ANSWERS, STATE, FakeEditor
 from tests.py.integration.test_editor_context_bridge import fast_timeouts  # noqa: F401
 
 
@@ -26,7 +28,8 @@ def _agent(root, tmp_path, profile):
 def test_editor_profile_collects_section_from_bridge(tmp_path, monkeypatch):
     """Живой мост (фейк): секция `editor` есть, снимок на месте."""
     root = _project(tmp_path)
-    fake = FakeEditor()
+    project = hashlib.md5((root.as_posix() + '/').encode(), usedforsecurity=False).hexdigest()
+    fake = FakeEditor(project_hash=project, answers=dict(ANSWERS, editor_state=dict(STATE, project_hash=project)))
     fake.__enter__()
     try:
         monkeypatch.setenv(PORT_FILE_ENV, str(fake.write_port_file(tmp_path / "port.json")))
