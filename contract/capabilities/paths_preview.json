@@ -3,7 +3,7 @@
   "module_id": "editing.paths_preview",
   "capability_id": "editing.paths_preview",
   "tool_name": "paths_preview",
-  "description": "Ссылки на путь и проекция внутренних путей без записи.",
+  "description": "Проекция путей без записи. include_links: C#, UID, оба конца переноса, вычисляемые и недоступные ссылки.",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -12,6 +12,10 @@
       },
       "new_path": {
         "type": "string"
+      },
+      "include_links": {
+        "type": "boolean",
+        "default": false
       }
     },
     "required": [
@@ -102,6 +106,96 @@
           "string",
           "null"
         ]
+      },
+      "links": {
+        "type": "object",
+        "properties": {
+          "changed_paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "uid_references": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "uid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "line",
+                "uid"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "dynamic": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "path",
+                "line"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "too_large",
+                    "unreadable",
+                    "invalid_utf8",
+                    "parser_unavailable",
+                    "incomplete_source",
+                    "ambiguous_uid",
+                    "invalid_uid"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "changed_paths",
+          "uid_references",
+          "dynamic",
+          "unavailable"
+        ],
+        "additionalProperties": false
       }
     },
     "required": [

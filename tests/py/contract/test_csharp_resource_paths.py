@@ -110,3 +110,13 @@ def test_qualified_loader_can_also_be_defined_by_the_project(receiver, declared_
     scan.rewrite(declaration if declared_first else caller)
     with pytest.raises(UncertainPath, match='GD'):
         scan.rewrite(caller if declared_first else declaration)
+
+
+def test_preview_reports_unresolved_calls_between_direct_paths_without_changing_write_refusal():
+    source = ('using Godot;\rGD.Load("Scripts/Hero.gd");\rGD.Load(path);\n'
+              'ResourceLoader.Exists(@"res://Scripts/Hero.gd");\nGD.Load("uid://bc0srd1urk0p7");')
+    assert list(ResourcePathScan(MOVES).preview(source)) == [
+        (2, 'Scripts/Hero.gd', True), (3, None, False), (4, 'res://Scripts/Hero.gd', True),
+        (5, 'uid://bc0srd1urk0p7', False)]
+    with pytest.raises(UncertainPath, match='3:'):
+        ResourcePathScan(MOVES).rewrite(source)

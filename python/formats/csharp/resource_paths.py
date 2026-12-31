@@ -166,22 +166,34 @@ class ResourcePathScan:
                 raise UncertainPath(member, 'метод загрузки передан без прямого вызова')
             yield call, loader, receiver, shadowed, imports
 
-    def _edits(self, root):
-        for call, loader, receiver, shadowed, imports in self._calls(root):
-            edit = _replacement(_argument(call), self.moves, self.folded, self.directory)
-            if edit:
-                # Even global::Godot.GD may resolve to a type in this project.
-                names = (loader, 'Godot') if receiver.startswith('Godot.') else (loader,)
-                for name in names:
-                    if name in shadowed or name in self.declarations:
-                        raise UncertainPath(call, 'другое объявление перекрывает имя загрузчика ' + name)
-                if receiver == loader and not any(a <= call.start_byte < b for a, b in imports):
-                    raise UncertainPath(call, 'для короткого имени загрузчика требуется using Godot')
-                self.used.update(names)
-                yield edit
+    def _edit(self, call, loader, receiver, shadowed, imports, *, preview=False):
+        literal = _argument(call)
+        edit = _replacement(literal, self.moves, self.folded, self.directory)
+        if edit or (preview and _literal_path(literal)[1].startswith('uid://')):
+            # Even global::Godot.GD may resolve to a type in this project.
+            names = (loader, 'Godot') if receiver.startswith('Godot.') else (loader,)
+            for name in names:
+                if name in shadowed or name in self.declarations:
+                    raise UncertainPath(call, 'другое объявление перекрывает имя загрузчика ' + name)
+            if receiver == loader and not any(a <= call.start_byte < b for a, b in imports):
+                raise UncertainPath(call, 'для короткого имени загрузчика требуется using Godot')
+            self.used.update(names)
+        return literal, edit
 
-    def rewrite(self, text):
-        """Return updated text and occurrence count, or refuse an incomplete scan."""
+    def preview(self, text):
+        """Report individual uncertain arguments. Rewriting still rejects the first one."""
+        _, root = self._source(text)
+        for call, loader, receiver, shadowed, imports in self._calls(root):
+            line = call.start_point.row + 1
+            try:
+                literal, edit = self._edit(call, loader, receiver, shadowed, imports, preview=True)
+            except UncertainPath:
+                yield line, None, False
+            else:
+                yield line, _literal_path(literal)[1], bool(edit)
+
+    @staticmethod
+    def _source(text):
         raw = text.encode('utf-8')
         if any(c in text for c in '\x00\x85\u2028\u2029'):
             raise IncompleteSource
@@ -189,7 +201,12 @@ class ResourcePathScan:
         _, root = parse_bytes(re.sub(rb'\r(?!\n)', b'\n', raw))
         if root.has_error:
             raise IncompleteSource
-        edits = sorted(self._edits(root))
+        return raw, root
+
+    def rewrite(self, text):
+        """Return updated text and occurrence count, or refuse an incomplete scan."""
+        raw, root = self._source(text)
+        edits = sorted(edit for args in self._calls(root) if (edit := self._edit(*args)[1]))
         if not edits:
             return text, 0
         parts, offset = [], 0

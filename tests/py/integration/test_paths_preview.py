@@ -103,3 +103,39 @@ def test_invalid_utf8_and_bom_relative_offsets_follow_native_text(tmp_path):
     offset = text.index("a.gd")
     assert row["bom"] is True and row["rel_matches"] == [[offset, offset + 4, "a.gd"]]
     assert (tmp_path / "ref.gd").read_bytes() == raw
+
+
+def test_embedded_imported_duplicate_and_orphan_uids_are_distinct(tmp_path):
+    (tmp_path / 'assets').mkdir()
+    for name, text in {
+        'assets/scene.tscn': '[gd_scene format=3 uid="uid://abc000000001"]',
+        'assets/data.tres': '[gd_resource type="Resource" uid="uid://abc000000002" format=3]',
+        'assets/icon.png': 'sample',
+        'assets/icon.png.import': '[remap]\nuid="uid://abc000000003"\n[deps]\nsource_file="res://assets/icon.png"',
+        'assets/orphan.gd.uid': 'uid://abc000000004',
+        'assets/copy.gd': 'extends Node', 'assets/copy.gd.uid': 'uid://abc000000005',
+        'assets/other.gd': 'extends Node', 'assets/other.gd.uid': 'uid://abc000000005',
+        'assets/wrong.gd': 'extends Node', 'assets/wrong.gd.uid': 'uid://?',
+        'outside.gd': 'extends Node\nconst A = preload("uid://abc000000001")\n# load("uid://abc000000003")',
+        'other.tres': '[gd_resource type="Resource" format=3]\n[ext_resource path="uid://abc000000002" id="1"]',
+        'links.cs': 'using Godot; GD.Load("uid://abc000000003"); GD.Load("uid://abc000000005");',
+        'foreign.cs': 'using Other; GD.Load("uid://abc000000001");',
+        'invalid.cs': 'class Invalid {',
+        'orphan.gd': 'const A = preload("uid://abc000000004")',
+    }.items():
+        (tmp_path / name).write_bytes(text.encode())
+    agent = build_agent(tmp_path, profile='test', state_dir=tmp_path.parent / 'state')
+    before = hashes(tmp_path)
+    args = dict(old_path='res://assets', new_path='res://moved', include_links=True)
+    answer = agent.call('paths_preview', args)
+    assert answer['ok'] and before == hashes(tmp_path)
+    links = answer['result']['links']
+    assert {r['path']: r['uid'] for r in links['uid_references']} == {
+        'res://outside.gd': 'uid://abc000000001', 'res://other.tres': 'uid://abc000000002',
+        'res://links.cs': 'uid://abc000000003'}
+    assert links['dynamic'] == [dict(path='res://foreign.cs', line=1)]
+    assert {r['path']: r['reason'] for r in links['unavailable']} == {
+        'res://assets/copy.gd.uid': 'ambiguous_uid', 'res://assets/other.gd.uid': 'ambiguous_uid',
+        'res://assets/wrong.gd.uid': 'invalid_uid', 'res://invalid.cs': 'incomplete_source'}
+    assert not any('orphan' in path for path in links['changed_paths'])
+    assert 'res://moved/icon.png.import' in links['changed_paths']

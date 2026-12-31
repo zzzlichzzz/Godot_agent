@@ -67,3 +67,40 @@ def test_call_requests_only_read_port_and_never_effect_ports():
     result = call("paths_preview", {"old_path": "res://a.gd", "new_path": "res://b.gd"},
                   SimpleNamespace(port=port, path_policy=PathPolicy("project")))
     assert result["source_text"] == "# donor\r\n# lone\r" and result["file_count"] == 1
+
+
+def test_links_report_only_permitted_failures_and_never_include_raw_exceptions(monkeypatch):
+    from python.formats import csharp
+    from python.formats.csharp import resource_paths
+    from python.modules.editing.paths_preview.app import call
+
+    class Files:
+        def list_files(self):
+            return ['a.gd', 'bad.cs', 'big.cs', 'incomplete.gd', 'blocked.gd', 'gone.cs', 'ok.cs',
+                    'addons/private.cs', '.agent_history/saved.cs', 'node_modules/lib.cs']
+
+        def is_file(self, rel):
+            if rel == 'blocked.gd':
+                raise PermissionError('/private/machine/path')
+            return rel != 'b.gd'
+
+        exists = is_file
+
+        def read_raw(self, rel):
+            if rel == 'gone.cs':
+                raise FileNotFoundError('/private/machine/removed')
+            if rel == 'big.cs':
+                return b' ' * (4 * 1024 * 1024 + 1)
+            return {'a.gd': b'extends Node', 'bad.cs': b'\xff', 'incomplete.gd': b'var x=load("private',
+                    'ok.cs': b'using Godot; GD.Load("res://a.gd");'}[rel]
+
+    def missing(_data):
+        raise csharp.ParserUnavailable('/private/machine/parser')
+
+    monkeypatch.setattr(resource_paths, 'parse_bytes', missing)
+    args = dict(old_path='res://a.gd', new_path='res://b.gd', include_links=True)
+    result = call('paths_preview', args, SimpleNamespace(path_policy=PathPolicy('project'), port=lambda _: Files()))
+    assert {r['path'][6:]: r['reason'] for r in result['links']['unavailable']} == {
+        'bad.cs': 'invalid_utf8', 'big.cs': 'too_large', 'blocked.gd': 'unreadable',
+        'gone.cs': 'unreadable', 'incomplete.gd': 'incomplete_source', 'ok.cs': 'parser_unavailable'}
+    assert 'private' not in str(result) and '.agent_history' not in str(result)
