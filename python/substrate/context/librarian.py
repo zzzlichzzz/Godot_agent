@@ -93,6 +93,8 @@ _CARD_SKIP_USES = frozenset((
 
 # Ключевые слова, при которых список автозагрузок показывается всегда
 _AUTOLOAD_KEYWORDS = {"autoload", "autoloads", "singleton", "singletons", "global", "globals"}
+_INPUT_MAP_KEYWORDS = {"input", "inputmap"}
+_INPUT_ACTION_RE = re.compile(r"^([A-Za-z0-9_ .-]+?)\s*=\s*\{")
 
 _LOG_FILE = "librarian_log.jsonl"   # патч 5: телеметрия обкатки
 _LOG_MAX_BYTES = 262144             # ~256 КБ; старый файл уходит в .1 (одно поколение)
@@ -969,6 +971,39 @@ def _autoload_lines(project_root, query, allow_addons=False,
     return ["- %s -> %s" % (name, path) for name, path in autos]
 
 
+def _input_map_lines(project_root, query):
+    """Expose configured Input Map action names for explicit control queries."""
+    words = {token.lower() for token in re.split(r"\W+", str(query or ""), flags=re.U) if token}
+    subs = _query_subtokens(query)
+    if not (words & _INPUT_MAP_KEYWORDS or subs & _INPUT_MAP_KEYWORDS):
+        return []
+    try:
+        text, truncated = read_project_file(project_root, "res://project.godot", max_chars=200000)
+    except Exception:
+        return []
+    actions, in_input = [], False
+    for raw in str(text).splitlines():
+        row = raw.strip()
+        if row.startswith("[") and row.endswith("]"):
+            in_input = row == "[input]"
+            continue
+        if in_input:
+            match = _INPUT_ACTION_RE.match(row)
+            if match:
+                name = match.group(1).strip()
+                if name and name not in actions:
+                    actions.append(name)
+    out = ["INPUT MAP (user-defined action names from project.godot):"]
+    out.extend("- " + name for name in actions[:12])
+    if not actions:
+        out.append("- no user-defined actions in [input] (built-in ui_* actions are not listed)")
+    elif len(actions) > 12:
+        out.append("- … (%d more actions omitted)" % (len(actions) - 12))
+    if truncated:
+        out.append("- project.godot read was truncated; this list may be incomplete")
+    return out
+
+
 def _signal_wiring(project_root, query, hits, allow_addons=False,
                    allow_self_edit=False, addon_dir=None):
     """Слой 3.6 (патч 4): карта сигналов, чьё имя ТОЧНО совпало с токеном
@@ -1407,6 +1442,12 @@ def answer(project_root, query, budget_chars=CHAR_BUDGET, addon_dir=None,
     if auto_lines:
         lines.append("AUTOLOADS (global singletons from project.godot):")
         lines += auto_lines
+    try:
+        input_lines = _input_map_lines(project_root, q)
+    except Exception:
+        input_lines = []
+    if input_lines:
+        lines += input_lines
     # v105.10 (шаг 5): оставались единственными необёрнутыми слоями —
     # сбой чтения одного файла убивал весь ответ, включая уже собранный MAP.
     try:

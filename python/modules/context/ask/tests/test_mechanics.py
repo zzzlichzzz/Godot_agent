@@ -42,7 +42,6 @@ def test_phrases_and_executable_calls(query, gd, cs, expected):
 
 @pytest.mark.parametrize('query,gd,cs', [
     ('jump input', 'func read_input():\n    if Input.is_action_pressed("run"): jump()', ''),
-    ('dash input', 'func check(): return Input.is_action_pressed("dash" + suffix)', ''),
     ('dash input', '', 'bool Check() => Input.IsActionPressed(Name("dash"));'),
     ('jump input', '', 'void OnInput(){ if (Input.IsActionPressed("walk")) Jump(); }'),
     ('jump input', 'func read():\n    print(Input.is_action_pressed("jump"))\n    tick()', ''),
@@ -86,3 +85,29 @@ def test_corresponding_input_line_is_visible_before_the_snippet_budget_runs_out(
     control = lookup('dash input', 'func tick():\n' + body)
     assert 'L5: if Input.is_action_pressed("dash")' in control
     assert '"up"' not in control and '"run"' not in control
+
+
+def test_computed_input_action_is_reported_as_uncertain():
+    script = '''func tick():
+    if Input.is_action_pressed(StringName("ju" + "mp")):
+        ActionBus.dispatch(&"door")
+'''
+    answer = lookup('jump input', script)
+    assert 'Неопределённое имя InputMap' in answer
+    assert 'res://actors.gd:2 (имя действия не определено)' in answer
+    assert 'jump input' not in answer
+
+
+def test_input_action_mentions_in_comments_or_strings_are_not_uncertainty():
+    script = '''# Input.is_action_pressed(_computed_action())
+func note():
+    return "Input.is_action_pressed(_computed_action())"
+'''
+    answer = lookup('jump input', script)
+    assert 'неопределённое имя InputMap' not in answer.lower()
+    assert 'недостаточно данных' in answer
+
+
+def test_unrelated_method_with_input_action_name_is_not_an_input_map_claim():
+    answer = lookup('jump input', 'func tick():\n    device.is_action_pressed(action_name)\n')
+    assert 'неопределённое имя InputMap' not in answer.lower()

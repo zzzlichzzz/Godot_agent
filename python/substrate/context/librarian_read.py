@@ -135,6 +135,20 @@ class LibrarianRead:
                             text = lookup(sources, incomplete) if gameplay else reference(sources, incomplete, csharp)
                             if text is not None:
                                 kind = 'gameplay' if gameplay else 'csharp'
+                                if gameplay:
+                                    input_lines = librarian._input_map_lines(root, query)
+                                    limit = max(400, budget_chars)
+                                    room = limit - len(text) - 1
+                                    selected = []
+                                    for line in input_lines:
+                                        if len(line) + 1 > room:
+                                            break
+                                        selected.append(line)
+                                        room -= len(line) + 1
+                                    if len(selected) >= 2:
+                                        if len(selected) < len(input_lines) and room >= 34:
+                                            selected.append('- … action list limited by response budget')
+                                        text = text.rstrip() + '\n' + '\n'.join(selected)
                                 librarian._log_query(root, dict(query=query, result=kind, chars=len(text)))
                                 return text
                     return librarian.answer(root, query, budget_chars=budget_chars, **policy)

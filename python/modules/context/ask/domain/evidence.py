@@ -147,6 +147,37 @@ def _facts(rows):
     yield from sorted(facts + literals, key=lambda r: r.number)
 
 
+def _computed_input_calls(text):
+    """Return direct Input action calls whose first argument is not a literal.
+
+    The lexer excludes comments and keeps string contents opaque, so a mention
+    in prose cannot be presented as an unresolved runtime action.
+    """
+    tokens = [token for token in tokenize(text) if token['kind'] != 'newline']
+    values = [token['value'] for token in tokens]
+    lines = str(text or '').split('\n')
+    found = {}
+    for index, token in enumerate(tokens):
+        if token['kind'] != 'identifier' or token['value'] not in _INPUT:
+            continue
+        if (index < 2 or values[index - 1] != '.' or values[index - 2] != 'Input'):
+            continue
+        if index + 1 >= len(tokens) or values[index + 1] != '(':
+            continue
+        first = index + 2
+        if first < len(tokens) and values[first] == '&':
+            first += 1
+        literal = (first < len(tokens) and tokens[first]['kind'] == 'string'
+                   and tokens[first].get('closed') is True
+                   and first + 1 < len(tokens)
+                   and values[first + 1] in (',', ')'))
+        if literal:
+            continue
+        number = int(token['line'])
+        found.setdefault(number, lines[number - 1].strip())
+    return sorted(found.items())
+
+
 def _select(facts, required, visual, airborne):
     # Show the declaration and the specific lines supporting the candidate.
     selected = {facts[0].number: facts[0].code}
@@ -234,6 +265,7 @@ def describe(terms, budget, sources, incomplete):
     required = terms - {'animation', 'airborne'}
     limit = LIMITS['fragments']
     best = []
+    uncertain_inputs = []
     animation_only = False
     languages = set()
     for path, text in sources:
@@ -242,6 +274,9 @@ def describe(terms, budget, sources, incomplete):
         if text is None:
             incomplete = True
             continue
+        if 'input' in required:
+            uncertain_inputs.extend((path, line, code)
+                                    for line, code in _computed_input_calls(text))
         if not possible_source(required, text):
             continue
         try:
@@ -263,6 +298,25 @@ def describe(terms, budget, sources, incomplete):
         lines = [f'В проверенных функциях {label} недостаточно данных для такого запроса.']
         if animation_only:
             lines.append('Найдена только анимация. Реализация управления не подтверждена.')
+    if uncertain_inputs:
+        unique = {}
+        for path, number, code in uncertain_inputs:
+            unique.setdefault((path, number), code)
+        rows = sorted((path, number, code) for (path, number), code in unique.items())
+        notice = ('Неопределённое имя InputMap: выражение вычисляется во время '
+                  'выполнения, поэтому статический анализ не установил действие.')
+        cap = max(LIMITS['budget_chars_min'], budget) - 1
+        if len('\n'.join(lines)) + len(notice) + 1 <= cap:
+            lines.append(notice)
+            for path, number, _code in rows[:2]:
+                row = f'  res://{path}:{number} (имя действия не определено)'
+                if len('\n'.join(lines)) + len(row) + 1 > cap:
+                    break
+                lines.append(row)
+            if len(rows) > 2:
+                row = f'  Ещё не проверено вычисляемых вызовов: {len(rows) - 2}.'
+                if len('\n'.join(lines)) + len(row) + 1 <= cap:
+                    lines.append(row)
     if incomplete:
         lines.append('Проверена только часть исходников.')
     if any(row[-1] for row in best):
