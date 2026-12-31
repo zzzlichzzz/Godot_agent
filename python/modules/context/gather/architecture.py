@@ -11,7 +11,11 @@ def project_brief(ctx):
     try:
         data = ctx.call_tool('read', {'path': BRIEF, 'max_chars': BRIEF_CHARS})
     except AppError as error:
-        return unavailable('no_module' if error.kind in ('unknown_tool', 'unavailable', 'not_found') else 'failed')
+        if error.kind in ('unavailable', 'engine_down'):
+            return unavailable('fs_unavailable')
+        if error.kind == 'denied':
+            return unavailable('denied')
+        return unavailable('no_module' if error.kind in ('unknown_tool', 'not_found') else 'failed')
     if not data['content'].strip():
         return unavailable('no_module')
     return {'path': data['path'], 'summary': data['content'], 'truncated': data['truncated']}

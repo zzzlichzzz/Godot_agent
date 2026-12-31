@@ -1,18 +1,12 @@
-"""Собирает `context` из своих секций и вкладов реестра (ADR-0004).
-
-Недоступный вклад возвращается в `unavailable`, не обрывая вызов.
-"""
+"""Собирает `context` из своих секций и вкладов реестра (ADR-0004)."""
 
 from python.kernel.errors import AppError
-from python.modules.context.shared.context_section import (is_unavailable,
-                                                           reason_of,
-                                                           unavailable)
+from python.modules.context.shared.context_section import is_unavailable, reason_of, unavailable
 
 from .domain import core
 from .architecture import project_brief
 
 TOOL = "context"
-SECTION = "context"
 
 
 def call(tool, args, ctx):
@@ -21,59 +15,63 @@ def call(tool, args, ctx):
         raise AppError("unknown_tool",
                        "context.gather: чужой инструмент %r" % (tool,),
                        hint="владелец `context` отвечает только за %r" % (TOOL,))
-    contributions = _contributions(ctx)
+    registry = getattr(ctx, "registry", None)
+    contributions = registry.contributions(TOOL) if registry is not None else ()
     if args.get("sections") is None:
         contributions = tuple(c for c in contributions if not getattr(c, "explicit_only", False))
     request = core.build_request(args, ctx.path_policy, contributions)
     target = {key: request[key] for key in ("path", "if_revision") if key in request}
-    fragments, absent = {}, []
+    fragments, absent, sources = {}, [], {}
     for name in request["sections"]:
-        fragment = _fragment(name, ctx, contributions, target)
+        contribution = core.find_contribution(contributions, name)
+        brief = (name == 'architecture' and contribution is None
+                 and registry is not None and registry.get('read') is not None)
+        if args.get("include_sources"):
+            sources[name] = core.source(name, contribution, brief)
+        fragment = project_brief(ctx) if brief else _fragment(name, ctx, contribution, target)
         if is_unavailable(fragment):
             absent.append({"name": name, "reason": reason_of(fragment)})
         else:
             fragments[name] = fragment
-    return core.assemble(fragments, absent)
+    result = core.assemble(fragments, absent)
+    if sources:
+        result["sources"] = sources
+    return result
 
 
-def _contributions(ctx):
-    """Вклады в `context` из реестра: модуль может быть не загружен вовсе."""
-    registry = getattr(ctx, "registry", None)
-    return registry.contributions(SECTION) if registry is not None else ()
-
-
-def _fragment(name, ctx, contributions, target):
+def _fragment(name, ctx, contribution, target):
     """Фрагмент секции: встроенная — здесь, остальная — у вклада."""
     if name == "project":
-        return core.project_section(_root(ctx), _project_file(ctx.port("fs")))
+        return _project(ctx)
     if name == "tools":
         return core.tools_section([(entry.spec.name, entry.spec.effects)
                                    for entry in ctx.registry.entries()])
-    contribution = core.find_contribution(contributions, name)
     if contribution is None:
-        if name == 'architecture':
-            return project_brief(ctx)
         return unavailable(core.NO_MODULE)
     try:
         fragment = contribution.fragment(target)
-    except AppError:
-        raise
+    except AppError as exc:
+        if exc.kind not in ("engine_down", "unavailable", "not_found"):
+            raise
+        return unavailable(exc.kind)
     except Exception:  # вклад — чужой код: его сбой не валит весь вызов
         return unavailable("failed")
-    if not isinstance(fragment, dict):
-        return unavailable("failed")
-    return fragment
+    return fragment if isinstance(fragment, dict) else unavailable("failed")
 
 
-def _root(ctx):
-    """Корень проекта берём у политики путей: она уже нормализовала его."""
-    return str(getattr(ctx.path_policy, "project_root", "") or "")
-
-
-def _project_file(fs):
-    """`project.godot` есть? Одно чтение дешевле обхода всего проекта."""
+def _project(ctx):
+    """Отсутствие project.godot и отказ чтения — разные результаты."""
+    root = getattr(ctx.path_policy, "project_root", "")
     try:
-        fs.read_text("project.godot")
+        ctx.port("fs").read_text("project.godot")
+    except FileNotFoundError:
+        return core.project_section(root, None)
     except OSError:
-        return None
-    return "res://project.godot"
+        return unavailable("fs_unavailable")
+    except AppError as exc:
+        if exc.kind == "not_found":
+            return core.project_section(root, None)
+        if exc.kind not in ("unavailable", "engine_down"):
+            raise
+        return unavailable("fs_unavailable")
+    return core.project_section(root, "res://project.godot")

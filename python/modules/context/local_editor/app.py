@@ -7,6 +7,7 @@ from . import diagnostics, projection
 
 class LocalSection(ContextSection):
     explicit_only = True
+    source = "local_editor"
 
     def __init__(self, name):
         super().__init__(name, self._collect)
@@ -19,7 +20,11 @@ class LocalSection(ContextSection):
         try:
             data = local.snapshot(self.name)
         except AppError as exc:
-            return unavailable(exc.details["reason"])
+            if exc.kind not in ("unavailable", "engine_down", "not_found"):
+                raise
+            reason = exc.details.get("reason")
+            return unavailable(reason if reason in ("editor_state_unavailable", "diagnostics_disabled",
+                                                      "no_bridge", "no_module") else exc.kind)
         if self.name == "editor_metadata":
             if data.get("ready") is not True:
                 return unavailable("no_bridge")

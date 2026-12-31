@@ -73,6 +73,9 @@ def build_request(args, policy=None, contributions=()):
                        hint="sections: 1…%d имён" % (MAX_SECTIONS,),
                        details={"reason": "empty_sections"})
     path = _target(args.get("path"), policy)
+    if "diagnostics" in names and raw != ["diagnostics"]:
+        raise AppError("invalid_input", 'Для диагностики нужен отдельный запрос sections=["diagnostics"]',
+                       details={"reason": "separate_diagnostics"})
     if "editor_metadata" in names and (names != ["editor_metadata"] or not path
                                       or args.get("path") != "res://" + path or ":" in path
                                       or not path.isprintable() or len(path) > 1024):
@@ -131,6 +134,15 @@ def find_contribution(contributions, name):
         if str(getattr(contribution, "name", "") or "") == str(name):
             return contribution
     return None
+
+
+def source(name, contribution, brief):
+    """Источник запрошенной секции даже при отказе чтения. Никакого опроса портов."""
+    if name in BUILTIN_SECTIONS:
+        return "fs" if name == "project" else "registry"
+    if contribution is not None:
+        return getattr(contribution, "source", "contribution")
+    return "fs" if brief else "none"
 
 
 def assemble(fragments, missing=(), cost=COST):

@@ -12,7 +12,8 @@ from tests.py.live.test_scene_plan_plugins import ROOT, Stdio
 
 
 @pytest.mark.needs_live
-def test_local_editor_context_is_explicit_revisioned_and_project_bound(tmp_path, monkeypatch):
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True, ids=['source', 'installed-exe'])
+def test_local_editor_context_is_explicit_revisioned_and_project_bound(tmp_path, monkeypatch, feedback_executable):
     godot = Path(os.environ.get('GODOT_AGENT_GODOT_BIN', ''))
     if not godot.is_file():
         pytest.skip('real Godot required')
@@ -31,11 +32,15 @@ def test_local_editor_context_is_explicit_revisioned_and_project_bound(tmp_path,
     env = dict(os.environ)
     for key in ('HOME', 'APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME'):
         env[key] = str(tmp_path / 'editor-home')
-    client = Stdio(project, tmp_path / 'state', tmp_path / 'mcp.log')
+    client = Stdio(project, tmp_path / 'state', tmp_path / 'mcp.log', feedback_executable)
     editor = None
     try:
         result = ok(client, 'context')
+        assert 'sources' not in result
         assert not {'editor', 'runtime', 'editor_metadata'}.intersection(result['sections'])
+        default = ok(client, 'context', include_sources=True)
+        assert default['sources'] == dict(project='fs', tools='registry', architecture='fs', editor='none', runtime='none')
+        assert default['sections'] == result['sections']
         mixed = call(client, 'context', sections=['editor', 'editor_metadata'], path='res://gone.tscn')
         assert mixed['kind'] == 'invalid_input'
         assert not list(exchange.iterdir())
@@ -49,7 +54,9 @@ def test_local_editor_context_is_explicit_revisioned_and_project_bound(tmp_path,
         assert state['runtime'] == {'running': False, 'revision': state['runtime']['revision']}
 
         revisions = {name: item['revision'] for name, item in state.items()}
-        replay = ok(client, 'context', sections=['editor', 'runtime'], if_revision=revisions)['sections']
+        answer = ok(client, 'context', sections=['editor', 'runtime'], if_revision=revisions, include_sources=True)
+        assert answer['sources'] == dict(editor='local_editor', runtime='local_editor')
+        replay = answer['sections']
         assert replay == {name: {'revision': rev, 'unchanged': True} for name, rev in revisions.items()}
         changed = ok(client, 'context', sections=['editor'], if_revision={'editor': '0' * 64})
         assert changed['sections']['editor'] == first
@@ -66,10 +73,12 @@ def test_local_editor_context_is_explicit_revisioned_and_project_bound(tmp_path,
         denied = call(client, 'context', sections=['editor_metadata'], path='res://../outside.tscn')
         assert denied['kind'] == 'denied'
 
-        other_client = Stdio(other, tmp_path / 'other-state', tmp_path / 'other-mcp.log')
+        other_client = Stdio(other, tmp_path / 'other-state', tmp_path / 'other-mcp.log', feedback_executable)
         try:
-            absent = ok(other_client, 'context', sections=['editor'])
+            absent = ok(other_client, 'context', sections=['tools', 'project', 'editor'], include_sources=True)
             assert absent['unavailable'] == [{'name': 'editor', 'reason': 'no_bridge'}]
+            assert absent['available'] == ['project', 'tools']
+            assert absent['sources'] == dict(project='fs', tools='registry', editor='local_editor')
         finally:
             other_client.close()
         assert not list(exchange.rglob('*.json'))
