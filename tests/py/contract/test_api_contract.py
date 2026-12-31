@@ -8,7 +8,7 @@ from python.modules.engine_kb.class_api.tools import API, TOOLS
 
 
 def sample():
-    return {'class_name': 'C', 'found': False, 'cache_version': '', 'inherits': [],
+    return {'class_name': 'C', 'found': False, 'cache_version': '', 'cache_source': 'none', 'inherits': [],
             'methods': [], 'properties': [], 'signals': [], 'unavailable': []}
 
 
@@ -36,6 +36,18 @@ def test_valid_schema_args(name):
                                      ('unavailable', [{'kind': '', 'reason': 'x'}])])
 def test_result_rejects_wrong_types(field, bad):
     result = sample(); result[field] = bad
+    assert validate(result, API.result)
+
+
+@pytest.mark.parametrize('source', ['active_classdb', 'project_cache', 'state_cache', 'bundled_cache', 'none'])
+def test_cache_source_values(source):
+    result = sample(); result['cache_source'] = source
+    assert validate(result, API.result) == []
+
+
+@pytest.mark.parametrize('source', ['', 'private-path', None])
+def test_cache_source_rejects_unknown_values(source):
+    result = sample(); result['cache_source'] = source
     assert validate(result, API.result)
 
 

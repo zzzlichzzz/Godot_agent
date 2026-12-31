@@ -20,8 +20,10 @@ def test_memoized_classes_unchanged_but_snapshot_fresh(tmp_path):
     write(path, 'old', old)
     store = ApiCacheStore(project)
     assert store.classes() == old and store.snapshot() == (old, 'old')
+    assert store.snapshot_with_source() == (old, 'old', 'project_cache')
     write(path, 'new', new)
     assert store.classes() == old and store.snapshot() == (new, 'new')
+    assert store.snapshot_with_source() == (new, 'new', 'project_cache')
     assert store._classes == old
 
 
@@ -32,10 +34,11 @@ def test_external_legacy_and_bundled_precedence_same_record(tmp_path):
              addon / 'agent_api_cache/default_api_cache.json', addon / 'default_api_cache.json']
     for i, path in enumerate(paths):
         write(path, str(i), {'C' + str(i): {'inherits': None}})
+    sources = ('state_cache', 'project_cache', 'bundled_cache', 'bundled_cache')
     for i, path in enumerate(paths):
-        assert store.snapshot() == ({'C' + str(i): {'inherits': None}}, str(i))
+        assert store.snapshot_with_source() == ({'C' + str(i): {'inherits': None}}, str(i), sources[i])
         path.unlink()
-    assert store.snapshot() == ({}, '')
+    assert store.snapshot_with_source() == ({}, '', 'none')
 
 
 @pytest.mark.parametrize('raw', [b'{broken', b'[]', b'{"classes":[]}',
@@ -45,6 +48,7 @@ def test_bad_or_empty_snapshot_no_mkdir(tmp_path, raw):
     path.parent.mkdir(parents=True); path.write_bytes(raw)
     store = ApiCacheStore(project, state_dir=tmp_path / 'absent-state')
     assert store.snapshot() == ({}, '')
+    assert store.snapshot_with_source() == ({}, '', 'none')
     assert path.read_bytes() == raw and not (tmp_path / 'absent-state').exists()
     assert not (path.parent / 'snapshots').exists()
 
@@ -53,6 +57,7 @@ def test_missing_snapshot_no_directories(tmp_path):
     project = tmp_path / 'absent-project'
     store = ApiCacheStore(project, state_dir=tmp_path / 'absent-state')
     assert store.snapshot() == ({}, '')
+    assert store.snapshot_with_source() == ({}, '', 'none')
     assert not project.exists() and not (tmp_path / 'absent-state').exists()
 
 
@@ -64,6 +69,7 @@ def test_unavailable_engine_uses_the_version_of_the_bundled_snapshot(tmp_path, m
     store.files = GodotFiles(project)
     write(tmp_path / 'addon/default_api_cache.json', 'older', {'Old': {'inherits': None}})
     assert store.snapshot() == ({'Old': {'inherits': None}}, 'older')
+    assert store.snapshot_with_source() == ({'Old': {'inherits': None}}, 'older', 'bundled_cache')
     assert not list(project.iterdir())
 
 
@@ -82,13 +88,13 @@ def test_same_version_extensions_partial_overrides_and_invalid_classdb(tmp_path)
 
     store.files = Files()
     write(store.cache_path, '4.8', exported)
-    assert store.snapshot() == (exported, '4.8')
+    assert store.snapshot_with_source() == (exported, '4.8', 'state_cache')
     write(store.cache_path, '4.6', exported)
-    assert store.snapshot() == (stock, '4.8')
+    assert store.snapshot_with_source() == (stock, '4.8', 'active_classdb')
     active['classes'] = {'Node': {}}
-    assert store.snapshot() == (exported, '4.6')
+    assert store.snapshot_with_source() == (exported, '4.6', 'state_cache')
     write(store.cache_path, 'custom', {'Custom': {}})
-    assert store.snapshot() == ({'Custom': {}}, 'custom')
+    assert store.snapshot_with_source() == ({'Custom': {}}, 'custom', 'state_cache')
     assert len(calls) == 3 and not project.exists()
 
 
@@ -96,6 +102,7 @@ def test_falsy_record_is_retained_and_missing_version_empty(tmp_path):
     project = tmp_path / 'project'; path = project / '.agent_history/godot_api_cache.json'
     write(path, '', {'Some': {}})
     assert ApiCacheStore(project).snapshot() == ({'Some': {}}, '')
+    assert ApiCacheStore(project).snapshot_with_source() == ({'Some': {}}, '', 'project_cache')
 
 
 def test_snapshot_size_limit_exact_and_excess(tmp_path):
@@ -105,5 +112,7 @@ def test_snapshot_size_limit_exact_and_excess(tmp_path):
     path.write_bytes(raw + b' ' * (READ_TEXT_MAX_BYTES - len(raw)))
     store = ApiCacheStore(project)
     assert store.snapshot() == ({'C': {'inherits': None}}, '4.6')
+    assert store.snapshot_with_source() == ({'C': {'inherits': None}}, '4.6', 'project_cache')
     path.write_bytes(path.read_bytes() + b' ')
     assert store.snapshot() == ({}, '')
+    assert store.snapshot_with_source() == ({}, '', 'none')

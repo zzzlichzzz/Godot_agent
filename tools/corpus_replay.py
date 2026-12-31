@@ -82,6 +82,18 @@ def api_snapshot_expected(record, version='4.6-fixture'):
     return dict(expect, result=dict(result, cache_version=version))
 
 
+def api_class_expected(record):
+    """Add path-free provenance while preserving frozen API result captures."""
+    expect = record.get('expect') or {}
+    if record.get('tool') != 'api' or not expect.get('ok'):
+        return expect
+    result = expect['result']
+    unavailable = result.get('unavailable', ())
+    source = ('none' if any(item.get('kind') == 'api_cache' and item.get('reason') == 'no_cache'
+                            for item in unavailable) else 'project_cache')
+    return dict(expect, result=dict(result, cache_source=source))
+
+
 def super_call_expected(record):
     """D131: the verified parent call in the original read and rename fixtures."""
     expect = record['expect']

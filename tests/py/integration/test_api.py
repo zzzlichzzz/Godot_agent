@@ -27,7 +27,10 @@ def test_actual_old_corpus_dispatch_read_only(case, tmp_path, no_bundled_api_cac
     assert tree(project) == before
     assert agent.call('api', case['args']) == first
     if case['expect']['ok']:
-        assert first == case['expect']
+        expected = dict(case['expect'])
+        source = 'none' if expected['result']['unavailable'] else 'project_cache'
+        expected['result'] = dict(expected['result'], cache_source=source)
+        assert first == expected
     else:
         assert first['ok'] is False and first['kind'] == case['expect']['kind']
         assert str(project) not in json.dumps(first)
@@ -72,5 +75,6 @@ def test_same_agent_reads_replaced_or_removed_cache(tmp_path, replacement, no_bu
     result = agent.call('api', {'class_name': 'New'})['result']
     assert result['found'] is (replacement == 'new')
     assert result['cache_version'] == ('new' if replacement == 'new' else '')
+    assert result['cache_source'] == ('project_cache' if replacement == 'new' else 'none')
     assert result['unavailable'] == ([] if replacement == 'new' else [{'kind': 'api_cache', 'reason': 'no_cache'}])
     assert tree(project) == before and not (tmp_path / 'absent-state').exists()

@@ -20,6 +20,17 @@ def test_search_window_preserves_capture_and_rejects_hidden_hit():
     assert snapshot.search_window_expected(dict(case, id='unrelated')) == case['expect']
 
 
+def test_api_class_expected_adds_only_path_free_source():
+    record = {'tool': 'api', 'expect': {'ok': True, 'result': {
+        'unavailable': [], 'cache_version': '4.6.3'}}}
+    assert snapshot.api_class_expected(record) == {'ok': True, 'result': {
+        'unavailable': [], 'cache_version': '4.6.3', 'cache_source': 'project_cache'}}
+    missing = {'tool': 'api', 'expect': {'ok': True, 'result': {
+        'unavailable': [{'kind': 'api_cache', 'reason': 'no_cache'}]}}}
+    assert snapshot.api_class_expected(missing)['result']['cache_source'] == 'none'
+    assert snapshot.api_class_expected({'tool': 'api', 'expect': {'ok': False}}) == {'ok': False}
+
+
 class Agent:
     def __init__(self):
         self.calls = []

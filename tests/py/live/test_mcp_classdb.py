@@ -53,7 +53,8 @@ def test_api_checks_match_the_selected_compiler(mcp):
 def test_api_uses_installed_classdb_even_with_a_stale_export(mcp):
     client, project = mcp
     guide = client.rpc('initialize')['instructions']
-    assert 'Compare cache_version' in guide and 'not proof of a project error' in guide
+    assert 'Compare cache_version' in guide and 'cache_source' in guide
+    assert 'not proof of a project error' in guide
     version = _version(project)
     current = tuple(map(int, version.split('.')[:2])) >= (4, 8)
     history = project / '.agent_history'
@@ -69,6 +70,14 @@ def test_api_uses_installed_classdb_even_with_a_stale_export(mcp):
         result = ok(client, 'api', class_name='Label')
         methods = {m['name']: m for m in result['methods']}
         assert result['cache_version'].startswith(version + '-'), result['cache_version']
+        assert result['cache_source'] == 'active_classdb'
+        assert result['inherits'] == ['Label', 'Control', 'CanvasItem', 'Node', 'Object']
+        assert {'text', 'visible'} <= set(result['properties'])
+        assert {'resized', 'draw', 'visibility_changed'} <= set(result['signals'])
+        expected_counts = {'4.6.3': (528, 127, 26), '4.8': (572, 144, 29)}
+        engine_line = version.split('-')[0]
+        if engine_line in expected_counts:
+            assert (len(result['methods']), len(result['properties']), len(result['signals'])) == expected_counts[engine_line]
         assert ('get_rendered_font_size' in methods) == current and 'stale_only' not in methods
         for name, minimum in (('call_deferred', 1), ('emit_signal', 1), ('rpc_id', 2)):
             row = methods[name]

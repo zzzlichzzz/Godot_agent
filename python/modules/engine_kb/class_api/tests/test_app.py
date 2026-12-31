@@ -14,10 +14,11 @@ CASES = [json.loads(p.read_bytes()) for p in sorted((ROOT / 'fixtures/corpus/eng
 
 class Cache:
     def __init__(self, classes=None, version=''):
-        self.value = (classes or {}, version)
+        materialized = classes or {}
+        self.value = (materialized, version, 'project_cache' if materialized else 'none')
         self.calls = 0
 
-    def snapshot(self):
+    def snapshot_with_source(self):
         self.calls += 1
         return self.value
 
@@ -43,7 +44,9 @@ def test_app_corpus(case):
     cache = Cache(classes, case['reference_result']['version'])
     if case['expect']['ok']:
         result = app.call('api', case['args'], context(cache))
-        assert result == case['expect']['result']
+        expected = dict(case['expect']['result'],
+                        cache_source='project_cache' if classes else 'none')
+        assert result == expected
         assert app.call('api', case['args'], context(cache)) == result
         assert cache.calls == 2
     else:
@@ -65,9 +68,17 @@ def test_direct_app_invalid_before_port(args):
 def test_single_snapshot_tracks_changed_fake():
     cache = Cache({'C': {'inherits': None}}, 'old')
     assert app.call('api', {'class_name': 'C'}, context(cache))['cache_version'] == 'old'
-    cache.value = ({'D': {'inherits': None}}, 'new')
+    cache.value = ({'D': {'inherits': None}}, 'new', 'state_cache')
     answer = app.call('api', {'class_name': 'D'}, context(cache))
-    assert answer['found'] is True and answer['cache_version'] == 'new' and cache.calls == 2
+    assert answer['found'] is True and answer['cache_version'] == 'new'
+    assert answer['cache_source'] == 'state_cache' and cache.calls == 2
+
+
+def test_missing_cache_has_explicit_empty_source():
+    answer = app.call('api', {'class_name': 'C'}, context(Cache()))
+    assert answer['cache_source'] == 'none'
+    assert answer['cache_version'] == '' and answer['unavailable'] == [
+        {'kind': 'api_cache', 'reason': 'no_cache'}]
 
 
 def test_unknown_tool_before_io():

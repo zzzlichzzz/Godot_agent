@@ -15,9 +15,10 @@ def call(tool, args, ctx):
     class_name = args['class_name'].strip()
     if not class_name:
         raise AppError('invalid_input', 'class_name пуст после удаления пробелов')
-    classes, version = ctx.port('api_cache').snapshot()
+    classes, version, cache_source = ctx.port('api_cache').snapshot_with_source()
     cache_version = version if classes else ''
     result = core.assemble(class_name, classes, cache_version)
+    result['cache_source'] = cache_source if classes else 'none'
     if not classes:
         result['unavailable'] = [{'kind': 'api_cache', 'reason': 'no_cache'}]
     return result

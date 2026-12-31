@@ -3,7 +3,7 @@
   "module_id": "engine_kb.class_api",
   "capability_id": "engine_kb.class_api",
   "tool_name": "api",
-  "description": "Методы, свойства и сигналы класса Godot по цепочке наследования. Сверьте cache_version с версией редактора. При min_args >= 0 и max_args = -1 число аргументов сверху не ограничено; пара -1, -1 означает неизвестную арность.",
+  "description": "Методы, свойства и сигналы класса Godot по цепочке наследования. Сверьте cache_version с версией редактора; cache_source показывает active_classdb, project_cache, state_cache, bundled_cache или none. При min_args >= 0 и max_args = -1 число аргументов сверху не ограничено; пара -1, -1 означает неизвестную арность.",
   "input_schema": {
     "type": "object",
     "required": [
@@ -25,6 +25,7 @@
       "found",
       "cache_version",
       "inherits",
+      "cache_source",
       "methods",
       "properties",
       "signals",
@@ -41,6 +42,16 @@
       },
       "cache_version": {
         "type": "string"
+      },
+      "cache_source": {
+        "type": "string",
+        "enum": [
+          "active_classdb",
+          "project_cache",
+          "state_cache",
+          "bundled_cache",
+          "none"
+        ]
       },
       "inherits": {
         "type": "array",

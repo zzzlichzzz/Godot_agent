@@ -8,11 +8,13 @@ ARGS = {
 RESULT = {
     'type': 'object',
     'required': ['class_name', 'found', 'cache_version', 'inherits',
-                 'methods', 'properties', 'signals', 'unavailable'],
+                 'cache_source', 'methods', 'properties', 'signals', 'unavailable'],
     'additionalProperties': False,
     'properties': {
         'class_name': {'type': 'string', 'minLength': 1},
         'found': {'type': 'boolean'}, 'cache_version': {'type': 'string'},
+        'cache_source': {'type': 'string', 'enum': [
+            'active_classdb', 'project_cache', 'state_cache', 'bundled_cache', 'none']},
         'inherits': {'type': 'array', 'items': {'type': 'string'}},
         'methods': {'type': 'array', 'items': {
             'type': 'object',
@@ -36,7 +38,8 @@ RESULT = {
 API = ToolSpec(
     name='api',
     description=('Методы, свойства и сигналы класса Godot по цепочке наследования. Сверьте cache_version '
-                 'с версией редактора. При min_args >= 0 и max_args = -1 число аргументов сверху не ограничено; '
+                 'с версией редактора; cache_source показывает active_classdb, project_cache, state_cache, '
+                 'bundled_cache или none. При min_args >= 0 и max_args = -1 число аргументов сверху не ограничено; '
                  'пара -1, -1 означает неизвестную арность.'),
     args=ARGS, result=RESULT, effects='read', idempotent=True,
     errors=('invalid_input',), availability='*', cost='cheap', limits={},

@@ -90,15 +90,23 @@ class ApiCacheStore:
         return classes, version if isinstance(version, str) else ''
 
     def snapshot(self):
-        """Fresh explicit input, then the selected installation, then bundled API."""
+        """Fresh API data/version for existing consumers."""
+        classes, version, _source = self.snapshot_with_source()
+        return classes, version
+
+    def snapshot_with_source(self):
+        """Fresh API data, version, and a path-free provenance label."""
         classes, version = self._read_snapshot(self.cache_path)
+        source = 'state_cache' if self._state is not None else 'project_cache'
         legacy = self._project / '.agent_history' / 'godot_api_cache.json'
         if not classes and legacy != self.cache_path:
             classes, version = self._read_snapshot(legacy)
+            if classes:
+                source = 'project_cache'
         if classes and not _engine_export(classes):
-            return classes, version
+            return classes, version, source
         if self._addon is None:
-            return classes, version
+            return classes, version, source if classes else 'none'
         bundled = self._addon / 'agent_api_cache' / 'default_api_cache.json'
         if not bundled.is_file():
             bundled = self._addon / 'default_api_cache.json'
@@ -109,8 +117,11 @@ class ApiCacheStore:
                 builtins, running = active.get('classes'), active.get('godot_version')
                 if (isinstance(running, str) and running and running != version and
                         isinstance(builtins, dict) and _engine_export(builtins)):
-                    return builtins, running
-        return (classes, version) if classes else self._read_snapshot(bundled)
+                    return builtins, running, 'active_classdb'
+        if classes:
+            return classes, version, source
+        classes, version = self._read_snapshot(bundled)
+        return classes, version, 'bundled_cache' if classes else 'none'
 
     def version(self):
         """Read-only convenience; api uses snapshot() to keep fields coherent."""
