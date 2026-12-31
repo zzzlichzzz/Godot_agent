@@ -228,6 +228,53 @@ def rows(text):
             'resources': {'ext': ext_rows, 'sub': sub_rows}}
 
 
+def provenance(text):
+    """Additive source facts for the opt-in scene provenance view."""
+    ext, nodes, connections = fields(text)
+    rendered = rows(text)
+    by_id = {row['id']: row['path'] for row in rendered['resources']['ext']}
+    details = []
+    current = None
+    for line in text.replace('\r\n', '\n').split('\n'):
+        stripped = line.strip()
+        if stripped.startswith('[node ') and stripped.endswith(']'):
+            attrs = _parse_attrs(stripped[1:-1])
+            current = {
+                'name': attrs.get('name', ''),
+                'parent': attrs.get('parent'),
+                'type': attrs.get('type', ''),
+                'path': '',
+                'instance_id': _attr_id(attrs.get('instance')),
+                'properties': {},
+            }
+            parent = current['parent']
+            if parent is None:
+                current['path'] = '.'
+            elif parent == '.':
+                current['path'] = current['name']
+            else:
+                current['path'] = parent.rstrip('/') + '/' + current['name']
+            details.append(current)
+        elif stripped.startswith('[editable ') and stripped.endswith(']'):
+            current = None
+        elif stripped.startswith('['):
+            current = None
+        elif current is not None and '=' in stripped and not stripped.startswith('#'):
+            key, value = stripped.split('=', 1)
+            current['properties'][key.strip()] = value.strip()
+    for index, detail in enumerate(details):
+        row = rendered['nodes'][index] if index < len(rendered['nodes']) else {}
+        detail['script'] = row.get('script')
+        detail['instance'] = by_id.get(detail['instance_id'])
+    return {
+        'nodes': details,
+        'resources': rendered['resources'],
+        'instance_paths': [
+            detail['instance'] for detail in details if detail['instance']
+        ],
+    }
+
+
 # C.5 append-only facts; accepted structure/fields/patch/rows remain unchanged.
 # Explicit C.5 facts do not change the closed star-exported format operations.
 

@@ -70,6 +70,55 @@ def test_domain_has_no_io_or_second_parser():
                 assert node.func.id not in {'open','eval','exec','__import__'}
 
 
+def test_opt_in_provenance_expands_instance_and_marks_override_and_local():
+    base = (b'[gd_scene format=3]\n'
+            b'[node name="Base" type="Node2D"]\n'
+            b'[node name="Inherited" type="Node2D" parent="."]\n'
+            b'position = Vector2(1, 2)\n')
+    derived = (b'[gd_scene format=3]\n'
+               b'[ext_resource type="PackedScene" path="res://base.tscn" id="1"]\n'
+               b'[node name="Mounted" instance=ExtResource("1")]\n'
+               b'[node name="Inherited" parent="." ]\n'
+               b'position = Vector2(7, 9)\n'
+               b'[node name="AddedLocal" type="Node2D" parent="."]\n')
+    result = core.describe_with_sources(
+        derived, scene_path='res://derived.tscn',
+        source_texts={'res://derived.tscn': derived, 'res://base.tscn': base},
+        source_status={'res://derived.tscn': 'current', 'res://base.tscn': 'available'})
+    assert [(node['path'], node['origin'], node['change']) for node in result['nodes']] == [
+        ('Mounted', 'instance', 'none'),
+        ('Mounted/Inherited', 'inherited', 'override'),
+        ('Mounted/AddedLocal', 'local', 'none'),
+    ]
+    assert result['nodes'][1]['overrides'] == [
+        {'property': 'position', 'value': 'Vector2(7, 9)'}]
+    assert result['provenance']['runtime'] == {
+        'status': 'separate', 'tool': 'inspect_runtime', 'executed': False}
+    assert 'RuntimeOnly' not in result['text']
+
+
+def test_opt_in_provenance_reports_missing_and_ambiguous_instance_sources():
+    missing = (b'[gd_scene format=3]\n'
+               b'[ext_resource type="PackedScene" path="res://missing.tscn" id="1"]\n'
+               b'[node name="Mounted" instance=ExtResource("1")]\n')
+    absent_id = (b'[gd_scene format=3]\n'
+                 b'[node name="Mounted" instance=ExtResource("ghost")]\n')
+    first = core.describe_with_sources(
+        missing, scene_path='res://derived.tscn',
+        source_texts={'res://derived.tscn': missing},
+        source_status={'res://derived.tscn': 'current', 'res://missing.tscn': 'missing'})
+    second = core.describe_with_sources(
+        absent_id, scene_path='res://ambiguous.tscn',
+        source_texts={'res://ambiguous.tscn': absent_id},
+        source_status={'res://ambiguous.tscn': 'current'})
+    assert first['nodes'][0]['source_status'] == 'missing'
+    assert first['provenance']['sources'][-1] == {
+        'path': 'res://missing.tscn', 'status': 'missing'}
+    assert second['nodes'][0]['origin'] == 'instance'
+    assert second['nodes'][0]['source'] is None
+    assert second['nodes'][0]['source_status'] == 'ambiguous'
+
+
 def test_manifest_pins_inputs_and_expectations():
     m = json.loads((CORPUS / 'manifest.json').read_bytes())
     assert {p.name for p in CORPUS.glob('*.json') if p.name != 'manifest.json'} == set(m['cases'])

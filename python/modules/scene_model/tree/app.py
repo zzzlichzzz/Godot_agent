@@ -3,6 +3,7 @@ import errno
 from python.kernel.errors import AppError
 from python.kernel.paths import normalize_rel
 from .domain import core
+from .provenance_read import snapshot
 
 
 def call(tool, args, ctx):
@@ -31,6 +32,11 @@ def call(tool, args, ctx):
     if not rel.lower().endswith(('.tscn', '.scn')):
         raise AppError('invalid_input', 'list_scene работает только со сценами .tscn: %s' % path)
     try:
+        if args.get('include_sources', False):
+            source_texts, source_status = snapshot(raw, rel, ctx)
+            return core.describe_with_sources(
+                raw, args.get('max_chars', core.DEFAULT_MAX_CHARS),
+                'res://' + rel, source_texts, source_status)
         return core.describe(raw, args.get('max_chars', core.DEFAULT_MAX_CHARS))
     except ValueError as exc:
         raise AppError('invalid_input', str(exc)) from None

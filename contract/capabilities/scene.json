@@ -3,7 +3,7 @@
   "module_id": "scene_model.tree",
   "capability_id": "scene_model.tree",
   "tool_name": "scene",
-  "description": "Текстовая сводка файла .tscn/.scn: узлы, скрипты, инстансы, сигналы и ресурсы. Текст дословно повторяет describe_scene; структура возвращается полностью. truncated означает фактическую обрезку по max_chars (символы, не байты); суффикс обрезки добавляется сверх квоты. Не запускает Godot и не пишет файлы.",
+  "description": "Текстовая сводка файла .tscn/.scn: узлы, скрипты, инстансы, сигналы и ресурсы. Текст дословно повторяет describe_scene; структура возвращается полностью. include_sources добавляет доступное происхождение инстансов, наследованных и локальных узлов без запуска Godot; runtime-узлы запрашиваются отдельно через inspect_runtime. truncated означает фактическую обрезку по max_chars (символы, не байты); суффикс обрезки добавляется сверх квоты. Не запускает Godot и не пишет файлы.",
   "input_schema": {
     "type": "object",
     "properties": {
@@ -15,6 +15,11 @@
         "type": "integer",
         "minimum": 0,
         "default": 12000
+      },
+      "include_sources": {
+        "type": "boolean",
+        "default": false,
+        "description": "Добавить статическое происхождение узлов и статусы источников."
       }
     },
     "required": [
@@ -66,6 +71,60 @@
                 "string",
                 "null"
               ]
+            },
+            "source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "origin": {
+              "type": "string",
+              "enum": [
+                "local",
+                "instance",
+                "inherited"
+              ]
+            },
+            "change": {
+              "type": "string",
+              "enum": [
+                "none",
+                "override"
+              ]
+            },
+            "source_status": {
+              "type": "string",
+              "enum": [
+                "current",
+                "available",
+                "missing",
+                "denied",
+                "invalid",
+                "unavailable",
+                "ambiguous",
+                "limit",
+                "cycle"
+              ]
+            },
+            "overrides": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "property": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "property",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
@@ -163,6 +222,76 @@
         "required": [
           "ext",
           "sub"
+        ],
+        "additionalProperties": false
+      },
+      "provenance": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "current",
+                    "available",
+                    "missing",
+                    "denied",
+                    "invalid",
+                    "unavailable",
+                    "ambiguous",
+                    "limit",
+                    "cycle"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "runtime": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "separate"
+                ]
+              },
+              "tool": {
+                "type": "string",
+                "enum": [
+                  "inspect_runtime"
+                ]
+              },
+              "executed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "status",
+              "tool",
+              "executed"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "scene",
+          "sources",
+          "runtime"
         ],
         "additionalProperties": false
       }
