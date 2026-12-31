@@ -50,6 +50,8 @@ def test_api_checks_match_the_selected_compiler(mcp):
         assert direct['cache_version'].startswith(version + '-')
 
 
+@pytest.mark.parametrize('feedback_executable', [False, True], indirect=True,
+                         ids=['source-server', 'installed-exe'])
 def test_api_uses_installed_classdb_even_with_a_stale_export(mcp):
     client, project = mcp
     guide = client.rpc('initialize')['instructions']
