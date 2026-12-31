@@ -7,8 +7,17 @@
 extends Node
 
 const SocketServerScript := preload("../bridge/server/socket_server.gd")
+const Snapshot := preload("../bridge/verbs/editors/context_snapshot.gd")
 
 var _server = null
+
+
+func _ready() -> void:
+	var plugin := get_parent() as EditorPlugin
+	if plugin != null:
+		plugin.scene_changed.connect(Snapshot.scene_changed)
+		plugin.scene_saved.connect(Snapshot.scene_saved)
+		Snapshot.scene_changed(EditorInterface.get_edited_scene_root())
 
 
 func start() -> Dictionary:

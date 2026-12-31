@@ -2,9 +2,7 @@
 # открытые сцены, выделение, свойства, скрипт (из agent_editor_context.gd).
 # Снимок: читаются только готовые поля редактора (`EditorInterface`), разбора
 # `.tscn`/`.gd` здесь нет (R-14). Поля названы как в `result_schema` словаря.
-# `revision`/`dirty` ведёт счётчик моста: сигналы редактора подключаются в части B
-# (`editor_hooks.gd`), а в части A это значения по умолчанию (живой прогон -
-# харнесс `needs_live`, приёмкой не считается).
+# Ревизия растёт и при Undo: возврат к прежней версии истории не оживляет план.
 @tool
 extends RefCounted
 
@@ -14,6 +12,10 @@ const MAX_TEXT := 200
 static var _start_ms := Time.get_ticks_msec()
 static var _revisions: Dictionary = {}
 static var _dirty: Dictionary = {}
+static var _versions: Dictionary = {}
+static var _saved: Dictionary = {}
+static var _roots: Dictionary = {}
+static var _active := ""
 
 
 static func uptime_s() -> float:
@@ -35,23 +37,62 @@ static func project_hash() -> String:
 	return ProjectSettings.globalize_path("res://").md5_text()
 
 
-static func mark_changed(path: String, is_dirty: bool) -> void:
-	if is_dirty and not bool(_dirty.get(path, false)):
-		_revisions[path] = int(_revisions.get(path, 0)) + 1
-	_dirty[path] = is_dirty
+static func scene_changed(root: Node) -> void:
+	var path := root.scene_file_path if root != null else ""
+	if _active != path and not _active.is_empty():
+		_advance(_active)
+	_active = path
+	if path.is_empty():
+		return
+	var manager := EditorInterface.get_editor_undo_redo()
+	var history := manager.get_history_undo_redo(manager.get_object_history_id(root))
+	if history == null:
+		return
+	var identity := root.get_instance_id()
+	if _roots.get(path) != identity:
+		if _roots.has(path):
+			_advance(path)
+		_roots[path] = identity
+		_versions[path] = history.get_version()
+		_saved[path] = history.get_version() if history.get_history_count() == 0 else -1
+		# Bind the ID only; the observer must not keep a closed scene alive.
+		var observe := _observe.bind(path, identity, history.get_instance_id())
+		history.version_changed.connect(observe)
+	_observe(path, identity, history.get_instance_id())
+
+
+static func _observe(path: String, identity: int, history_id: int) -> void:
+	var history := instance_from_id(history_id) as UndoRedo
+	if history == null or _roots.get(path) != identity:
+		return
+	var version := history.get_version()
+	if _versions[path] != version:
+		_advance(path)
+		_versions[path] = version
+	_dirty[path] = version != _saved[path]
+
+
+static func scene_saved(path: String) -> void:
+	_sync()
+	if _versions.has(path):
+		_saved[path] = _versions[path]
+		_dirty[path] = false
+
+
+static func _sync() -> void:
+	if has_editor():
+		scene_changed(EditorInterface.get_edited_scene_root())
+
+
+static func _advance(path: String) -> void:
+	_revisions[path] = int(_revisions.get(path, 0)) + 1
 
 
 static func revision_of(path: String) -> int:
 	# Ревизия сцены: та же, что отдаёт `editor_state`, — на неё опирается
 	# `expected_revision` батча (`scene_executor.gd`).
+	_sync()
 	return int(_revisions.get(path, 0))
-
-
-static func bump(path: String) -> void:
-	# Один применённый батч - одна ревизия, независимо от числа операций.
-	_revisions[path] = int(_revisions.get(path, 0)) + 1
-	# Сцена изменена: `dirty` читается клиентом как «есть несохранённое».
-	_dirty[path] = true
 
 
 static func _active_scene() -> String:
@@ -63,6 +104,7 @@ static func scenes() -> Array:
 	var out: Array = []
 	if not has_editor():
 		return out
+	_sync()
 	var active := _active_scene()
 	for item in EditorInterface.get_open_scenes():
 		var path := str(item)

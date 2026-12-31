@@ -1,0 +1,44 @@
+{
+  "editor/bridge/verbs/editors/context_snapshot.gd": {
+    "before": [
+      5450,
+      "859a67cec125d6bc800de28d24f06624644e07277f4c237e19ea9aed3b471c5b"
+    ],
+    "after": [
+      5682,
+      "6b86ab497af80691c2e8f9138fc4f0e4fb253f513b11badd52f1a5705db68311"
+    ],
+    "reverse": [
+      [
+        56,
+        61,
+        ""
+      ],
+      [
+        65,
+        66,
+        "\tvar active := EditorInterface.get_current_path()\n"
+      ],
+      [
+        72,
+        73,
+        "\t\t\t\"active\": path == active,\n"
+      ],
+      [
+        81,
+        82,
+        "\tvar active := EditorInterface.get_current_path()\n"
+      ],
+      [
+        95,
+        98,
+        "\tvar scene: Variant = root.scene_file_path if root != null else null\n"
+      ],
+      [
+        99,
+        100,
+        "\t\t\"scene\": null if scene == null or scene.is_empty() else scene,\n"
+      ]
+    ]
+  }
+}

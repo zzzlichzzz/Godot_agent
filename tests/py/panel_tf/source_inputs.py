@@ -29,12 +29,14 @@ CLASSDB = json.loads((_REVISIONS / 'classdb_revision.json').read_bytes())
 FILE_WALK = json.loads((_REVISIONS / 'file_walk_revision.json').read_bytes())
 OVERLAY_TREE = json.loads((_REVISIONS / 'overlay_tree_revision.json').read_bytes())
 CHAT_DOCK = json.loads((_REVISIONS / 'chat_dock_revision.json').read_bytes())
+EDITOR_CONTEXT = json.loads((_REVISIONS / 'editor_context_revision.json').read_bytes())
+SCENE_OPS = json.loads((_REVISIONS / 'scene_ops_revision.json').read_bytes())
 RELEASE_0121 = {path: RELEASE_0121_SOURCES[path] for path in (OVERLAY, RESOURCE)}
 SOURCE_REVISIONS = (D128, D129, D131, D132, D133, D134, POST_D134_MAINTENANCE,
     SECONDARY_SURFACES, INPUT_HINT, PERMANENT_LIVE_INPUT, API_CACHE_WIRE, LOADING_NOTICE,
     RESPONSIVENESS, SERVER_LAUNCH, RELEASE_WORKFLOW, UPDATER, MCP_RELEASE, DIAGNOSTICS, CLASSDB, OVERLAY_TREE, CHAT_DOCK,
     RELEASE_0121, SCENE_EXECUTOR, INSTRUCTIONS, FILE_WALK, PANEL_REFACTOR, PANEL_REQUESTS, PANEL_REPLIES, PANEL_PENDING,
-    INSTRUCTION_UPDATE)
+    INSTRUCTION_UPDATE, EDITOR_CONTEXT, SCENE_OPS)
 
 
 def _before_revision(revision, path, current):

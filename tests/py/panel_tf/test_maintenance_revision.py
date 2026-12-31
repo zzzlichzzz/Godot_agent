@@ -65,3 +65,20 @@ def test_maintenance_bridge_does_not_claim_unrelated_sources():
     raw = b'extends Node\n'
     assert inputs._before_revision(inputs.POST_D134_MAINTENANCE,
         'unrelated.gd', raw) is raw
+
+
+@pytest.mark.parametrize('path', tuple(inputs.SCENE_OPS))
+def test_editor_history_revisions_reject_drift_at_every_step(path):
+    raw = (ROOT / path).read_bytes()
+    for transition in (inputs.SCENE_OPS, inputs.EDITOR_CONTEXT):
+        if path not in transition:
+            continue
+        with pytest.raises(ValueError, match='Unexpected source input'):
+            inputs._before_revision(transition, path, raw[:-1] + b'!')
+        damaged = copy.deepcopy(transition)
+        damaged[path]['reverse'][0][2] += 'X'
+        with pytest.raises(ValueError, match='Unexpected source preimage'):
+            inputs._before_revision(damaged, path, raw)
+        raw = inputs._before_revision(transition, path, raw)
+    if path in inputs.EDITOR_CONTEXT:
+        assert inputs.SCENE_OPS[path]['before'] == inputs.EDITOR_CONTEXT[path]['after']

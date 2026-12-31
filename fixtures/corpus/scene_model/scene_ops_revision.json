@@ -1,0 +1,188 @@
+{
+  "editor/bridge/verbs/editors/context_snapshot.gd": {
+    "before": [
+      5682,
+      "6b86ab497af80691c2e8f9138fc4f0e4fb253f513b11badd52f1a5705db68311"
+    ],
+    "after": [
+      6678,
+      "dcf70d3f0542bc5eb0c89d2ffa650165fa395b825ccece8056def5aeae472c4b"
+    ],
+    "reverse": [
+      [
+        4,
+        5,
+        "# `revision`/`dirty` ведёт счётчик моста: сигналы редактора подключаются в части B\n# (`editor_hooks.gd`), а в части A это значения по умолчанию (живой прогон -\n# харнесс `needs_live`, приёмкой не считается).\n"
+      ],
+      [
+        14,
+        18,
+        ""
+      ],
+      [
+        39,
+        88,
+        "static func mark_changed(path: String, is_dirty: bool) -> void:\n\tif is_dirty and not bool(_dirty.get(path, false)):\n\t\t_revisions[path] = int(_revisions.get(path, 0)) + 1\n\t_dirty[path] = is_dirty\n"
+      ],
+      [
+        93,
+        94,
+        ""
+      ],
+      [
+        95,
+        95,
+        "\n\nstatic func bump(path: String) -> void:\n\t# Один применённый батч - одна ревизия, независимо от числа операций.\n\t_revisions[path] = int(_revisions.get(path, 0)) + 1\n\t# Сцена изменена: `dirty` читается клиентом как «есть несохранённое».\n\t_dirty[path] = true\n"
+      ],
+      [
+        106,
+        107,
+        ""
+      ]
+    ]
+  },
+  "editor/bridge/verbs/scene/scene_executor.gd": {
+    "before": [
+      19056,
+      "6973aff571006c2b664bd51f34d73beba0bce89ddbd26fd91d9d6eb74d2456ce"
+    ],
+    "after": [
+      20964,
+      "3af3e6deeab950bad0aac78386f5596fb4aae419978e71a618574c1cc96d2037"
+    ],
+    "reverse": [
+      [
+        16,
+        18,
+        ""
+      ],
+      [
+        20,
+        21,
+        "static var _plans: Dictionary = {}\n"
+      ],
+      [
+        29,
+        33,
+        "\tvar digest := digest_of(scene, int(args[\"expected_revision\"]), operations)\n"
+      ],
+      [
+        53,
+        54,
+        "\t_plans[scene] = {\"digest\": digest, \"revision\": int(args[\"expected_revision\"])}\n"
+      ],
+      [
+        78,
+        79,
+        "\tif str(stored.get(\"digest\", \"\")) != digest:\n"
+      ],
+      [
+        83,
+        86,
+        "\tvar probe := root.duplicate()\n"
+      ],
+      [
+        103,
+        110,
+        "\tvar undo = EditorInterface.get_editor_undo_redo()\n\tundo.create_action(undo_label, UndoRedo.MERGE_DISABLE, root)\n\tfor op in operations:\n\t\t_register(undo, root, op)\n\t# `EditorUndoRedoManager.commit_action()` возвращает void — признака отказа у него нет.\n\t# Проверка шла до commit (проба на копии), а отказ внутри undo-шага откатывает undo-история.\n"
+      ],
+      [
+        111,
+        111,
+        "\t_plans.erase(scene)\n\tContextSnapshot.bump(scene)\n"
+      ],
+      [
+        144,
+        146,
+        "\thistory.undo()\n\tContextSnapshot.bump(scene)\n"
+      ],
+      [
+        243,
+        248,
+        "\t# План и проба apply идут по экземпляру из файла: редакторские узлы не\n\t# трогаются, поэтому dry-run безопасен и в `-s`-режиме.\n"
+      ],
+      [
+        261,
+        262,
+        "\t# Одна семантика для плана (копия) и для undo do-метода (настоящее дерево):\n\t# расхождение между «что показали» и «что сделали» невозможно.\n"
+      ],
+      [
+        269,
+        271,
+        ""
+      ],
+      [
+        274,
+        276,
+        ""
+      ],
+      [
+        282,
+        283,
+        ""
+      ],
+      [
+        289,
+        290,
+        "\t\t\tif not _has_property(node, field):\n"
+      ],
+      [
+        292,
+        298,
+        "\t\t\tnode.set(field, op.get(\"value\"))\n"
+      ],
+      [
+        311,
+        313,
+        ""
+      ],
+      [
+        326,
+        329,
+        "\t\t\tfrom.connect(signal_name, Callable(to, method))\n"
+      ],
+      [
+        333,
+        353,
+        "func _register(undo, root: Node, op: Dictionary) -> void:\n\tvar name := str(op.get(\"op\", \"\"))\n\tmatch name:\n\t\t\"add_node\":\n\t\t\tvar parent := _find(root, str(op.get(\"parent\", \"\")))\n\t\t\tvar child_path := _join(_path_of(root, parent), str(op.get(\"name\", \"\")))\n\t\t\tundo.add_do_method(Callable(self, \"_run_op\").bind(root, op))\n\t\t\tundo.add_undo_method(Callable(self, \"_undo_add\").bind(root, child_path))\n\t\t\"set_property\":\n\t\t\tvar node := _find(root, str(op.get(\"node\", \"\")))\n\t\t\tif node == null:\n\t\t\t\treturn\n\t\t\tvar field := str(op.get(\"property\", \"\"))\n\t\t\tundo.add_do_property(node, field, op.get(\"value\"))\n\t\t\tundo.add_undo_property(node, field, node.get(field))\n\t\t\"attach_script\":\n\t\t\tvar node := _find(root, str(op.get(\"node\", \"\")))\n\t\t\tundo.add_do_method(Callable(self, \"_run_op\").bind(root, op))\n\t\t\tundo.add_undo_method(Callable(self, \"_undo_attach\").bind(root, _path_of(root, node)))\n\t\t\"connect_signal\":\n\t\t\tvar from := _find(root, str(op.get(\"from\", \"\")))\n\t\t\tvar to := _find(root, str(op.get(\"to\", \"\")))\n\t\t\tundo.add_do_method(Callable(self, \"_run_op\").bind(root, op))\n\t\t\tundo.add_undo_method(Callable(self, \"_undo_connect\").bind(root,\n\t\t\t\t_path_of(root, from), str(op.get(\"signal\", \"\")), _path_of(root, to),\n\t\t\t\tstr(op.get(\"method\", \"\"))))\n"
+      ],
+      [
+        355,
+        358,
+        "func _run_op(root: Node, op: Dictionary) -> void:\n\t_apply_one(root, op)\n"
+      ],
+      [
+        360,
+        386,
+        "func _undo_add(root: Node, node_path: String) -> void:\n\tvar node := _find(root, node_path)\n\tif node == null or node == root:\n\t\treturn\n\tvar parent := node.get_parent()\n\tif parent != null:\n\t\tparent.remove_child(node)\n\tnode.queue_free()\n\n\nfunc _undo_attach(root: Node, node_path: String) -> void:\n\tvar node := _find(root, node_path)\n\tif node != null:\n\t\tnode.set_script(null)\n\n\nfunc _undo_connect(root: Node, from_path: String, signal_name: String,\n\t\tto_path: String, method: String) -> void:\n\tvar from := _find(root, from_path)\n\tvar to := _find(root, to_path)\n\tif from == null or to == null:\n\t\treturn\n\tif from.is_connected(signal_name, Callable(to, method)):\n\t\tfrom.disconnect(signal_name, Callable(to, method))\n"
+      ],
+      [
+        427,
+        427,
+        "func _join(parent_path: String, node_name: String) -> String:\n\tif parent_path.is_empty():\n\t\treturn node_name\n\treturn parent_path + \"/\" + node_name\n\n\n"
+      ]
+    ]
+  },
+  "editor/core/lifecycle.gd": {
+    "before": [
+      1330,
+      "114beac110dadf3e97b93e8f4d96015f249a3f129ce2428405df24263853f3d4"
+    ],
+    "after": [
+      1664,
+      "92a0e79514fdd318ceff6b66f397519dc2a39c3bf20f45b6da85e1868f419d53"
+    ],
+    "reverse": [
+      [
+        9,
+        10,
+        ""
+      ],
+      [
+        12,
+        20,
+        ""
+      ]
+    ]
+  }
+}

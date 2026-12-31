@@ -14,9 +14,11 @@ const OPS: Array = ["add_node", "set_property", "attach_script", "connect_signal
 const MAX_OPERATIONS := 64
 const MAX_VALUE_BYTES := 4096
 const DEFAULT_UNDO_LABEL := "agent: scene_ops"
+# DUPLICATE_USE_INSTANTIATION заново открывает сохранённую сцену и теряет новые узлы.
+const COPY_FLAGS := Node.DUPLICATE_SIGNALS | Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS
 
 #: Последний план по сцене: `{digest, revision}`. Пропуск одноразовый.
-static var _plans: Dictionary = {}
+var _plans: Dictionary = {}
 
 
 func plan(args: Dictionary) -> Dictionary:
@@ -25,7 +27,10 @@ func plan(args: Dictionary) -> Dictionary:
 		return problem
 	var scene := str(args["scene"])
 	var operations: Array = args["operations"]
-	var digest := digest_of(scene, int(args["expected_revision"]), operations)
+	var revision := ContextSnapshot.revision_of(scene)
+	if revision != int(args["expected_revision"]):
+		return _fail(ErrorCodes.REVISION_MISMATCH, "Сцена изменилась, обновите снимок редактора")
+	var digest := digest_of(scene, revision, operations)
 	var probe := _probe(scene)
 	if probe == null:
 		return _fail(ErrorCodes.SCENE_NOT_FOUND, "сцена не читается: %s" % scene)
@@ -46,7 +51,7 @@ func plan(args: Dictionary) -> Dictionary:
 	probe.free()
 	if not failed.is_empty():
 		return _fail(ErrorCodes.PLAN_INVALID, str(failed.get("reason", "план не сходится")))
-	_plans[scene] = {"digest": digest, "revision": int(args["expected_revision"])}
+	_plans[scene] = {"digest": digest, "revision": revision}
 	return {"ok": true, "result": {"scene": scene,
 		"revision": ContextSnapshot.revision_of(scene), "plan_digest": digest,
 		"steps": steps, "would_change": would, "warnings": warnings}}
@@ -71,12 +76,14 @@ func apply(args: Dictionary) -> Dictionary:
 		return _fail(ErrorCodes.REVISION_MISMATCH,
 			"ревизия сцены %d, запрос рассчитывал на %d" % [current, expected])
 	var stored: Dictionary = _plans.get(scene, {})
-	if str(stored.get("digest", "")) != digest:
+	if stored.get("revision") != current or stored.get("digest") != digest or digest != digest_of(scene, current, operations):
 		return _fail(ErrorCodes.STALE_PLAN,
 			"plan_digest не совпадает с последним планом по %s" % scene)
 	if not EditorInterface.has_method("get_editor_undo_redo"):
 		return _fail(ErrorCodes.APPLY_FAILED, "у редактора нет undo-менеджера")
-	var probe := root.duplicate()
+	var probe := root.duplicate(COPY_FLAGS)
+	if probe == null:
+		return _fail(ErrorCodes.PLAN_INVALID, "Не удалось проверить копию открытой сцены")
 	var receipts: Array = []
 	var changes: Array = []
 	var failed: Dictionary = {}
@@ -94,15 +101,14 @@ func apply(args: Dictionary) -> Dictionary:
 	probe.free()
 	if not failed.is_empty():
 		return _fail(ErrorCodes.APPLY_FAILED, str(failed.get("reason", "проба не прошла")))
-	var undo = EditorInterface.get_editor_undo_redo()
-	undo.create_action(undo_label, UndoRedo.MERGE_DISABLE, root)
-	for op in operations:
-		_register(undo, root, op)
-	# `EditorUndoRedoManager.commit_action()` возвращает void — признака отказа у него нет.
-	# Проверка шла до commit (проба на копии), а отказ внутри undo-шага откатывает undo-история.
-	undo.commit_action()
+	var undo := EditorInterface.get_editor_undo_redo()
+	var added := {}
+	# Дочерние операции отменяются до снятия родительского узла.
+	undo.create_action(undo_label, UndoRedo.MERGE_DISABLE, root, true)
+	for index in range(operations.size()):
+		_register(undo, root, operations[index], changes[index], added)
 	_plans.erase(scene)
-	ContextSnapshot.bump(scene)
+	undo.commit_action()
 	return {"ok": true, "result": {"scene": scene,
 		"applied_revision": ContextSnapshot.revision_of(scene),
 		"undo_label": undo_label, "receipts": receipts, "changes": changes}}
@@ -136,8 +142,8 @@ func undo(args: Dictionary) -> Dictionary:
 	var label := str(history.get_current_action_name())
 	# Версия истории (`UndoRedo.get_version()`): +1 за действие, -1 за откат.
 	var before := int(history.get_version())
-	history.undo()
-	ContextSnapshot.bump(scene)
+	if not history.undo():
+		return _fail(ErrorCodes.NOTHING_TO_UNDO, "Не удалось отменить действие")
 	return {"ok": true, "result": {"revision": ContextSnapshot.revision_of(scene),
 		"undone": true, "undo_label": label, "history_version_before": before,
 		"history_version": int(history.get_version())}}
@@ -235,8 +241,11 @@ func _canon(value) -> String:
 
 
 func _probe(scene: String) -> Node:
-	# План и проба apply идут по экземпляру из файла: редакторские узлы не
-	# трогаются, поэтому dry-run безопасен и в `-s`-режиме.
+	# Несохранённые правки есть только в открытом дереве. Режим -s без редактора
+	# по-прежнему может проверить файл на отсоединённом экземпляре.
+	if ContextSnapshot.has_editor():
+		var root := _edited_root()
+		return root.duplicate(COPY_FLAGS) if root != null and root.scene_file_path == scene else null
 	var packed = ResourceLoader.load(scene)
 	if packed is PackedScene:
 		return (packed as PackedScene).instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE)
@@ -250,8 +259,7 @@ func _edited_root() -> Node:
 
 
 func _apply_one(root: Node, op: Dictionary) -> Dictionary:
-	# Одна семантика для плана (копия) и для undo do-метода (настоящее дерево):
-	# расхождение между «что показали» и «что сделали» невозможно.
+	# Подготовка на отдельном дереве в порядке операций.
 	var name := str(op.get("op", ""))
 	match name:
 		"add_node":
@@ -259,25 +267,35 @@ func _apply_one(root: Node, op: Dictionary) -> Dictionary:
 			if parent == null:
 				return _no("нет узла-родителя '%s'" % str(op.get("parent", "")))
 			var node_name := str(op.get("name", ""))
+			if node_name != node_name.validate_node_name() or node_name != node_name.strip_edges():
+				return _no("недопустимое имя узла")
 			if parent.has_node(NodePath(node_name)):
 				return _no("узел '%s' уже есть у '%s'" % [node_name, str(op.get("parent", ""))])
 			var type_name := str(op.get("type", ""))
+			if not ClassDB.can_instantiate(type_name) or not ClassDB.is_parent_class(type_name, "Node"):
+				return _no("недоступный тип узла '%s'" % type_name)
 			var instance = ClassDB.instantiate(type_name)
 			if instance == null or not (instance is Node):
 				return _no("неизвестный тип узла '%s'" % type_name)
 			var child: Node = instance
 			child.name = node_name
 			parent.add_child(child)
+			child.owner = root
 			return _yes(_path_of(root, child), "node", null, type_name)
 		"set_property":
 			var node := _find(root, str(op.get("node", "")))
 			if node == null:
 				return _no("нет узла '%s'" % str(op.get("node", "")))
 			var field := str(op.get("property", ""))
-			if not _has_property(node, field):
+			if field in ["name", "owner", "script", "scene_file_path"] or not _has_property(node, field):
 				return _no("у узла '%s' нет свойства '%s'" % [str(op.get("node", "")), field])
 			var before = node.get(field)
-			node.set(field, op.get("value"))
+			var value = _typed_value(before, op.get("value"))
+			if typeof(value) != typeof(before) or value == null:
+				return _no("неверный тип значения свойства '%s'" % field)
+			node.set(field, value)
+			if node.get(field) != value:
+				return _no("редактор отклонил значение '%s'" % field)
 			return _yes(_path_of(root, node), field, before, node.get(field))
 		"attach_script":
 			var node := _find(root, str(op.get("node", "")))
@@ -291,6 +309,8 @@ func _apply_one(root: Node, op: Dictionary) -> Dictionary:
 			if node.get_script() != null:
 				before = str(node.get_script().resource_path)
 			node.set_script(script)
+			if node.get_script() != script:
+				return _no("скрипт несовместим с узлом")
 			return _yes(_path_of(root, node), "script", before, script_path)
 		"connect_signal":
 			var from := _find(root, str(op.get("from", "")))
@@ -304,67 +324,66 @@ func _apply_one(root: Node, op: Dictionary) -> Dictionary:
 				return _no("у узла '%s' нет сигнала '%s'" % [str(op.get("from", "")), signal_name])
 			if not to.has_method(method):
 				return _no("у узла '%s' нет метода '%s'" % [str(op.get("to", "")), method])
-			from.connect(signal_name, Callable(to, method))
+			var handler := Callable(to, method)
+			if from.is_connected(signal_name, handler) or from.connect(signal_name, handler, Object.CONNECT_PERSIST) != OK:
+				return _no("соединение уже существует или недоступно")
 			return _yes(_path_of(root, from), signal_name, false, true)
 	return _no("неизвестное op '%s'" % name)
 
 
-func _register(undo, root: Node, op: Dictionary) -> void:
-	var name := str(op.get("op", ""))
-	match name:
+func _typed_value(before, value):
+	if typeof(before) == typeof(value):
+		return value
+	if before is int and value is float and value == floor(value):
+		return int(value)
+	if before is float and value is int:
+		return float(value)
+	if before is StringName and value is String:
+		return StringName(value)
+	if before is NodePath and value is String:
+		return NodePath(value)
+	if (before is Vector2 or before is Vector3) and value is Dictionary:
+		var keys := ["x", "y"] if before is Vector2 else ["x", "y", "z"]
+		if value.size() != keys.size():
+			return null
+		for key in keys:
+			if typeof(value.get(key)) not in [TYPE_FLOAT, TYPE_INT]:
+				return null
+		return Vector2(value.x, value.y) if before is Vector2 else Vector3(value.x, value.y, value.z)
+	return null
+
+
+func _target(root: Node, path: String, added: Dictionary) -> Node:
+	var relative := _normalize(path)
+	return added[relative] if added.has(relative) else _find(root, path)
+
+
+func _register(undo: EditorUndoRedoManager, root: Node, op: Dictionary, change: Dictionary, added: Dictionary) -> void:
+	# При регистрации узлов ещё нет в дереве. История владеет теми же объектами
+	# при повторе, включая цели сигналов и узлы, добавленные в этом же действии.
+	match op.op:
 		"add_node":
-			var parent := _find(root, str(op.get("parent", "")))
-			var child_path := _join(_path_of(root, parent), str(op.get("name", "")))
-			undo.add_do_method(Callable(self, "_run_op").bind(root, op))
-			undo.add_undo_method(Callable(self, "_undo_add").bind(root, child_path))
+			var parent := _target(root, op.parent, added)
+			var child := ClassDB.instantiate(op.type) as Node
+			child.name = op.name
+			added[change.node_path] = child
+			undo.add_do_method(parent, &"add_child", child)
+			undo.add_do_method(child, &"set_owner", root)
+			undo.add_do_reference(child)
+			undo.add_undo_method(parent, &"remove_child", child)
 		"set_property":
-			var node := _find(root, str(op.get("node", "")))
-			if node == null:
-				return
-			var field := str(op.get("property", ""))
-			undo.add_do_property(node, field, op.get("value"))
-			undo.add_undo_property(node, field, node.get(field))
+			var node := _target(root, change.node_path, added)
+			undo.add_do_property(node, change.field, change.after)
+			undo.add_undo_property(node, change.field, change.before)
 		"attach_script":
-			var node := _find(root, str(op.get("node", "")))
-			undo.add_do_method(Callable(self, "_run_op").bind(root, op))
-			undo.add_undo_method(Callable(self, "_undo_attach").bind(root, _path_of(root, node)))
+			var node := _target(root, change.node_path, added)
+			undo.add_do_method(node, &"set_script", ResourceLoader.load(op.script))
+			undo.add_undo_method(node, &"set_script", node.get_script())
 		"connect_signal":
-			var from := _find(root, str(op.get("from", "")))
-			var to := _find(root, str(op.get("to", "")))
-			undo.add_do_method(Callable(self, "_run_op").bind(root, op))
-			undo.add_undo_method(Callable(self, "_undo_connect").bind(root,
-				_path_of(root, from), str(op.get("signal", "")), _path_of(root, to),
-				str(op.get("method", ""))))
-
-
-func _run_op(root: Node, op: Dictionary) -> void:
-	_apply_one(root, op)
-
-
-func _undo_add(root: Node, node_path: String) -> void:
-	var node := _find(root, node_path)
-	if node == null or node == root:
-		return
-	var parent := node.get_parent()
-	if parent != null:
-		parent.remove_child(node)
-	node.queue_free()
-
-
-func _undo_attach(root: Node, node_path: String) -> void:
-	var node := _find(root, node_path)
-	if node != null:
-		node.set_script(null)
-
-
-func _undo_connect(root: Node, from_path: String, signal_name: String,
-		to_path: String, method: String) -> void:
-	var from := _find(root, from_path)
-	var to := _find(root, to_path)
-	if from == null or to == null:
-		return
-	if from.is_connected(signal_name, Callable(to, method)):
-		from.disconnect(signal_name, Callable(to, method))
+			var sender := _target(root, change.node_path, added)
+			var handler := Callable(_target(root, op.to, added), op.method)
+			undo.add_do_method(sender, &"connect", op.signal, handler, Object.CONNECT_PERSIST)
+			undo.add_undo_method(sender, &"disconnect", op.signal, handler)
 
 
 func _yes(node_path: String, field: String, before, after) -> Dictionary:
@@ -404,12 +423,6 @@ func _path_of(root: Node, node: Node) -> String:
 	if node == null or root == null or node == root:
 		return ""
 	return str(root.get_path_to(node))
-
-
-func _join(parent_path: String, node_name: String) -> String:
-	if parent_path.is_empty():
-		return node_name
-	return parent_path + "/" + node_name
 
 
 func _has_property(node: Node, field: String) -> bool:
