@@ -92,6 +92,36 @@ def test_metadata_port_failures_are_typed(error, kind):
     assert exc.value.kind == kind
 
 
+def test_app_reports_resource_uid_path_mismatch_from_read_only_sidecar():
+    content = ('[gd_scene load_steps=2 format=3]\n'
+               '[ext_resource type="Script" path="res://scripts/second.gd" '
+               'uid="uid://otherid123456" id="1"]\n'
+               '[node name="Root" type="Node"]\n'
+               'script = ExtResource("1")\n')
+    files = {
+        'scripts/second.gd': b'extends Node\n',
+        'scripts/second.gd.uid': b'uid://actualid12345\n',
+    }
+
+    class Reader:
+        def is_file(self, rel):
+            return rel in files
+
+        def read_raw(self, rel):
+            if rel not in files:
+                raise FileNotFoundError(rel)
+            return files[rel]
+
+    ports = {'fs': Reader(), 'api_cache': SimpleNamespace(classes=lambda: {})}
+    ctx = SimpleNamespace(path_policy=PathPolicy('project'), port=ports.__getitem__)
+    actual = app.call('check', {'path': 'res://candidate.tscn', 'content': content}, ctx)
+    assert actual['fixed'] == content and actual['changed'] is False
+    assert len(actual['problems']) == 1
+    assert 'uid://otherid123456' in actual['problems'][0]
+    assert 'uid://actualid12345' in actual['problems'][0]
+    assert files['scripts/second.gd.uid'] == b'uid://actualid12345\n'
+
+
 def test_unknown_tool():
     with pytest.raises(AppError) as exc:
         app.call('check_apply', {}, None)

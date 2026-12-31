@@ -82,3 +82,28 @@ def test_m5_scanner_problem_prevents_later_uid_and_load_steps_fixes():
     assert actual['problems'] == case['reference_result']['problems']
     assert actual['fixed'] == case['args']['content']
     assert actual['changed'] is False
+
+
+@pytest.mark.parametrize('path_uid,expected_problems', [
+    ('uid://actualid12345', False),
+    ('uid://otherid123456', True),
+])
+def test_known_resource_uid_must_match_explicit_path(path_uid, expected_problems):
+    content = ('[gd_scene load_steps=2 format=3]\n'
+               '[ext_resource type="Script" path="res://scripts/second.gd" '
+               'uid="uid://actualid12345" id="1"]\n'
+               '[node name="Root" type="Node"]\n'
+               'script = ExtResource("1")\n')
+    actual = core.check(
+        content,
+        existing_paths={'scripts/second.gd'},
+        resource_uids={'scripts/second.gd': path_uid},
+    )
+    assert actual['fixed'] == content and actual['changed'] is False
+    assert bool(actual['problems']) is expected_problems
+    if expected_problems:
+        assert len(actual['problems']) == 1
+        assert 'res://scripts/second.gd' in actual['problems'][0]
+        assert 'uid://actualid12345' in actual['problems'][0]
+        assert 'uid://otherid123456' in actual['problems'][0]
+        assert 'Файл не изменён' in actual['problems'][0]

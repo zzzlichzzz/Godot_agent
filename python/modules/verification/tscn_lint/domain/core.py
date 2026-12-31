@@ -202,7 +202,23 @@ def _check_references(text, ext_ids, sub_ids, problems):
             problems.append('строка %d: «%s» — свойств «через точку» в формате .tscn НЕ существует, Godot молча удалит эту строку при пересохранении. Задай свойство ВНУТРИ секции соответствующего [sub_resource] (например size = Vector2(60, 60) внутри [sub_resource type="PlaneMesh" ...]) и сошлись на него через SubResource(...).' % (i + 1, dm.group(1)))
 
 
-def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths):
+def _check_resource_uids(text, resource_uids, problems):
+    """Report ext_resource identities that disagree with their explicit path."""
+    for match in fmt.ext_finditer(text):
+        attrs = fmt.attrs(match.group(1))
+        path = attrs.get('path')
+        declared_uid = attrs.get('uid')
+        if not isinstance(path, str) or not path.startswith('res://'):
+            continue
+        if not isinstance(declared_uid, str):
+            continue
+        rel = path[len('res://'):].replace('\\', '/').strip('/').lower()
+        path_uid = resource_uids.get(rel)
+        if isinstance(path_uid, str) and declared_uid != path_uid:
+            problems.append('[ext_resource path="%s"] uid="%s" не совпадает с UID «%s», записанным для этого пути. Godot может разрешить ссылку по UID и загрузить другой ресурс; проверь путь и UID вручную. Файл не изменён.' % (path, declared_uid, path_uid))
+
+
+def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths, resource_uids):
     problems = []
     fixed = _reorder_resource_sections(fixed)
     fixed = _strip_invalid_uids(fixed)
@@ -216,6 +232,7 @@ def _finish(fixed, existing_paths, instance_texts, api_classes, planned_paths):
     sub_ids = _resource_ids(fmt.sub_finditer(text))
     text = _fix_single_candidate_refs(text, ext_ids, sub_ids)
     _check_resources(text, existing_paths, planned_paths, problems)
+    _check_resource_uids(text, resource_uids, problems)
     # Keep the original scan text even when the output header changes.
     fixed = _fix_load_steps(text, len(ext_ids) + len(sub_ids) + 1)
     _check_nodes(text, instance_texts, api_classes, problems)
@@ -248,12 +265,16 @@ def prepare(text):
     return fixed, problems, True
 
 
-def finish(prepared, content, existing_paths=(), instance_texts=None, api_classes=None, planned_paths=()):
+def finish(prepared, content, existing_paths=(), instance_texts=None, api_classes=None,
+           planned_paths=(), resource_uids=None):
     fixed, problems, ready = prepared
     if ready:
-        fixed, problems = _finish(fixed, existing_paths, instance_texts or {}, api_classes or {}, planned_paths)
+        fixed, problems = _finish(fixed, existing_paths, instance_texts or {}, api_classes or {},
+                                  planned_paths, resource_uids or {})
     return {'fixed': fixed, 'changed': fixed != content, 'problems': problems}
 
 
-def check(content, existing_paths=(), instance_texts=None, api_classes=None, planned_paths=()):
-    return finish(prepare(content), content, existing_paths, instance_texts, api_classes, planned_paths)
+def check(content, existing_paths=(), instance_texts=None, api_classes=None, planned_paths=(),
+          resource_uids=None):
+    return finish(prepare(content), content, existing_paths, instance_texts, api_classes,
+                  planned_paths, resource_uids)

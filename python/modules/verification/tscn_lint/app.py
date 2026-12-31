@@ -47,7 +47,7 @@ def call(tool, args, ctx):
     if not prepared[2]:
         return core.finish(prepared, content)
     try:
-        existing, instances, classes = gather(prepared[0], planned, ctx)
+        existing, instances, classes, resource_uids = gather(prepared[0], planned, ctx)
     except FileNotFoundError:
         raise AppError('not_found', 'файл не найден внутри проекта') from None
     except PermissionError:
@@ -56,4 +56,4 @@ def call(tool, args, ctx):
         if exc.errno == errno.EFBIG:
             raise AppError('invalid_input', 'файл больше лимита чтения') from None
         raise AppError('internal', 'ошибка безопасного чтения') from None
-    return core.finish(prepared, content, existing, instances, classes, planned)
+    return core.finish(prepared, content, existing, instances, classes, planned, resource_uids)
