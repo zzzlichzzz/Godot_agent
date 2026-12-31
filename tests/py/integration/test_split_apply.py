@@ -2,6 +2,8 @@
 import hashlib
 import json
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -27,7 +29,7 @@ def _agent(tmp_path, case):
 
 
 def _plan(agent, case):
-    args = case["prepare"]["args"]
+    args = case.get("prepare", {}).get("args", case["args"])
     answer = agent.call("split_plan", args)
     assert answer["ok"], answer
     return answer["result"]
@@ -56,7 +58,8 @@ def test_two_module_success_has_exact_native_fields_and_receipts(tmp_path):
     assert (project / "one.py").is_file() and (project / "two.py").is_file()
 
 
-@pytest.mark.parametrize("number,kind", [(98, "invalid_input"),
+@pytest.mark.parametrize("number,kind", [(53, "invalid_input"),
+                                           (98, "invalid_input"),
                                            (100, "stale_plan"),
                                            (103, "stale_plan"),
                                            (108, "invalid_input")])
@@ -64,12 +67,49 @@ def test_refusals_leave_tree_unchanged(tmp_path, number, kind):
     case = _case(number)
     project, agent = _agent(tmp_path, case)
     plan = _plan(agent, case)
+    if number == 53:
+        assert any("по кругу" in item for item in plan["errors"]), plan
     for rel, text in case.get("setup", {}).get("write_text", {}).items():
         (project / rel).write_text(text, encoding="utf-8")
     before = _tree(project)
     answer = _apply(agent, case, plan)
     assert not answer["ok"] and answer["kind"] == kind
     assert _tree(project) == before
+
+
+def test_two_module_apply_cold_imports_facade_and_existing_consumer(tmp_path):
+    case = _case(97)
+    project, agent = _agent(tmp_path, case)
+    consumer = project / "consumer.py"
+    consumer.write_text("from donor import alpha, beta\n"
+                        "def values():\n    return alpha(), beta()\n",
+                        encoding="utf-8", newline="\n")
+    consumer_before = consumer.read_bytes()
+
+    plan = _plan(agent, case)
+    answer = _apply(agent, case, plan)
+    assert answer["ok"], answer
+    assert len(answer["result"]["receipts"]) == 3
+    assert (project / "one.py").is_file() and (project / "two.py").is_file()
+    assert consumer.read_bytes() == consumer_before
+
+    code = ("from pathlib import Path\n"
+            "import sys\n"
+            "root = Path.cwd().resolve()\n"
+            "sys.path.insert(0, str(root))\n"
+            "import consumer, donor, one, two\n"
+            "values = consumer.values()\n"
+            "assert values == (1, 2), values\n"
+            "assert donor.alpha is one.alpha and donor.beta is two.beta\n"
+            "assert Path(donor.__file__).resolve() == root / 'donor.py'\n"
+            "assert Path(one.__file__).resolve() == root / 'one.py'\n"
+            "assert Path(two.__file__).resolve() == root / 'two.py'\n"
+            "print('COLD_IMPORT_OK:%s:%s' % values)\n")
+    cold = subprocess.run([sys.executable, "-I", "-B", "-c", code],
+                          cwd=str(project), capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", timeout=30)
+    output = cold.stdout + cold.stderr
+    assert cold.returncode == 0 and "COLD_IMPORT_OK:1:2" in output, output
 
 
 def test_missing_donor_is_not_found(tmp_path):
