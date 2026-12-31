@@ -14,7 +14,9 @@ TOOLS = (ToolSpec(name='node_delete_preview',
                 'cleanup_code defaults to true: collect warnings, never rewrite scripts. '
                 'Lossless Base64 before_bytes/after_bytes; only scene_res and files.absolute omitted. '
                 'Native structured diff context=3, max600 ordered rows. deleted_nodes target-first then '
-                'scene order; warnings in attached-script/line order, one per noncomment matching line. '
+                'scene order; warnings for remaining direct NodePath properties, then attached scripts '
+                'in script/line order, one per noncomment matching line. Connections to descendants '
+                'inside removed instances are included in the scene diff. '
                 'Removed-node scripts excluded. reference_count counts scene removals, not warnings. '
                 '.tscn and textual .scn supported.',
     args=obj({'path': S, 'node': S, 'cleanup_code': B}, ['path', 'node']),

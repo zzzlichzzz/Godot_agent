@@ -131,3 +131,57 @@ def test_later_parent_keeps_node_bodies_and_byte_envelope(eol, final, c7_ports):
     file = result['files'][0]
     assert base64.b64decode(file['before_bytes'], validate=True) == raw
     assert base64.b64decode(file['after_bytes'], validate=True) == expected
+
+
+def test_moved_script_and_node_paths_keep_their_original_targets(c7_ports):
+    scene = b'''[gd_scene format=3]
+[ext_resource type="Script" path="res://tip.gd" id="1"]
+[node name="Root" type="Node"]
+[node name="Moved" type="Node" parent="."]
+[node name="Tip" type="Node" parent="Moved"]
+script = ExtResource("1")
+outside = NodePath("../../Observer:position:x")
+inside = NodePath("..")
+[node name="Observer" type="Node" parent="."]
+target = NodePath("../Moved/Tip")
+[node name="Later" type="Node" parent="."]
+'''
+    source = b'''extends Node
+func links():
+    # get_node("../../Observer")
+    var text = 'get_node("../../Observer")'
+    var other = owner.get_node("../../Observer")
+    var here = get_node("..")
+    var missing = get_node("../../Missing")
+    var later = $"../../Later"
+    return [self.get_node_or_null("../../Observer"), has_node("../.."), get_node("../../Observer" + text)]
+'''
+    def plan(raw, script, target, parent):
+        result = core.prepare_reparent(raw, 'res://main.tscn', target, parent,
+            {'res://tip.gd': script}, c7_ports['gd_lint'], c7_ports['node_diff'])
+        return [base64.b64decode(item['after_bytes']) for item in result['files']]
+    moved, script = plan(scene, source, 'Moved', 'Later')
+    assert b'outside = NodePath("../../../Observer:position:x")' in moved
+    assert b'inside = NodePath("..")' in moved and b'target = NodePath("../Later/Moved/Tip")' in moved
+    assert script == source.replace(b'$"../../Later"', b'$"../.."').replace(
+        b'get_node_or_null("../../Observer")', b'get_node_or_null("../../../Observer")').replace(
+        b'has_node("../..")', b'has_node("../../..")')
+    restored, original_script = plan(moved, script, 'Later/Moved', '.')
+    assert b'outside = NodePath("../../Observer:position:x")' in restored
+    assert b'target = NodePath("../Moved/Tip")' in restored and original_script == source
+
+
+def test_shared_script_cannot_change_only_one_owners_reference(c7_ports):
+    raw = b'''[gd_scene format=3]
+[ext_resource type="Script" path="res://shared.gd" id="1"]
+[node name="Root" type="Node"]
+[node name="Moved" type="Node" parent="."]
+script = ExtResource("1")
+[node name="Later" type="Node" parent="."]
+script = ExtResource("1")
+[node name="Observer" type="Node" parent="."]
+'''
+    with pytest.raises(ValueError, match='res://shared.gd'):
+        core.prepare_reparent(raw, 'res://main.tscn', 'Moved', 'Later',
+            {'res://shared.gd': b'extends Node\nvar target = $"../Observer"\n'},
+            c7_ports['gd_lint'], c7_ports['node_diff'])

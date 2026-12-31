@@ -55,6 +55,25 @@ def test_full_native_plan_or_literal_refusal(record, c7_ports):
         assert all(v is None or type(v) is int for v in row[1:3])
 
 
+def test_instance_children_connections_and_remaining_property_reference(c7_ports):
+    scene = b'''[gd_scene format=3]
+[ext_resource type="PackedScene" path="res://part.tscn" id="1"]
+[node name="Root" type="Node"]
+target = NodePath("Frame/Inner")
+[node name="Frame" parent="." instance=ExtResource("1")]
+[node name="Frame2" parent="." instance=ExtResource("1")]
+[connection signal="ready" from="Frame/Inner" to="." method="gone"]
+[connection signal="ready" from="." to="Frame/Inner" method="gone"]
+[connection signal="ready" from="Frame2/Inner" to="." method="keep"]
+'''
+    result = core.prepare_delete(scene, 'res://main.tscn', 'Frame', {}, c7_ports['node_diff'])
+    after = base64.b64decode(result['files'][0]['after_bytes'])
+    assert b'gone' not in after and b'keep' in after and b'name="Frame2"' in after
+    assert b'target = NodePath("Frame/Inner")' in after
+    assert [(w['file'], w['line']) for w in result['warnings']] == [('res://main.tscn', 4)]
+    assert result['reference_count'] == 3
+
+
 def test_manifest_source_case_input_and_read_only_pins():
     assert len(CASES) == 27 and MANIFEST['reference_commit'] == 'ba0535d4dec43c32750e601a6ca86e377abc6af3'
     assert MANIFEST['references'][0]['sha256'] == '2d708a384177fa0a8d4636f3f2dd373508ee316216319edf7d793255d8918a29'

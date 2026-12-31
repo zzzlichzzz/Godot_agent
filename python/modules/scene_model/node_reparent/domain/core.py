@@ -1,6 +1,7 @@
 """Pure prepare_node_reparent semantics; formats own all textual transforms."""
-from python.formats import gdscript, tscn
-from ...shared.node_path import find_node_in_scene, rel_path_between
+from python.formats import gdscript, tscn, tscn_refactor
+from python.formats.gdscript.node_paths import outgoing_node_paths
+from ...shared.node_path import find_node_in_scene, rel_path_between, resolve_relative
 from ...shared.refactor_plan import attached_scripts, decode, file_plan, prepare_scene
 
 
@@ -40,7 +41,27 @@ def prepare_reparent(raw, scene, spec, parent_spec, scripts, linter, preview,
     view = prepare_scene(raw) if view is None else view
     target, parent_path, new_path = validate_reparent(view, spec, parent_spec)
     old_path = target['path']
+    known = {node['path'] for node in view[1]}
+    instances = tscn_refactor.instance_prefixes(text, view[1])
+
+    def relocated_reference(origin, literal):
+        path, colon, suffix = literal.partition(':')
+        destination = resolve_relative(origin, path)
+        if not destination or (destination not in known and not destination.startswith(instances)):
+            return literal
+        owner = _relocated(origin, old_path, new_path)
+        endpoint = _relocated(destination, old_path, new_path)
+        relative = rel_path_between(owner, endpoint)
+        if rel_path_between(origin, destination) == relative:
+            return literal
+        return relative + colon + suffix
+
     edits, count = tscn.node_reparent_edits(text, view, target, parent_path, new_path)
+    for origin, literal, span, _ in tscn_refactor.node_path_properties(text, view[1]):
+        replacement = relocated_reference(origin, literal)
+        if replacement != literal:
+            edits.append((span, replacement))
+            count += 1
     changed = tscn.parent_first(tscn.patch(text, edits))
     files = [file_plan(raw, text, changed, scene, count, preview)]
     if update_scripts:
@@ -69,6 +90,15 @@ def prepare_reparent(raw, scene, spec, parent_spec, scripts, linter, preview,
             before = scripts[path]
             source = decode(before)
             changed, occurrences = gdscript.reparent_node_paths(source, pairs)
+            if any(_relocated(n['path'], old_path, new_path) != n['path'] for n in nodes):
+                def resolve(literal):
+                    targets = {relocated_reference(n['path'], literal) for n in nodes}
+                    if len(targets) != 1:
+                        raise ValueError('Неоднозначная ссылка в общем скрипте ' + path)
+                    return targets.pop()
+                if occurrences:
+                    raise ValueError('Неоднозначная ссылка в общем скрипте ' + path)
+                changed, occurrences = outgoing_node_paths(source, resolve)
             if occurrences > 0 and changed != source:
                 errors = linter(changed)
                 if errors:

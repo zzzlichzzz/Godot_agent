@@ -1,6 +1,6 @@
 """Pure subtree removal plus warnings; scripts are never modified."""
-from python.formats import gdscript, tscn
-from ...shared.node_path import find_node_in_scene, rel_path_between
+from python.formats import gdscript, tscn, tscn_refactor
+from ...shared.node_path import find_node_in_scene, rel_path_between, resolve_relative
 from ...shared.refactor_plan import attached_scripts, decode, file_plan, prepare_scene
 
 
@@ -32,6 +32,13 @@ def prepare_delete(raw, scene, spec, scripts, preview, cleanup_code=True, view=N
     files = [file_plan(raw, text, changed, scene, count, preview)]
     warnings = []
     if cleanup_code:
+        for origin, literal, span, code in tscn_refactor.node_path_properties(text, view[1]):
+            destination = resolve_relative(origin, literal.split(':', 1)[0])
+            if origin not in paths and destination and (destination in paths or destination.startswith(target['path'] + '/')):
+                line = text.count('\n', 0, span[0]) + 1
+                warnings.append({'file': scene, 'line': line, 'code': code,
+                                 'message': "Ссылка на удаляемый узел '%s' в %s:%d: %s" %
+                                            (target['name'], scene, line, code)})
         for path, nodes in script_groups(view, deleted).items():
             if path not in scripts:
                 continue

@@ -7,6 +7,23 @@ import heapq
 import re
 
 
+_NODE_PATH = re.compile(r'(?m)^[ \t]*[\w/]+[ \t]*=[ \t]*NodePath\([ \t]*"([^"\\\r\n]+)"[ \t]*\)[ \t]*\r?$')
+
+
+def instance_prefixes(text, nodes):
+    """An instance's descendants need not have headers in this file."""
+    instance = re.compile(r'\sinstance\s*=\s*ExtResource\(')
+    return tuple(node['path'] + '/' for node in nodes if node['path'] != '.'
+                 and instance.search(text, *node['header_span']))
+
+
+def node_path_properties(text, nodes):
+    """Simple node properties only. Animation tracks have a different origin."""
+    for node in nodes:
+        for match in _NODE_PATH.finditer(text, *node['body_span']):
+            if not match[0].lstrip().startswith('tracks/'):
+                yield node['path'], match[1], match.span(1), match[0].strip()
+
 
 def _parent_header(header, parent, insert=False):
     if insert and not re.search(r'\bparent\s*=\s*"[^"]*"', header):
@@ -59,12 +76,14 @@ def _following_eol(text, end):
 
 def node_delete_edits(text, view, deleted, paths, unique_names):
     edits = []
+    prefix = deleted[0]['path'] + '/'
     for node in deleted:
         start = node['header_span'][0]
         end = _following_eol(text, node['body_span'][1])
         edits.append(((start, end), ''))
     for connection in view[2]:
-        if connection['from'] in paths or connection['to'] in paths:
+        if any(endpoint in paths or endpoint.startswith(prefix)
+               for endpoint in (connection['from'], connection['to'])):
             start, end = connection['span']
             edits.append(((start, _following_eol(text, end)), ''))
     for track in view[3]:

@@ -3,7 +3,7 @@
   "module_id": "scene_model.node_reparent",
   "capability_id": "scene_model.node_reparent",
   "tool_name": "node_reparent_preview",
-  "description": "Read-only native prepare_node_reparent plan; no apply/undo/history/WAL. update_scripts defaults to true. Lossless Base64 before_bytes/after_bytes; only scene_res duplicate and files.absolute omitted. Native structured diff context=3, max600 ordered [kind,old_line|null,new_line|null,text] rows. target_node is name; target_node_path is old path; new_parent is resolved path, root=\".\". Scene-first files order; quoted $ paths for .. or nonidentifier components. .tscn and textual .scn supported.",
+  "description": "Read-only native prepare_node_reparent plan; no apply/undo/history/WAL. update_scripts defaults to true. Lossless Base64 before_bytes/after_bytes; only scene_res duplicate and files.absolute omitted. Native structured diff context=3, max600 ordered [kind,old_line|null,new_line|null,text] rows. target_node is name; target_node_path is old path; new_parent is resolved path, root=\".\". Scene-first files order; quoted $ paths for .. or nonidentifier components. Preserves local transform, not global position. Recomputes direct relative NodePath properties and literal attached-script paths between saved nodes in both directions. .tscn and textual .scn supported.",
   "input_schema": {
     "type": "object",
     "properties": {

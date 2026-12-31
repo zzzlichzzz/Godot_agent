@@ -16,6 +16,21 @@ def rel_path_between(from_node, to_node):
     return '/'.join(parts) if parts else '.'
 
 
+def resolve_relative(origin, path):
+    """Resolve a literal scene-relative path; never guess beyond the scene root."""
+    parts = [] if origin == '.' else origin.split('/')
+    for component in path.split('/'):
+        if not component or component.startswith('%'):
+            return None
+        if component == '..':
+            if not parts:
+                return None
+            parts.pop()
+        elif component != '.':
+            parts.append(component)
+    return '/'.join(parts) or '.'
+
+
 def find_node_in_scene(nodes, target_spec):
     spec = target_spec.strip().replace('\\', '/')
     if spec.startswith('%'):

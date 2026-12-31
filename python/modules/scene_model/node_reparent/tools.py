@@ -14,6 +14,8 @@ TOOLS = (ToolSpec(name='node_reparent_preview',
                 'max600 ordered [kind,old_line|null,new_line|null,text] rows. '
                 'target_node is name; target_node_path is old path; new_parent is resolved path, root=".". '
                 'Scene-first files order; quoted $ paths for .. or nonidentifier components. '
+                'Preserves local transform, not global position. Recomputes direct relative NodePath '
+                'properties and literal attached-script paths between saved nodes in both directions. '
                 '.tscn and textual .scn supported.',
     args=obj({'path': S, 'node': S, 'new_parent': S, 'update_scripts': B},
              ['path', 'node', 'new_parent']),
