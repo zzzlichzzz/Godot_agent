@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import statistics
 import subprocess
 import time
 from urllib.request import Request, build_opener, ProxyHandler
@@ -184,3 +185,119 @@ def test_packaged_exe_from_godot_then_standalone(tmp_path, custom):
             if source == 'panel':
                 log.seek(0); output=log.read()
                 assert b'Case mismatch' not in output and b'SCRIPT ERROR' not in output, output
+
+
+@pytest.mark.needs_live
+def test_installed_server_startup_series(tmp_path):
+    """Measure ten fresh-state starts and ten reused-state starts of the installed candidate."""
+    supplied = os.environ.get('GODOT_AGENT_TEST_SERVER_EXE')
+    if not supplied or not Path(supplied).is_file():
+        pytest.skip('requires the installed native server candidate')
+    binary = Path(supplied)
+    binary_sha = hashlib.sha256(binary.read_bytes()).hexdigest()
+    project = tmp_path / 'startup project with spaces'
+    project.mkdir()
+    (project / 'project.godot').write_bytes(
+        b'config_version=5\n[application]\nconfig/name="Startup measurements"\n')
+    (project / 'fixture.bin').write_bytes(b'startup fixture\r\n\x00\xff')
+    before = {p.relative_to(project).as_posix(): p.read_bytes() for p in project.rglob('*') if p.is_file()}
+    state_root = tmp_path / 'external state with spaces'
+    env = dict(os.environ, GODOT_AGENT_CONFIG_DIR=str(tmp_path / 'external config'))
+    if os.name == 'nt':
+        env.update(APPDATA=str(tmp_path / 'roaming'), LOCALAPPDATA=str(tmp_path / 'local'))
+        env['PATH'] = str(Path(os.environ['SystemRoot']) / 'System32')
+    else:
+        home = tmp_path / 'home'
+        env.update(HOME=str(home), XDG_DATA_HOME=str(tmp_path / 'data'),
+                   XDG_STATE_HOME=str(tmp_path / 'state'), PATH='/usr/bin:/bin')
+    opener = build_opener(ProxyHandler({}))
+
+    def one_start(group, index, state):
+        state.mkdir(parents=True, exist_ok=True)
+        endpoint = state / 'http_endpoint.json'
+        assert not endpoint.exists()
+        log_path = tmp_path / f'{group}-{index:02d}.log'
+        started = time.perf_counter()
+        with log_path.open('w+b') as log:
+            proc = subprocess.Popen(
+                [str(binary), '--project', str(project), '--state', str(state), '--port', '0'],
+                cwd=tmp_path, env=env, stdout=log, stderr=log)
+            process_ms = (time.perf_counter() - started) * 1000
+            try:
+                deadline = started + 60
+                owner = None
+                while time.perf_counter() < deadline:
+                    if endpoint.is_file():
+                        try:
+                            owner = json.loads(endpoint.read_text('utf-8'))
+                        except (OSError, json.JSONDecodeError):
+                            owner = None
+                        if owner:
+                            break
+                    if proc.poll() is not None:
+                        break
+                    time.sleep(.025)
+                if not owner:
+                    log.seek(0)
+                    pytest.fail(f'{group} start {index} did not publish an endpoint: '
+                                + log.read().decode('utf-8', 'replace')[-3000:])
+                endpoint_ms = (time.perf_counter() - started) * 1000
+                assert owner.get('host') == '127.0.0.1' and 1024 <= int(owner['port']) <= 65535, owner
+                token = (state / 'godot_agent_token.txt').read_text('utf-8').strip()
+                assert token
+                base = f"http://127.0.0.1:{owner['port']}"
+
+                def request(path, payload=None):
+                    data = None if payload is None else json.dumps(payload).encode('utf-8')
+                    req = Request(base + path, data, headers={
+                        'X-Agent-Token': token, 'Content-Type': 'application/json'})
+                    with opener.open(req, timeout=15) as response:
+                        return json.load(response)
+
+                assert request('/health')['ok']
+                init_started = time.perf_counter()
+                initialized = request('/init', {})
+                init_ms = (time.perf_counter() - init_started) * 1000
+                assert initialized['ok'] and Path(initialized['project_root']) == project, initialized
+                stopped = request('/server/shutdown', {})
+                assert stopped['ok'], stopped
+                assert proc.wait(timeout=30) == 0
+                assert not endpoint.exists()
+                return dict(process_ms=process_ms, endpoint_ms=endpoint_ms, init_ms=init_ms)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait(timeout=15)
+
+    samples = {'cold': [], 'repeat': []}
+    for index in range(10):
+        samples['cold'].append(one_start('cold', index, state_root / 'cold' / f'run-{index:02d}'))
+    repeated_state = state_root / 'repeat'
+    for index in range(10):
+        samples['repeat'].append(one_start('repeat', index, repeated_state))
+
+    assert binary.is_file() and hashlib.sha256(binary.read_bytes()).hexdigest() == binary_sha
+    assert {p.relative_to(project).as_posix(): p.read_bytes()
+            for p in project.rglob('*') if p.is_file()} == before
+    summary = {
+        'sha256': binary_sha,
+        'groups': {
+            group: {
+                metric: {
+                    'samples_ms': [round(sample[metric], 3) for sample in values],
+                    'median_ms': round(statistics.median(sample[metric] for sample in values), 3),
+                }
+                for metric in ('process_ms', 'endpoint_ms', 'init_ms')
+            }
+            for group, values in samples.items()
+        },
+    }
+    report = json.dumps(summary, sort_keys=True)
+    print('INSTALLED_SERVER_STARTUP_SERIES=' + report)
+    summary_path = os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary_path:
+        with Path(summary_path).open('a', encoding='utf-8') as output:
+            output.write('\n### Installed server startup series\n\n')
+            output.write('Cold = ten fresh external state directories; repeat = ten starts reusing one initialized state. '
+                         'OS file-cache state is not manipulated.\n\n')
+            output.write('```json\n' + json.dumps(summary, indent=2, sort_keys=True) + '\n```\n')
