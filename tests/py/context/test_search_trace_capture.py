@@ -9,8 +9,9 @@ import pytest
 
 @pytest.mark.parametrize('separator', ['/', '\\'])
 def test_pinned_native_grep_forwards_root_and_trace_transport_is_reversible(separator):
+    from tests.py.python_maintenance import before_maintenance
     source = Path(__file__).resolve().parents[3] / 'python/substrate/context/librarian.py'
-    raw = source.read_bytes()
+    raw = before_maintenance('python/substrate/context/librarian.py', source.read_bytes())
     assert (len(raw), hashlib.sha256(raw).hexdigest()) == (
         97676, '340b5dd2be96ebc4fd2e920889b275f66d9f70e4e1284bc11676db6a96551ad9')
     function = next(node for node in ast.parse(raw.decode('utf-8')).body

@@ -19,7 +19,9 @@ ROOT = Path(__file__).resolve().parents[3]
 @pytest.mark.parametrize('relative', ['project', 'fallback-project'])
 def test_pinned_native_writer_and_reversible_capture(tmp_path, monkeypatch, separator, newline, base, path_module, relative):
     from tests.py.context.log_capture import transport_log_bytes
-    raw = (ROOT / 'python/substrate/context/librarian.py').read_bytes()
+    from tests.py.python_maintenance import before_maintenance
+    raw = before_maintenance('python/substrate/context/librarian.py',
+                             (ROOT / 'python/substrate/context/librarian.py').read_bytes())
     assert len(raw) == 97676
     assert hashlib.sha256(raw).hexdigest() == '340b5dd2be96ebc4fd2e920889b275f66d9f70e4e1284bc11676db6a96551ad9'
     node = next(n for n in ast.parse(raw).body if isinstance(n, ast.FunctionDef) and n.name == '_log_query')

@@ -44,14 +44,15 @@ def test_capture_rejects_historical_pin_drift_before_reading_later_source(monkey
     assert reads == [(capture.BOOTSTRAP_COMMIT, path)]
 
 
-def test_real_preimages_cover_only_the_nine_reviewed_sources():
+def test_real_preimages_cover_only_the_eleven_reviewed_sources():
     pins = capture.pinned_preimages()
     assert set(pins) == {
         *(f'python/substrate/llm/parsers/{name}.py' for name in capture.PARSERS),
         *(f'python/substrate/code_intel/{name}.py' for name in capture.REFACTORS),
+        *capture.CONTEXT_PATHS,
         'python/substrate/llm/api/md_to_bbcode.py', 'python/substrate/llm/api/chat_store.py',
         'python/runtime/bootstrap.py'}
-    assert len(pins) == 9
+    assert len(pins) == 11
 
 
 def test_only_chat_store_uses_the_later_receipt_commit(monkeypatch):
@@ -69,3 +70,22 @@ def test_only_chat_store_uses_the_later_receipt_commit(monkeypatch):
                      (capture.BASE_COMMIT, paths[1]), (capture.AFTER_COMMIT, paths[1])]
     assert result[paths[0]]['source']['after_commit'] == receipt
     assert result[paths[1]]['source']['after_commit'] == capture.AFTER_COMMIT
+
+
+def test_only_context_paths_use_the_reviewed_performance_commit(monkeypatch):
+    paths = capture.CONTEXT_PATHS
+    before = b'old\n'
+    after = b'new\n'
+    monkeypatch.setattr(capture, 'pinned_preimages',
+                        lambda: dict.fromkeys(paths, capture.identity(before)))
+    reads = []
+
+    def read_source(commit, path):
+        reads.append((commit, path))
+        return after if commit == capture.CONTEXT_AFTER_COMMIT else before
+
+    result = capture.capture(read_source)
+    assert reads == [(capture.BASE_COMMIT, paths[0]), (capture.CONTEXT_AFTER_COMMIT, paths[0]),
+                     (capture.BASE_COMMIT, paths[1]), (capture.CONTEXT_AFTER_COMMIT, paths[1])]
+    assert all(result[path]['source']['after_commit'] == capture.CONTEXT_AFTER_COMMIT
+               for path in paths)

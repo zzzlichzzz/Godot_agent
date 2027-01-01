@@ -1,6 +1,7 @@
 """Byte-verified deltas for the librarian's ephemeral, policy-filtered read tree."""
 import os
 from pathlib import Path
+import time
 
 from python.kernel.text import normalize_newlines
 
@@ -57,22 +58,30 @@ def refresh(root, previous, snapshot_digests, with_index=False):
             current[rel] = before
         else:
             current[rel] = (digest, stamp.st_mtime_ns)
-    # Preserve search()'s periodic rebuild behavior while handing its already
-    # filtered view to the reader below. The prior implementation loaded this
-    # same index again for MAP search and once more for truncation metadata.
-    data = index._load_index(root)
+    # Inspect without an automatic build so an absent index is built only once.
+    # The old search() performed the periodic rebuild later in the same request;
+    # do that here before handing the filtered view to search and metadata.
+    data = index._load_index(root, auto_build=False)
     if data.get('root') != root:
         index.build_index(root)
         data = index._load_index(root, auto_build=False)
     else:
-        changed = sorted(rel for rel, value in current.items()
-                         if rel not in old or old[rel][0] != value[0])
-        known = set(old) | {item['path'] for item in data.get('files', [])
-                            if isinstance(item, dict) and isinstance(item.get('path'), str)}
-        deleted = sorted(known - set(current))
-        if changed or deleted:
-            if not index.update_entries(root, changed, deleted):
-                index.build_index(root)
+        try:
+            fresh = time.time() - float(data.get('built', 0)) < index.STALE_SEC
+        except (TypeError, ValueError):
+            fresh = False
+        if not fresh:
+            index.build_index(root)
             data = index._load_index(root, auto_build=False)
+        else:
+            changed = sorted(rel for rel, value in current.items()
+                             if rel not in old or old[rel][0] != value[0])
+            known = set(old) | {item['path'] for item in data.get('files', [])
+                                if isinstance(item, dict) and isinstance(item.get('path'), str)}
+            deleted = sorted(known - set(current))
+            if changed or deleted:
+                if not index.update_entries(root, changed, deleted):
+                    index.build_index(root)
+                data = index._load_index(root, auto_build=False)
     state = {'root': root, 'files': current}
     return (state, data) if with_index else state

@@ -77,9 +77,10 @@ def test_public_ask_builds_once_and_refreshes_only_changed_files(tmp_path):
             first = ask()
             assert {'alpha.gd', 'stable.gd'} <= first.keys()
             assert builds.call_count == 1
+            assert updates.call_count == 0, 'the initial full build must not be followed by a full update'
             entries.reset_mock()
             assert ask() == first
-            assert builds.call_count == 1 and entries.call_count == 0
+            assert builds.call_count == 1 and entries.call_count == 0 and updates.call_count == 0
 
             added = project / 'new.gd'
             added.write_text('extends Node\nfunc sentinel_new():\n\treturn 3\n')
@@ -116,8 +117,16 @@ def test_public_ask_builds_once_and_refreshes_only_changed_files(tmp_path):
             with patch.object(index, 'STALE_SEC', 0):
                 ask()
             assert entries.call_count == 0
-            # Missing/corrupt persisted state must rebuild rather than serve stale facts.
+            # Preserve the normal full rebuild for a non-finite freshness marker.
             path = adapter.log_path.parent / index.INDEX_FILE
+            indexed = json.loads(path.read_text('utf-8'))
+            indexed['built'] = float('nan')
+            path.write_text(json.dumps(indexed), encoding='utf-8')
+            builds.reset_mock()
+            updates.reset_mock()
+            assert 'alpha.gd' in ask()
+            assert builds.call_count == 1 and updates.call_count == 0
+            # Missing/corrupt persisted state must rebuild rather than serve stale facts.
             path.write_text('broken', encoding='utf-8')
             assert 'alpha.gd' in ask()
             # Losing the volatile digest map must still remove deleted cached entries.

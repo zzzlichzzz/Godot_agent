@@ -14,7 +14,8 @@ NATIVE = ROOT / 'python/substrate/context/ml_project_index.py'
 
 
 def native_builder(walk, limit=100):
-    raw = NATIVE.read_bytes()
+    from tests.py.python_maintenance import before_maintenance
+    raw = before_maintenance('python/substrate/context/ml_project_index.py', NATIVE.read_bytes())
     assert len(raw) == 65753
     assert hashlib.sha256(raw).hexdigest() == '2f7694a91a48e294d40b70ada35feec355c16c7f2889d492900a5ff3839a18cb'
     node = next(n for n in ast.parse(raw).body

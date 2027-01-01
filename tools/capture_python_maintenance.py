@@ -17,6 +17,17 @@ BOOTSTRAP_COMMIT = '7ae19b168d6aadada1c937aa9cfb90b977ecface'
 AFTER_COMMIT = '0ba5a49e5f408dc078d2a0dcd9a8948ad9ebbc32'
 RECEIPT_COMMIT = '149535cc6cf73d9b5be3d5e36a45a262c61a4f92'
 CHAT_STORE = 'python/substrate/llm/api/chat_store.py'
+CONTEXT_AFTER_COMMIT = '6309108d5739889284aa841031e232ca62355469'
+CONTEXT_PATHS = (
+    'python/substrate/context/librarian.py',
+    'python/substrate/context/ml_project_index.py',
+)
+CONTEXT_PINS = {
+    'python/substrate/context/librarian.py': [
+        97676, '340b5dd2be96ebc4fd2e920889b275f66d9f70e4e1284bc11676db6a96551ad9'],
+    'python/substrate/context/ml_project_index.py': [
+        65753, '2f7694a91a48e294d40b70ada35feec355c16c7f2889d492900a5ff3839a18cb'],
+}
 PARSERS = ('ai_parser', 'qwen_parser', 'kimi_parser', 'deepseek_parser')
 REFACTORS = ('symbol_refactor_part1', 'symbol_refactor_part3')
 
@@ -41,6 +52,7 @@ def pinned_preimages():
         pins[record['destination']] = [record['pin'][key] for key in ('bytes', 'sha256')]
     d130 = json.loads((corpus / 'runtime/d130_revision.json').read_bytes())
     pins['python/runtime/bootstrap.py'] = d130['python/runtime/bootstrap.py']['after']
+    pins.update(CONTEXT_PINS)
     return pins
 
 
@@ -52,6 +64,8 @@ def capture(read_source):
         if identity(before) != pin:
             raise ValueError('Historical preimage differs from existing pin: ' + path)
         after_commit = RECEIPT_COMMIT if path == CHAT_STORE else AFTER_COMMIT
+        if path in CONTEXT_PATHS:
+            after_commit = CONTEXT_AFTER_COMMIT
         after = read_source(after_commit, path)
         old_lines = before.decode('utf-8').splitlines(True)
         new_lines = after.decode('utf-8').splitlines(True)

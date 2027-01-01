@@ -371,5 +371,129 @@
       "after_commit": "0ba5a49e5f408dc078d2a0dcd9a8948ad9ebbc32",
       "derivation": "exact Git blobs; original acceptance pins unchanged"
     }
+  },
+  "python/substrate/context/librarian.py": {
+    "before": [
+      97676,
+      "340b5dd2be96ebc4fd2e920889b275f66d9f70e4e1284bc11676db6a96551ad9"
+    ],
+    "after": [
+      100269,
+      "abc8696b8e05d3e13334fc852ed6efdcac4b900e25d014cbae9e49387de959e3"
+    ],
+    "reverse": [
+      [
+        95,
+        97,
+        ""
+      ],
+      [
+        973,
+        1006,
+        ""
+      ],
+      [
+        1145,
+        1159,
+        "    files = [entry for entry in (snapshot.get(\"files\") or [])\r\n             if isinstance(entry, dict) and can_read_project_path(\r\n                 str(entry.get(\"path\") or \"\"), project_root,\r\n                 allow_addons=allow_addons, allow_self_edit=allow_self_edit,\r\n                 addon_dir=addon_dir)]\r\n"
+      ],
+      [
+        1347,
+        1348,
+        "           allow_addons=False, allow_self_edit=False):\r\n"
+      ],
+      [
+        1367,
+        1368,
+        ""
+      ],
+      [
+        1369,
+        1372,
+        "        hits = ml_project_index.search(project_root, q_expanded, limit=MAP_LIMIT * _RERANK_POOL)\r\n"
+      ],
+      [
+        1374,
+        1375,
+        ""
+      ],
+      [
+        1389,
+        1394,
+        "    hits = [h for h in hits if can_read_project_path(\r\n        str(h.get(\"path\") or \"\"), project_root,\r\n        allow_addons=allow_addons, allow_self_edit=allow_self_edit,\r\n        addon_dir=addon_dir)]\r\n"
+      ],
+      [
+        1424,
+        1429,
+        "    try:\r\n        _meta = ml_project_index.index_meta(project_root)\r\n    except Exception:\r\n        _meta = {}  # предупреждение не должно убить ответ\r\n"
+      ],
+      [
+        1459,
+        1465,
+        ""
+      ]
+    ],
+    "source": {
+      "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+      "after_commit": "6309108d5739889284aa841031e232ca62355469",
+      "derivation": "exact Git blobs; original acceptance pins unchanged"
+    }
+  },
+  "python/substrate/context/ml_project_index.py": {
+    "before": [
+      65753,
+      "2f7694a91a48e294d40b70ada35feec355c16c7f2889d492900a5ff3839a18cb"
+    ],
+    "after": [
+      67647,
+      "825db373cf3e30efaff2bb4490a186a5f2c42451b3f22a81c4cc6ebdae7f22e3"
+    ],
+    "reverse": [
+      [
+        249,
+        264,
+        ""
+      ],
+      [
+        430,
+        432,
+        "    if len(files) == len(data[\"files\"]):\n        return data\n    return dict(data, files=files)\n"
+      ],
+      [
+        630,
+        637,
+        ""
+      ],
+      [
+        648,
+        649,
+        "        if data.get(\"root\") != os.path.abspath(project_root or \".\"):\r\n            return {\"truncated\": False, \"skipped_files\": 0}\r\n        return {\"truncated\": bool(data.get(\"truncated\")),\n                \"skipped_files\": int(data.get(\"skipped_files\") or 0)}\n"
+      ],
+      [
+        651,
+        663,
+        ""
+      ],
+      [
+        1011,
+        1012,
+        "def search(project_root, query, limit=8):\n    \"\"\"Ищет файлы/символы по запросу. Возвращает список записей с score.\r\n\r\n    Порядок при РАВНОМ score задаёт структурный тай-брейк L4 (`_TIE_BREAK`),\r\n    а не алфавит пути; сам score (сколько разных токенов запроса совпало)\r\n    остаётся прежним.\r\n    \"\"\"\r\n    data = _load_index(project_root)\r\n"
+      ],
+      [
+        1069,
+        1095,
+        ""
+      ],
+      [
+        1107,
+        1112,
+        "    return {\"files\": files,\n            \"complete\": bool(data.get(\"complete\")),\n            \"skipped_files\": 0 if data.get(\"complete\") else 1}\n"
+      ]
+    ],
+    "source": {
+      "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+      "after_commit": "6309108d5739889284aa841031e232ca62355469",
+      "derivation": "exact Git blobs; original acceptance pins unchanged"
+    }
   }
 }
