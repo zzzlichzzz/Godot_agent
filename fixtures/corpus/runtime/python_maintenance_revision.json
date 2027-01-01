@@ -288,6 +288,43 @@
       "derivation": "exact Git blobs; original acceptance pins unchanged"
     }
   },
+  "python/substrate/llm/api/chat_store.py": {
+    "before": [
+      11045,
+      "b275c7c22a9c67236872db3eebea36e924479970f5af9869ccb427a584e049a2"
+    ],
+    "after": [
+      11615,
+      "6961076b19b52657b1a66be692e024d18bc9cfeac4a8ed38b94ac0aad178b623"
+    ],
+    "reverse": [
+      [
+        12,
+        13,
+        ""
+      ],
+      [
+        238,
+        239,
+        "def append_transcript_entries(base_dir, chat_id, entries):\n"
+      ],
+      [
+        241,
+        247,
+        ""
+      ],
+      [
+        257,
+        261,
+        "                transcript.append({\"role\": role, \"text\": text, \"ts\": now})\n"
+      ]
+    ],
+    "source": {
+      "before_commit": "42edc0700d74d2ffec4eae05396bd6e38abe5266",
+      "after_commit": "149535cc6cf73d9b5be3d5e36a45a262c61a4f92",
+      "derivation": "exact Git blobs; original acceptance pins unchanged"
+    }
+  },
   "python/runtime/bootstrap.py": {
     "before": [
       10421,
