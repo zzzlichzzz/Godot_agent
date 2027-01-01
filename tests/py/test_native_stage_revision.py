@@ -43,6 +43,24 @@ def test_stage_preimage_and_unreviewed_edits(path, monkeypatch):
         proof.before_stages(path, current)
 
 
+def test_rename_guard_requires_current_bytes_and_the_exact_stage_input(monkeypatch):
+    path = 'python/substrate/code_intel/symbol_refactor_part3.py'
+    raw = (proof.ROOT / path).read_bytes()
+    lines = raw.splitlines(keepends=True)
+    parent = b''.join(lines[:303] + lines[315:])
+    assert [len(parent), sha256(parent).hexdigest()] == [
+        33767, 'ab6b71f82deb4f3dd9337e5f2870fb35a34a1e1187b11bebde3ffb2bd2240f69']
+    assert proof.before_stages(path, raw) == proof._restore(path, parent, proof.REVISIONS['stages'][path])
+    # Even a mutation inside the span that would be removed must fail.
+    modified = b''.join(lines[:303] + [b'!' + lines[303][1:]] + lines[304:])
+    for bad in (modified, parent, raw.replace(b'\n', b'\r\n', 1)):
+        with pytest.raises(ValueError, match='endpoint'):
+            proof.before_stages(path, bad)
+    monkeypatch.setitem(proof.RENAME_GUARD, 'reverse', [(303, 314, '')])
+    with pytest.raises(ValueError, match='preimage'):
+        proof.before_stages(path, raw)
+
+
 def test_a2_requires_both_reviewed_steps(monkeypatch):
     path, = proof.REVISIONS['transfers']
     current = (proof.ROOT / path).read_bytes()
