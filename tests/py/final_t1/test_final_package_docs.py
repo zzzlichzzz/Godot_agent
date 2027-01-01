@@ -61,6 +61,9 @@ def test_documentation_reports_native_reference_and_unverified_gaps_truthfully()
     for token in ('GODOT_AGENT_GODOT_BIN','GODOT_AGENT_STATE_DIR','127.0.0.1','http_endpoint.json',
                   'python.channels.mcp.stdio','byte/SHA','не является доказательством provider/browser live'):
         assert token in text,token
+    assert 'после `--approve`, но до ответа' in text
+    assert 'незавершённое применение восстанавливается по WAL' in text
+    assert 'не затирает их' in text
     development=linked('docs/clients.md','development.md')
     progress=linked('docs/clients.md','PROGRESS.md')
     linked('docs/clients.md','release-manual-checklist.md')
