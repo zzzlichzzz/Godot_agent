@@ -18,6 +18,8 @@ def deployment(tmp_path):
     project = tmp_path / 'game'
     addon = project / 'addons' / 'Renamed agent'
     addon.mkdir(parents=True)
+    (addon / 'editor/native').mkdir(parents=True)
+    (addon / 'editor/native/agent_entry.gd.uid').write_bytes(b'uid://installed\n')
     (project / 'project.godot').write_text('[application]\nconfig/name="update test"\n')
     (addon / 'plugin.cfg').write_text('[plugin]\nversion="0.1.0"\nscript="editor/native/agent_entry.gd"\n')
     (addon / 'README.md').write_bytes(b'old\r\n')
@@ -26,6 +28,7 @@ def deployment(tmp_path):
     files = {'plugin.cfg': b'[plugin]\nversion="0.8.0"\nscript="editor/native/agent_entry.gd"\n',
              'plugin.gd': b'@tool\nextends EditorPlugin\n',
              'editor/native/agent_entry.gd': b'@tool\nextends EditorPlugin\n',
+             'editor/native/agent_entry.gd.uid': b'uid://release\n',
              'python/channels/mcp/stdio.py': b'# stdio\n', 'requirements-mcp.txt': b'# bundled\n',
              'python/dist/godot_agent_server.exe': b'MZtest', 'README.md': b'new\r\n'}
     manifest = {'schema': 1, 'version': '0.8.0', 'platform': 'windows-x86_64', 'files': [
@@ -76,6 +79,22 @@ def test_preview_approval_replay_rollback_and_preservation(deployment):
     assert (addon / 'user-custom.txt').read_bytes() == b'keep me'
     with pytest.raises(ValueError):
         app.apply(store, digest, True)
+    assert app.rollback(store, digest, True)['ok'] and tree(addon) == before
+
+
+def test_same_version_package_is_compared_by_bytes_and_rollback_restores_uid(deployment):
+    addon, store, _ = deployment
+    installed = b'[plugin]\nversion="0.8.0"\nscript="editor/native/agent_entry.gd"\n'
+    (addon / 'plugin.cfg').write_bytes(installed)
+    before = tree(addon)
+    addon, store, digest = prepared(deployment)
+    plan = store.load('plan.json')
+    uid_change = next(row for row in plan['files']
+                      if row['path'] == 'editor/native/agent_entry.gd.uid')
+    assert plan['version'] == '0.8.0' and (addon / 'plugin.cfg').read_bytes() == installed
+    assert uid_change['before']['sha256'] != uid_change['after']['sha256']
+    assert app.apply(store, digest, True)['ok']
+    assert (addon / 'editor/native/agent_entry.gd.uid').read_bytes() == b'uid://release\n'
     assert app.rollback(store, digest, True)['ok'] and tree(addon) == before
 
 

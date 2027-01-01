@@ -73,7 +73,7 @@ def test_bundled_mcp_starts_and_only_previews(executable, tmp_path):
     assert [r['id'] for r in replies] == [1, 2, 3, 4, 5, 6, 7, 8]
     assert replies[1]['result']['tools']
     preview = json.loads(replies[2]['result']['content'][0]['text'])
-    assert preview['ok'] and preview['result']['diffs'][0]['after'] == 'preview only'
+    assert preview['ok'] and preview['result']['diffs'][0]['after'] == 'preview only', preview
     checked = json.loads(replies[3]['result']['content'][0]['text'])
     assert checked['ok'] and checked['result']['checked'] is True, checked
     assert checked['result']['problems'] == [
