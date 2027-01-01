@@ -38,7 +38,7 @@ class SupplementalScripts:
             yield rel, text if text is not None and len(text) <= self.max_chars and '\x00' not in text else None
 
 
-def refresh(root, previous, snapshot_digests):
+def refresh(root, previous, snapshot_digests, with_index=False):
     """Use the current Godot read, including when the source size and mtime stayed equal."""
     from . import ml_project_index as index
 
@@ -57,9 +57,13 @@ def refresh(root, previous, snapshot_digests):
             current[rel] = before
         else:
             current[rel] = (digest, stamp.st_mtime_ns)
-    data = index._load_index(root, auto_build=False)
+    # Preserve search()'s periodic rebuild behavior while handing its already
+    # filtered view to the reader below. The prior implementation loaded this
+    # same index again for MAP search and once more for truncation metadata.
+    data = index._load_index(root)
     if data.get('root') != root:
         index.build_index(root)
+        data = index._load_index(root, auto_build=False)
     else:
         changed = sorted(rel for rel, value in current.items()
                          if rel not in old or old[rel][0] != value[0])
@@ -69,4 +73,6 @@ def refresh(root, previous, snapshot_digests):
         if changed or deleted:
             if not index.update_entries(root, changed, deleted):
                 index.build_index(root)
-    return {'root': root, 'files': current}
+            data = index._load_index(root, auto_build=False)
+    state = {'root': root, 'files': current}
+    return (state, data) if with_index else state

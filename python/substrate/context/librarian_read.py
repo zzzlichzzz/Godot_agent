@@ -114,11 +114,13 @@ class LibrarianRead:
                 from .librarian_index import refresh, SupplementalScripts
                 cs = SupplementalScripts(index, file_match) if lookup or reference else None
                 snapshot_digests = {}
+                index_data = None
                 with self.view(allow_addons=allow_addons, allow_self_edit=allow_self_edit,
                                indexed=True, suffixes=index.EXTS | {'.godot'}, stable_index=True,
                                supplement=cs, snapshot_digests=snapshot_digests) as root:
                     if self.project_view:
-                        self._index_state = refresh(root, self._index_state, snapshot_digests)
+                        self._index_state, index_data = refresh(
+                            root, self._index_state, snapshot_digests, with_index=True)
                     policy = dict(addon_dir=view_addon(root, self._project, self.addon_dir),
                                   allow_addons=allow_addons, allow_self_edit=allow_self_edit)
                     if lookup is not None or (cs and cs.files):
@@ -151,7 +153,8 @@ class LibrarianRead:
                                         text = text.rstrip() + '\n' + '\n'.join(selected)
                                 librarian._log_query(root, dict(query=query, result=kind, chars=len(text)))
                                 return text
-                    return librarian.answer(root, query, budget_chars=budget_chars, **policy)
+                    return librarian.answer(
+                        root, query, budget_chars=budget_chars, _index_data=index_data, **policy)
             finally:
                 ml_data._BASE_OVERRIDE = previous
                 history_manager._STORAGE_OVERRIDE = previous_history

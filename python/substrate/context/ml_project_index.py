@@ -247,6 +247,21 @@ def _cache_key(project_root):
     return os.path.abspath(project_root or ".")
 
 
+class _CurrentIndexView(dict):
+    """Index rows filtered against the current identities for one project root."""
+
+    __slots__ = ("root",)
+
+    def __init__(self, project_root, data):
+        super().__init__(data)
+        self.root = _cache_key(project_root)
+
+
+def is_current_index_view(data, project_root):
+    """Whether *data* carries this module's current-path-filter proof for root."""
+    return isinstance(data, _CurrentIndexView) and data.root == _cache_key(project_root)
+
+
 def _index_stamp(path):
     """Отпечаток файла индекса (mtime, size) или None, если файла нет.
     Ввод-вывод обёрнут, как и весь остальной в модуле: отсутствие индекса —
@@ -413,9 +428,8 @@ def _readable_index_data(project_root, data):
              if isinstance(entry, dict) and entry.get("path")
              and can_read_project_path(entry["path"], project_root)]
     # Keep allowed data and its postings identity unchanged; do not mutate caches.
-    if len(files) == len(data["files"]):
-        return data
-    return dict(data, files=files)
+    filtered = data if len(files) == len(data["files"]) else dict(data, files=files)
+    return _CurrentIndexView(project_root, filtered)
 
 
 def _read_semantic_index(project_root):
@@ -614,6 +628,13 @@ def _read_index_raw(project_root):
     return None
 
 
+def _index_meta_for_data(project_root, data):
+    if not isinstance(data, dict) or data.get("root") != os.path.abspath(project_root or "."):
+        return {"truncated": False, "skipped_files": 0}
+    return {"truncated": bool(data.get("truncated")),
+            "skipped_files": int(data.get("skipped_files") or 0)}
+
+
 def index_meta(project_root):
     """v105.13 (п.1): служебные поля индекса для вызывающего кода
     (Библиотекарь) — без доступа к внутренним _-функциям модуля.
@@ -625,12 +646,21 @@ def index_meta(project_root):
         data = _read_index_raw(project_root)
         if not isinstance(data, dict):
             return {"truncated": False, "skipped_files": 0}
-        if data.get("root") != os.path.abspath(project_root or "."):
-            return {"truncated": False, "skipped_files": 0}
-        return {"truncated": bool(data.get("truncated")),
-                "skipped_files": int(data.get("skipped_files") or 0)}
+        return _index_meta_for_data(project_root, data)
     except Exception:
         return {"truncated": False, "skipped_files": 0}
+
+
+def search_with_meta(project_root, query, limit=8, *, index_data=None):
+    """Search and return completeness metadata from one current filtered view.
+
+    A view supplied by ``librarian_index.refresh`` is reused only when it was
+    produced by this module for the same root. Raw or foreign data is reloaded
+    through the normal current-path filter before scoring.
+    """
+    data = index_data if is_current_index_view(index_data, project_root) else _load_index(project_root)
+    return (_search_data(project_root, data, query, limit),
+            _index_meta_for_data(project_root, data))
 
 
 def _load_index(project_root, auto_build=True):
@@ -979,14 +1009,7 @@ def _search_maps(project_root, files):
     return maps
 
 
-def search(project_root, query, limit=8):
-    """Ищет файлы/символы по запросу. Возвращает список записей с score.
-
-    Порядок при РАВНОМ score задаёт структурный тай-брейк L4 (`_TIE_BREAK`),
-    а не алфавит пути; сам score (сколько разных токенов запроса совпало)
-    остаётся прежним.
-    """
-    data = _load_index(project_root)
+def _search_data(project_root, data, query, limit):
     q = _tokens(query or "")
     if not q:
         return []
@@ -1044,6 +1067,32 @@ def search(project_root, query, limit=8):
     return [dict(files[i], score=sc) for sc, i in scored[:limit]]
 
 
+def search(project_root, query, limit=8):
+    """Ищет файлы/символы по запросу. Возвращает список записей с score.
+
+    Порядок при РАВНОМ score задаёт структурный тай-брейк L4 (`_TIE_BREAK`),
+    а не алфавит пути; сам score (сколько разных токенов запроса совпало)
+    остаётся прежним.
+    """
+    return _search_data(project_root, _load_index(project_root), query, limit)
+
+
+class _CurrentSemanticSnapshot(dict):
+    """A public semantic result whose rows passed this root's path filter."""
+
+    __slots__ = ("root",)
+
+    def __init__(self, project_root, data):
+        super().__init__(data)
+        self.root = _cache_key(project_root)
+
+
+def is_current_semantic_snapshot(snapshot, project_root):
+    """Whether *snapshot* is the filtered result created for this root."""
+    return (isinstance(snapshot, _CurrentSemanticSnapshot)
+            and snapshot.root == _cache_key(project_root))
+
+
 def semantic_snapshot(project_root, refresh=False):
     """Return current semantic files and completeness without exposing cache state."""
     data = _read_semantic_index(project_root)
@@ -1056,9 +1105,11 @@ def semantic_snapshot(project_root, refresh=False):
         if isinstance(entry.get("semantic"), dict):
             files.append({"path": entry.get("path"), "sha256": entry.get("sha256"),
                           "semantic": entry.get("semantic")})
-    return {"files": files,
-            "complete": bool(data.get("complete")),
-            "skipped_files": 0 if data.get("complete") else 1}
+    return _CurrentSemanticSnapshot(project_root, {
+        "files": files,
+        "complete": bool(data.get("complete")),
+        "skipped_files": 0 if data.get("complete") else 1,
+    })
 
 
 def find_declarations(project_root, kind=None, name=None, refresh=False):

@@ -1143,11 +1143,20 @@ def _symbol_card(project_root, query, addon_dir=None,
         snapshot = ml_project_index.semantic_snapshot(project_root)
     except Exception:
         return []
-    files = [entry for entry in (snapshot.get("files") or [])
-             if isinstance(entry, dict) and can_read_project_path(
-                 str(entry.get("path") or ""), project_root,
-                 allow_addons=allow_addons, allow_self_edit=allow_self_edit,
-                 addon_dir=addon_dir)]
+    if (ml_project_index.is_current_semantic_snapshot(snapshot, project_root)
+            and not allow_addons and not allow_self_edit):
+        # semantic_snapshot has just applied the current default path policy.
+        # Reclassifying those same rows here adds no boundary; untrusted or
+        # capability-expanded snapshots still go through the explicit check.
+        files = [entry for entry in (snapshot.get("files") or [])
+                 if isinstance(entry, dict) and isinstance(entry.get("path"), str)
+                 and entry["path"]]
+    else:
+        files = [entry for entry in (snapshot.get("files") or [])
+                 if isinstance(entry, dict) and can_read_project_path(
+                     str(entry.get("path") or ""), project_root,
+                     allow_addons=allow_addons, allow_self_edit=allow_self_edit,
+                     addon_dir=addon_dir)]
     if not files:
         return []
     decls, refs = [], []
@@ -1336,7 +1345,7 @@ def _godot_api(project_root, query, addon_dir=None):
 
 
 def answer(project_root, query, budget_chars=CHAR_BUDGET, addon_dir=None,
-           allow_addons=False, allow_self_edit=False):
+           allow_addons=False, allow_self_edit=False, _index_data=None):
     """Главная функция Библиотекаря: компактная английская справка о проекте.
     Никогда не бросает наружу ничего, кроме понятного текста (ошибки слоёв
     глотаются послойно) — но вызывающий код всё равно оборачивает в try."""
@@ -1356,10 +1365,14 @@ def answer(project_root, query, budget_chars=CHAR_BUDGET, addon_dir=None,
         return ("[Librarian]: empty \"query\". Resend: {\"action\": \"ask_librarian\", "
                 "\"query\": \"English code terms: function/class/signal/node names and synonyms\"}.")
     q_expanded, syn_used = _expanded_query(q)
+    reuse_index_view = ml_project_index.is_current_index_view(_index_data, project_root)
     try:
-        hits = ml_project_index.search(project_root, q_expanded, limit=MAP_LIMIT * _RERANK_POOL)
+        hits, _meta = ml_project_index.search_with_meta(
+            project_root, q_expanded, limit=MAP_LIMIT * _RERANK_POOL,
+            index_data=_index_data)
     except Exception:
         hits = []
+        _meta = None
     if allow_addons or allow_self_edit:
         try:
             direct_rows, _ = search_project_text(
@@ -1374,10 +1387,11 @@ def answer(project_root, query, budget_chars=CHAR_BUDGET, addon_dir=None,
             if path and path not in known:
                 hits.append({"path": path, "kind": "gd", "symbols": []})
                 known.add(path)
-    hits = [h for h in hits if can_read_project_path(
-        str(h.get("path") or ""), project_root,
-        allow_addons=allow_addons, allow_self_edit=allow_self_edit,
-        addon_dir=addon_dir)]
+    if allow_addons or allow_self_edit or not reuse_index_view:
+        hits = [h for h in hits if can_read_project_path(
+            str(h.get("path") or ""), project_root,
+            allow_addons=allow_addons, allow_self_edit=allow_self_edit,
+            addon_dir=addon_dir)]
     # v105.10 (шаг 4): индекс отстаёт от диска, если файл удалили снаружи
     # (Git, Проводник, другая ветка) — до STALE_SEC агент видел призрака в MAP
     # и «read error» в STRUCTURE. Убираем из выдачи и сразу починим индекс,
@@ -1408,10 +1422,11 @@ def answer(project_root, query, budget_chars=CHAR_BUDGET, addon_dir=None,
     # предупреждение — не данные и не должно превращать пустой ответ в непустой.
     # Специально обычная строка lines, а не отдельный хвост после обрезки:
     # иначе она не попадала бы под учёт char budget и ответ мог бы вылезть за него.
-    try:
-        _meta = ml_project_index.index_meta(project_root)
-    except Exception:
-        _meta = {}  # предупреждение не должно убить ответ
+    if _meta is None:
+        try:
+            _meta = ml_project_index.index_meta(project_root)
+        except Exception:
+            _meta = {}  # предупреждение не должно убить ответ
     index_truncated = bool(_meta.get("truncated"))
     if index_truncated:
         lines.append("⚠ project index incomplete: %d files not indexed "

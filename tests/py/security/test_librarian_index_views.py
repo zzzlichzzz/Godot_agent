@@ -138,3 +138,89 @@ def test_ask_materializes_only_parents_of_indexed_files(tmp_path, monkeypatch):
             assert created == ['scripts', 'scripts/group']
             raise RuntimeError('interrupted')
     assert not Path(view).exists()
+
+
+def test_ask_reuses_the_fresh_index_view_for_search_and_metadata(tmp_path, monkeypatch):
+    from hashlib import sha256
+    from tests.py.context.ask_composition import isolated_activation
+
+    with isolated_activation():
+        from python.substrate.llm import runtime_bindings
+        runtime_bindings.register()
+        from python.substrate.context import ml_project_index as index
+        from python.substrate.context.librarian_index import refresh
+
+        project = tmp_path / 'project'
+        project.mkdir()
+        source = project / 'main.gd'
+        source.write_text('class_name ReadViewProof\nfunc public_symbol():\n\treturn 1\n')
+        root = str(project)
+        index.build_index(root)
+        expected_hits = index.search(root, 'public_symbol')
+        expected_meta = index.index_meta(root)
+        _state, current = refresh(root, {}, {'main.gd': sha256(source.read_bytes()).digest()},
+                                  with_index=True)
+        assert index.is_current_index_view(current, root)
+
+        checks = []
+        original = index.can_read_project_path
+
+        def tracked(path, project_root, *args, **kwargs):
+            checks.append((path, project_root))
+            return original(path, project_root, *args, **kwargs)
+
+        monkeypatch.setattr(index, 'can_read_project_path', tracked)
+        hits, metadata = index.search_with_meta(root, 'public_symbol', index_data=current)
+        assert hits == expected_hits
+        assert metadata == expected_meta
+        assert checks == [], 'a view checked by refresh must not be reclassified for search/meta'
+
+        untrusted = dict(current)
+        untrusted['files'] = list(current['files']) + [
+            {'path': '../outside/private.gd', 'symbols': ['func:public_symbol']}]
+        hits, metadata = index.search_with_meta(root, 'public_symbol', index_data=untrusted)
+        assert hits == expected_hits
+        assert metadata == expected_meta
+        assert checks and all(path == 'main.gd' for path, _root in checks)
+
+
+def test_symbol_card_reuses_only_the_currently_filtered_semantic_snapshot(tmp_path, monkeypatch):
+    from tests.py.context.ask_composition import isolated_activation
+
+    with isolated_activation():
+        from python.substrate.llm import runtime_bindings
+        runtime_bindings.register()
+        from python.substrate.context import librarian, ml_project_index as index
+
+        project = tmp_path / 'project'
+        project.mkdir()
+        (project / 'main.gd').write_text(
+            'class_name ReadViewProof\nfunc public_symbol():\n\treturn 1\n')
+        root = str(project)
+        index.build_index(root)
+        checks = []
+        original = index.can_read_project_path
+
+        def tracked(path, project_root, *args, **kwargs):
+            checks.append(path)
+            return original(path, project_root, *args, **kwargs)
+
+        monkeypatch.setattr(index, 'can_read_project_path', tracked)
+        card = librarian._symbol_card(root, 'public_symbol')
+        assert any('public_symbol' in line for line in card)
+        assert checks == ['main.gd'], 'the filtered snapshot supplies the path check for the card'
+
+        raw_snapshot = {'files': [{'path': '../outside/private.gd', 'semantic': {
+            'declarations': [{'id': 'decl-1', 'name': 'public_symbol', 'kind': 'function',
+                              'owner': 'script', 'line': 1, 'start': 0}],
+            'references': []}}], 'complete': True}
+        policy_checks = []
+
+        def deny(path, project_root, **kwargs):
+            policy_checks.append(path)
+            return False
+
+        monkeypatch.setattr(index, 'semantic_snapshot', lambda _root: raw_snapshot)
+        monkeypatch.setattr(librarian, 'can_read_project_path', deny)
+        assert librarian._symbol_card(root, 'public_symbol') == []
+        assert policy_checks == ['../outside/private.gd']
