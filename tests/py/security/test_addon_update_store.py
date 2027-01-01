@@ -4,6 +4,8 @@ import hashlib
 import io
 import json
 from pathlib import Path
+import subprocess
+import sys
 import zipfile
 
 import pytest
@@ -96,6 +98,52 @@ def test_same_version_package_is_compared_by_bytes_and_rollback_restores_uid(dep
     assert app.apply(store, digest, True)['ok']
     assert (addon / 'editor/native/agent_entry.gd.uid').read_bytes() == b'uid://release\n'
     assert app.rollback(store, digest, True)['ok'] and tree(addon) == before
+
+
+def test_interrupted_apply_can_be_rolled_back_after_process_restart(deployment):
+    addon, store, digest = prepared(deployment)
+    before = tree(addon)
+    code = '''
+import os
+import sys
+from pathlib import Path
+from python.formats import addon_release as domain
+from python.modules.deployment.updates import app
+from python.substrate.deployment.update_store import UpdateStore
+
+store = UpdateStore(Path(sys.argv[1]), Path(sys.argv[2]), domain)
+replace = store.replace
+def stop_after_first_effect(name):
+    replace(name)
+    os._exit(73)
+store.replace = stop_after_first_effect
+app.apply(store, sys.argv[3], True)
+raise SystemExit('fault injection missed')
+'''
+    repo = Path(__file__).resolve().parents[3]
+    result = subprocess.run(
+        [sys.executable, '-B', '-c', code, str(addon), str(store.job), digest],
+        cwd=repo, capture_output=True, text=True, timeout=30, check=False)
+    assert result.returncode == 73, result.stderr
+    journal = store.load('journal.json')
+    assert journal['state'] == 'applying' and journal['pending']
+
+    restarted_store = UpdateStore(addon, store.job, domain)
+    assert app.rollback(restarted_store, digest, True)['ok']
+    assert tree(addon) == before
+
+
+def test_archive_checksum_mismatch_is_rejected_before_staging(deployment):
+    addon, store, bundle = deployment
+    before = tree(addon)
+    archive, expected = bundle()
+    archive.write_bytes(archive.read_bytes() + b'corrupt')
+
+    with pytest.raises(ValueError, match='checksum/size mismatch'):
+        app.prepare(store, archive, expected, 'windows-x86_64')
+    assert tree(addon) == before
+    assert store.load('plan.json') is None
+    assert not (store.job / 'stage').exists()
 
 
 @pytest.mark.parametrize('name', ['../outside', 'editor/../../outside', 'editor\\outside',
