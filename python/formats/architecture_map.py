@@ -58,3 +58,57 @@ def zone_for(map_data, rel_path):
         if regex.match(value):
             return zone
     return None
+
+
+_DEFAULT_LINE_LIMITS = {'line_warn': 1500, 'line_max': 2000,
+                        'line_exts': ['.py', '.gd'],
+                        'line_exempt_roles': ['workflow', 'generated',
+                                              'tasks', 'reports']}
+
+
+def core_dir_of(map_data):
+    """Каталог ядра из карты (с завершающим «/»), по умолчанию godot_tools."""
+    value = str((map_data or {}).get('core_dir') or 'python/godot_tools')
+    return value.strip('/').replace('\\', '/') + '/'
+
+
+def line_policy(map_data):
+    """Лимиты размера файла из карты с безопасными значениями по умолчанию."""
+    limits = (map_data or {}).get('limits')
+    limits = limits if isinstance(limits, dict) else {}
+
+    def _int(key, fallback):
+        try:
+            value = int(limits.get(key))
+        except (TypeError, ValueError):
+            return fallback
+        return value if value > 0 else fallback
+
+    warn = _int('line_warn', _DEFAULT_LINE_LIMITS['line_warn'])
+    maximum = _int('line_max', _DEFAULT_LINE_LIMITS['line_max'])
+    if maximum < warn:
+        maximum = warn
+    exts = limits.get('line_exts')
+    exts = ([str(item).lower() for item in exts
+             if str(item).strip().startswith('.')]
+            if isinstance(exts, list) else [])
+    if not exts:
+        exts = list(_DEFAULT_LINE_LIMITS['line_exts'])
+    roles = limits.get('line_exempt_roles')
+    roles = [str(item) for item in roles if str(item).strip()] \
+        if isinstance(roles, list) else list(_DEFAULT_LINE_LIMITS['line_exempt_roles'])
+    return {'warn': warn, 'max': maximum, 'exts': exts,
+            'exempt_roles': roles}
+
+
+def count_lines(text):
+    """Число строк текста (пустой текст — 0)."""
+    if not text:
+        return 0
+    return len(str(text).splitlines())
+
+
+def name_checks_enabled(map_data, rel_path):
+    """Зона может отключить сверку имён (`check_names: false`)."""
+    zone = zone_for(map_data, rel_path) or {}
+    return str(zone.get('check_names', True)).lower() != 'false'

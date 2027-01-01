@@ -112,3 +112,18 @@ def test_own_area_shared_in_domain_is_allowed(tmp_path, monkeypatch):
     assert lint.check_edges(path) == []
     assert lint.check_domain_io(path) == []
     assert lint.main(["lint_arch"]) == 0
+
+
+def test_only_architecture_map_adapter_may_import_its_pure_format(tmp_path, monkeypatch):
+    python = _project(tmp_path, monkeypatch)
+    allowed = _write(python, "substrate/editing/arch_map.py",
+                     "from python.formats.architecture_map import zone_for\n")
+    assert lint.check_edges(allowed) == []
+
+    other_format = _write(python, "substrate/editing/arch_map.py",
+                          "from python.formats.python_inventory import public_names\n")
+    assert len(lint.check_edges(other_format)) == 1
+
+    other_adapter = _write(python, "substrate/editing/other.py",
+                           "from python.formats.architecture_map import zone_for\n")
+    assert len(lint.check_edges(other_adapter)) == 1

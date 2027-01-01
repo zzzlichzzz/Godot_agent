@@ -1,8 +1,9 @@
 # tools/lint_arch.py - проверка границ слоёв (R-11).
 # Использование: python tools/lint_arch.py [--json]
 # Направление: channels -> protocol -> modules -> formats -> kernel;
-# substrate реализует порты и импортируется только runtime; runtime - композиционный
-# корень. Модуль не импортирует чужой domain/, substrate, protocol, channels, editor.
+# substrate реализует порты и импортируется только runtime, кроме точного импорта
+# чистой карты архитектуры по ADR-0156; runtime - композиционный корень.
+# Модуль не импортирует чужой domain/, substrate, protocol, channels, editor.
 # Контракт проверки: последняя строка - JSON {"status": ..., "detail": ...}.
 
 import argparse
@@ -145,6 +146,11 @@ def check_edges(path):
                                                           "channels", "runtime"):
             violations.append("%s: модуль импортирует слой %s (%s)"
                               % (rel, target_layer, name))
+            continue
+        # ADR-0156: адаптер оставляет IO и кэш у себя, импортируя чистые правила карты.
+        if (source_layer == "substrate" and target_layer == "formats"
+                and rel == "python/substrate/editing/arch_map.py"
+                and name == "python.formats.architecture_map"):
             continue
         if target_layer not in ALLOWED[source_layer]:
             violations.append("%s: %s не может импортировать %s (%s)"
